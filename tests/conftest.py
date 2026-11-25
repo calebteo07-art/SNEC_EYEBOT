@@ -185,3 +185,20 @@ def isolate_shared_api_state():
     _reset_shared_api_state()
     yield
     _reset_shared_api_state()
+
+
+@pytest.fixture(autouse=True)
+def _empty_module_cookie_jars(request):
+    """Start every test with an empty jar on each module-level ``TestClient``.
+
+    A login test leaves the server's ``eyebot_token`` in the shared client's jar, so a
+    later request that passes its own ``cookies=`` sends two ``eyebot_token``s and the app
+    reads whichever comes last. Starlette 1.10's TestClient (httpx2) puts the jar's last,
+    so the stale login won: two auth tests ran as ``stu_001`` instead of the identity they
+    asked for. See tests/test_cookie_jar_isolation.py.
+    """
+    from starlette.testclient import TestClient
+
+    for value in vars(request.module).values():
+        if isinstance(value, TestClient):
+            value.cookies.clear()
