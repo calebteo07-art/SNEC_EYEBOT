@@ -178,8 +178,9 @@ async def request_context(request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
-    # Skip the keep-alive liveness pings — they'd drown the signal.
-    if request.url.path != "/health":
+    # Skip routine health pings (the keep-alive's, every 10 min): they'd drown the
+    # signal. A failed readiness check is still logged, because that's the database down.
+    if not (request.url.path in ("/health", "/health/ready") and response.status_code == 200):
         _request_log.info(
             "request",
             extra={
@@ -206,7 +207,8 @@ app.include_router(home_router)
 
 @app.get("/health")
 def health():
-    """Liveness: cheap, no I/O. The keep-alive cron hits this every 10 min."""
+    """Liveness: cheap, no I/O. The keep-alive (.github/workflows/keep-alive.yml) uses
+    /health/ready instead, so the database sees activity too."""
     return {
         "status": "ok",
         "mock_mode": MOCK_MODE,

@@ -31,7 +31,7 @@ One Render service, one container, two processes.
 | Thing | Where | Notes |
 |---|---|---|
 | Web service `eyebot` | Render, region **singapore**, plan **free** | Builds `Dockerfile`; starts `scripts/start-prod.sh` |
-| Cron `eyebot-keep-alive` | Render, every 10 min | `GET /health` so the free instance does not idle out |
+| Keep-alive | GitHub Actions, `.github/workflows/keep-alive.yml`, every 10 min | `GET /health/ready` so neither the free instance nor the free Supabase database idles out. Not a Render cron: those aren't free, and the one `render.yaml` used to declare was never created |
 | Database | Supabase Postgres + pgvector | **Region differs from the app** — see [§7](#7-data-protection-posture) |
 | Redis | Render Key Value (optional) | Only required when `WEB_CONCURRENCY > 1` |
 
@@ -299,7 +299,7 @@ change, and this file cannot track them.
 | Service | Billing model | Failure mode when it runs out |
 |---|---|---|
 | Gemini (Google AI Studio) | **Prepaid credit** | ⚠️ **Silent.** The app keeps serving; the tutor degrades to placeholder text. Nothing turns red |
-| Render | `plan: free` in `render.yaml:14` | Instance idles out between requests; the keep-alive cron masks this |
+| Render | `plan: free` in `render.yaml:14` | Instance idles out between requests; the keep-alive masks this |
 | Supabase | Check the dashboard | On the free tier a project **pauses** after prolonged idleness and must be un-paused by hand. Paid tiers do not |
 
 **The Gemini balance is the continuity risk that will bite first.** It is
@@ -355,13 +355,16 @@ actual problem.
 |---|---|
 | `level` is `INFO` | Routine. `ERROR` is not |
 | `status` `200` | Fine. `4xx` refused, `5xx` the app broke |
-| `GET /health 200 OK` repeating | The keep-alive cron. Supposed to be there |
+| `GET /health/ready 200 OK` repeating | The keep-alive. Supposed to be there |
 
 **Health endpoints.** `GET /health` (liveness, and publishes `mock_mode`) and a
 readiness check, both in `tools/api/server.py`.
 
-> The keep-alive cron only asserts HTTP 200. It will **not** notice
-> `mock_mode: true`, a drained AI balance, or failing email. Wiring an alert on
+> The keep-alive pings `/health/ready`, so a run **fails** in GitHub Actions (and
+> GitHub emails the repo owner) when the database is unreachable. It will **not**
+> notice `mock_mode: true`, a drained AI balance, or failing email. GitHub switches
+> it off after 60 days without a commit; it emails first, and the Actions tab turns
+> it back on. Wiring an alert on
 > `/health`'s `mock_mode` field is a small, high-value first task.
 
 **Error tracking is installed but switched off.** `sentry-sdk>=2.0.0` ships in
@@ -415,8 +418,8 @@ one departure away from being unrecoverable.
 
 | Service | What it holds | Access level the team needs |
 |---|---|---|
-| **GitHub** | The code | Admin on the repository (to change settings, not just push) |
-| **Render** | The web service *and* the keep-alive cron | Admin — confirm **both** are visible |
+| **GitHub** | The code, and the keep-alive workflow | Admin on the repository (to change settings, not just push) |
+| **Render** | The web service | Admin |
 | **Supabase** | The database | **Owner/Admin on the organisation**, not just Developer on the project — backups are an org-level billing setting |
 | **Google AI Studio / Cloud billing** | The Gemini key **and** the prepaid credit | Full control of the account |
 | **The Google account itself** | Also owns the OAuth app that sends every student password email | Password, recovery phone/email, and 2FA backup codes |

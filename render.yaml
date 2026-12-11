@@ -52,11 +52,6 @@ services:
       # GMAIL_CLIENT_SECRET
       # GMAIL_REFRESH_TOKEN   # from scripts/gmail_oauth_setup.py
 
-  - type: cron
-    name: eyebot-keep-alive
-    runtime: python
-    region: singapore
-    plan: free
-    schedule: "*/10 * * * *"
-    buildCommand: echo ""
-    startCommand: python -c "import urllib.request; urllib.request.urlopen('https://snec-ai-chatbot.onrender.com/health', timeout=30)"
+# No keep-alive cron here. Render cron jobs aren't free, and the one this file used to
+# declare was never created on the live service, so nothing kept the app or the database
+# awake. The keep-alive is a GitHub Actions workflow: .github/workflows/keep-alive.yml.

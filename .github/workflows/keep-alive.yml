@@ -1,0 +1,36 @@
+name: Keep-alive
+
+# Pings the live app every 10 minutes so neither the free Render instance nor the free
+# Supabase database goes idle. /health/ready runs a one-row Supabase read and returns 503
+# when the database is down, so `curl --fail` turns that into a failed run, and GitHub
+# emails me.
+#
+# It lives here, not on Render, because Render cron jobs aren't free: the cron that
+# render.yaml declared was never created. On 2026-12-11 the idle database stopped
+# answering (HTTP 526 on every endpoint) until a request woke it.
+#
+# GitHub disables a public repo's scheduled workflows after 60 days without a commit. It
+# emails a warning first, and one click in the Actions tab turns it back on.
+
+on:
+  schedule:
+    # Off the top of the hour, when GitHub's scheduler is busiest and runs get delayed.
+    - cron: "3-59/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    # Only the original. A clone of this repo would otherwise keep MY app awake, not its own.
+    if: github.repository == 'calebteo07-art/SNEC_EYEBOT'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: GET /health/ready
+        # A cold Render instance takes ~50 s to wake and an idle database a few minutes,
+        # so allow 90 s per try and retry twice before calling it down.
+        run: >-
+          curl --fail --silent --show-error --max-time 90
+          --retry 2 --retry-delay 30 --retry-all-errors
+          https://snec-ai-chatbot.onrender.com/health/ready

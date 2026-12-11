@@ -53,9 +53,11 @@ lists them all. These are the ones that hurt if they are shared:
 | `GMAIL_*`, `EMAIL_FROM` | Your password-reset mail goes out from the live app's account. Mint your own with `scripts/gmail_oauth_setup.py` |
 | `SUPER_ADMIN_EMAIL` | Your copy's super-admin is the original's, not someone on your team |
 
-**`render.yaml` also hard-codes the original's URL twice**: in `ALLOWED_ORIGINS`
-and in the keep-alive cron. Deployed as it is, your cron keeps the original awake
-and lets your own service fall asleep. Change both to your URL.
+**The original's URL is hard-coded twice**: in `ALLOWED_ORIGINS` in `render.yaml`,
+and in the keep-alive, `.github/workflows/keep-alive.yml`. The keep-alive only runs
+in the original repository, so in your copy nothing keeps your free service or your
+free Supabase database awake. Change both to your URL, and the workflow's
+`github.repository` check to your repository.
 
 ### 1.2 Your database is a snapshot
 
