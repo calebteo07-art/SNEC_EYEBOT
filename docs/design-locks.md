@@ -21,8 +21,14 @@ No screen is redesigned in this phase; the foundation lands beside the old layer
 (Switch menus, Animal Crossing). Light paper canvas, ONE confident brand blue sampled from
 Iris's own eye, chunky press-down controls with a solid bottom edge (no blur glow), crisp flat
 code-drawn illustration. Iris (`frontend/public/brand/iris.png`, raster, untouched) and real
-photos are the only rich imagery. Dark showpieces (check-in, OSCE station, rewards) use the
-deep end of the same blue family. Metaphor: a well-made toy, not a dashboard.
+photos are the only rich imagery. Dark showpieces (check-in, OSCE station, rewards,
+flashcards) use the deep end of the same blue family. Metaphor: a well-made toy, not a dashboard.
+
+**Screen notes captured at confirmation (for their own briefs, not built here).**
+- Flashcards (Phase 3) become a **dark showpiece** and "more addicting, like a game". The
+  dark surface tokens therefore ship in Phase 0, not later.
+- Tutor (Phase 2) "feels very flat, lacks depth, too basic": its brief must add depth with
+  layered surfaces, solid edges and tinted shadows (never glass, glow or gradient text).
 
 **Colour** (OKLCH; hex in the specimen).
 - Brand, hue 248°: sampled from 11,597 iris pixels of `iris.png` (chroma-weighted mean 246°,
