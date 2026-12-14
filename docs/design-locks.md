@@ -6,6 +6,106 @@ brief via `/design-lock`. This ledger exists because the June-2026 session audit
 the same features rebuilt from scratch repeatedly (flashcards: 4+ full redesigns in 18
 days) for lack of a written spec to refine against.
 
+## "Crafted toy" foundation (Phase 0) — LOCKED 2026-12-14
+Supersedes **Global language (2026-06-13)** below (confirmed by Caleb 2026-12-14: pairing A,
+warm paper canvas, palette as shown). Every other lock in this
+file is reopened by the redesign, but each is replaced only by its own screen's brief, in
+order: Home → Tutor → Flashcards → OSCE/Cases → Check-in → League → Studio/onboarding/login →
+Staff console → 404/error/empty. Until a screen migrates, its old lock still governs it.
+
+**Job.** Give every screen one shared vocabulary (tokens, type, components, motion, sound,
+metadata) and an automated gate that fails any drift, so seven visual languages become one.
+No screen is redesigned in this phase; the foundation lands beside the old layers.
+
+**Direction.** Crafted toy: the precision of Brilliant, the cozy, tactile delight of Nintendo
+(Switch menus, Animal Crossing). Light paper canvas, ONE confident brand blue sampled from
+Iris's own eye, chunky press-down controls with a solid bottom edge (no blur glow), crisp flat
+code-drawn illustration. Iris (`frontend/public/brand/iris.png`, raster, untouched) and real
+photos are the only rich imagery. Dark showpieces (check-in, OSCE station, rewards) use the
+deep end of the same blue family. Metaphor: a well-made toy, not a dashboard.
+
+**Colour** (OKLCH; hex in the specimen).
+- Brand, hue 248°: sampled from 11,597 iris pixels of `iris.png` (chroma-weighted mean 246°,
+  median 248°, median L 0.54 C 0.095). 12 steps 50…1000; chroma raised to a confident peak at
+  500 (`oklch(.64 .172 248)` #0191ee) and gamut-clamped. **Primary fill = brand-600 #0177c5**
+  (4.7:1 with white text); press edge = brand-800; brand-500 is for large type/UI only (3.3:1).
+- Ink (neutrals), hue 248°, chroma 0.002–0.019: 12 steps 0…950. Body text ink-900, secondary
+  ink-700 (7.7:1), quietest allowed text ink-600 (5.5:1).
+- Semantic, 6 steps each: success 150°, warning 70°, danger 25°, plus **lumen** 85° (reward
+  gold for Lumens/chest/League). Text on light uses the 700 step or darker; 500/600 fills
+  carry ink or white per the measured ratio. Info = brand.
+- Canvas: **warm paper #fdfaf6** (`oklch(.985 .006 75)`), a 3-step paper family (canvas,
+  sunk, line) that is the one sanctioned neutral outside hue 248. Cards are white.
+- Gradients interpolate `in oklch` with eased multi-stop scrims only. The Gemini
+  blue→purple→rose gradient is retired as a system colour.
+
+**Type.** Display + text + mono, self-hosted with `next/font/local` from OFL files committed to
+the repo (no Google fetch at build). **Chosen: pairing A "Toy box"**: Fredoka (display: game
+moments, titles, big numbers; 500–700), Atkinson Hyperlegible Next (text: questions, feedback,
+UI; 400–700), Atkinson Hyperlegible Mono (codes, timers, counters). Rejected: B Fraunces +
+Source Sans 3, C Gabarito + Lexend. Rule-7 finding: of the three monos, only **Atkinson Hyperlegible
+Mono** renders a slashed zero from its self-hostable build; JetBrains Mono and IBM Plex Mono
+show a dotted zero and ignore `slashed-zero`. One modular type scale (≤ 8 sizes), body 16 px,
+floor 12 px, weight ≥ 400 below 16 px. Mono + `slashed-zero tabular-nums` for OTPs, temp
+passwords, IDs, timers, scores and counters.
+
+**Tokens** (one file, `frontend/src/styles/tokens.crafted.css`, exposed to Tailwind 4 via
+`@theme`): colour ramps above; type scale; spacing 4·8·12·16·24·32·48·64 (8 steps); 3 content
+max-widths (reading 68ch, app 1120 px, wide 1360 px) + one page gutter `clamp(16px,4vw,40px)`;
+radii 8/14/20/full; a `[data-surface="dark"]` scope (brand-950/1000 grounds, ink-0 text) for
+the showpieces; elevation = solid bottom edge (0/3/5 px, tinted to the surface hue) plus
+at most one tinted soft shadow for overlays; motion durations 120/200/320/500 ms, ease-out
+`cubic-bezier(.23,1,.32,1)`, one press spring; z-index 8 named layers (base, raised, sticky,
+nav, overlay, modal, toast, gate).
+
+**Components** (`frontend/src/components/craft/`): Button (primary press-down, secondary,
+ghost, danger; one primary per view), Chip, Card, Modal/Sheet, Tabs, ProgressBar + ProgressRing,
+Toast, Badge, Input + OtpField, EmptyState, ErrorState. Every one ships with the 2 px brand
+focus ring (2 px offset, ≥ 3:1 on light and dark), `white-space: nowrap` labels with ellipsis +
+`title`, reduced-motion behaviour, and a 44×44 target on `(pointer: coarse)`.
+
+**Sound + haptics.** `lib/sound.ts`: off by default, opt-in persisted in localStorage, short
+soft tap / correct / reward sounds synthesised with Web Audio (no audio files, no loops), never
+the only carrier of meaning. `lib/haptics.ts`: `navigator.vibrate` where supported, silent no-op
+elsewhere, gated on the same opt-in and on reduced motion.
+
+**Metadata (rule 2).** `metadataBase`, per-route title + description, Open Graph + Twitter with
+a designed 1200×630 share image (Iris + wordmark, code-drawn layout, no new generated art), PNG
+icons 192/512 + maskable + apple-touch, rewritten `manifest.json` (name EyeBot, brand theme
+colour, canvas background, no "EyeQ", no forced portrait), `themeColor` = canvas.
+
+**Gate (section 7 of the mega prompt).** A new assert harness under `frontend/tests/` run by
+`scripts/start-harness.sh` on phone (390×844, coarse), phone landscape, tablet and laptop
+(1440×900): text < 12 px or thin small text, axe-core AA contrast, wrapped control labels,
+horizontal overflow, missing focus indicator on a keyboard pass, tap targets < 24 px (44 coarse),
+non-compositor running animations + rAF fps < 24 at 4× CPU throttle, fonts outside the three,
+console errors, per-route title/description/OG. Plus a source lint (100vh/h-screen, raw
+hex/rgba outside the token file, `outline: none` without `:focus-visible`) and the Impeccable
+detector pinned to an exact version (`detect` only; no hook, no `init`/`document`), with any
+rule that fights a section-2 decision suppressed with a one-line reason. In Phase 0 the gate
+runs against a token/component **specimen route** and in CI; legacy screens are reported, not
+failed, until each one migrates.
+
+**Acceptance criteria (Phase 0).**
+- Swatches and three pairings shown and confirmed; chosen fonts self-hosted, `zero` verified.
+- One token file; spacing ≤ 8 steps, ≤ 3 max-widths, z-index ≤ 8 named layers; every brand
+  text/fill pair used for text passes WCAG 2.2 AA.
+- The 11 core components render on the specimen route with focus ring, nowrap labels and
+  reduced motion; the gate is green on all four viewports there.
+- Sound off by default and persisted; haptics no-op where unsupported.
+- Metadata, share image, icons and manifest pass rule 2.
+- Old token layers stay; `docs/notes/crafted-toy-deletion-list.md` tracks every legacy layer,
+  font and component to delete as screens migrate.
+- typecheck, build, pytest and CI green; before/after screenshots of the specimen and Home.
+
+**Carried lessons.** Grid items need `min-width: 0`; `overflow: hidden` flex children squash;
+`.cs-modal` children need `flex: none`; phone tiers gate on `pointer: coarse`, never width;
+never `next start` under standalone; bump `PERSIST_SCHEMA_VERSION` on a persisted shape change.
+
+**Out of scope.** Redesigning any screen (Home is Phase 1); Iris and her sprite tiles; the
+login eye photo, flashcard topic photos and OSCE patient faces; backend contracts; the Open
+House film; any Gemini call.
+
 ## Global language — LOCKED 2026-06-13
 Light "AURORA" system: Gemini-gradient accents on light surfaces, Google Sans,
 the **mono EyeBot logo** (one black/white eye glyph — see the Mono-logo lock),
