@@ -119,6 +119,44 @@ never `next start` under standalone; bump `PERSIST_SCHEMA_VERSION` on a persiste
 login eye photo, flashcard topic photos and OSCE patient faces; backend contracts; the Open
 House film; any Gemini call.
 
+### AMENDMENT 2026-12-14: "Full arcade" and the `competition` branch — LOCKED 2026-12-14
+My calls during the Home brief. *"I want the whole app to be addicting and overstimulating like a
+game"*, then, on seeing a flat blue arcade mock, *"too boring, looks like AI slop: I want a
+masterpiece like a world-class game"*. Answers given: **full arcade everywhere** (learning
+screens included), **game sounds on by default**, and four hooks: a **combo counter**,
+**Lumens flying to a HUD**, **Iris reactions** and a **level-up ceremony**. This reopens three
+Phase 0 decisions by name: "disciplined" personality, "loud wins, clear learning", and sound
+off by default.
+
+- **Two apps from one repo.** `main` and its Render service stay the app as it was before the
+  redesign, for SP I&I. Every redesign phase from Home onward ships to the long-lived
+  **`competition`** branch, which gets its own Render service on the same Supabase. Fixes the
+  old app also needs still go to `main`.
+- **Direction: Crafted toy → a world-class game.** Each student screen is a place: an
+  illustrated 3D scene (generated, each batch listed and approved first) with the game sitting
+  inside it. Objects you can tap are rendered 3D art or toy keys (one-hue gradient face, top
+  gloss, 3 px ink outline, deep solid lip). Titles and numbers are Fredoka with an ink stroke.
+  Colour still comes only from the token families; gold means Lumens and the one primary key.
+  The staff console stays calm (unchanged).
+- **Voice:** hype everywhere on student screens. Clinical *content* (questions, patient lines,
+  feedback text) is still written plainly, because it must be learned correctly.
+- **Sound: on by default.** The first sound follows the first tap (browser rule); the account
+  menu turns it off and the choice persists. Haptics follow the same switch.
+- **Hooks.** The HUD (profile + level, Lumens, streak) and the Lumens flight are shell
+  components that join each screen as it migrates (Home first). Iris reacts with `iris.png`
+  and her existing poses only. The app-wide reward banner already fires once per level, badge
+  and achievement; it is redrawn in the new material in Phase 1. The **combo counter** is built
+  with Flashcards (Phase 3) and the OSCE station (Phase 4).
+- **Lifted from the banned list:** illustrated scene backgrounds, always-moving idle motion on
+  every student screen, eased one-hue gradients and gloss on keys and bars, one colour per game
+  kind.
+- **Floors that stay, still enforced by the gate:** WCAG 2.2 AA text contrast (text sits on
+  solid plates, never straight on a scene); text ≥ 12 px; ≥ 24 fps at 4× CPU throttle with every
+  loop running, compositor-only; nothing flashes more than 3 times a second (WCAG 2.3.1,
+  seizure safety); the OS reduced-motion setting stops loops (rewards still announce in words
+  and sound); the focus ring; one primary key per view; no gradient text, glass blur, emoji
+  icons or the retired Gemini gradient; Iris untouched.
+
 ## Global language — LOCKED 2026-06-13
 Light "AURORA" system: Gemini-gradient accents on light surfaces, Google Sans,
 the **mono EyeBot logo** (one black/white eye glyph — see the Mono-logo lock),
@@ -456,775 +494,140 @@ flip, spinner slows); WCAG-legible.
 - **Out of scope for refinements**: scoring model (deterministic, no AI in study loop),
   two-pool role content model {OA=PSA}+{OT}, 50-cards-per-topic mandate.
 
-## Home / Dashboard — LOCKED 2026-07-01 · refined "come alive" 2026-07-10
-Warm-premium bento `.aurora-home` (Bricolage Grotesque): GreetingHero with the
-ever-changing greeting engine + **Iris** mascot, StreakTile, FeatureCarousel (3D
-coverflow, back-card fade), ~~MilestoneLadder~~, LumenLadder (lifetime-Lumens vault —
-WeekStats retired, see the Task 24 amendment below; the streak vault itself is retired,
-see the ONE-vault amendment at the end of this section). Old dark dashboard
-(StreakBand/GradientHero/GoalRing) is retired; do not revive.
-- **"Come alive" refine (2026-07-10, spec `2026-07-10-homepage-come-alive-design.md`)**:
-  enlarged type scale on every card (bigger *and* clearer — darkened a few low-contrast
-  grays); the streak flame is **enlarged + alive** (CSS flicker + ember, frozen under
-  reduced motion) on a warm surface wash; the FeatureCarousel cards are reskinned to
-  **full-bleed default-Selena scenes** (Nano-Banana flash, `reference=True`, a bottom-up
-  scrim keeps text legible; the tone gradient is the graceful fallback) — coverflow
-  **mechanics unchanged** (drift / tap-to-nearest / arrows / keyboard); the plain
-  badge + progress panels are lifted (gradient header rule, themed stat tiles, depth).
-  The greeting mascot is **always the default living Selena** (see the Custom-Selena
-  amendment) — never a student's custom render. Acceptance: WCAG-AA legible, 390px-safe,
-  all added motion freezes under `prefers-reduced-motion` / `data-motion=reduce`.
-- **Greeting-card simplification (refine 2026-07-10)**: the greeting card
-  is now **chrome-light** — the eyebrow (role · time-of-day), the `hm-cta-row` (the "Pick
-  up where you left off", "Surprise me", and "Edit Selena" buttons), the greeting reshuffle
-  seed, and the "a new hello every visit" note are all **removed**. What remains — the big
-  rotating headline, the teasing sub, and the level-up XP readout — is **enlarged** (headline
-  50→62px, sub 19→23px, XP readout up) and held to the calm **left column** (capped widths)
-  so no word runs under the mascot; the living Selena is **nudged well to the right** (Veo-loop
-  framing + a small right shift, plus the fallback mascot). On the narrow (≤560px) card the
-  copy is column-capped, the level readout stacks left, and the legibility veil carries a
-  stronger cream wash across the left ~66% so text stays WCAG-legible where it meets her big
-  eye. The greeting still rotates by day-of-year (no in-page re-roll now that "Surprise me" is
-  gone). **Acceptance when refining**: greeting card shows only headline + sub + XP bar — no
-  eyebrow, no CTA buttons, no reshuffle note; type is visibly larger yet WCAG-AA legible and
-  390px-safe; no word overlaps the mascot illegibly; Selena sits toward the right; Edit-Selena
-  is reachable elsewhere (leaderboard + Profile — see the onboarding lock).
-- **Leaderboard tease (refine 2026-07-14)**: the simplification acceptance
-  ("only headline + sub + XP bar") is amended to also allow **one leaderboard tease** — a
-  pill (`.hm-lb`, gold medal + "See where you stand" + arrow) linking to `/leaderboard`, placed
-  **under the XP bar in the capped left column** so it never overlaps the right-side mascot.
-  Amended same day (my note: *"too subtle, make it in your face"*) from a quiet translucent chip to
-  a **BOLD candy CTA** — saturated violet→magenta→burnt-orange gradient, gloss + travelling shine
-  sweep + an attention pulse, white text. Still **one** control (not a revived CTA-button *row*).
-  **Acceptance**: single pill, left-column only, no mascot overlap at 900/560/390px, all motion
-  (pulse/shine/hover-lift) freezes under reduced motion, white text stays WCAG-AA on every
-  gradient stop.
-- **"Toybox vibrancy" refine (2026-07-11, my brief: "colors more bold and vibrant
-  like all the games in RODTANG, don't hold back")**: a **colour + material + juice** pass on
-  every card, applying RODTANG's cozy-premium grammar — *saturate the actors, calm the stage;
-  glossy vinyl-toy material; high-key light; springy squash-and-stretch juice*. Concretely, all
-  in `home.css` (CSS-only): the warm cream **canvas stays calm** while the **actors go bold** —
-  candy-saturated feature-card tone gradients, **bold saturated candy stat tiles** (white
-  numerals/labels on dark-enough violet/teal/orange/coral fills), a **juicy XP meter** (chunkier,
-  candy gradient, gloss highlight + a shine sweep), a **glossier streak** (brighter candy numeral
-  + a pulsing heat-glow behind the flame), **jewel week-dots** (springy pop-in, glossy on-state,
-  pulsing today), **bolder badge rarity glows**, a **candy next-tier pill**, and vinyl **gloss
-  sheens** on the toy surfaces. **Nothing structural changes** and **no generated asset is touched.**
-- **PRESERVED / untouched (hard constraint of this refine)**: every generated asset — the **Veo
-  greeting loop** (`media/loops/greeting-selena.mp4`), **iris.png + poses**, the **feature scenes**
-  (`brand/features/{tutor,vp,flash}.webp`), the **badge medallions** (`brand/badges/*.jpg`); the
-  bento **layout + card set**; the FeatureCarousel **coverflow mechanics**; ~~WeekStats
-  real-data-only~~ (superseded by the Task 24 Lumens-vault amendment directly below — WeekStats
-  itself is removed); the **default Iris mascot**; the greeting-card simplification; and every
-  prior Home acceptance not otherwise superseded.
-- **Lumens vault replaces WeekStats (Task 24, 2026-07-12)**: the `.hm-lower` right slot is now the
-  **Lumens vault badge card** (`LumenLadder`, `data-testid="lumen-ladder"`) — lifetime-Lumens
-  (`coins_earned`) tiers **Spark → Supernova**, a sibling vibe to the streak-badge card
-  (MilestoneLadder) at its left with distinct art. This **SUPERSEDES** the prior "WeekStats
-  preserved" hard constraint above; the dropped week stats (recall / topics / sessions) are an
-  accepted product tradeoff, not a regression to fix.
-- **Acceptance criteria when refining**: bold/saturated yet **WCAG-AA legible on every surface**
-  (white-on-fill kept ≥3:1 for the large numerals/labels); **390px-safe** (no horizontal overflow);
-  **all added motion** (XP shine, heat-glow, jewel pop, today-pulse, springs) **freezes** under
-  `prefers-reduced-motion` / `data-motion=reduce`; the aurora harness stays green (structure,
-  testids, badge states, mascot reduced-motion freeze all intact); **no generated asset replaced.**
-- **Split-hero feature cards + coloured stat/badge cards (2026-07-13, my brief: "cards too
-  small / dull / too layered — not seamless; regenerate all 3 with nano banana; the boring-white
-  stat cards should be beautifully coloured; the two badge cards same size + bigger badges")**:
-  - **FeatureCarousel is now SPLIT-HERO** (`FeatureCarousel.tsx` + `.hm-fcard*` in `home.css`): each
-    card is **two layers** — a bold candy CSS gradient (dark-enough on the LEFT for WCAG white text,
-    brighter right) + a **transparent Nano-Banana mascot cut-out** bleeding off the right — with only
-    **title + sub + CTA** on the solid left. The kicker pill, the big deco icon, the tile-icon, the
-    orb and the scrim are **removed** (`FEATURES` lost `icon`/`kicker`); cards **enlarged** 384×220→
-    **466×300** (carousel 306→360px; SX/DZ retuned). Each mascot now **DOES its feature action**
-    (tutor → points at a glowing lightbulb; vp → examines with a handheld **ophthalmoscope**; flash →
-    fans glowing recall cards). This **SUPERSEDES** the come-alive "full-bleed default-Selena scenes"
-    + the "**feature scenes preserved / no generated asset replaced**" hard constraints — the three
-    `brand/features/{tutor,vp,flash}.webp` are **replaced with transparent alpha cut-outs**.
-  - **Stat/badge cards coloured** (were boring white): daily-streak = warm **amber/peach** wash
-    (`.hm-streak`); streak-badge shelf = **violet** tint (`.hm-panel--streakbadge`); Lumens vault =
-    **gold** tint (`.hm-panel--lumen`) — one cohesive family from the homepage candy palette, CSS-only.
-  - **Badge shelves equal-size + bigger**: `.hm-lower` `1.55fr/1fr` → **`1fr/1fr`**; medallions
-    76→**98px**, name 13.5→15.5px, meta 11.5→12.5px, tighter padding (kills the white space).
-  - **Pipeline gotcha (recorded so nobody re-fights it)**: Nano-Banana **flash ignores "transparent
-    background"** and paints the transparency **checkerboard** (fully opaque). `tools/brand/
-    generate_feature_art.py::key_background` flood-fills the desaturated bg (chroma ≤46, connected
-    from the border) to **real alpha**, erodes 2px + feathers to kill the grey fringe; `--key`
-    re-keys existing `.tmp` PNGs without a paid regen; install saves **RGBA→webp** (alpha kept).
-  - **Acceptance preserved**: WCAG-AA white-on-gradient, **390-safe** (`.aurora-main-scroll`
-    `overflow-x:hidden` clips the oversized coverflow; measured 0px), coverflow **mechanics
-    unchanged** (drift / tap-to-nearest / arrows / keyboard), reduced-motion freezes + all home
-    testids intact, aurora harness green on a prod build.
-- **HOVER-PAUSE (criterion added 2026-07-24, my brief: "hover pause in both spinning parts, but
-  only hover over a small region to pause")**: the never-stopping drift (`BASE`, incl. the faster phone
-  tier) **holds while the cursor rests on the FRONT CARD** — a box the card's **laid-out** size
-  centred on `.hm-ring3d`, via the shared `inFrontCardZone` (`aurora/lib/hoverPause.ts`), the same rule
-  the flashcards coverflow uses. **The zone is the card, not the stage** — grown to the stage it would
-  stop the ring wherever the mouse rested, and the side cards + the `‹ ›` arrows must always keep it
-  flowing. Momentum is **not** frozen: an arrow nudge already in flight still decays out, so the arrows
-  work with the cursor parked mid-stage. Resolved **by geometry at the stage** (never CSS `:hover` — the
-  cards are `pointer-events:none`, so a hover target would swallow the tap-to-nearest clicks this
-  carousel was rebuilt to fix) and **mouse only**, so touch and the reduced-motion freeze are untouched.
-  Guarded by `hoverPause_logic.mjs` + `hover_pause_assert.mjs`, both in CI.
-- **Badge cards → dark "game vaults" (2026-07-13, my brief: "make the lumens and streak
-  badge cards a dark, addicting game gradient — still matching the homepage, both different;
-  the streak orange more vibrant; rename Badge collection → Daily streak vault")**: the two
-  `.hm-lower` shelves are no longer light tints. **SUPERSEDES** the "streak = violet tint / Lumens
-  = gold tint" criterion directly above.
-  - **`.hm-panel--streakbadge`** = molten-**ORANGE** fire (dark ember base + a saturated orange
-    glow blooming from below); **`.hm-panel--lumen`** = deep royal-**violet → GOLD** treasure —
-    two distinct dark vaults, both still from the homepage palette. The streak card is renamed
-    **"Daily streak vault"** (`MilestoneLadder` header + `aria-label`); Lumens keeps its name.
-  - **Legibility rule (keep when refining)**: the hot glow blooms from *below the opaque
-    medallions* so the header band stays dark; every label is lifted to warm-white + a soft
-    text-shadow (small count/note/meta rely on the shadow). The global violet "next" pulse ring
-    is retinted **per vault** (orange / gold). A slow inset-glow *breathes* and **freezes** under
-    `prefers-reduced-motion` / `data-motion=reduce`. CSS-only; medallions/badge-states/testids
-    untouched; 390-safe. Shipped isolated on `origin/main` (the local tree was a stale
-    re-derivation of already-pushed home work).
-- **Daily-streak CARD -> bold orange+yellow, all-white text (2026-07-13, my brief: "streak
-  card base orange & yellow gradient, white-outline flame, no dark text — only white/light")**:
-  the `.hm-streak` card (the StreakTile hero, NOT the `.hm-panel--streakbadge` vault above) drops
-  the **warm amber/peach wash** criterion for a **bold deep-orange gradient** (`#F1600C->#CE440A`)
-  with the **yellow** delivered as a heat-glow *behind the flame* (a text-free zone, so white labels
-  stay legible). **Every** label/number/dot is now **white/light** (were ink/violet/burnt-orange):
-  `.hm-t`, `.hm-rc`, `.hm-snum` (solid white, was orange->red clip), `.hm-slbl`, week `.hm-wl`,
-  `.hm-nl`; done week-dots = white chip w/ orange check; today = white ring; the goal-ring SVG
-  strokes (`StreakTile.tsx`) are white/translucent; the "days to go" tag is a frosted-white pill.
-  The **flame is a clean white outline** (`.hm-flame` + `.core` + header `.ico` -> `#fff`; flicker
-  drop-shadows retinted warm-brown so they don't tint the white flame). **Criterion changed**: base
-  hue and text colour (mixed dark -> white only). **Acceptance preserved**: white large text >=3:1 on
-  the deep-orange fill; 390-safe; structure/testids (`streak-tile`) unchanged; reduced-motion still
-  freezes flame/ember/heat/dot animations; aurora harness green on a prod build.
-- **Phone: greeting mascot removed + faster coverflow (2026-07-20, my brief: "for phone
-  view of the app only, make the spinning cards spin faster, and remove the waving eyecon in the
-  greeting card")**: on phones — **both** `(pointer:coarse)` tiers (portrait `max-width:640px`,
-  landscape `max-height:480px`) — the greeting card now carries **no living mascot**:
-  `.hm-eyeconloop` (the Veo greeting loop) and `.hm-iriswrap` (the fallback logo) are
-  `display:none`, leaving just headline + sub + XP + leaderboard CTA on the warm gradient (portrait
-  already dropped the veil; nothing to keep text legible over now). The **FeatureCarousel** drift
-  `BASE` steps **0.005 → 0.011** on those same tiers, gated in JS by the identical `matchMedia`
-  queries. **Criterion changed**: phone greeting-mascot presence (shown → hidden) + phone coverflow
-  drift speed. **Desktop/tablet (fine pointer) untouched**; the Veo asset is **preserved** (still
-  played on desktop); the aurora harness runs at 1440px fine-pointer, so `.hm-iriswrap` /
-  `eyecon-logo` stay visible and the greeting assertions are unaffected.
-- **ONE vault + month calendar (2026-07-29, my brief: "remove streak badges and vault in
-  the app, only lumens vault and badges but lumens badge names change to something like current
-  streak badge names (eye-centric and fun) … i want total 20 badges … also remove percentage ring
-  in streak card in homepage and show the entire month calendar in the card")**: spec
-  `docs/superpowers/specs/2026-07-29-single-lumens-vault-and-month-calendar-design.md`.
-  - **Criterion changed (a) — two vaults → ONE.** SUPERSEDES the "Badge cards → dark game vaults"
-    two-shelf criterion and the Task-24 "`.hm-lower` right slot" criterion. `MilestoneLadder`,
-    `EyeconBadge.tsx`, `streakBadges.ts` and `.hm-panel--streakbadge` are **deleted**; `.hm-lower`
-    collapses to a **single full-width column** holding `LumenLadder` alone. The molten-orange
-    vault gradient goes with it; `.hm-panel--lumen` (royal-violet → gold) is the only vault skin.
-  - **Criterion changed (b) — Lumens badge theme + count.** SUPERSEDES "tiers Spark → Supernova"
-    (6, light/wealth themed). The vault is now **20** tiers themed on **vision/acuity** — the
-    aesthetic of the retired streak medallions — First Blink → Eye of Eternity, on lifetime
-    `coins_earned` (100 → 52,000), rarity spread 4/4/4/3/3/2 so the per-rarity glow CSS is
-    unchanged. All 20 medallions are **generated fresh** (Nano-Banana flash, `reference=True`,
-    anchored to iris.png, opaque jpg); both retired sets (`brand/badges/*.jpg`,
-    the old `brand/lumen-badges/*.jpg`) are **deleted**. This further SUPERSEDES the
-    come-alive "badge medallions preserved" hard constraint.
-  - **Criterion changed (c) — the vault is a PAGED FRAME OF FIVE.** 20 medallions in a wrapping
-    grid is a 7-row tower at 390px. `.hm-badges` becomes one row, `overflow-x:auto` +
-    `scroll-snap-type:x`, at **every** viewport; on mount it scrolls the **"next"** badge into
-    view (instant under reduced motion) so a student lands on their target, not on rung 1. The
-    page itself must still measure **0px horizontal overflow** — the frame scrolls inside its box.
-    - **Refined same day (my brief: "show only 5 badges in 1 frame and allow user to click
-      left and right buttons to see next/previous badges")**: the criterion changed is
-      *free-scrolling shelf → **paged frame***. **Exactly five** medallions are on show at a time
-      (`.hm-badge` flex-basis `calc((100% - 4*var(--bgap)) / 5)`), and `‹ ›` buttons
-      (`vault-prev`/`vault-next`, with a `vault-page` "n / 4" readout) step **one page**; 20/5 = 4
-      clean pages. Buttons **clamp** (disabled at each end), never wrap. It still opens on the page
-      holding the next badge. It stays a real scroll container so a **touch swipe and the buttons
-      drive the same thing**, and the readout re-syncs from `scrollLeft` after a swipe.
-      **Page stride is measured off the DOM** (`children[5].offsetLeft - children[0].offsetLeft`),
-      never from `clientWidth` — the latter drifts by one gap per page and the frame ends up half a
-      badge off. The **edge fade mask is removed** (with five exactly filling the frame it dimmed
-      badges actually on show), and the medallion now **fills its slot** (`width:100%`,
-      `max-width:150px`) instead of a fixed 98px, so a full-width vault shows the art bigger.
-  - **Criterion changed (d) — streak card: no goal ring, month not week.** SUPERSEDES the
-    "jewel week-dots" and white-goal-ring criteria of the toybox + orange-card refines.
-    `.hm-goalring` / `.hm-rc` / `.hm-week` / `.hm-wd*` are **deleted with no replacement** (daily-goal
-    % is gone from Home entirely). In their place a **full month calendar**: 7 columns, `M T W T F S S`
-    header, leading blanks so the 1st sits under its real weekday, one cell per day carrying the
-    existing state vocabulary (done ✓ / today ring / missed / weekend rest moon / upcoming), plus a
-    month label and an "N days this month" count. Flame, big numeral and next-tier nudge are kept.
-    Needs `streak_detail.month` — new pure `current_month_states()` in `tools/gamification/streak.py`,
-    sharing one `_day_state` helper with `current_week_states` so the two cannot drift. The leading
-    offset is derived from the cell's own `day` NAME, never from `new Date(iso)` (that reintroduces
-    the UTC/SGT off-by-one).
-  - **Acceptance preserved**: WCAG-AA on every surface; **390px-safe with 0px page overflow**;
-    all motion (rarity glows, next-pulse, flame, ember, vault breathe, shelf auto-scroll) freezes
-    under `prefers-reduced-motion` / `data-motion=reduce`; `streak-tile` + `lumen-ladder` testids
-    and the collected/next/locked badge states unchanged; aurora harness green on a prod build.
-- **GAME HUD (2026-08-05, my brief: "the current homepage is decent, but does not feel
-  like a addictive game i want it to be")**: spec
-  `docs/superpowers/specs/2026-08-05-home-hud-phase2-design.md`, plan
-  `docs/superpowers/plans/2026-08-05-home-hud-phase2.md`. Phase 1 (backend loop: daily
-  quests, a deterministic daily chest, timed XP boosts, `GET /api/home`) shipped
-  2026-08-04; migration 018 applied 2026-08-05. This is Phase 2, the visible half.
-  - **THE DIAGNOSIS WAS MATERIAL, NOT COLOUR — and the first reading of it was wrong.**
-    Phase 1's spec called The League "dark STRUCK arcade". It is not: `leaderboard.css`
-    line 1 says *"bright arcade on a light stage"* and its doctrine pins base luminance
-    > 0.7. Two of that file's four rejected passes were the dark ones. Home was never too
-    light — it was **flat**, built from the exact four things `leaderboard.css:15-19`
-    names as "the house style of a generated dashboard": 1px hairlines, blurred shadows,
-    pastel fills, smooth washes. Home's own tokens were the evidence (`--sh`, `--sh-lg`
-    at 5-30% blur; `--sheen`; `border:1px solid` on `.hm-chip` and `.hm-panel`). **Phase 2
-    is a re-materialisation. The palette is kept; the surfaces change.**
-  - **Three zones.** `.hm-deck` (new, owns the fold: StatusBar · greeting host + QuestBoard ·
-    ChestTile + RankStrip) → `FeatureCarousel` → `.hm-record` (was `.hm-lower`: StreakTile +
-    LumenLadder). **Nothing is deleted.**
-  - **THE LIP LADDER — exactly four depths**, ported from `leaderboard.css` so Home and The
-    League are one material: structural 5px/2.5px (`.hm-deck .hm-board .hm-fcard .hm-panel
-    .hm-streak .hm-greet .hm-hud`), medallion 3px/2px (`.hm-chest .hm-badge`), pill 2px/2px
-    (`.hm-chip .hm-claim .hm-boost .hm-risk .hm-lb .hm-pool-seg`), **flat — no lip, no
-    outline** (`.hm-quest` rows, the ~35 month-calendar cells, the canvas). The flat rung is
-    load-bearing: striking the element you instantiate 35 times is how "material everywhere"
-    collapses into "the whole page is buttons". ⚠ **Never 1px or 1.5px** — Chrome snaps used
-    border-width to whole device pixels, so 1.5px *renders* as the banned hairline;
-    differentiation comes from lip depth, which is an offset and does not snap. ⚠ The press
-    depth is scoped to `:where(button,a,[role="button"])` — the pill rung carries both
-    controls and readouts, and only a control may claim depth-on-press.
-  - **Criterion changed (a) — material.** SUPERSEDES "toybox vibrancy" (2026-07-11): glossy
-    vinyl, gloss sheens, blurred heat-glows and smooth candy washes. This is a change of
-    *surface*, not of boldness — the directive was "don't hold back", and a hard-stop fill
-    under an ink outline is more vivid than a gloss wash, not less.
-  - **Criterion changed (b) — layout.** SUPERSEDES `.hm-hero` (greeting + StreakTile side by
-    side). `.hm-hero` is retired; `StreakTile` moves into the record **unchanged**. The streak
-    numeral is **not** duplicated into the status bar — only the new at-risk countdown lives
-    there, so two numerals can never disagree.
-  - **Criterion changed (c) — type scale.** SUPERSEDES the 2026-07-10 "headline 50→62px"
-    enlargement. The headline drops so the board can own the fold; it has the least claim on
-    it. The greeting **engine** (`pickGreeting`, day-of-year rotation, the `<em>` accent) is
-    untouched. Also removed: the greeting's level/XP readout (`.hm-lvl` / `.hm-lvbar` /
-    `.hm-z`) — it duplicated four numbers the status bar now owns, and one number needs one
-    owner.
-  - **Criterion changed (d) — the leaderboard tease.** SUPERSEDES the 2026-07-14 BOLD candy
-    gradient pill. `.hm-lb` is now the struck **RankStrip** carrying live standing (division ·
-    rank of pool · Lumens to promotion; "you're in the promotion zone" at `rank <= promote_count`;
-    "top division — hold your rank" when `promote_count === 0`, checked FIRST since `1 <= 0`
-    is false and would otherwise fall through to a gap). Still **one** control, not a revived
-    CTA row; keeps `data-testid="greeting-leaderboard"`. `@keyframes hm-lb-pulse` and
-    `hm-lb-shine` are deleted. It says "Lumens", not "XP" — this app has one name for that
-    currency.
-  - **Criterion changed (e) — `.hm-lower`.** SUPERSEDED in *placement only*: the record is
-    calendar + vault, two-up on desktop, stacked on phone. The ONE-vault decision stands.
-  - **The chest may not leak its prize.** `GET /api/home` returns the drop's `key` and `label`
-    **even when sealed** — the roll is a pure function of `(student_id, date)`, so the endpoint
-    computes it either way. The DOM may only see them once `claimed === true` or this session's
-    own claim returned. Everything reads `chestReveal()`; nothing reads `chest.label`. ⚠ The
-    ceremony fires on the **claim action**, never on render — a ceremony keyed on
-    `claimed === false` re-fires on every mount before the refetch settles — and only on
-    `ok === true`, because showing loot the server did not grant is the same lie as painting
-    "0 XP" on a failed read. `already_claimed` reconciles silently.
-  - **An UNKNOWN is never a ZERO.** A null quests payload renders "couldn't load", never
-    "0/3"; an undefined `done_today` renders no streak alarm at all. `questRollup` returns
-    null for an empty array too — the backend always generates exactly three quests, so zero
-    means the read degraded.
-  - **Acceptance (new, gated by `frontend/tests/home_hud_assert.mjs`, auto-discovered by
-    `start-harness.sh` and therefore in CI)**: at **390×844** the status bar, all three quest
-    rows and the chest are **above the fold**; a sealed chest leaks its label into no text,
-    attribute or markup; no struck object renders a border under 2px; every struck object ends
-    in a **fully opaque `background-color`** (a gradient-only box has none, so a contrast probe
-    walks past it and measures the wrong surface); 0px horizontal page overflow and nothing on
-    the deck rotates its own box (a rotated square reports a bounding box 1.41× its width and
-    escapes an overflow sweep even under `overflow:hidden`); claim/chest touch targets ≥44px.
-  - ⚠ **Reduced motion freezes the shake, the burst and the confetti — but NOT the two
-    countdowns.** The boost timer and the streak deadline keep ticking under both signals;
-    only their pulse/glow freezes. A frozen clock lies about the time, and reduced motion is
-    about vestibular safety, not about withholding information. Gated.
-  - **Acceptance preserved**: WCAG-AA on every surface against its new solid fill; 390px-safe;
-    every generated asset (the Veo greeting loop, the three mascot cut-outs, the 20 medallions);
-    the coverflow mechanics **including hover-pause**; the vault's paged-frame-of-five and its
-    clamped pager; the month calendar's day-name-derived leading offset; `streak-tile` /
-    `lumen-ladder` / `greeting-leaderboard` testids; the whole browser harness suite green.
+## Home (`/homepage`), "Game lobby" Phase 1 — LOCKED 2026-12-14
+Supersedes **Home / Dashboard (LOCKED 2026-07-01, refined through 2026-08-06)**. The old lock's
+770 lines live in git history (`97f2b5f:docs/design-locks.md`, lines 459–1228); its rules that
+still hold are carried below. Built on the Phase 0 foundation as amended by **Full arcade
+(2026-12-14)** above. Two mocks were shown first: a calm "crafted toy" Home, then a flat blue
+arcade Home, which I rejected as "too boring, looks like AI slop: I want a masterpiece like a
+world-class game". This brief is the third pass.
 
-  ### Amendment 2026-08-06 — COLOUR (my brief: "the smaller cards within the big card
-  are all same color and are boring, i want a variety of vibrant colors", "the homepage
-  background change to something more game like and contrast better with the top card")
+**Job.** A game lobby: in one glance, show a student today's quests and launch one. The lobby
+pays out loudly (Lumens, level, streak, chest, League), and every reward is a little show.
 
-  The STRUCK material above is unchanged — the lip ladder, the ink outline, the hard-stop
-  fills, the flat rung and every acceptance bound still hold exactly as written. What
-  changes is that **the deck's objects stop sharing one furniture colour.**
+**The one primary action: the quest board.** Today's three quests are the hero. Each quest row
+carries its own launch (CLAIM or GO), and the board ends with a Free play row (Flashcards,
+Patients, Tutor), so every action on Home starts from the quest board. Exactly ONE primary
+(gold, bouncing) button on the screen: CLAIM on the first claimable quest, otherwise GO on the
+first unfinished quest with a destination.
 
-  - **Criterion changed (f) — "one deck, one furniture colour" is SUPERSEDED.** That rule
-    produced `.hm-hud` and `.hm-lb` in the same `#FBEFD9` cream, at opposite corners of a
-    `#F1E3C7` cream plate, beside a white `.hm-board`. Re-materialising four objects into
-    one colour is how a deck ends up correctly built and boring. **Hue is now identity on
-    the deck**, one meaning each, and there is still no fifth system:
-    | object | fill | why that hue |
-    |---|---|---|
-    | `.hm-hud` status rail | indigo `#2E2148` / `#41305F` | the machine. It already contained the XP groove; now the bar and the recess are one object, and the certified gold lands on it as light instead of as tint |
-    | `.hm-greet` | warm peach → lavender (unchanged) | you |
-    | `.hm-board` | plate `#F6F1FF`, head `#6D28D9` | **violet is the quest** — already the deck's rule, now spent at full strength instead of at its palest tint |
-    | `.hm-chest` | gold `#DFA828` (unchanged) | **gold is Lumens** |
-    | `.hm-lb` rank strip | azure `#BEDCFF` | The League — the only route off the deck |
-    ⚠ The strip stays **light** rather than a saturated blue for one reason: **green still
-    has to read on it.** Promotion is the strip's one piece of good news and mint on
-    mid-blue is the muddiest pair on the deck, so `#0F6B36` — not taste — sets the ceiling
-    on this hue, and `#BEDCFF` *is* that ceiling (green 4.7:1, gold glyph 3.4:1; one step
-    further and both need re-inking to buy a blue nobody asked for). ⚠ The division still
-    does **not** paint it — the ARCADE pass left promotion as the only thing that changes
-    colour.
-  - **Criterion changed (g) — the canvas.** `.aurora-main:has(.aurora-home)` was `#F1E3CF`
-    carrying a `#F1E3C7` deck: the page and the object on it were the same colour to within
-    one step of the sixth digit, which is why a 2.5px outline over a 5px lip still read as
-    part of the paper. The stage is now **cool periwinkle `#DED8F5`** under a vignette, a
-    short warm beam behind the deck, and 2px diagonal banding at 4% ink. ⚠ **Separation
-    here is a HUE change, not a brightness one, and that is enforced**: `leaderboard.css`
-    pins the stage above **0.7 relative luminance**, `#DED8F5` is **0.712**, and the
-    plate/stage luminance contrast is therefore only 1.09:1 — warm-vs-cool plus the vignette
-    carry all of it. The first pass sat at 0.641, looked right, and broke the doctrine; it
-    was corrected **up**, because a stage that reads correct at one desk is not the same
-    claim as a stage that meets the number. The dark rail is a *component* on a light stage,
-    exactly as the `#140B26` vault has been since July.
-  - **Every ink re-derived against the fill that moved, not left as inherited debt:**
-    `.hm-hudxp-*` → `#FFF6EC` 15.2:1 / `#C9BCE0` 8.5:1 on the rail; `.hm-qhead` → white
-    7.1:1 and a solid `#E9DDFF` tally 5.5:1 (never white-at-85%-opacity, which is a
-    contrast number nobody can look up); `.hm-qspent` `#1E7A46`→`#17693C` 5.6:1 and
-    `.hm-lb`'s secondary `--hink2`→`#4E4557` 7.1:1, both of which fell under AA *because
-    the surface moved* and are therefore fixed in the same pass.
-  - **Criterion changed (h) — the greeting card's height.** `.hm-greet` now carries
-    `::before { float:left; width:0; padding-top:29.5% }`. ⚠ **This is load-bearing, not
-    styling.** The Veo loop is 1280×720 and the mascot spans 385 source px of it; on a card
-    wider than 16:9 `object-fit:cover` scales by WIDTH, so she is drawn at
-    `385 × cardW/1280` **however tall the card is** — measured at 1512px she rendered 225px
-    inside a 206px card and lost her feet ("the waving eyecon is cut off"). `object-position`
-    cannot fix that; it only chooses which end is amputated. A float's `padding-top` is a
-    percentage of the containing block's WIDTH, so one declaration holds at every card width
-    across all three tiers where the loop renders, and `overflow:hidden` already makes the
-    card the BFC that contains it. It is switched **off** in both phone tiers, where
-    `.hm-eyeconloop` is `display:none` and the height would come straight out of the fold
-    budget. With the lock in place `object-position` is `50% 66%` — the mascot's own centre,
-    correct at every width — and the per-tier overrides are **deleted, not retuned**.
-  - **Acceptance added**: `frontend/tests/_home_shot.mjs` (underscore-prefixed, not a gate)
-    reports the visible source band against the mascot's known bounds, so "she is cut off"
-    is a number. Every bound in the acceptance list above still passes unchanged, including
-    the 390×844 fold budget — the height lock does not reach the phone.
+**Direction: Iris's room.** Home is a place, not a page. A generated 3D diorama of a cozy
+eye-clinic lobby (slit lamp, phoropter, dot eye chart, round window) fills the screen, and the
+game sits inside it:
+- **The stage.** Iris (`iris.png` + her existing poses, untouched) stands in the room, big,
+  with the greeting in a speech bubble. The Daily chest sits on the floor at her left and the
+  League shield at her right: real 3D objects you tap, not tiles.
+- **The quest board.** A thick-outlined cream board with a blue header ribbon, three star
+  sockets that fill as quests finish, and rows built from a 3D icon, a chunky glossy progress
+  bar, a coin reward chip and a pressable key.
+- **Free play.** Three illustrated mode cards using the existing feature art
+  (`brand/features/flash|vp|tutor.webp`).
+- **Material.** Every pressable thing is a toy key: gradient face in one hue, gloss on the
+  top half, a 3 px ink outline and a deep solid lip it presses onto. Titles and numbers are
+  Fredoka with an ink stroke. Gold is reserved for Lumens and the one primary key.
 
-  ### Amendment 2026-08-06 (second pass) — THE CONSOLE (my brief: "chest, volt, quest
-  all in 1 column and have more game-like loud addicting colors. levels strip color choice
-  not matching well with rest of page. can you make the streak card merge into the top
-  card?") — **THIS IS THE LIVE LOCK for the deck's layout and colour.**
+**Layout.**
+- **HUD** (the game bar; a shell component shown on migrated screens, so Home in this phase
+  and each other screen in its own phase): profile button (the student's Eyecon in a ring with
+  the level chip; opens the account menu), rank title + XP bar (the ONE level indicator),
+  Lumens counter, streak counter (the ONE streak numeral; opens the streak sheet), a ×2 boost
+  chip with its countdown while a boost runs, and a streak-at-risk countdown when today is not
+  done.
+- **Laptop** (fine pointer): game tab rail | stage (Iris, chest, League shield) | quest board
+  with Free play | a slim side column (this week's streak days, badges).
+- **Phone** (coarse, portrait): HUD; stage (chest · Iris · shield, bubble above); quest board;
+  Free play; streak week and badges; game tab bar. Fold budget at 390×844: HUD, stage and all
+  three quests with their buttons sit above the tab bar.
+- **Phone landscape** (coarse): the tab bar becomes a compact left rail; stage beside board.
+- **Tablet**: the phone column at a larger size.
 
-  The STRUCK material is *still* unchanged — the lip ladder, the 2.5px ink outline, the
-  hard-stop fills, the flat rung and every acceptance bound hold as written. What changes is
-  the deck's **shape** and its **ground**.
+**Motion (every loop compositor-only, ≥ 24 fps at 4× throttle, stopped under reduced motion,
+paused off-screen and in a hidden tab).**
+- Always on: Iris breathes and bobs; the sealed chest rattles every few seconds; the League
+  shield floats; light motes drift across the room; the primary key bounces and a shine sweeps
+  across it.
+- On tap: every key presses down onto its lip with a spring and plays the tap sound.
+- **Claim:** coins burst from the quest row and fly into the HUD Lumens counter, which ticks
+  up; a star socket fills; Iris switches to her cheer pose; the reward sound plays.
+- **All three claimed:** Iris grooves and the board's ribbon reads "ALL DONE!".
+- **Chest:** a dark full-screen showpiece: the closed chest shakes, swaps to the open chest
+  with a burst, and names the drop.
+- **Level-up / badge / achievement:** the existing app-wide reward banner (once per level, from
+  any screen) is redrawn in the same material.
 
-  - **Criterion changed (i) — the deck is a two-column console with a floor.** `.hm-deck-foot`
-    stops being a second full-width row. The right-hand `.hm-rail` is ONE column in the order
-    a student works it — **quest board → chest → League strip** (what to do → what it pays →
-    where it puts you) — beside the greeting host; `.hm-streak` moves out of `.hm-record` and
-    becomes the deck's full-width floor. ⚠ `.hm-deck-foot` survives *only* as the chest+strip
-    wrapper, because the PHONE puts those two abreast in one ~60px row instead of two; on
-    every other tier it is a single column and passes through. ⚠ `.hm-record` drops to one
-    column — a lone child of its old `1fr 1.5fr` grid would have put the vault, the object
-    that looks better wider, in the NARROWER track with the wider one empty.
-  - **Criterion changed (j) — the plate is DARK, and that is what makes the rail belong.**
-    "The rail is the one dark object on the deck" (amendment 1, criterion f) is **superseded**:
-    indigo was right about the *object* and wrong about the *room*. On a cream plate the rail
-    read as an alien rather than as the head of the machine. The plate is now the console body
-    — `#1C1236` under `#2A1B4E` — and the rail is a *raised* violet bar on it (`#3B2A6B` under
-    `#4E3A87`, a 1.67:1 step). **Loud is a figure/ground problem before it is a saturation
-    problem**: the five cards did not change hue, they changed background.
-    | object | fill | why that hue |
-    |---|---|---|
-    | `.hm-deck` plate | `#1C1236` / `#2A1B4E` | the console body — the thing every live object is mounted in |
-    | `.hm-hud` status rail | `#3B2A6B` / `#4E3A87` | the machine, raised off the body; the XP groove `#170F2B` is the recess cut into it, and the certified gold lands on it as light |
-    | `.hm-greet` | `#FFE0B7` → `#F7DAE9` | you — and the outer plane is now the Veo clip's **own sampled field** (see (k)) |
-    | `.hm-board` | plate `#F1E9FF`, head `#6D28D9` / `#8241E0` | **violet is the quest**; the one object carrying dense text, so it stays the bright light-on-dark-ink panel |
-    | `.hm-chest` | gold `#DFA828` (unchanged) | **gold is Lumens** |
-    | `.hm-lb` rank strip | `#1B5FC0` / `#2569CE`, white ink | The League — the only route off the deck |
-    | `.hm-streak` | `#BE3C08` / `#D14708` | the flame — the deck's floor |
-    ⚠ **The strip's "stay light" ceiling is superseded, not broken.** Amendment 1 capped it at
-    `#BEDCFF` because *green has to read on it* and mint-on-mid-blue is the muddiest pair on
-    the deck. Going the other way removes the ceiling instead of pushing against it: on a deep
-    azure the ink is white (5.26:1) and promotion is a **bright** mint `#C9FCE1` (4.63:1) —
-    both louder and further from muddy than any dark-inked azure could reach. The division
-    still does **not** paint it.
-    ⚠ **The stage is unchanged and still light.** `leaderboard.css`'s >0.7 doctrine is about
-    the PAGE; `#DED8F5` (0.712) is untouched. The deck is a *component*, like the `#140B26`
-    vault. Plate-vs-stage is now 12.8:1 — the "same colour to within one digit" problem
-    amendment 1 fixed by hue is now also fixed by value.
-  - **Criterion changed (k) — the mascot's window is the ART BAND, not the card.** Criterion
-    (h)'s float lock is **demoted to a minimum height**; it is no longer what decides the
-    crop. `inset:0` made the visible window the card, so the crop was a function of how tall
-    the card happened to be — and the moment the greeting shares a grid row with a taller
-    neighbour (which is exactly what the one-column rail made it), the card stretches past
-    `0.5625 × width`, `cover` flips to HEIGHT-driven and the frame crops **sideways** instead.
-    She is on the right of the frame, so she goes first. Measured: at a 1000px viewport the
-    rail is ~382px against a 539px-wide greeting, whose flip threshold is 303px.
-    `.hm-eyeconloop` is now `left:0; right:0; bottom:0; aspect-ratio:1280/510`, so the window
-    is always 39.84% of the card's WIDTH and `cover` is always width-driven whatever the card
-    does; `padding-top` rises to 40% purely to guarantee the card is never shorter than the
-    band. `object-position` is `50% 68%`.
-    ⚠ **A band has a top edge, and a top edge is a seam.** Two things kill it, and both are
-    needed: the card's outer plane is the clip's own field **sampled off the render** at the
-    join (`#F7DAE9`, replacing a lavender `#E4D3FF` that ran into a pink clip), and a
-    `mask-image` fade over the band's top 6% — well under the 14.2% of air above her head.
-  - **Two inherited AA failures fixed in the rules that name the fills.** Both were
-    *light-on-dark, where the worst case is the LIGHTER band* — the inverse of every
-    dark-on-light object in `home.css`, and both passes before this one measured only the
-    darker one. (1) `.hm-qhead`: white on `#8B5CF6` was **4.23:1**; the lighter plane drops to
-    `#8241E0` (5.55:1) and the tally to a solid `#EFE6FF` (4.61:1). (2) `.hm-streak`: the
-    previous pass certified white at 4.92:1 on `#C9420A` and wrote "every text colour on this
-    card is ≥ 4.92:1", but the card's top half was `#F1600C`, where white is **3.27:1**, and
-    that is where "Daily streak" (16.5px), "DAY STREAK" (14px) and half the month grid landed.
-    Both planes are re-derived: `#D14708` 4.55:1 / `#BE3C08` 5.47:1. Also on that card: the
-    DONE chip's numeral `#E4530B`→`#BE3C08` (3.80→5.47) and the next-tier tag from 20%-white
-    over the plane (~3.4:1, carrying a **1px white hairline**) to a solid `#8E2A03` (8.46:1).
-    ⚠ **The card-level radial is gone** — a 72%×64% ellipse is a wash, which is the exact
-    construction `leaderboard.css:15-19` names as the house style, and in a 1272px band it
-    stopped being a glow and became a second background. `.hm-big::before` is the heat source.
-  - **Criterion added (l) — NOTHING ON THE DECK ROTATES ITS OWN BOX, and the streak had to
-    pay for it.** `hm-flame-flicker` carried `rotate()` + `skewX()` and `hm-dot-pop` carried
-    `rotate(-12deg)`; both moved onto the deck with the streak card, where the geometry bound
-    fails any non-zero b/c matrix term. The lick is now an off-axis translate plus independent
-    scaleX/scaleY, and the pop is the scale — pure a/d terms, same timing, same character.
-  - **Acceptance**: all 41 colour pairs certified programmatically before a line was changed;
-    `_home_shot.mjs` reports `MASCOT whole=true cutTop=0 cutBottom=0` and 0 page overflow at
-    1512/1280/390/844; the 390×844 fold budget still holds (chest bottom 713).
+**Sound.** On by default (the amendment); first sound after the first tap, as browsers
+require; the account menu toggles it and the choice persists.
 
-  ### Amendment 2026-08-06 (third pass) — THE STREAK IS ITS OWN CARD (my brief:
-  "separate the streak card from the rest of the top card")
+**Kept: mechanics and contracts (each already has a test; each keeps it).**
+- An unknown is never a zero: a failed `/api/progress` or `/api/home` section renders an error
+  state for that section only, never "0/3", "Level 1" or "no streak".
+- The chest ceremony opens only from the claim's success callback, only on
+  `ok && !already_claimed`; the drop is rendered only through `chestReveal()` (never
+  `chest.label`, in text or any attribute).
+- One claim in flight at a time; CLAIM exists only when `complete && !claimed`; the coin
+  flight and cheer fire from the claim's success, never from render.
+- Boost and streak-risk clocks keep ticking under reduced motion, never call `Date.now()`
+  during render, and stay silent when `doneToday` is unknown.
+- Post-session toast + confetti from the one-shot sessionStorage flag; the trainer/admin pool
+  toggle; the account menu (Edit Eyecon, Change password, Log out); the greeting engine
+  (`pickGreeting`, day-of-year rotation); the first-run tour's Home stops (retargeted).
+- Every `/api/home` and `/api/progress` field and query key; the claim endpoints.
 
-  One criterion moves; nothing else in the second pass changes.
+**Changes.**
+- **Quest launches.** GO → `/flashcards` (deck quests), `/cases` (OSCE), `/chat` (tutor); the
+  XP quest says "Anything counts!". Needs ONE additive field, `metric`, on each quest row of
+  `GET /api/home` (nothing removed or renamed): the only backend change in this phase.
+- **Carousel retired**; its three destinations are the Free play row.
+- **One level indicator, one streak numeral** (both in the HUD).
+- **Streak** = HUD counter + a "This week" row of seven days (done = check, today = flame,
+  missed = empty with "missed" in its accessible label, rest days marked "rest"); the month
+  calendar leaves Home.
+- **Badges.** The Lumens vault (same 20 tiers, same unlock rule, same art) moves behind a
+  Badges tile that opens a sheet.
+- **Greeting.** Iris in her room replaces the Veo picnic card; Home stops loading
+  `greeting-crew.mp4` (the file stays).
+- **Shell.** Home gets the new game shell (tab rail / tab bar, HUD, scene). Screens that have
+  not migrated keep their current shell until their own phase, so no unredesigned screen is
+  re-laid-out by accident.
+- **Deleted:** `home.css` (1,806 lines) and the Home components this replaces; the Home-only
+  rules in `aurora.css`; the deletion list is updated.
 
-  - **Criterion changed (i) — the streak is NOT the deck's floor.** "`.hm-streak` becomes the
-    deck's full-width floor" is **superseded**. `<StreakTile>` leaves `.hm-deck` and becomes a
-    top-level child of `.aurora-home`, rendered **immediately after** the deck — so Home is
-    four zones (`.hm-top` · `.hm-deck` · `.hm-streak` · `.hm-record`) and the console holds
-    only what is live *right now*. It does **not** return to `.hm-record`: the merge put it
-    up here on purpose and the complaint was that it read as part of the console, not that it
-    was in the wrong part of the page.
-  - **Radius is the whole visual change.** `border-radius` goes back to the page's `--hr`
-    (24px) from the deck's inner 18px. **Radius is what says which plate an object belongs
-    to** — at 18px the card read as one of the console's inserts even with 14px of plate
-    showing all round it. The gap needs no rule: `.aurora-home` is a flex column with a 16px
-    gap, so leaving the plate *is* the separation.
-  - **What does NOT change, and why.** The band stays HORIZONTAL — its shape is set by its own
-    width (~1272px off the plate vs ~1244px on it), not by its parent, and a column would
-    still lay 34px calendar cells out in 178px tracks. The fills, the two AA re-derivations
-    and the flat calendar rung are untouched. Criterion (l) stays declared as written for
-    everything still on the deck; the streak **keeps** its rotation-free flicker even though
-    the bound no longer reaches it, because translate + independent scaleX/scaleY read the
-    same and re-earning a geometry risk buys nothing.
-  - **Acceptance**: `.hm-streak` is not a descendant of `.hm-deck`; computed radius = 24px;
-    0 page overflow and `MASCOT whole=true` still hold at 1512/1280/390/844.
+**Generated art (batch `home-art-1`, approved 2026-12-14, `gemini-3.1-flash-image`, `iris.png`
+as style reference only).** Prompts are pinned in `tools/brand/generate_home_art.py`; files in
+`frontend/public/brand/home/`: `lobby-wide`, `lobby-tall`, `icon-deck`, `icon-scope`,
+`icon-tutor`, `icon-bolt`, `chest-closed` (redrawn once from `chest-open` so the two match),
+`chest-open`, `lumen-coin`, `streak-flame`. Reused as is: `brand/tiers/*.webp` (League shields:
+ember→bronze, volt→silver, solar→gold, nova→diamond, prism→platinum), `brand/lumen-badges/*`,
+`brand/features/*`, `brand/reward-banners/*`, `brand/poses/*`.
 
-  ### Amendment 2026-08-06 (fourth pass) — THE CONSOLE ROW (my brief: "decrease width
-  of top card and streak card … streak card and top card in the same row (significantly
-  smaller streak card) and significantly smaller waving eyecon card without cropping or
-  distorting anything")
+**States covered.** Loading (static board shapes, no shimmer), progress unknown, quests
+unknown, chest unknown, League unavailable, all quests claimed, first run (Level 1, no streak
+yet), streak at risk, boost live, offline, reduced motion, sound off, keyboard order (HUD →
+stage → quests → free play → side column).
 
-  Three cards shrink; nothing changes hue, material or rung. **This is a WIDE-SCREEN-only
-  change** — `@media (min-width:1280px) and (min-height:481px)`. Every narrower tier renders
-  exactly what it rendered before, which is why the phone gates are untouched by it.
+**Acceptance criteria.**
+1. Exactly one primary key on `/homepage` in every state; every quest with a destination has
+   a working GO link; Flashcards, Patients and Tutor are reachable from the quest board.
+2. One level readout and one streak numeral in the DOM at every viewport.
+3. Phone 390×844 (coarse): HUD, stage and all three quests with their buttons are above the
+   tab bar at first paint; no horizontal overflow down to 320 px.
+4. A claim, in the harness: one POST, coins reach the HUD counter, Iris shows the cheer pose;
+   a repeat claim fires none of it. The chest ceremony opens once, only on a granted claim.
+5. The craft gate is green on `/homepage` at phone, phone landscape, tablet and laptop, with
+   every idle loop running (≥ 24 fps at 4× CPU throttle, compositor-only, nothing flashing more
+   than 3 times a second), and Home's sources pass the source lint and Impeccable.
+6. Every kept rule above still has a passing test; the Home harnesses are rewritten for the
+   new layout, not dropped; typecheck, build, pytest and CI green on `competition`.
 
-  - **Criterion changed (i) again — the streak sits BESIDE the console, not under it.** A new
-    `.hm-console` wrapper holds the deck and the streak as one flex row. It is **layout only**:
-    no fill, no radius, no material, no `data-` state. Wrapping two cards must not undo the
-    third pass — the streak keeps its own `--hr` radius and its own plate, and the row gap is
-    still `.aurora-home`'s own (`gap:inherit`, never a number, so the 16/14/12 tier ramp stays
-    in one place). Measured at 1512: deck 1300 → **978**, streak 1300 → **306**.
-  - **306px is the MONTH'S width, not a taste.** 306 − 44px of padding = 262 = `7 × 34 + 6 × 4`
-    — the cell cap and the gap `.hm-calgrid` already declares. Cut the column to the grid and
-    every calendar column lands exactly on the cap; cut it anywhere else and `repeat(7,1fr)`
-    scatters 34px dots down wider tracks, which is the whole reason the third pass kept this
-    card a wide band. The band→tile switch is the same ONE `display:grid`→`flex` property the
-    ≤560 tier already flips, plus the two `.hm-cal` overrides that are not grid properties,
-    plus the 70/84 numeral ramp that column has always used.
-  - **The greeting's track goes 1.5fr → 1.25fr, and that is the "significantly" part.** The
-    deck handed ~322px to the streak, so a proportional share of what was left would have been
-    a card that merely got narrower along with everything else. The rule above it is unchanged
-    — **the greeting still owns the larger track, it is the MARGIN that shrank** — and 1.25 is
-    that rule's floor, not a free dial: the headline is 36px held to `max-width:430px`, and
-    1.25 leaves 466px of content, so the measure is still the headline's own. Below ~482px of
-    card the greeting starts re-wrapping. Measured at 1512: greeting 752 → **518**. It is
-    **scoped to the row tier**, not the base: below 1280 no streak sits beside the deck, so
-    nothing has been paid for and there is nothing to re-cut.
-  - **THE THRESHOLD IS MEASURED, AND THE DECK DEGRADES IN STEPS, NOT SMOOTHLY.** The row costs
-    the deck a fixed 322px, and the rail and quest rows wrap as it loses width — deck height /
-    greeting width with the row on: `1512 → 477/518 · 1280 → 499/473 · 1200 → 524/429 ·
-    1100 → 620/373`. A 620px-tall deck beside the streak is not a narrower version of this
-    design, it is a worse one, so the row does not engage below 1280 at all. 1280 is the last
-    step that still reads **and** the most common laptop width, which is why the cut is there
-    and not at the ~1316 the status rail alone would have asked for.
-  - **"Without cropping or distorting" is two numbers, not an opinion.** `_home_shot.mjs`
-    reports the visible source band against the mascot's own bounds: `MASCOT whole=true
-    cutTop=0 cutBottom=0` at every viewport, with `drawnHeight` 225 → **155px** (−31%) at 1512
-    and 211 → **141px** at 1280. Nothing about how she is drawn changed — the third pass tied
-    the art band to the card's WIDTH (`aspect-ratio:1280/510` on a left/right/bottom-anchored
-    box), so `cover` stays width-driven and a narrower card scales her down instead of
-    cropping her. That is the property this pass is spending; do not trade it away.
-  - **The height guard stays even though 1280px already excludes every phone.** It is the
-    exact complement of the phone-landscape tier's own `max-height:480px`, so this block is
-    kept out of that tier *by construction* rather than by the width cut happening to be high
-    enough today — lower the width later and a 932×430 phone would otherwise silently get a
-    layout that tier deliberately rejects (wide + short is what the horizontal band is for).
-    One condition, versus four `.hm-console > …` resets down-file fighting this block's
-    specificity.
-  - **Known and accepted:** between 1280px and ~1316px the status rail's XP label wraps to two
-    lines and the groove shortens, because three groups no longer fit one row inside the
-    narrower deck. That is `.hm-hudxp-l`'s own designed `flex-wrap`, it is the same
-    degradation the rail already had below ~994px before this pass, and every alternative
-    (capping the clock track, flooring the meter) just moves the wrap onto the chips for the
-    same height. Not a defect to "fix" by widening the deck back.
-  - **Acceptance**: at 1512 — deck 978, streak 306, greeting 518, `MASCOT whole=true`,
-    0 page overflow; at 1200, 1100, 1024, 390 and 844×390 every rect is byte-identical to the
-    third pass, because the row does not engage there at all.
+**Carried lessons.** Grid items need `min-width: 0`; `overflow: hidden` flex children squash;
+measure used border widths (Chrome snaps 1.5 px to 1 px); text sits on solid plates so a
+contrast probe has a colour to read; an empty selector sweep reads green, so each harness
+asserts its scope is non-empty first.
 
-  ### Amendment 2026-08-06 (fifth pass) — THE GREETING IS THE CONSOLE'S SCREEN (user
-  directive: "the waving eyecon card does not match with rest of the page, can you make it
-  match while still keeping the eyecon")
-
-  Two criteria move. The STRUCK material, the lip ladder, the console row and every rect the
-  fourth pass measured are untouched — this pass changes the greeting card's **fill and its
-  mascot plumbing**, nothing else on the deck.
-
-  - **Criterion changed (k) — the Veo art band is RETIRED, and that is the whole reason the
-    colour was stuck.** The second pass wrote "the card's outer plane is the clip's own field
-    **sampled off the render**", which is an honest description of a trap: the clip is opaque
-    (Veo cannot emit alpha), it is full-bleed, and a card whose fill is sampled off a baked
-    peach→pink backdrop **cannot be recoloured at all** — any other fill re-opens the seam that
-    sampling was invented to close. So the card was not warm by choice by the fourth pass; it
-    was warm because the video said so, on a console that had gone deep violet around it.
-    `.hm-eyeconloop`, `.hm-greet-veil` and `EyeconGreetingLoop.tsx` are gone. The mascot is now
-    the **alpha-cut `<EyeconLogo motion="hello">`** — the *same character, the same wave*, and
-    not a new asset: it was already mounted in this card as the reduced-motion/no-video
-    fallback, `aurora_assert.mjs` has always asserted it (`.hm-iriswrap [data-testid=
-    "eyecon-logo"]`, `.hm-iris` frozen under reduce), and `iris.png` + `wave.webp` both carry
-    real alpha. She keeps her bob, her warm halo and her ~9s rest→wave cross-fade.
-    ⚠ **Every "cut off" defence in criteria (h) and (k) is now moot, not deleted-and-at-risk.**
-    The float min-height, `aspect-ratio:1280/510`, `object-position:50% 68%` and the 6%
-    mask-fade all existed to stop `object-fit:cover` amputating her. `contain` on a fixed box
-    cannot crop, so the *class* of bug is gone rather than re-tuned.
-    ⚠ **The absolute positioning went with it, and that is load-bearing.** She was
-    `position:absolute; bottom:0; right:-24px` *under* the copy (z-index 0 vs 3), which was
-    survivable only because the opaque clip and its veil sat between them. On a transparent
-    mascot, cream text crossing her pale skin is ~1.3:1. The card is a **flex row** now — copy
-    in the flexible track, mascot in a fixed one — so text-over-mascot is impossible **by
-    construction** at any width or height, instead of being avoided by a height reservation
-    that happened to be large enough. Her `margin-bottom:-22px` re-grounds her on the card's
-    bottom edge exactly where `bottom:0` had her.
-  - **Criterion changed (j) — `.hm-greet` joins the console family: it is the SCREEN.**
-    `#FFE0B7 → #F7DAE9` is superseded by **`#75307F` over `#5A2462`**, light ink, under the
-    rail's own 42% hard-stop profile (not a radial — the two biggest panels on the console now
-    share one moulding). The row in (j)'s table reads:
-    | object | fill | why that hue |
-    |---|---|---|
-    | `.hm-greet` | `#75307F` / `#5A2462` | **you** — the console's lit screen, the one surface a character stands in |
-    **Value says "lit", hue says "not the rail".** It is **1.82** off the console body where
-    the rail is 1.67 — *more* raised, because a screen is the brightest thing on a console —
-    but only **1.09** against the rail directly above it, so the separation is carried by
-    **+36° of hue** (plum H=292 vs the rail's blue-violet H=256). That is criterion (g)'s
-    stage-vs-plate doctrine applied one level in, and here it is cheap: 14px of dark plate, a
-    2.5px `--mat-ink` outline and a 5px lip already sit between the two objects.
-  - **The peach is not lost, it is promoted.** The retired fill's own warm is now the `<em>`
-    accent word (`#FFC08A`), so the greeting still reads warm where it means *you*, and the
-    accent ties to the mascot's skin rather than to a backdrop. It is **not** the deck's
-    certified gold `#DFA828` (H=42, "gold is Lumens") — one meaning per hue survives.
-  - **Every ink re-derived against the fill that moved.** Light-on-dark, so the worst case is
-    the **LIGHTER** band `#75307F` (both quoted): `h1 #FFF6EC` **7.90** / 10.54 — the rail's own
-    cream, one furniture ink for the console; `<em> #FFC08A` **5.29** / 7.06; `.hm-sub`
-    `#5A4B64 → #E3CFE9` **5.78** / 7.71. Lip `#2A0D31` is 1.55 under its own fill and darker
-    than the plate it lands on. The card-level **radial is gone** for the same reason the
-    streak's was — a 135%×158% ellipse is a wash, the house style `leaderboard.css:15-19`
-    names; `::after` stays as a contained corner specular, re-tinted to the screen's own light.
-  - **What does NOT change.** `pickGreeting`, the day-of-year rotation, the `<em>` split and
-    every string (`greeting_assert.mjs` asserts the text, never the colour). The 36px headline
-    at `max-width:430px` — the fourth pass's measure criterion. Her drawn size: the video drew
-    her **155px** at 1512 after pass 4 and `.hm-iris` is **160px**, so "significantly smaller"
-    is inherited, not re-litigated. The phone tiers still show **no** mascot (2026-07-20).
-    ⚠ The `greeting-selena.{mp4,jpg}` binaries and `tools/media/generate_greeting_loop.py` are
-    **kept, not deleted** — reviewed media, and a violet-baked reshoot is the obvious way back.
-  - **The float min-height becomes a real one.** `::before{float;padding-top:40%}` was a
-    percentage *of the card's width* because the band's height was too; with a fixed-size
-    mascot it is just a tax — at the ≤900px single-column tier it reserved ~326px of card for
-    144px of art. It is now `min-height:196px`, released to `0` in exactly the three tiers the
-    float was switched off in (≤560, ≤640 coarse, ≤480h coarse), so no fold budget moves.
-  - **Acceptance** (gated by `aurora_assert.mjs` + `home_mobile_assert.mjs`): the mascot is
-    present and `iris.png`-rooted at 1512/1280/900; **zero** intersection between `.hm-greet
-    h1`/`.hm-sub` and `.hm-iriswrap` at every viewport; `.hm-greet` computed
-    `background-color` = `#5A2462`; 0 page overflow at 1512/1280/900/390/844×390; the phone
-    fold budget unchanged; `.hm-iris` animation `none` under reduce.
-
-  ### Amendment 2026-08-06 (sixth pass) — THE SCREEN JOINS THE PAGE, AND THE MASCOT FILLS IT
-  (my brief: "i want a different color of background that still matches with the entire
-  page and fill up the awkward empty space")
-
-  ⚠ **SUPERSEDED for the card's FILL and its MASCOT by the seventh pass below** — the card is a
-  clip now, so criterion (j)'s periwinkle, the corner specular and the mascot track are all
-  history. Criterion (k)'s reasoning (why the card is near-square, why ≤900 is a band) still
-  holds and is what the seventh pass's crop math is built on. Everything else here stands.
-
-  Two criteria move — the card's **fill** (again) and its **track axis**. The STRUCK material,
-  the lip ladder, the console row, the dark plate and every other object on the deck are
-  untouched.
-
-  - **Criterion changed (j) — the fill supersedes the fifth pass's plum: `#EDEBFF` over
-    `#DDD9F7`, dark ink.** The fifth pass matched the card to the console **body** it sits on;
-    the thing it did not match was the **page**. Plum was a sixth hue on a deck already running
-    cream, white, gold, orange and indigo, and the plate is dark precisely so the objects on it
-    can be the **bright inserts** — the status bar's cream, the board's `#F1E9FF`, the chest's
-    gold. A light greeting is the deck's own doctrine, not an exception to it.
-    | object | fill | why that hue |
-    |---|---|---|
-    | `.hm-greet` | `#EDEBFF` / `#DDD9F7` | **you** — the console's lit screen, in the *stage's* family |
-    **It is the stage's family, not the board's, and that distinction is the whole choice.**
-    The page is `#DED8F5` (H=254); the quest board 14px to its right is `#F1E9FF` (H=262).
-    The greeting is the only object on the deck with a **light neighbour**, so it has to belong
-    to the first without dissolving into the second. `#EDEBFF → #DDD9F7` is **H=247**, the
-    bluest of the three, and the **hard stop carries the separation**: the darker band is 58%
-    of the card and reads **1.16 under the board**, while the top band matches it (1.01) and so
-    reads as *the same material* rather than a near-miss of it. Against the plate's lighter
-    band `#2A1B4E` the card is **11.2:1** — unmistakably an insert. Same 42% hard-stop profile
-    as the rail, the board and the streak; still no radial, still no wash.
-  - **Every ink re-derived, and the worst case flips with the plane.** Dark-on-light, so the
-    worst case is the **DARKER** band `#DDD9F7` (lighter band quoted second): `h1 --hink
-    #2B2431` **10.96** / 12.82; `<em> --violet-d #6D28D9` **5.03** / 5.89; `.hm-sub #5A4B64`
-    **5.84** / 6.83. The fifth pass's `<em>` peach `#FFC08A` is **1.4:1** here — an accent that
-    vanishes — so the accent returns to the page's own violet. `--hink2 #6D6474` was rejected
-    for the sub at **4.02:1**; `#5A4B64` is the card's own pre-plum sub ink and clears AA.
-  - **The lip is a LIGHT moulding now, and it is the board's construction.** `--lip-c:#A79ED8`,
-    **1.80** under its own fill — the same relationship `#B9A4E4` has to the board's `#F1E9FF`
-    (1.87). The fifth pass's rule "the lip is darker than the plate it lands on" was a
-    *dark-card* rule; a light insert on this plate takes a light lip, as the board already did.
-    `::after` goes back to a **52% white** corner specular (on plum it had to be re-tinted
-    `#D68CFF`, because white at that alpha on a dark plane is a blown highlight).
-  - **Criterion changed (k) — the card is a COLUMN above 900px, and that, not the colour, is
-    the "awkward empty space" fix.** The card does not choose its own height: it shares a grid
-    row with the rail (board 210 + chest 70 + strip 49 + 28 of gaps = **357**) while being only
-    **473–518px wide**. Two side-by-side tracks in a near-square box are two tall thin columns,
-    so 130px of copy sat at the top of a 313px content box and the bottom-left **~250×160 was
-    the hole**. Stacked, the copy gets the card's full measure (still capped at `max-width:430px`
-    by the h1) and the mascot gets the **entire bottom band**. The fifth pass's guarantee is
-    **kept, not traded**: two tracks on the block axis cannot cross either, so text-over-mascot
-    is still impossible by construction. ⚠ The **row comes back at ≤900px**, where the card is
-    836×182 — wide-and-short is the one shape a stack is wrong for.
-  - **She is sized by what is left over, not by a number.** `flex:0 1 240px` in the column makes
-    240 her *height*, `flex-shrink` lets the copy take its share first, and `aspect-ratio:1` on
-    **the wrap** derives her width from whatever height survives. The ratio is on the wrap
-    because her box is what the floor and halo are positioned against (both are now **%** of
-    that box, so they scale with her) and a `width:auto` wrap around a percentage-height child
-    is exactly the circular case a browser resolves to the raster's intrinsic size. Measured:
-    **240px** at 1512/1280/1100 (up from 160/160/152 — the cap, so she stops being the card),
-    **152px** in the ≤900 row tier, where the card's 182px floor leaves no height to be sized by.
-  - **The deck is 23px taller at 1280 and that is the price, stated.** The greeting is now the
-    taller column, so `.hm-rail > .hm-board { flex:1 1 auto }` fires as designed and the quest
-    board stretches **210 → 233**; the deck goes 499 → 522. No other rect moves, no tier
-    reflows, and the phone tiers are untouched (mascot still hidden there, 2026-07-20).
-  - **`.hm-greet-body` is `flex:0 0 auto` in the column, and the row tier restores `1 1 auto`.**
-    With shrink on both tracks, a 313px content box under a 346px demand takes the deficit
-    *proportionally* — and a text block shrunk below its content height does not reflow, it
-    overflows into the card's `overflow:hidden`. Only the mascot may absorb.
-  - **What does NOT change.** `pickGreeting`, the rotation, the `<em>` split, every string; the
-    36px headline at `max-width:430px`; the `<EyeconLogo motion="hello">` mascot, her bob, her
-    ~9s rest→wave cross-fade and her warm halo (kept warm on a cool card on purpose — only the
-    alpha comes down, `.42 → .34`, because a light plane needs less of it). Her contact shadow
-    is the **stage's** vignette ink `rgba(58,38,108,.30)` — the plum card's near-black at .5 is
-    a smudge on periwinkle.
-  - **Acceptance** (gated by `aurora_assert.mjs` + `home_mobile_assert.mjs` + `home_hud_assert
-    .mjs`, reported by `_home_shot.mjs`): `.hm-greet` computed `background-color` =
-    **`rgb(221, 217, 247)`**; **zero** intersection between `.hm-greet h1`/`.hm-sub` and
-    `.hm-iriswrap` and **zero** clipped mascot px at 1512/1280/1100/900; 0 page overflow at
-    1512/1280/900/390/844×390; every struck object still ≥2px outline and still ends in a solid
-    `background-color`; the phone fold budget unchanged.
-
-  ### Amendment 2026-08-06 (seventh pass) — THE CARD IS A FILM, AND THERE ARE FOUR OF HER
-  (my brief: "instead of the current eyecon in the greeting card, can you regenerate a
-  group of friends of eyecons moving using my api key, the eyecons must look like the actual
-  current eyecons, but the group of friends can be in different outfits, the background of the
-  greeting card change to something else, now the color too boring, the whole card to be
-  generated on veo, just leave enough space for laying the words that are always
-  different/shuffled" · scene I chose: "a picnic in a grassy and sunny place
-  beautiful but enough space for the words to appear", crew: 4 friends, mixed casual)
-
-  **THIS IS THE LIVE STATE OF THE GREETING CARD.** One criterion moves and it takes three
-  others with it: the card no longer has a **fill**, so the sixth pass's periwinkle, the corner
-  specular and the whole mascot **track** go with it. The STRUCK material, the lip ladder, the
-  console row, the dark plate and every other object on the deck are untouched.
-
-  - **Criterion changed (j) — the card IS `greeting-crew.mp4`, full-bleed.** Four Eyecons in
-    different outfits (striped scarf · orange beanie · brown hoodie · round specs) at a
-    golden-hour picnic; 1280×712, 8s, 24fps, silent, 652 KB, seamless (frame 0 vs frame 191
-    differ by **2.16/255** mean, because the still was pinned as both `image` and `last_frame`).
-    A recolour was the sixth pass's answer and the verdict on it was "the color too boring";
-    there is no seventh colour that fixes that, only a different **kind** of surface.
-  - **Identity is bought in stage 1, not asked for in stage 2.** Veo will not hold a character
-    from words, so `--frame` draws the conditioning still with `gemini-3.1-flash-image` and the
-    real `iris.png` + the three paid poses passed as **reference parts**; only the still you
-    approved goes to Veo (`--pick`, then `--generate`). Cost shape: the look is decided in
-    cents and iterated 7 candidates deep; exactly **one** paid clip
-    (`veo-3.1-fast-generate-preview`) was ever generated.
-  - **The composition IS the layout, and it lives in the generator.** `FRAME_PROMPT` reserves
-    the **entire top half** as empty sky and pins the crew **bottom-right** (measured on the
-    installed poster: x 46–96%, y 47–92%). That is not scenery — it is what the copy is laid
-    over, and `tests/test_greeting_loop.py` asserts both promises so the CSS cannot be silently
-    orphaned by a prompt edit.
-  - **`object-position:100% 50%` is load-bearing at every tier.** The card is ~1.45:1 against a
-    1.80:1 clip, so `cover` discards **19% of the width**; centre-anchored it takes 9.5% off
-    each edge and **amputates the specs Eyecon** — the exact failure that killed the fourth
-    pass's loop ("the waving eyecon is cut off"). Only a right anchor discards from the empty
-    side. Asserted in `aurora_assert.mjs`, not left to review.
-  - **The no-overlap GUARANTEE is gone and is replaced by MEASUREMENT, deliberately.** The fifth
-    pass made the card two flex tracks so no word could reach the mascot at any width; a
-    full-bleed backdrop cannot offer that. Three things replace it and they are load-bearing
-    *together*: the reserved top half, the `max-width:430/380` caps (which keep both lines
-    inside the x-range the ink was sampled over), and the scrim.
-  - **The scrim is a BUMP, not a veil.** Sampled per 4% row off the poster, the sky holds ≥219
-    down to **32%** of frame height, breaks at the horizon (~34%) and is meadow (**99–153**) by
-    42% — while the copy runs to ~44%. A uniform wash strong enough for that strip also flattens
-    the golden flare, which is the best thing in the shot. So the alpha **rises into the horizon
-    and releases below it** (`.30 → .34@28% → .70@42% → .52@50% → 0@60%`), which reads as aerial
-    haze on the horizon it is aligned to. Measured on the composited frame, worst pixel under
-    each line: `h1 --hink` **12.44:1**, `<em> --violet-d` **5.93:1** (36px/800 = WCAG *large*,
-    floor 3:1), `.hm-sub #5A4B64` **6.56:1** (floor 4.5:1).
-  - **The lip and the fallback fill come off the shot, not off the page.** `--lip-c:#8A7A4E`
-    over `background-color:#E9DEC6`, with the poster as the card's `background-image` — so the
-    card is never bare before the video decodes, and never bare when it is suppressed.
-  - **At ≤900 the crop axis FLIPS, and the card grows 182 → 220px because of it.** One column
-    makes the card 836 wide, so `cover` now scales to the **width** and throws away the
-    **height**. At 182 the visible window is 39% of the frame while the crew occupies 45% — the
-    window is *shorter than the crew*, so **no** `object-position` holds all four (62% cost 70px
-    off the bottom; every other value moves the loss to the top). 220 makes the window 47%, the
-    first height that fits them. The tier pays **38px of page**; it buys one invariant instead of
-    a special case. The scrim turns 90° with the crop, and its plateau reaches 46% because the
-    sub's box ends at card x 366 and the ink is measured at its far edge.
-  - **Phone keeps the copy and loses the film (≤560, ≤640 coarse, ≤480h coarse).** Standing
-    directive 2026-07-20 is that the phone card is copy on a bare plane, and 334px wide is where
-    it bites hardest: `cover` there shows nearly the whole frame, so the crew lands directly
-    behind a headline that needs the full measure, and the only scrim strong enough to fix it
-    hides the picnic anyway. The clip is suppressed and the card falls back to a flat plane in
-    the **shot's** family (`#F6EDDC` / `#E9DEC6`, the same 42% hard stop), not the sixth pass's
-    periwinkle — the phone card should read as the same object, lit the same way, minus the film.
-    `--hink` on `#E9DEC6` is **12.6:1**.
-  - **Reduced motion is `display:none` on the video, and it has to be.** Every other surface on
-    Home freezes with `animation:none`; **no CSS property pauses a `<video>`**. The card falls
-    back to its own `background-image` — the same still as the poster — so reduced motion still
-    gets the picnic, held. The old assertion (`.hm-iris` animation `none`) would have passed
-    vacuously forever against a video, so it was replaced, not deleted.
-  - **What does NOT change.** `pickGreeting`, the rotation, the `<em>` split, every string; the
-    36px headline at `max-width:430px` and the 380px sub; the deck, the rail, the console row,
-    the STRUCK material and every other object's fill and lip. `<EyeconLogo>`, `brand-mascot.css`
-    and the pose rasters all remain in the repo — the poses are the generator's identity anchors
-    — but **nothing mounts `<EyeconLogo>` any more**.
-  - **Deleted:** `greeting-selena.{mp4,jpg}` (the fourth pass's single-mascot loop, unreferenced
-    since the fifth pass retired its player) and the `.hm-iriswrap` / `.hm-irisfloor` / `.hm-iris`
-    rules. `@keyframes hm-iris-bob` + `hm-halo-breathe` **stay** — `.hm-eyecon-img` and
-    `.hm-eyecon-halo` (the student's own Eyecon, a different surface) still run them.
-  - **Acceptance** (gated by `aurora_assert.mjs` + `home_mobile_assert.mjs` + `home_hud_assert
-    .mjs`, reported by `_home_shot.mjs`, contract gated by `tests/test_greeting_loop.py`):
-    `[data-testid="greet-loop"]` present with `src=/media/loops/greeting-crew.mp4`, a
-    `greeting-crew.jpg` poster, `object-fit:cover`, `object-position` starting `100%`, muted and
-    looping; **zero** clipped crew px at 1512/1280/900; every ink line above its WCAG floor on
-    the **composited** frame (the reporter parses the scrim out of `getComputedStyle`, so a
-    gradient edited in `home.css` alone cannot report contrast the page does not have); 0 page
-    overflow at 1512/1280/900/390/844×390; `.hm-greetvid` `display:none` under reduce with the
-    poster still on the card; the phone fold budget unchanged.
+**Out of scope.** A topic deep link into Flashcards (GO opens the deck picker; Phase 3); the
+combo counter (Flashcards and the OSCE station, Phases 3–4); the other screens' content and
+shell; the first-run tour's own look (Phase 7); the check-in guard and first-login order; any
+backend change beyond the additive `metric` field.
 
 ## Tutor Chat — LOCKED 2026-06-22 (greeting landing added 2026-07-04)
 "Mono + Electric / Live Wire": ivory + charcoal + electric indigo `#5B5BFF`, layout
