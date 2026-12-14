@@ -125,7 +125,7 @@ const other = await seededContext(b, base, student, { width: 390, height: 844 },
 for (const route of ["/homepage", "/flashcards", "/leaderboard"]) {
   const o = await other.newPage();
   await o.goto(base + route, { waitUntil: "domcontentloaded" });
-  await o.waitForSelector(".aurora-shell, .flash-root", { timeout: 20000 });
+  await o.waitForSelector(".aurora-shell, .flash-root, .gm", { timeout: 20000 });
   await o.waitForTimeout(800);
   const leaked = await o.evaluate(() => {
     const s = document.querySelector(".aurora-main-scroll");

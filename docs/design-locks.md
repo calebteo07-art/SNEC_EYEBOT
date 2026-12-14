@@ -533,12 +533,23 @@ game sits inside it:
   Lumens counter, streak counter (the ONE streak numeral; opens the streak sheet), a ×2 boost
   chip with its countdown while a boost runs, and a streak-at-risk countdown when today is not
   done.
-- **Laptop** (fine pointer): game tab rail | stage (Iris, chest, League shield) | quest board
-  with Free play | a slim side column (this week's streak days, badges).
-- **Phone** (coarse, portrait): HUD; stage (chest · Iris · shield, bubble above); quest board;
-  Free play; streak week and badges; game tab bar. Fold budget at 390×844: HUD, stage and all
-  three quests with their buttons sit above the tab bar.
-- **Phone landscape** (coarse): the tab bar becomes a compact left rail; stage beside board.
+- **Laptop** (fine pointer): game tab rail | stage (Iris, chest, League shield) | **the
+  console**: one docked dark panel holding the quest board, Free play, and under them the two
+  quieter plates (this week's streak days, badges). *(Refined 2026-12-15, layout only: the
+  brief first put the plates in a slim fourth column. Built, that column left the room's
+  instruments poking out between loose tiles; one console reads as a game panel and gives
+  Iris the whole left of the room.)*
+- **Phone** (coarse, portrait): HUD; stage (chest · Iris · shield, bubble above) with the room
+  as a band behind it; quest board; Free play; streak week and badges; game tab bar. Fold
+  budget at 390×844: HUD, stage and all three quests with their buttons sit above the tab
+  bar. Nothing scrolls sideways down to 320px (below 360px the profile is its portrait and
+  level only).
+- **Phone landscape** (coarse, short): the tab bar becomes a compact left rail; the room and
+  the plates in the left column, the board and Free play in the right, so both end together.
+  The room is narrow here, so Iris stands at the back with the chest and the shield in front
+  of her, and the HUD keeps to one row (the streak clock says "left"; under 760px wide the
+  profile is its portrait and level). This tier is chosen by pointer, orientation and height,
+  never by width: a 667px or 740px phone on its side gets it too.
 - **Tablet**: the phone column at a larger size.
 
 **Motion (every loop compositor-only, ≥ 24 fps at 4× throttle, stopped under reduced motion,
@@ -553,7 +564,10 @@ paused off-screen and in a hidden tab).**
 - **Chest:** a dark full-screen showpiece: the closed chest shakes, swaps to the open chest
   with a burst, and names the drop.
 - **Level-up / badge / achievement:** the existing app-wide reward banner (once per level, from
-  any screen) is redrawn in the same material.
+  any screen) is redrawn in the same material: it and the chest opening share one dark
+  showpiece (`.gm-show`).
+- **Loading:** a migrated route loads on the game's own dark screen with the mono mark; routes
+  still on the Atlas Rail keep the light brand splash.
 
 **Sound.** On by default (the amendment); first sound after the first tap, as browsers
 require; the account menu toggles it and the choice persists.
@@ -594,30 +608,43 @@ require; the account menu toggles it and the choice persists.
 
 **Generated art (batch `home-art-1`, approved 2026-12-14, `gemini-3.1-flash-image`, `iris.png`
 as style reference only).** Prompts are pinned in `tools/brand/generate_home_art.py`; files in
-`frontend/public/brand/home/`: `lobby-wide`, `lobby-tall`, `icon-deck`, `icon-scope`,
-`icon-tutor`, `icon-bolt`, `chest-closed` (redrawn once from `chest-open` so the two match),
-`chest-open`, `lumen-coin`, `streak-flame`. Reused as is: `brand/tiers/*.webp` (League shields:
+`frontend/public/brand/home/`: `lobby-wide`, `icon-deck`, `icon-scope`, `icon-tutor`,
+`icon-bolt`, `chest-closed` (redrawn once from `chest-open` so the two match), `chest-open`,
+`lumen-coin`, `streak-flame`. The batch also drew a `lobby-tall` for phones; built, one room
+on every screen read better (the phone shows the wide lobby as a band behind Iris), so the
+tall one was never used and is not in the repo. Reused as is: `brand/tiers/*.webp` (League shields:
 ember→bronze, volt→silver, solar→gold, nova→diamond, prism→platinum), `brand/lumen-badges/*`,
 `brand/features/*`, `brand/reward-banners/*`, `brand/poses/*`.
 
 **States covered.** Loading (static board shapes, no shimmer), progress unknown, quests
 unknown, chest unknown, League unavailable, all quests claimed, first run (Level 1, no streak
 yet), streak at risk, boost live, offline, reduced motion, sound off, keyboard order (HUD →
-stage → quests → free play → side column).
+stage → quests → free play → plates).
 
 **Acceptance criteria.**
 1. Exactly one primary key on `/homepage` in every state; every quest with a destination has
    a working GO link; Flashcards, Patients and Tutor are reachable from the quest board.
 2. One level readout and one streak numeral in the DOM at every viewport.
 3. Phone 390×844 (coarse): HUD, stage and all three quests with their buttons are above the
-   tab bar at first paint; no horizontal overflow down to 320 px.
+   tab bar at first paint; no horizontal overflow down to 320 px. On its side (844×390, 740×360,
+   667×375): one HUD row, the first quest's key on screen, and no word of a floor nameplate
+   covered, the opened chest's long label included.
 4. A claim, in the harness: one POST, coins reach the HUD counter, Iris shows the cheer pose;
    a repeat claim fires none of it. The chest ceremony opens once, only on a granted claim.
 5. The craft gate is green on `/homepage` at phone, phone landscape, tablet and laptop, with
    every idle loop running (≥ 24 fps at 4× CPU throttle, compositor-only, nothing flashing more
    than 3 times a second), and Home's sources pass the source lint and Impeccable.
+   *(The first Impeccable suppressions, as the foundation lock allows: `bounce-easing` on four
+   lines of `game.css` / `home-lobby.css`, each waived in place with its reason. The rule
+   matches the words "bounce" and "spring" in an `animation:` declaration; the four are the
+   primary key's hop and three ceremony entrances on `--ct-ease-spring`, the foundation's one
+   press spring. Line-scoped, so a new bounce anywhere else still fails.)*
 6. Every kept rule above still has a passing test; the Home harnesses are rewritten for the
    new layout, not dropped; typecheck, build, pytest and CI green on `competition`.
+   *(As built: `home_hud_assert` is the lobby's behaviour gate, `home_mobile_assert` its phone
+   gate, and `/homepage` is in the craft gate. `home_carousel_assert` went with the carousel;
+   the one rule of its that outlives it, "a mode card navigates on tap", is asserted in
+   `aurora_assert` and `home_hud_assert`.)*
 
 **Carried lessons.** Grid items need `min-width: 0`; `overflow: hidden` flex children squash;
 measure used border widths (Chrome snaps 1.5 px to 1 px); text sits on solid plates so a

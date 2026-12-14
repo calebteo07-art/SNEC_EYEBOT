@@ -1,57 +1,69 @@
 "use client";
-/* RewardBanner — the full-screen, in-your-face celebratory takeover. Portal to body at a
-   high z-index, spring-in, confetti, image backdrop + optional medallion overlay. Auto-
-   dismisses; tap anywhere or press Escape to continue. */
-import { useEffect } from "react";
-import { createPortal } from "react-dom";
-import { motion } from "motion/react";
+/* The reward ceremony: a level-up, a new Lumens badge or an achievement, from any screen.
+ * It is the same dark showpiece as the chest opening (game.css, `.gm-show`): the art in an
+ * inked window over a turning burst of light, the name of what was won, one gold key.
+ * A native <dialog>, so the focus trap, Esc and the inert page behind come from the platform.
+ * It closes itself after a few seconds; the key, Esc or a tap outside closes it sooner. */
+import { useEffect, useRef } from "react";
 import { confetti } from "@/fx/confetti";
-import { Lumen } from "@/aurora/components/Lumen";
-import { useReducedMotion } from "@/aurora/motion";
+import { cue } from "@/lib/feedback.ts";
+import { GameKey } from "@/components/game/GameKey.tsx";
+import { motionOk, tokenColours } from "@/components/game/motion.ts";
 import type { Reward } from "./types";
 
 const LABEL: Record<Reward["kind"], string> = {
-  "achievement": "Achievement Unlocked",
-  "lumen-badge": "New Lumens Badge",
-  "level-up": "Level Up",
+  "achievement": "Achievement unlocked",
+  "lumen-badge": "New Lumens badge",
+  "level-up": "Level up!",
 };
 
 export function RewardBanner({ reward, onDone }: { reward: Reward; onDone: () => void }) {
-  const reduce = useReducedMotion();
+  const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    confetti({ particleCount: 170, spread: 105, startVelocity: 48, origin: { y: 0.35 },
-      colors: ["#ffd21e", "#22bcff", "#2ee85a", "#ff7ab8", "#9b6bff"] });
-    const t = setTimeout(onDone, 4200);
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onDone(); };
-    window.addEventListener("keydown", onKey);
-    return () => { clearTimeout(t); window.removeEventListener("keydown", onKey); };
-  }, [reward.id, onDone]);
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+    cue("reward");
+    if (motionOk()) {
+      confetti({
+        particleCount: 170, spread: 105, startVelocity: 48, origin: { y: 0.35 },
+        colors: tokenColours(["--ct-lumen-500", "--ct-brand-400", "--ct-success-500", "--ct-danger-500", "--ct-white"]),
+      });
+    }
+    const t = setTimeout(() => d?.close(), 4200);
+    return () => clearTimeout(t);
+  }, [reward.id]);
 
-  if (typeof document === "undefined") return null;
-
-  return createPortal(
-    <motion.div className="rw-scrim" data-testid="reward-banner" onClick={onDone}
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <motion.div className="rw-card" data-kind={reward.kind} onClick={(e) => e.stopPropagation()}
-        initial={reduce ? { opacity: 0 } : { scale: 0.7, y: 40, opacity: 0 }}
-        animate={reduce ? { opacity: 1 } : { scale: 1, y: 0, opacity: 1 }}
-        transition={reduce ? { duration: 0.15 } : { type: "spring", damping: 15, stiffness: 240 }}>
-        <div className="rw-art" style={{ backgroundImage: `url(${reward.art})` }}>
-          {reward.medal && (
-            /* eslint-disable-next-line @next/next/no-img-element -- static asset, standalone build */
-            <img className="rw-medal" src={reward.medal} alt="" width={140} height={140} />
-          )}
-        </div>
-        <p className="rw-eyebrow">{LABEL[reward.kind]}</p>
-        <h2 className="rw-title">{reward.title}</h2>
-        <p className="rw-sub">{reward.subtitle}</p>
+  return (
+    <dialog
+      ref={ref}
+      className="gm-layer gm-show"
+      data-surface="dark"
+      data-kind={reward.kind}
+      data-testid="reward-banner"
+      aria-labelledby="gm-reward-h"
+      onClose={onDone}
+      onClick={(e) => { if (e.target === e.currentTarget) ref.current?.close(); }}
+    >
+      <div className="gm-show__art" aria-hidden="true">
+        <span className="gm-show__rays" />
+        <span className="gm-show__window">
+          <img src={reward.art} alt="" width={220} height={220} />
+        </span>
+        {reward.medal ? <img className="gm-show__medal" src={reward.medal} alt="" width={120} height={120} /> : null}
+      </div>
+      <div className="gm-show__copy">
+        <p className="gm-show__eyebrow">{LABEL[reward.kind]}</p>
+        <h2 className="gm-show__h" id="gm-reward-h">{reward.title}</h2>
+        <p className="gm-show__note">{reward.subtitle}</p>
         {reward.lumens ? (
-          <p className="rw-lumens"><Lumen size={22} decorative spark /> +{reward.lumens.toLocaleString()} Lumens</p>
+          <p className="gm-show__lumens">
+            <img src="/brand/home/lumen-coin.webp" alt="" width={28} height={28} />
+            +{reward.lumens.toLocaleString()} Lumens
+          </p>
         ) : null}
-        <button type="button" className="rw-cta" onClick={onDone}>Tap to continue</button>
-      </motion.div>
-    </motion.div>,
-    document.body,
+      </div>
+      <GameKey tone="gold" size="lg" onClick={() => ref.current?.close()}>Continue</GameKey>
+    </dialog>
   );
 }

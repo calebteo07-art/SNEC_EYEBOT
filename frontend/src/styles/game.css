@@ -1,0 +1,964 @@
+/* The game shell and its material (docs/design-locks.md, "Full arcade" amendment and the
+ * Home lock, 2026-12-14). A screen is a place: an illustrated scene with the game sitting in
+ * it. This file is the part every migrated screen shares: the scene, the tab rail, the HUD,
+ * the toy key, the dark plates and the Lumens flight. Screens add their own file.
+ *
+ * Every value comes from tokens.crafted.css. Motion animates transform and opacity only, and
+ * every idle loop is declared once, at the end, behind both reduced-motion signals. */
+
+/* `.gm-layer` is the same material for something that renders outside the shell (the reward
+   ceremony, which can open over a screen that has not migrated yet). */
+.gm,
+.gm-layer {
+  --gm-ink: var(--ct-brand-1000);
+  --gm-out: 3px;
+  --gm-plate: var(--ct-brand-950);
+  --gm-plate-hi: var(--ct-brand-900);
+  --gm-ring: var(--ct-brand-700);
+  --gm-rail: 104px;
+  --gm-pad: var(--ct-space-5);
+}
+.gm {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: var(--gm-rail) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+  background: var(--gm-plate);
+  color: var(--ct-text);
+  font: 400 var(--ct-size-16) / var(--ct-leading-body) var(--ct-font-text);
+  -webkit-font-smoothing: antialiased;
+}
+.gm *,
+.gm *::before,
+.gm *::after,
+.gm-layer,
+.gm-layer *,
+.gm-layer *::before,
+.gm-layer *::after { box-sizing: border-box; }
+.gm :focus-visible {
+  outline: 3px solid var(--gm-ring);
+  outline-offset: 3px;
+}
+.gm-dark { --gm-ring: var(--ct-white); }
+.gm-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── The scene: the room the screen happens in. ── */
+.gm-scene {
+  position: absolute;
+  inset: 0;
+  z-index: var(--ct-z-base);
+  overflow: hidden;
+  pointer-events: none;
+}
+.gm-scene__art {
+  position: absolute;
+  inset: 0;
+  background-color: var(--ct-lumen-100);
+  background-repeat: no-repeat;
+  background-position: 100% 50%;
+  background-size: cover;
+}
+.gm-scene[data-scene="lobby"] .gm-scene__art { background-image: url("/brand/home/lobby-wide.webp"); }
+/* Sun through the round window: one soft shaft that brightens and fades. */
+.gm-scene__ray {
+  position: absolute;
+  inset: -20% 30% 10% -10%;
+  background: linear-gradient(in oklch 118deg,
+      color-mix(in oklch, var(--ct-white) 0%, transparent) 30%,
+      color-mix(in oklch, var(--ct-white) 34%, transparent) 46%,
+      color-mix(in oklch, var(--ct-lumen-100) 22%, transparent) 54%,
+      color-mix(in oklch, var(--ct-white) 0%, transparent) 70%);
+  opacity: 0.55;
+}
+.gm-scene__motes { position: absolute; inset: 0; }
+.gm-scene__motes i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  height: var(--s);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-white);
+  opacity: 0;
+}
+.gm-scene__motes i:nth-child(1) { --x: 12%; --y: 62%; --s: 6px; --d: 0s; --t: 9s; }
+.gm-scene__motes i:nth-child(2) { --x: 24%; --y: 38%; --s: 4px; --d: 2.2s; --t: 11s; }
+.gm-scene__motes i:nth-child(3) { --x: 36%; --y: 70%; --s: 5px; --d: 4.1s; --t: 8s; }
+.gm-scene__motes i:nth-child(4) { --x: 47%; --y: 30%; --s: 4px; --d: 1.3s; --t: 12s; }
+.gm-scene__motes i:nth-child(5) { --x: 58%; --y: 56%; --s: 7px; --d: 5.6s; --t: 10s; }
+.gm-scene__motes i:nth-child(6) { --x: 71%; --y: 44%; --s: 4px; --d: 3.4s; --t: 9s; }
+.gm-scene__motes i:nth-child(7) { --x: 83%; --y: 66%; --s: 5px; --d: 6.8s; --t: 13s; }
+/* A soft frame so plates and keys read against a busy room. */
+.gm-scene__shade {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(in oklch 120% 90% at 40% 45%,
+      color-mix(in oklch, var(--gm-ink) 0%, transparent) 55%,
+      color-mix(in oklch, var(--gm-ink) 12%, transparent) 78%,
+      color-mix(in oklch, var(--gm-ink) 34%, transparent) 100%);
+}
+
+/* ── Layout: rail | hud over main. ── */
+.gm-nav,
+.gm-hud,
+.gm-main { position: relative; z-index: var(--ct-z-raised); }
+.gm-main {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  padding: 0 var(--gm-pad) var(--gm-pad);
+}
+
+/* ── The tab rail. ── */
+.gm-nav {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  position: sticky;
+  top: 0;
+  z-index: var(--ct-z-nav);
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ct-space-2);
+  height: 100dvh;
+  padding: var(--ct-space-4) 0 var(--ct-space-4) var(--ct-space-4);
+}
+.gm-nav__plate {
+  --gm-ring: var(--ct-white);
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ct-space-2);
+  min-height: 0;
+  padding: var(--ct-space-2);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-lg);
+  background: linear-gradient(in oklch to bottom, var(--gm-plate-hi), var(--gm-plate));
+  box-shadow: 0 6px 0 var(--gm-ink);
+  overflow: auto;
+  scrollbar-width: none;
+}
+.gm-nav__mark {
+  display: grid;
+  place-items: center;
+  padding: var(--ct-space-1) 0 var(--ct-space-2);
+  color: var(--ct-white);
+}
+.gm-nav__mark svg { width: 34px; height: 34px; }
+.gm-nav__spacer { flex: 1 1 auto; }
+.gm-tab {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 72px;
+  padding: var(--ct-space-2) var(--ct-space-1);
+  border-radius: var(--ct-radius-md);
+  color: var(--ct-brand-200);
+  font: 600 var(--ct-size-12) / 1.2 var(--ct-font-display);
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.gm-tab__ico {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transition: transform var(--ct-dur-quick) var(--ct-ease-spring);
+}
+.gm-tab__ico img,
+.gm-tab__ico svg { width: 100%; height: 100%; object-fit: contain; }
+.gm-tab__label { white-space: nowrap; }
+.gm-tab[aria-current="page"] {
+  color: var(--ct-white);
+  background: linear-gradient(in oklch to bottom, var(--ct-brand-500), var(--ct-brand-700));
+  box-shadow: inset 0 2px 0 color-mix(in oklch, var(--ct-white) 40%, transparent),
+    0 0 0 var(--gm-out) var(--gm-ink), 0 4px 0 var(--gm-out) var(--gm-ink);
+}
+.gm-tab[aria-current="page"] .gm-tab__ico { transform: translateY(-3px) scale(1.14); }
+@media (hover: hover) and (pointer: fine) {
+  .gm-tab:hover { color: var(--ct-white); }
+  .gm-tab:hover .gm-tab__ico { transform: translateY(-3px) scale(1.14); }
+}
+.gm-tab:active .gm-tab__ico { transform: scale(0.94); }
+
+/* ── The HUD. ── */
+.gm-hud {
+  --gm-ring: var(--ct-white);
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: 0;
+  z-index: var(--ct-z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-2) var(--ct-space-3);
+  padding: var(--ct-space-4) var(--gm-pad) var(--ct-space-3);
+  pointer-events: none;
+}
+.gm-hud > * { pointer-events: auto; }
+.gm-hud__right {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-3);
+  margin-left: auto;
+}
+.gm-hud__ticker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-2);
+}
+/* Profile: the Eyecon in a gold ring, the level on a star chip, rank and XP beside it. */
+.gm-me {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ct-white);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.gm-me__portrait {
+  position: relative;
+  z-index: var(--ct-z-raised);
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-lumen-500);
+  box-shadow: inset 0 0 0 3px var(--ct-lumen-500), 0 3px 0 var(--gm-ink);
+  overflow: hidden;
+  transition: transform var(--ct-dur-quick) var(--ct-ease-spring);
+}
+.gm-me__portrait > * { width: 100%; height: 100%; border-radius: inherit; }
+.gm-me__lvl {
+  position: absolute;
+  z-index: var(--ct-z-raised);
+  left: 30px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 6px;
+  border: 2px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: linear-gradient(in oklch to bottom, var(--ct-brand-200), var(--ct-brand-400));
+  color: var(--gm-ink);
+  font: 700 var(--ct-size-14) / 1 var(--ct-font-display);
+  font-variant-numeric: tabular-nums;
+}
+.gm-me__who {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  margin-left: -18px;
+  padding: 5px var(--ct-space-3) 6px 26px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: 0 var(--ct-radius-full) var(--ct-radius-full) 0;
+  background: var(--gm-plate);
+  box-shadow: 0 3px 0 var(--gm-ink);
+}
+.gm-me__rank {
+  overflow: hidden;
+  font: 600 var(--ct-size-14) / 1.15 var(--ct-font-display);
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gm-me:hover .gm-me__portrait { transform: scale(1.08) rotate(-4deg); }
+}
+.gm-me:active .gm-me__portrait { transform: scale(0.95); }
+
+/* A chunky bar: ink well, one-hue fill, gloss on the top half. */
+.gm-bar {
+  --gm-bar-hi: var(--ct-brand-400);
+  --gm-bar-lo: var(--ct-brand-600);
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 16px;
+  border: 2px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: color-mix(in oklch, var(--gm-ink) 82%, var(--ct-brand-400));
+  overflow: hidden;
+}
+.gm-bar__fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(in oklch to bottom, var(--gm-bar-hi), var(--gm-bar-lo));
+  transform: translateX(calc((var(--gm-fill, 0) - 1) * 100%));
+  transition: transform var(--ct-dur-ceremony) var(--ct-ease-out);
+}
+.gm-bar__fill::after {
+  content: "";
+  position: absolute;
+  inset: 1px 4px 55% 4px;
+  border-radius: inherit;
+  background: color-mix(in oklch, var(--ct-white) 45%, transparent);
+}
+.gm-bar--gold { --gm-bar-hi: var(--ct-lumen-100); --gm-bar-lo: var(--ct-lumen-500); }
+.gm-bar--green { --gm-bar-hi: var(--ct-success-100); --gm-bar-lo: var(--ct-success-500); }
+.gm-bar--light { background: var(--ct-paper-line); }
+.gm-me .gm-bar { width: 112px; height: 14px; }
+
+/* Counters: a dark capsule with the object hanging off its left edge. */
+.gm-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-1);
+  min-width: 44px;
+  height: 36px;
+  margin-left: 14px;
+  padding: 0 var(--ct-space-3) 0 30px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--gm-plate);
+  box-shadow: 0 3px 0 var(--gm-ink);
+  color: var(--ct-white);
+  font: 700 var(--ct-size-19) / 1 var(--ct-font-display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* A counter that opens something: the button is the full 44px target around the capsule. */
+.gm-pillbtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ct-radius-full);
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.gm-pill__obj {
+  position: absolute;
+  left: -16px;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  object-fit: contain;
+  transition: transform var(--ct-dur-quick) var(--ct-ease-spring);
+}
+.gm-pill small {
+  font: 600 var(--ct-size-12) / 1 var(--ct-font-display);
+  color: var(--ct-brand-200);
+}
+.gm-pill__short { display: none; }
+.gm-pill[data-state="unknown"] { color: var(--ct-brand-200); }
+.gm-pill--risk { background: var(--ct-danger-700); }
+.gm-pill--boost { background: var(--ct-success-700); }
+.gm-pill--risk small,
+.gm-pill--boost small { color: var(--ct-white); }
+@media (hover: hover) and (pointer: fine) {
+  .gm-pillbtn:hover .gm-pill__obj { transform: scale(1.14) rotate(-6deg); }
+}
+.gm-pillbtn:active .gm-pill__obj { transform: scale(0.92); }
+
+/* ── The toy key: one-hue face, top gloss, ink outline, a lip it presses onto. ── */
+.gm-key {
+  --key-hi: var(--ct-brand-600); /* white on 600 is 4.7:1; on 500 it is 3.3:1 */
+  --key-lo: var(--ct-brand-800);
+  --key-lip: var(--ct-brand-950);
+  --key-ink: var(--ct-white);
+  --key-lift: 5px;
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  max-width: 100%;
+  min-width: 44px;
+  padding: 0 0 var(--key-lift);
+  border: 0;
+  border-radius: var(--ct-radius-md);
+  background: var(--key-lip);
+  box-shadow: 0 0 0 var(--gm-out) var(--gm-ink);
+  color: var(--key-ink);
+  font: 700 var(--ct-size-16) / 1 var(--ct-font-display);
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.gm-key__face {
+  position: relative;
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ct-space-2);
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 var(--ct-space-4);
+  border-radius: inherit;
+  background: linear-gradient(in oklch to bottom, var(--key-hi), var(--key-lo));
+  overflow: hidden;
+  -webkit-text-stroke: 3px var(--gm-ink);
+  paint-order: stroke fill;
+  transition: transform var(--ct-dur-tap) var(--ct-ease-spring);
+}
+.gm-key__face::before {
+  content: "";
+  position: absolute;
+  inset: 3px 4px 52% 4px;
+  border-radius: 9px 9px 14px 14px;
+  background: linear-gradient(in oklch to bottom,
+      color-mix(in oklch, var(--ct-white) 46%, transparent),
+      color-mix(in oklch, var(--ct-white) 10%, transparent));
+  pointer-events: none;
+}
+.gm-key__face > * { position: relative; }
+/* The words sit in their own box, so the face's moving shine is never measured as text. */
+.gm-key__label { display: inline-flex; align-items: center; gap: var(--ct-space-2); min-width: 0; }
+.gm-key__face img { width: 24px; height: 24px; object-fit: contain; }
+.gm-key:active .gm-key__face,
+.gm-key[aria-busy="true"] .gm-key__face { transform: translateY(var(--key-lift)); }
+.gm-key:disabled { cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .gm-key:hover .gm-key__face { transform: translateY(-1px); }
+  .gm-key:hover:active .gm-key__face { transform: translateY(var(--key-lift)); }
+}
+.gm-key--lg { font-size: var(--ct-size-19); --key-lift: 7px; }
+.gm-key--lg .gm-key__face { min-height: 52px; padding: 0 var(--ct-space-5); }
+.gm-key--block { display: flex; width: 100%; }
+/* Gold is the one primary key, and Lumens. Dark ink on gold: 11:1. */
+.gm-key--gold {
+  --key-hi: var(--ct-lumen-100);
+  --key-lo: var(--ct-lumen-500);
+  --key-lip: var(--ct-lumen-700);
+  --key-ink: var(--gm-ink);
+}
+.gm-key--gold .gm-key__face,
+.gm-key--cream .gm-key__face,
+.gm-key--danger .gm-key__face { -webkit-text-stroke: 0; }
+.gm-key--gold .gm-key__face::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 34%;
+  background: linear-gradient(in oklch 100deg,
+      color-mix(in oklch, var(--ct-white) 0%, transparent),
+      color-mix(in oklch, var(--ct-white) 78%, transparent) 50%,
+      color-mix(in oklch, var(--ct-white) 0%, transparent));
+  transform: translateX(-160%) skewX(-18deg);
+  pointer-events: none;
+}
+.gm-key--cream {
+  --key-hi: var(--ct-white);
+  --key-lo: var(--ct-paper-sunk);
+  --key-lip: var(--ct-ink-300);
+  --key-ink: var(--ct-brand-800);
+}
+.gm-key--danger {
+  --key-hi: var(--ct-danger-50);
+  --key-lo: var(--ct-danger-100);
+  --key-lip: var(--ct-danger-500);
+  --key-ink: var(--ct-danger-700);
+}
+
+/* ── Plates: the panels things sit on. ── */
+.gm-panel {
+  position: relative;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-lg);
+  background: var(--ct-paper);
+  box-shadow: 0 7px 0 var(--gm-ink);
+}
+.gm-panel--dark {
+  --gm-ring: var(--ct-white);
+  background: linear-gradient(in oklch to bottom, var(--gm-plate-hi), var(--gm-plate));
+  color: var(--ct-white);
+}
+/* A ribbon: the title bar that hangs over a panel's top edge. */
+.gm-ribbon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  min-height: 40px;
+  margin: 0;
+  padding: 0 var(--ct-space-5);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: linear-gradient(in oklch to bottom, var(--ct-brand-600), var(--ct-brand-800));
+  filter: drop-shadow(0 4px 0 var(--gm-ink)); /* the lip; a title plate, so not a card's box-shadow */
+  color: var(--ct-white);
+  font: 700 var(--ct-size-19) / 1 var(--ct-font-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  -webkit-text-stroke: 3.5px var(--gm-ink);
+  paint-order: stroke fill;
+}
+.gm-ribbon::before {
+  content: "";
+  position: absolute;
+  inset: 0 8px auto;
+  height: 2px;
+  border-radius: var(--ct-radius-full);
+  background: color-mix(in oklch, var(--ct-white) 42%, transparent);
+}
+.gm-ribbon--gold {
+  background: linear-gradient(in oklch to bottom, var(--ct-lumen-100), var(--ct-lumen-500));
+  color: var(--gm-ink);
+  -webkit-text-stroke: 0;
+}
+/* A reward chip: the coin and what it pays. */
+.gm-coin {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--ct-lumen-900);
+  font: 700 var(--ct-size-16) / 1 var(--ct-font-display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gm-coin img { width: 24px; height: 24px; object-fit: contain; }
+
+/* ── A game switch (sound on/off). ── */
+.gm-switch {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.gm-switch::before {
+  content: "";
+  position: absolute;
+  inset: 7px 0;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-ink-300);
+}
+.gm-switch[aria-checked="true"]::before { background: var(--ct-success-500); }
+.gm-switch::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 11px;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-white);
+  transition: transform var(--ct-dur-quick) var(--ct-ease-spring);
+}
+.gm-switch[aria-checked="true"]::after { transform: translateX(34px); }
+
+/* ── The account sheet and other menus. ── */
+.gm-menu { display: grid; gap: var(--ct-space-3); }
+.gm-menu__me {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-4);
+  padding-bottom: var(--ct-space-2);
+}
+.gm-menu__portrait {
+  flex: none;
+  width: 88px;
+  height: 88px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  box-shadow: inset 0 0 0 4px var(--ct-lumen-500), 0 4px 0 var(--gm-ink);
+  overflow: hidden;
+}
+.gm-menu__portrait > * { width: 100%; height: 100%; border-radius: inherit; }
+.gm-menu__name {
+  margin: 0;
+  font: 600 var(--ct-size-24) / var(--ct-leading-tight) var(--ct-font-display);
+  color: var(--ct-text);
+  overflow-wrap: anywhere;
+}
+.gm-menu__sub { margin: 2px 0 0; color: var(--ct-text-muted); font-size: var(--ct-size-14); }
+.gm-menu__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ct-space-3);
+  min-height: 52px;
+  padding: var(--ct-space-1) var(--ct-space-3) var(--ct-space-1) var(--ct-space-4);
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-bg-sunk);
+  color: var(--ct-text);
+  font: 600 var(--ct-size-16) / 1.3 var(--ct-font-display);
+}
+.gm-menu__row small {
+  display: block;
+  color: var(--ct-text-muted);
+  font: 400 var(--ct-size-14) / 1.3 var(--ct-font-text);
+}
+.gm-menu__snec {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ct-space-3);
+  padding-top: var(--ct-space-2);
+  color: var(--ct-text-quiet);
+  font-size: var(--ct-size-12);
+}
+.gm-menu__snec img { height: 36px; width: auto; border-radius: var(--ct-radius-sm); }
+.gm-seg {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  border: 2px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-white);
+}
+.gm-seg button {
+  min-width: 64px;
+  min-height: max(32px, var(--ct-target));
+  padding: 0 var(--ct-space-3);
+  border: 0;
+  border-radius: var(--ct-radius-full);
+  background: none;
+  color: var(--ct-text-muted);
+  font: 600 var(--ct-size-14) / 1 var(--ct-font-display);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gm-seg button[aria-pressed="true"] { background: var(--ct-brand-600); color: var(--ct-white); }
+
+/* ── The week of a streak: seven days, one disc each. ── */
+.gm-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--ct-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gm-day {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font: 600 var(--ct-size-12) / 1 var(--ct-font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.gm-day__disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: color-mix(in oklch, var(--gm-ink) 55%, var(--ct-brand-600));
+}
+.gm-day__disc svg { width: 18px; height: 18px; }
+.gm-day[data-state="done"] .gm-day__disc,
+.gm-day[data-state="rest-done"] .gm-day__disc {
+  background: linear-gradient(in oklch to bottom, var(--ct-lumen-100), var(--ct-lumen-500));
+  box-shadow: inset 0 -3px 0 var(--ct-lumen-600);
+  color: var(--gm-ink);
+}
+.gm-day[data-state="today"] .gm-day__disc {
+  background: var(--ct-white);
+  box-shadow: 0 0 0 3px var(--ct-lumen-500);
+}
+.gm-day[data-state="today"] .gm-day__disc img {
+  position: absolute;
+  left: -5px;
+  bottom: 0;
+  width: 44px;
+  height: 44px;
+  max-width: none;
+  object-fit: contain;
+}
+.gm-day[data-state="missed"] .gm-day__disc { border-style: dashed; color: var(--ct-brand-200); }
+.gm-day[data-state="rest"] .gm-day__disc,
+.gm-day[data-state="upcoming"] .gm-day__disc { color: var(--ct-brand-300); }
+.gm-week--light .gm-day { color: var(--ct-text-muted); }
+.gm-week--light .gm-day__disc { background: var(--ct-ink-100); color: var(--ct-ink-600); }
+.gm-week--light .gm-day[data-state="today"] .gm-day__disc { background: var(--ct-white); }
+
+/* ── Lumens in flight to the HUD. ── */
+.gm-fly {
+  position: fixed;
+  inset: 0;
+  z-index: var(--ct-z-toast);
+  overflow: hidden;
+  pointer-events: none;
+}
+.gm-fly img {
+  position: absolute;
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* ── Coarse pointers held upright, and narrow windows: the rail becomes a tab bar. ──
+   The narrow-window arms leave out a phone on its side (coarse, landscape, short): a 667px or
+   740px wide phone is narrower than 700px-ish and still gets the sideways layout below, never
+   both at once (both at once is what an iPhone SE on its side got: a broken screen). */
+@media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
+  .gm {
+    --gm-pad: var(--ct-space-3);
+    --gm-tabbar: calc(68px + env(safe-area-inset-bottom, 0px));
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: var(--gm-tabbar);
+  }
+  .gm-hud,
+  .gm-main { grid-column: 1; }
+  /* One row at 390px even with a five-figure Lumens count: the profile gives way first. */
+  .gm-hud {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+    padding-top: var(--ct-space-3);
+    gap: var(--ct-space-2);
+  }
+  .gm-me { grid-area: 1 / 1; }
+  .gm-hud__right { grid-area: 1 / 3; gap: var(--ct-space-2); }
+  .gm-hud__ticker { grid-area: 2 / 1 / auto / -1; }
+  .gm-me__who { padding-right: var(--ct-space-2); }
+  .gm-me .gm-bar { width: 72px; max-width: 100%; }
+  .gm-nav {
+    position: fixed;
+    inset: auto 0 0 0;
+    grid-column: 1;
+    grid-row: auto;
+    height: auto;
+    padding: 0;
+  }
+  .gm-nav__plate {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-around;
+    gap: 0;
+    padding: var(--ct-space-1) var(--ct-space-1) calc(var(--ct-space-1) + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-radius: 0;
+    box-shadow: 0 calc(-1 * var(--gm-out)) 0 var(--gm-ink);
+    overflow: visible;
+  }
+  .gm-nav__mark,
+  .gm-nav__spacer { display: none; }
+  .gm-tab { flex: 1 1 0; min-width: 44px; min-height: 58px; padding: 2px 0 4px; }
+  .gm-tab__ico { width: 38px; height: 38px; }
+  .gm-tab[aria-current="page"] { margin-top: -12px; padding-top: 6px; }
+}
+/* The narrowest phones, upright or on their side: the profile is its portrait and level; its
+   rank and bar stay in the accessible name (and one tap away, in the profile sheet). */
+@media (max-width: 360px), (pointer: coarse) and (orientation: landscape) and (max-height: 520px) and (max-width: 760px) {
+  .gm-me__who {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .gm-me__lvl { left: 28px; }
+}
+/* A phone on its side: a slim icon rail, a short HUD. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .gm { --gm-rail: 76px; --gm-pad: var(--ct-space-3); }
+  .gm-nav { padding: var(--ct-space-2) 0 var(--ct-space-2) var(--ct-space-2); }
+  .gm-nav__plate { gap: 2px; padding: var(--ct-space-1); }
+  .gm-nav__mark,
+  .gm-nav__spacer { display: none; }
+  .gm-tab { min-height: 50px; padding: 2px 0; }
+  .gm-tab__ico { width: 30px; height: 30px; }
+  /* One HUD row is all a sideways phone can spare, so the clocks say less ("22h 04m left"). */
+  .gm-hud { flex-wrap: nowrap; padding-top: var(--ct-space-2); padding-bottom: var(--ct-space-2); }
+  .gm-hud__ticker { flex-wrap: nowrap; min-width: 0; }
+  .gm-hud__right { gap: var(--ct-space-2); }
+  .gm-pill__long { display: none; }
+  .gm-pill__short { display: inline; }
+}
+
+/* ── Idle loops. Declared once, here, and only when motion is welcome. ── */
+/* ── The showpiece: the dark modal a ceremony happens in (the chest, a level-up, a badge). ── */
+.gm-show {
+  width: min(92vw, 440px);
+  max-height: 92dvh;
+  margin: auto; /* the reset zeroes a dialog's own centring margin; see .ct-sheet */
+  padding: var(--ct-space-6) var(--ct-space-5) var(--ct-space-5);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-lg);
+  background: radial-gradient(in oklch circle at 50% 28%, var(--ct-brand-800), var(--ct-brand-1000) 70%);
+  box-shadow: 0 8px 0 var(--gm-ink);
+  color: var(--ct-white);
+  font: 400 var(--ct-size-16) / var(--ct-leading-body) var(--ct-font-text);
+  text-align: center;
+  overflow: hidden auto;
+}
+.gm-show[open] { display: grid; justify-items: center; gap: var(--ct-space-4); }
+.gm-show::backdrop { background: color-mix(in oklch, var(--ct-brand-1000) 82%, transparent); }
+.gm-show :focus-visible { outline: 3px solid var(--ct-white); outline-offset: 3px; }
+.gm-show__art { position: relative; display: grid; place-items: center; width: 220px; height: 220px; }
+.gm-show__art > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.gm-show__rays {
+  position: absolute;
+  inset: -30%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(in oklch from 0deg,
+      color-mix(in oklch, var(--ct-lumen-500) 34%, transparent) 0deg 12deg,
+      color-mix(in oklch, var(--ct-lumen-500) 0%, transparent) 12deg 30deg);
+  mask-image: radial-gradient(closest-side, black 30%, transparent 72%);
+}
+.gm-show__window {
+  position: relative;
+  width: 196px;
+  height: 196px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  outline: 4px solid var(--ct-lumen-500);
+  box-shadow: 0 6px 0 var(--gm-ink);
+  overflow: hidden;
+}
+.gm-show__window img { width: 100%; height: 100%; object-fit: cover; }
+.gm-show__art > img.gm-show__medal {
+  inset: auto -6px -10px auto;
+  width: 104px;
+  height: 104px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  box-shadow: 0 5px 0 var(--gm-ink);
+  object-fit: cover;
+}
+.gm-show__copy { display: grid; justify-items: center; gap: var(--ct-space-1); }
+.gm-show__copy p { margin: 0; }
+.gm-show__eyebrow {
+  color: var(--ct-lumen-500);
+  font: 700 var(--ct-size-14) / 1.2 var(--ct-font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.gm-show__h {
+  margin: 0;
+  font: 700 var(--ct-size-32) / 1.1 var(--ct-font-display);
+  text-wrap: balance;
+}
+.gm-show[data-kind="level-up"] .gm-show__h { font-size: var(--ct-size-44); }
+.gm-show__note { color: var(--ct-brand-200); font-size: var(--ct-size-16); line-height: 1.4; text-wrap: pretty; }
+.gm-show__lumens {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  padding-top: var(--ct-space-2);
+  color: var(--ct-lumen-500);
+  font: 700 var(--ct-size-19) / 1 var(--ct-font-display);
+}
+.gm-show__lumens img { width: 28px; height: 28px; object-fit: contain; }
+
+/* ── The loading screen of a migrated route: the mark on the dark plate, no words to load a font for. ── */
+.gm-splash {
+  position: fixed;
+  inset: 0;
+  z-index: var(--ct-z-gate);
+  display: grid;
+  place-items: center;
+  background: radial-gradient(in oklch circle at 50% 40%, var(--ct-brand-800), var(--ct-brand-1000) 75%);
+}
+.gm-splash__mark { display: grid; color: var(--ct-white); }
+
+@keyframes gm-bounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3px) scale(1.045); }
+}
+@keyframes gm-shine {
+  0%, 62% { transform: translateX(-160%) skewX(-18deg); }
+  100% { transform: translateX(420%) skewX(-18deg); }
+}
+@keyframes gm-mote {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  20% { opacity: 0.7; }
+  80% { opacity: 0.5; }
+  100% { opacity: 0; transform: translate(46px, -120px) scale(1.1); }
+}
+@keyframes gm-ray {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.7; }
+}
+@keyframes gm-spin { to { transform: rotate(360deg); } }
+@keyframes gm-show-in {
+  from { opacity: 0; transform: translateY(40px) scale(0.7); }
+}
+@keyframes gm-show-pop {
+  0% { opacity: 0; transform: scale(0.3) rotate(-14deg); }
+  60% { opacity: 1; transform: scale(1.12) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+@keyframes gm-bob {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-3px) rotate(3deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .gm-key--pulse { animation: gm-bounce 1.5s var(--ct-ease-in-out) infinite; } /* impeccable-disable-line bounce-easing -- the one primary key hops on purpose (Home lock, Motion) */
+  html:not([data-motion="reduce"]) .gm-show[open] { animation: gm-show-in var(--ct-dur-ceremony) var(--ct-ease-spring) backwards; } /* impeccable-disable-line bounce-easing -- the foundation's one press spring (2.8% overshoot), a locked token */
+  html:not([data-motion="reduce"]) .gm-show__rays { animation: gm-spin 14s linear infinite; }
+  html:not([data-motion="reduce"]) .gm-show__window,
+  html:not([data-motion="reduce"]) .gm-show__medal { animation: gm-show-pop 700ms var(--ct-ease-spring) 120ms backwards; } /* impeccable-disable-line bounce-easing -- the foundation's one press spring (2.8% overshoot), a locked token */
+  html:not([data-motion="reduce"]) .gm-show__medal { animation-delay: 420ms; }
+  html:not([data-motion="reduce"]) .gm-key--gold .gm-key__face::after { animation: gm-shine 3.2s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .gm-scene__motes i { animation: gm-mote var(--t) linear var(--d) infinite; }
+  html:not([data-motion="reduce"]) .gm-scene__ray { animation: gm-ray 7s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .gm-splash__mark,
+  html:not([data-motion="reduce"]) .gm-pill__obj[data-live="true"],
+  html:not([data-motion="reduce"]) .gm-day[data-state="today"] .gm-day__disc img { animation: gm-bob 2.4s var(--ct-ease-in-out) infinite; }
+}
+/* Rule 3: a loop nobody can see is paused (useIdlePause sets data-idle). */
+[data-idle="paused"],
+[data-idle="paused"]::before,
+[data-idle="paused"]::after,
+[data-idle="paused"] *,
+[data-idle="paused"] *::before,
+[data-idle="paused"] *::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .gm-bar__fill,
+  .gm-key__face,
+  .gm-tab__ico,
+  .gm-switch::after { transition: none; }
+}
+html[data-motion="reduce"] :is(.gm-bar__fill, .gm-key__face, .gm-tab__ico),
+html[data-motion="reduce"] .gm-switch::after { transition: none; }

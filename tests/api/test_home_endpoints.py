@@ -54,6 +54,26 @@ def test_home_returns_three_quests_with_progress():
     assert stretch["progress"] == 40          # from xp_today, merged into the activity dict
 
 
+def test_every_quest_says_what_it_counts_so_home_can_launch_it():
+    """The quest board's GO key needs to know where a quest is played. `metric` is the only
+    thing that says so, and it is additive: every row already carried by older clients keeps
+    its fields. A quest with no metric would render with no key at all."""
+    profile = _profile(role="OT", weak_topics=["oct_macula"])
+    with patch("tools.api.routers.home.get_profile", AsyncMock(return_value=profile)), \
+         patch("tools.api.routers.home.app_today", return_value=TODAY):
+        r = client.get("/api/home", cookies=_cookies())
+    quests = r.json()["quests"]
+    for q in quests:
+        assert {"kind", "title", "target", "reward_xp", "progress", "complete", "claimed"} <= q.keys()
+        m = q["metric"]
+        assert m in {"flashcards", "osce", "tutor", "xp"} or m.startswith("topic:"), m
+    # The adaptive quest is built from a weak topic this role studies, and carries the STORED
+    # key verbatim (quests.py: the metric is the tally key, never a normalised one).
+    adaptive = next(q for q in quests if q["kind"] == "adaptive")
+    assert adaptive["metric"] == "topic:oct_macula"
+    assert next(q for q in quests if q["kind"] == "stretch")["metric"] == "xp"
+
+
 def test_home_reports_a_failed_read_as_null_never_zero():
     # The one screen a student opens to see their work must not paint 0 XP as fact.
     with patch("tools.api.routers.home.get_profile", AsyncMock(side_effect=RuntimeError("down"))):

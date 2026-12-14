@@ -56,14 +56,6 @@ ART: dict[str, tuple[str, str | None]] = {
         "will cover it); details cluster at the right and the edges. No people, no characters.",
         "16:9",
     ),
-    "lobby-tall": (
-        "A cozy miniature diorama of a game-style eye-clinic waiting room, framed vertically, seen "
-        "from a slight high angle. Warm cream walls, honey wooden floor. A big round window with soft "
-        "morning light and potted plants at the top; a counter with a toy-like slit lamp (correct "
-        "real-world shape) at the bottom right; a wall eye chart drawn as rows of small simple dots. "
-        "The centre column is calm, simple wall and floor. No people, no characters.",
-        "9:16",
-    ),
     "icon-deck": (
         "A small fanned stack of three chunky rounded playing cards; the front card shows a simple "
         "eye symbol with correct proportions (white sclera, blue iris, black round pupil).",

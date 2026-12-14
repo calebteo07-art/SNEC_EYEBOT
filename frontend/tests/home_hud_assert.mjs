@@ -1,313 +1,301 @@
-/* The Home HUD gate (plan 2026-08-05 §Task 4). Written BEFORE the deck exists, so it fails
-   for the right reason and Tasks 5-10 have a target rather than an argument.
+/* The Home lobby gate (docs/design-locks.md, "Home, Game lobby", locked 2026-12-14).
+   The craft gate measures how Home is BUILT (type, contrast, targets, motion, fps); this one
+   measures what Home DOES, on the rules the redesign had to carry over unchanged.
 
-   Six bounds, each one a defect this screen can actually ship:
+     1. ONE PRIMARY KEY. Exactly one gold, bouncing key on the screen in every state: the
+        first claimable quest, else the first quest with somewhere to go, else Free play.
+     2. ONE OF EACH READOUT. One level, one streak numeral, one Lumens total in the DOM.
+     3. EVERY ACTION LAUNCHES FROM THE BOARD. A quest with a place has a GO to it, a quest
+        with none (XP is earned anywhere) has no key at all, and Flashcards, Patients and the
+        Tutor are all reachable from Free play.
+     4. A SEALED CHEST DOES NOT LEAK ITS DROP. GET /api/home returns the roll even while the
+        chest is sealed. Checked against the whole document's HTML, because a leak can hide
+        in a title, an aria-label or a data- attribute as easily as in text.
+     5. A CLAIM IS ONE POST, AND ONLY A GRANT CELEBRATES. Two fast taps send one request;
+        Iris cheers and coins fly on `ok && !already_claimed`; a repeat fires nothing.
+     6. THE CHEST CEREMONY NAMES WHAT THE SERVER GRANTED, ONCE. The label on screen is the
+        claim response's, never the GET's, and a repeat opens nothing.
+     7. AN UNKNOWN IS NEVER A ZERO. With both reads failing there is no "0" for Lumens, level
+        or streak, and the board says it could not load instead of showing an empty day.
+     8. CLOCKS TICK UNDER REDUCED MOTION. Reduced motion stops loops, not information.
+     9. A LEVEL-UP IS A CEREMONY, ONCE. Crossing a level opens the app-wide reward dialog,
+        which names the level and rank in words; it closes, stays closed, and a reload on
+        the same level replays nothing. Reduced motion still announces it, without motion.
 
-     1. THE FOLD BUDGET. Five objects, all above y=844 on a 390x844 phone. This is the
-        League's "ranks visible >= 8" discipline: a measured budget beats a debate about
-        layout, and it says nothing about HOW the top of the page is built, so it survives
-        the next rebuild instead of pinning this one in place.
-     2. A SEALED CHEST DOES NOT LEAK ITS DROP. GET /api/home returns `key` and `label` even
-        when the chest is unclaimed — the roll is a pure function of (student_id, date), so
-        the endpoint computes it either way. That is harmless as data and fatal as UI, and
-        it is INVISIBLE IN CODE REVIEW, because the drop just sits there in props until
-        someone renders it. Checked in the text AND in every attribute and in the raw HTML:
-        a leak can hide in a `title`, an `aria-label` or a `data-` attribute just as easily.
-     3. NO HAIRLINES ON THE DECK. Chrome snaps used border-width to whole device pixels, so
-        a `1.5px` declaration RENDERS as the banned 1px hairline and getComputedStyle
-        reports "1px". Measure the USED value, never the declaration.
-     4. EVERY STRUCK OBJECT ENDS IN A SOLID `background-color`. A gradient-only box has no
-        computed background-color, so a contrast probe walks past it to the page and
-        measures the wrong surface — the check reads green having measured nothing.
-     5. 0px HORIZONTAL PAGE OVERFLOW at 390px, and NOTHING ON THE DECK ROTATES ITS OWN BOX.
-        A rotated square reports a bounding box 1.41x its width and escapes an overflow
-        sweep even under `overflow:hidden` — clipping stops the PAINT, not
-        getBoundingClientRect. (The coverflow's banked cards are deliberately out of scope:
-        they live outside `.hm-deck`.)
-     6. TOUCH TARGETS >= 44px on every claim button and on the chest.
-
-   Plus a second page load under `prefers-reduced-motion: reduce`: the chest's shake
-   freezes, but THE COUNTDOWNS KEEP TICKING. Reduced motion is about vestibular safety, not
-   about withholding information, and a frozen clock lies about the time.
-
-   ⚠ AN EMPTY SWEEP READS GREEN. `[...querySelectorAll(sel)].filter(...)` over a selector
-   that matches NOTHING returns [], and an empty array passes every "no offenders" bound in
-   this file in total silence — which is exactly how a harness written before its subject
-   turns into a false gate the day it goes green for the wrong reason. So the STRUCK census
-   below is its OWN bound, run first, and bounds 5 and 6 fail explicitly when their scope is
-   empty rather than reporting a pass they never earned.
-
-   ⚠ A CRASH WITH NO `FAIL:` LINE IS NOT A RED TEST — on this dev box it means the harness
-   or the box is broken (ERR_NETWORK_IO_SUSPENDED, boot stalls). The guards at the bottom
-   turn a throw or an unhandled rejection into a legible FAIL line for exactly that reason.
+   ⚠ AN EMPTY SWEEP READS GREEN, so every count below is asserted against an exact number,
+   never "no offenders" over a selector that might match nothing.
 
    Run:  node frontend/tests/home_hud_assert.mjs [base]
-         (HARNESS_PORT=3999 node frontend/tests/home_hud_assert.mjs  — concurrent sessions)
 */
 import { chromium } from "playwright";
-import { student, seededContext, J } from "./_mocks.mjs";
-import { installReachability } from "./_layout.mjs";
+import { student, seededContext, J, progress } from "./_mocks.mjs";
 
 const base = process.argv[2] ?? `http://127.0.0.1:${process.env.HARNESS_PORT ?? 3000}`;
 let failed = 0;
 const ok = (m) => console.log("PASS:", m);
 const bad = (m) => { console.error("FAIL:", m); failed++; };
+const check = (cond, m, detail = "") => (cond ? ok(m) : bad(`${m}${detail ? ` (${detail})` : ""}`));
 
-/* A label that appears NOWHERE else in this app or its fixtures, so the leak bound cannot
-   pass by accident and cannot fail on a coincidence. */
+/* A label that appears nowhere else in the app or its fixtures. */
 const SECRET = "ZZ-CHEST-SECRET-ZZ";
-const PHONE = { width: 390, height: 844 };
+const GRANTED = "ZZ-GRANTED-DROP-ZZ";
 
-/* Every object the material bounds sweep, and why each is guaranteed to match at least one
-   element once the deck is built — which is what makes the census a real bound and not a
-   formality. See the empty-sweep warning above. */
-const STRUCK = [
-  [".hm-deck", "the deck wrapper (Task 9)"],
-  [".hm-board", "the quest board (Task 6)"],
-  [".hm-chest", "the chest tile (Task 7)"],
-  [".hm-claim", "a claim button — the mock ships quest 0 complete && !claimed (Task 6)"],
-  [".hm-boost", "the boost chip — the mock ships boost.multiplier = 2 (Task 5)"],
-  [".hm-chip", "the level chip (ships today)"],
-  [".hm-lb", "the rank strip (ships today as the leaderboard pill; Task 8 restrikes it)"],
+const quests = () => [
+  { kind: "adaptive", title: "Clear 2 decks in Gonioscopy", metric: "topic:gonioscopy", target: 2, reward_xp: 40, progress: 1, complete: false, claimed: false },
+  { kind: "breadth", title: "Run 1 OSCE station", metric: "osce", target: 1, reward_xp: 30, progress: 1, complete: true, claimed: false },
+  { kind: "stretch", title: "Earn 150 XP today", metric: "xp", target: 150, reward_xp: 50, progress: 85, complete: false, claimed: false },
 ];
-const STRUCK_SEL = STRUCK.map(([s]) => s).join(", ");
-
-/* The payload, built per request so the boost stamp is always live.
-   Three quests, one in each state the board must render — complete-and-claimable (which is
-   what guarantees a `.hm-claim` exists to measure), claimed, and in progress.
-   ⚠ The boost has ~25 MINUTES left, not hours, and that is load-bearing: formatCountdown
-   renders "M:SS" under an hour and "Nh MMm" over it, and an hours-long boost would not
-   change its text within the reduced-motion pass's 1.4s window — a frozen clock and a
-   coarse one would be indistinguishable. */
-const homePayload = () => ({
-  quests: [
-    { kind: "adaptive", title: "Clear 2 decks in Gonioscopy", target: 2, reward_xp: 40, progress: 2, complete: true, claimed: false },
-    { kind: "checkin", title: "Check in today", target: 1, reward_xp: 20, progress: 1, complete: true, claimed: true },
-    { kind: "station", title: "Finish an OSCE station", target: 1, reward_xp: 60, progress: 0, complete: false, claimed: false },
-  ],
+const home = (over = {}) => ({
+  quests: quests(),
   chest: { claimed: false, key: "xp2x", label: SECRET },
+  /* Minutes, not hours: under an hour the countdown renders M:SS, so a frozen clock and a
+     coarse one are told apart inside the reduced-motion pass's short window. */
   boost: { multiplier: 2, until: new Date(Date.now() + 25 * 60_000).toISOString() },
-  league: { rank: 7, pool_size: 24, promote_count: 3, division_name: "Volt", xp_to_promotion: 120 },
+  league: { rank: 5, pool_size: 10, promote_count: 3, division_name: "Volt", xp_to_promotion: 430 },
+  ...over,
 });
 
-/* One authenticated phone boot. `hasTouch`/`isMobile` are not decoration: the phone tiers
-   gate on `(pointer: coarse)`, and a default Playwright context is a FINE pointer — those
-   tiers would never render and the fold budget would be measured against the desktop ramp
-   (see the mobile-audit fine-pointer memory). */
-async function boot(b, extra = {}) {
-  const ctx = await seededContext(b, base, student, PHONE, { hasTouch: true, isMobile: true, ...extra });
-  await installReachability(ctx);
-  await ctx.addInitScript(() => {
-    window.__nm = (e) => e.tagName.toLowerCase()
-      + (e.getAttribute("data-testid") ? `[${e.getAttribute("data-testid")}]` : "")
-      + (typeof e.className === "string" && e.className.trim() ? "." + e.className.trim().split(/\s+/)[0] : "");
+/* One authenticated boot. Routes are registered AFTER seededContext so they beat the shared
+   fixture (last registered wins). `state` is mutable so a claim can change what the next GET
+   returns, the way the server would. */
+async function boot(b, { state = {}, viewport = { width: 1440, height: 900 }, extra = {}, fail = false, init = null } = {}) {
+  const ctx = await seededContext(b, base, student, viewport, extra);
+  if (init) await ctx.addInitScript(init);
+  const posts = { quest: 0, chest: 0 };
+  state.home ??= home();
+  state.progress ??= { ...progress };
+  state.questReply ??= { ok: true, already_claimed: false, reward_xp: 30 };
+  state.chestReply ??= { ok: true, already_claimed: false, drop: { key: "xp2x", label: GRANTED } };
+  await ctx.route("**/api/home", (r) => (fail ? r.fulfill(J({ error: "down" }, 500)) : r.fulfill(J(state.home))));
+  await ctx.route("**/api/progress", (r) => (fail ? r.fulfill(J({ error: "down" }, 500)) : r.fulfill(J(state.progress))));
+  await ctx.route("**/api/home/quest/claim", async (r) => {
+    posts.quest++;
+    await new Promise((res) => setTimeout(res, 250)); // long enough for a second tap to land
+    if (state.questReply.ok && !state.questReply.already_claimed) {
+      state.home = { ...state.home, quests: state.home.quests.map((q) => (q.kind === "breadth" ? { ...q, claimed: true } : q)) };
+      state.progress = { ...state.progress, coins_earned: state.progress.coins_earned + 30 };
+    }
+    await r.fulfill(J(state.questReply));
   });
-  /* Registered AFTER seededContext so it beats the glob catch-all in _mocks.mjs that 404s
-     every unmocked /api route — last route registered wins. /api/progress comes from that
-     shared fixture on purpose (it is not re-declared here), so
-     this harness cannot drift from the one every other Home gate is measured against; its
-     streak_detail already carries done_today:false, which is what puts the streak at risk. */
-  await ctx.route("**/api/home", (r) => r.fulfill(J(homePayload())));
+  await ctx.route("**/api/home/chest/claim", async (r) => {
+    posts.chest++;
+    await new Promise((res) => setTimeout(res, 250));
+    if (state.chestReply.ok && !state.chestReply.already_claimed) state.home = { ...state.home, chest: { claimed: true, key: "xp2x", label: GRANTED } };
+    await r.fulfill(J(state.chestReply));
+  });
   const p = await ctx.newPage();
   await p.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
   await p.waitForSelector('[data-testid="home-root"]', { timeout: 20000 });
-  /* Soft: the deck does not exist yet, so this must not hang the run — but once it does,
-     racing its mount would report a fold failure that is really a timing failure. */
-  await p.waitForSelector('[data-testid="hud-status"]', { timeout: 8000 }).catch(() => {});
-  await p.waitForTimeout(700);
-  return { ctx, p };
+  await p.waitForSelector(fail ? '[data-testid="quest-board"]' : '[data-testid="quest-row-2"]', { timeout: 15000 });
+  await p.waitForTimeout(600);
+  return { ctx, p, posts };
 }
+const count = (p, sel) => p.locator(sel).count();
+/* Where the open dialog sits: its centre's offset from the screen's centre, in px. A modal
+   <dialog> is centred by the browser's `margin: auto`, which a CSS reset silently zeroes;
+   every dialog on Home once opened in the top-left corner and no check looked. */
+const offCentre = (p) => p.evaluate(() => {
+  const d = document.querySelector("dialog[open]");
+  if (!d) return null;
+  // offset*, not getBoundingClientRect: the entrance animation moves the box, not its layout.
+  return { dx: Math.round(d.offsetLeft + d.offsetWidth / 2 - innerWidth / 2), dy: Math.round(d.offsetTop + d.offsetHeight / 2 - innerHeight / 2) };
+});
+const centred = (o) => o !== null && Math.abs(o.dx) <= 2 && Math.abs(o.dy) <= 2;
+const primaryKeys = (p) => p.evaluate(() => {
+  const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  return {
+    gold: [...document.querySelectorAll("main .gm-key--gold")].filter(seen).map((e) => e.textContent.trim()),
+    pulse: [...document.querySelectorAll("main .gm-key--pulse")].filter(seen).map((e) => e.textContent.trim()),
+  };
+});
 
 const b = await chromium.launch();
 try {
-  const { ctx, p } = await boot(b);
+  // ── The default day: one quest to claim, one to play, one XP quest; a sealed chest. ──
+  console.log("\n══ the default day ══");
+  {
+    const { ctx, p, posts } = await boot(b);
 
-  // ── 1. the fold budget ─────────────────────────────────────────────────────────────
-  /* Measured in ONE evaluate rather than five locator.boundingBox() calls. Same rect, but
-     a locator AUTO-WAITS: while the deck does not exist, each missing testid burns the full
-     30s default timeout and the fifth one never reports at all, because the first throw
-     ends the run. A harness written before its subject has to be able to say "not rendered"
-     instantly, five times over. */
-  console.log(`\n══ ${PHONE.width}x${PHONE.height} · the fold budget ══`);
-  const FOLD = ["hud-status", "quest-row-0", "quest-row-1", "quest-row-2", "chest-tile"];
-  const boxes = await p.evaluate((ids) => Object.fromEntries(ids.map((id) => {
-    const e = document.querySelector(`[data-testid="${id}"]`);
-    if (!e) return [id, null];
-    const r = e.getBoundingClientRect();
-    return [id, { y: r.top, w: r.width, h: r.height }];
-  })), FOLD);
-  for (const id of FOLD) {
-    const box = boxes[id];
-    if (!box) bad(`${id} is not rendered at all`);
-    else if (box.w < 2 || box.h < 2) bad(`${id} is rendered but has no box (${Math.round(box.w)}x${Math.round(box.h)})`);
-    else if (box.y + box.h > PHONE.height) bad(`${id} falls below the ${PHONE.width}x${PHONE.height} fold (bottom ${Math.round(box.y + box.h)})`);
-    else ok(`${id} is above the fold (bottom ${Math.round(box.y + box.h)})`);
+    const keys = await primaryKeys(p);
+    check(keys.gold.length === 1 && keys.pulse.length === 1 && keys.gold[0] === "Claim",
+      "exactly one primary key, and it is the claimable quest's Claim", JSON.stringify(keys));
+
+    check(await count(p, '[data-testid="hud-level"]') === 1, "one level readout in the DOM");
+    check(await count(p, '[data-testid="hud-streak-n"]') === 1, "one streak numeral in the DOM");
+    check(await count(p, '[data-testid="hud-lumens"]') === 1, "one Lumens total in the DOM");
+    const lumens = (await p.locator('[data-testid="hud-lumens"]').innerText()).replace(/\s+/g, " ").trim();
+    check(/2,480/.test(lumens), "the HUD shows lifetime Lumens from /api/progress", lumens);
+
+    const rows = await p.evaluate(() => [0, 1, 2].map((i) => {
+      const row = document.querySelector(`[data-testid="quest-row-${i}"]`);
+      const go = row?.querySelector(`[data-testid="quest-go-${i}"]`);
+      return { state: row?.getAttribute("data-state"), go: go?.getAttribute("href") ?? null, claim: !!row?.querySelector(`[data-testid="quest-claim-${i}"]`) };
+    }));
+    check(rows[0].go === "/flashcards" && !rows[0].claim, "a topic quest has a GO to Flashcards", JSON.stringify(rows[0]));
+    check(rows[1].claim && rows[1].go === null, "a finished quest has Claim and no GO", JSON.stringify(rows[1]));
+    check(rows[2].go === null && !rows[2].claim, "an XP quest has no key: it is earned anywhere", JSON.stringify(rows[2]));
+
+    const modes = await p.evaluate(() => [...document.querySelectorAll('[data-testid="free-play"] a[href]')].map((a) => a.getAttribute("href")));
+    check(["/flashcards", "/cases", "/chat"].every((h) => modes.includes(h)) && modes.length === 3,
+      "Flashcards, Patients and the Tutor are reachable from Free play", modes.join(" "));
+
+    const html = await p.content();
+    check(!html.includes(SECRET), "a sealed chest leaks its drop nowhere in the document");
+
+    // The claim: two fast taps, one POST, and the grant is celebrated.
+    const claim = p.locator('[data-testid="quest-claim-1"]');
+    await claim.click({ force: true }); // force: the primary key bounces forever, so it is never "stable" to Playwright
+    await claim.click({ force: true, timeout: 1000 }).catch(() => {});
+    const flew = await p.waitForSelector(".gm-fly img", { state: "attached", timeout: 4000 }).then(() => true, () => false);
+    await p.waitForSelector('[data-testid="iris"][data-mood="cheer"]', { timeout: 4000 }).catch(() => {});
+    check(flew, "a granted claim flies coins to the HUD");
+    check(posts.quest === 1, "two fast taps on Claim send one POST", `${posts.quest} sent`);
+    check(await p.locator('[data-testid="iris"]').getAttribute("data-mood") === "cheer", "Iris cheers when the claim is granted");
+    await p.waitForFunction(() => /2,510/.test(document.querySelector('[data-testid="hud-lumens"]')?.textContent ?? ""), null, { timeout: 6000 }).catch(() => {});
+    const after = (await p.locator('[data-testid="hud-lumens"]').innerText()).replace(/\s+/g, " ").trim();
+    check(/2,510/.test(after), "the granted Lumens reach the HUD", after);
+    await p.waitForSelector('[data-testid="quest-row-1"][data-state="claimed"]', { timeout: 4000 }).catch(() => {});
+    const keys2 = await primaryKeys(p);
+    check(keys2.gold.length === 1 && keys2.pulse.length === 1 && keys2.gold[0] === "Go",
+      "after the claim the one primary key moves to the next quest's GO", JSON.stringify(keys2));
+
+    // The chest: one POST, the ceremony names the GRANT, and it does not come back.
+    const chest = p.locator('button[data-testid="chest-tile"]');
+    await chest.click();
+    await chest.click({ force: true, timeout: 1000 }).catch(() => {});
+    await p.waitForSelector('[data-testid="chest-ceremony"][open]', { timeout: 4000 }).catch(() => {});
+    check(posts.chest === 1, "two fast taps on the chest send one POST", `${posts.chest} sent`);
+    const cer = await p.locator('[data-testid="chest-ceremony"]').innerText().catch(() => "");
+    check(cer.includes(GRANTED), "the ceremony names what the claim response granted", cer.replace(/\s+/g, " ").slice(0, 80));
+    const cerAt = await offCentre(p);
+    check(centred(cerAt), "the ceremony opens in the middle of the screen", JSON.stringify(cerAt));
+    await p.locator('[data-testid="chest-ceremony-go"]').click();
+    await p.waitForTimeout(900);
+    check(await count(p, '[data-testid="chest-ceremony"][open]') === 0, "closing the ceremony ends it; it does not reopen on refetch");
+    check(await count(p, 'button[data-testid="chest-tile"]') === 0, "an opened chest is no longer a button");
+
+    // The account sheet hangs off the profile.
+    await p.locator('[data-testid="hud-profile"]').click();
+    await p.waitForSelector('[data-testid="account-menu"]', { timeout: 4000 }).catch(() => {});
+    const menu = await Promise.all(["menu-eyecon", "menu-sound", "menu-password", "menu-logout"].map((id) => count(p, `[data-testid="${id}"]`)));
+    check(menu.every((n) => n === 1), "the profile opens Edit Eyecon, the sound switch, Change password and Log out", menu.join(","));
+    const menuAt = await offCentre(p);
+    check(centred(menuAt), "the account sheet opens in the middle of the screen", JSON.stringify(menuAt));
+    await ctx.close();
   }
 
-  // ── 2. a sealed chest does not leak its drop ───────────────────────────────────────
-  console.log("\n══ the sealed chest ══");
-  const leak = await p.evaluate((s) => {
-    const attrs = [];
-    for (const e of document.querySelectorAll("*")) {
-      for (const a of e.attributes) if (a.value.includes(s)) attrs.push(`${window.__nm(e)}[${a.name}]`);
-    }
-    return {
-      chest: Boolean(document.querySelector('[data-testid="chest-tile"]')),
-      text: document.body.innerText.includes(s),
-      attrs: attrs.slice(0, 6),
-      html: document.documentElement.innerHTML.includes(s),
+  // ── A repeat claim: the server says "already", so nothing celebrates. ──
+  console.log("\n══ a repeat claim ══");
+  {
+    const state = {
+      questReply: { ok: true, already_claimed: true },
+      chestReply: { ok: true, already_claimed: true, drop: null },
     };
-  }, SECRET);
-  const where = [leak.text && "visible text", leak.attrs.length && `attributes (${leak.attrs.join(", ")})`,
-    leak.html && "markup"].filter(Boolean);
-  /* "Nothing leaked" is only worth printing when there IS a chest to leak. A page with no
-     chest tile passes this bound trivially, which is the same vacuous green the census
-     guards — so say so instead of banking it. */
-  if (!leak.chest) bad("the leak bound cannot run: [data-testid=chest-tile] is not rendered, so a page with no chest trivially reveals no drop — failing it instead of banking an unearned pass");
-  else if (where.length) bad(`the SEALED chest leaked its drop "${SECRET}" into the DOM via ${where.join(" + ")} — GET /api/home hands the client key+label before the claim (the roll is pure over student+date); render it only through chestReveal()`);
-  else ok("the sealed chest reveals nothing — no leak in text, attributes or markup");
-
-  // ── the STRUCK census: an empty sweep must never read green ────────────────────────
-  console.log("\n══ struck material ══");
-  const counts = await p.evaluate((ss) => Object.fromEntries(ss.map((s) => [s, document.querySelectorAll(s).length])), STRUCK.map(([s]) => s));
-  const absent = STRUCK.filter(([s]) => counts[s] === 0);
-  if (absent.length) bad(`STRUCK census — ${absent.map(([s, why]) => `${s} matched 0 elements (${why})`).join("; ")}. The bounds below filter over what they find, and a filter over nothing returns nothing, so this is failed EXPLICITLY rather than passing in silence.`);
-  else ok(`STRUCK census: ${STRUCK.map(([s]) => `${s}x${counts[s]}`).join("  ")}`);
-
-  // ── 3. no hairlines ────────────────────────────────────────────────────────────────
-  const thin = await p.evaluate((sel) => {
-    const out = [];
-    for (const e of document.querySelectorAll(sel)) {
-      const cs = getComputedStyle(e);
-      for (const side of ["Top", "Right", "Bottom", "Left"]) {
-        const used = cs[`border${side}Width`];
-        const w = parseFloat(used);
-        if (w > 0 && w < 2) out.push(`${window.__nm(e)} border-${side.toLowerCase()}=${used}`);
-      }
-    }
-    return out.slice(0, 8);
-  }, STRUCK_SEL);
-  if (thin.length) bad(`struck objects rendering a hairline: ${thin.join(", ")} — these are USED widths (Chrome snaps to whole device pixels, so a 1.5px declaration lands here as 1px)`);
-  else ok("no struck object renders a border under 2px");
-
-  // ── 4. every struck object ends in a solid ─────────────────────────────────────────
-  const noSolid = await p.evaluate((sel) => {
-    const out = [];
-    for (const e of document.querySelectorAll(sel)) {
-      const bg = getComputedStyle(e).backgroundColor;
-      const n = (bg.match(/[\d.]+/g) ?? []).map(Number);
-      const alpha = bg === "transparent" ? 0 : (bg.startsWith("rgba") ? (n[3] ?? 1) : 1);
-      if (alpha < 0.999) out.push(`${window.__nm(e)} background-color:${bg}`);
-    }
-    return out.slice(0, 8);
-  }, STRUCK_SEL);
-  if (noSolid.length) bad(`struck objects with no solid background-color: ${noSolid.join(", ")} — a gradient-only box has none, so a contrast probe walks past it to the page and measures the wrong surface`);
-  else ok("every struck object ends in a solid background-color");
-
-  // ── 5. overflow, and nothing rotates its own box ───────────────────────────────────
-  console.log("\n══ geometry ══");
-  const geo = await p.evaluate(() => {
-    const doc = document.documentElement;
-    const deck = document.querySelector(".hm-deck");
-    const rot = [], esc = [];
-    if (deck) {
-      for (const e of [deck, ...deck.querySelectorAll("*")]) {
-        const r = e.getBoundingClientRect();
-        if (r.width < 2 || r.height < 2) continue;
-        const t = getComputedStyle(e).transform;
-        const m = t && t !== "none" ? t.match(/matrix(3d)?\(([^)]+)\)/) : null;
-        if (m) {
-          const v = m[2].split(",").map(Number);
-          // matrix(a,b,c,d,e,f) → m11,m12,m21,m22 ; matrix3d packs them at 0,1,4,5.
-          // b/c are the in-plane rotation+skew terms, and they are exactly what inflates
-          // the axis-aligned bounding box beyond the element's own width.
-          const [a, bb, cc] = m[1] ? [v[0], v[1], v[4]] : [v[0], v[1], v[2]];
-          if (Math.abs(bb) > 0.01 || Math.abs(cc) > 0.01)
-            rot.push(`${window.__nm(e)} @${((Math.atan2(bb, a) * 180) / Math.PI).toFixed(1)}deg`);
-        }
-        if ((r.left < -1 || r.right > window.innerWidth + 1) && !window.__reachableByScrolling(e))
-          esc.push(`${window.__nm(e)}[${Math.round(r.left)}..${Math.round(r.right)}]`);
-      }
-    }
-    return { deck: Boolean(deck), overflow: doc.scrollWidth - doc.clientWidth,
-      vw: window.innerWidth, rot: rot.slice(0, 6), esc: esc.slice(0, 6) };
-  });
-  if (geo.overflow > 0) bad(`horizontal page overflow at ${geo.vw}px = ${geo.overflow}px (the budget is 0)`);
-  else ok(`0px horizontal page overflow at ${geo.vw}px`);
-  if (!geo.deck) bad("the rotation + deck-overflow bound cannot run: .hm-deck matched 0 elements, and a sweep over zero elements reports no offenders — failing it instead of banking an unearned pass");
-  else {
-    if (geo.rot.length) bad(`deck objects rotate their own box: ${geo.rot.join(", ")} — a rotated square reports a bounding box 1.41x its width and escapes an overflow sweep even under overflow:hidden, because clipping stops the paint and not getBoundingClientRect`);
-    else ok("nothing on the deck rotates its own box");
-    if (geo.esc.length) bad(`deck objects past the ${geo.vw}px viewport with nothing scrollable between: ${geo.esc.join(", ")}`);
-    else ok(`no deck object escapes the ${geo.vw}px viewport`);
+    const { ctx, p, posts } = await boot(b, { state });
+    await p.waitForTimeout(3000); // past the arrival wave, so a cheer could only come from the claim
+    await p.locator('[data-testid="quest-claim-1"]').click({ force: true });
+    await p.waitForTimeout(1200);
+    const mood = await p.locator('[data-testid="iris"]').getAttribute("data-mood");
+    check(posts.quest === 1 && mood !== "cheer", "a repeat claim sends its POST and Iris does not cheer", `mood ${mood}`);
+    check(await count(p, ".gm-fly") === 1 && await count(p, ".gm-fly img") === 0, "a repeat claim flies no coins");
+    await p.locator('button[data-testid="chest-tile"]').click();
+    await p.waitForTimeout(1200);
+    check(posts.chest === 1 && await count(p, '[data-testid="chest-ceremony"]') === 0, "a repeat chest claim opens no ceremony");
+    await ctx.close();
   }
 
-  // ── 6. touch targets ───────────────────────────────────────────────────────────────
-  const touch = await p.evaluate(() => {
-    const els = [...document.querySelectorAll('.hm-claim, [data-testid="chest-tile"]')];
-    return { n: els.length, small: els.map((e) => {
-      const r = e.getBoundingClientRect();
-      return r.width < 44 || r.height < 44 ? `${window.__nm(e)} ${Math.round(r.width)}x${Math.round(r.height)}` : null;
-    }).filter(Boolean).slice(0, 8) };
-  });
-  if (!touch.n) bad("the touch-target bound cannot run: neither .hm-claim nor [data-testid=chest-tile] is rendered, and measuring zero controls finds zero that are too small — failing it instead of banking an unearned pass");
-  else if (touch.small.length) bad(`sub-44px touch targets: ${touch.small.join(", ")}`);
-  else ok(`${touch.n} claim/chest touch target(s) are >= 44x44`);
-  await ctx.close();
-
-  // ── reduced motion: the shake stops, the clock does not ────────────────────────────
-  console.log("\n══ prefers-reduced-motion: reduce ══");
-  const { ctx: rctx, p: rp } = await boot(b, { reducedMotion: "reduce" });
-  const anim = await rp.evaluate(() => {
-    const tile = document.querySelector('[data-testid="chest-tile"]');
-    if (!tile) return null;
-    return [tile, ...tile.querySelectorAll("*")]
-      .map((e) => ({ n: window.__nm(e), a: getComputedStyle(e).animationName }))
-      .filter((x) => x.a && x.a !== "none")
-      .map((x) => `${x.n}:${x.a}`).slice(0, 6);
-  });
-  if (anim === null) bad("the reduced-motion bound cannot run: [data-testid=chest-tile] is not rendered, so there is no shake to freeze — failing it instead of banking an unearned pass");
-  else if (anim.length) bad(`the chest still animates under prefers-reduced-motion: ${anim.join(", ")} — every one of these must resolve to animation-name:none (both signals: the OS media query AND html[data-motion="reduce"])`);
-  else ok("the chest's shake is frozen under reduced motion (animation-name: none)");
-
-  const readBoost = () => rp.evaluate(() => document.querySelector('[data-testid="boost-timer"]')?.textContent?.trim() ?? null);
-  const t0 = await readBoost();
-  if (t0 === null) {
-    bad('[data-testid="boost-timer"] is not rendered — the status bar must expose the live boost countdown under that testid. The mock ships boost.multiplier=2 with ~25 minutes left, so formatCountdown() renders "M:SS" and the text changes every second.');
-  } else {
-    // POLL for a change, do NOT sample once after a fixed wait. The invariant is "the clock
-    // is not frozen", which is a question about the app; a single sample after 1.4s also
-    // measures how fast the BOX is, and this one runs 23 harnesses back to back. A 1s tick
-    // observed through a 1.4s window is one delayed React commit away from a false RED — it
-    // produced exactly that twice, and the countdown was provably ticking both times
-    // (25:00 -> 24:59 -> 24:58 sampled directly, identical under both motion settings).
-    // Widening the WINDOW does not weaken the assertion: a cleared interval never changes
-    // the text, so it still fails — it just no longer fails for being slow.
-    let t1 = t0;
-    for (let i = 0; i < 16 && t1 === t0; i++) {
-      await rp.waitForTimeout(500);
-      t1 = await readBoost();
-    }
-    if (t1 === t0) {
-      bad(`the boost countdown is FROZEN under prefers-reduced-motion — still "${t0}" after 8s.`
-        + " THIS IS THE ASSERTION MOST LIKELY TO BE 'FIXED' THE WRONG WAY, so read this before"
-        + " changing it: reduced motion is about VESTIBULAR SAFETY, not about withholding"
-        + " information, and a stopped clock lies to a student about how long their boost has"
-        + " left. Freeze the pulse/glow around the numerals; NEVER clear the 1s interval that"
-        + " drives them. If you silenced the shake by killing the timer, put the timer back and"
-        + " gate only the animation. The mock's boost is ~25 minutes, i.e. under an hour, so the"
-        + " M:SS format ticks every second — a stale string here is the app's fault, not the"
-        + " fixture's.");
-    } else ok(`the boost countdown keeps ticking under reduced motion ("${t0}" -> "${t1}")`);
+  // ── Everything claimed: the primary moves to Free play. ──
+  console.log("\n══ every quest claimed ══");
+  {
+    const state = { home: home({ quests: quests().map((q) => ({ ...q, complete: true, claimed: true })), chest: { claimed: true, key: "xp2x", label: "Double Lumens for an hour" } }) };
+    const { ctx, p } = await boot(b, { state });
+    const keys = await primaryKeys(p);
+    check(keys.gold.length === 1 && keys.pulse.length === 1, "with nothing left on the board there is still exactly one primary key", JSON.stringify(keys));
+    check(await count(p, '[data-testid="free-play"] .gm-key--gold') === 1, "and it is in Free play");
+    await p.waitForSelector('[data-testid="iris"][data-mood="groove"]', { timeout: 6000 }).catch(() => {});
+    check(await p.locator('[data-testid="iris"]').getAttribute("data-mood") === "groove", "Iris grooves once every quest is in");
+    await ctx.close();
   }
-  await rctx.close();
+
+  // ── Both reads fail: an unknown is never a zero. ──
+  console.log("\n══ both reads fail ══");
+  {
+    const { ctx, p } = await boot(b, { fail: true });
+    await p.waitForTimeout(3500); // let the queries finish retrying
+    const hud = await p.evaluate(() => ({
+      lumens: document.querySelector('[data-testid="hud-lumens"]')?.textContent.trim(),
+      lumensState: document.querySelector('[data-testid="hud-lumens"]')?.getAttribute("data-state"),
+      level: document.querySelector('[data-testid="hud-level"]')?.textContent.trim(),
+      streak: document.querySelector('[data-testid="hud-streak-n"]')?.textContent.trim(),
+      board: document.querySelector('[data-testid="quest-board"]')?.textContent.replace(/\s+/g, " ").trim().slice(0, 140),
+      rows: document.querySelectorAll('[data-testid^="quest-row-"]').length,
+    }));
+    check(hud.lumensState === "unknown" && !/\d/.test(hud.lumens ?? "0"), "Lumens are unknown, not 0", JSON.stringify(hud.lumens));
+    check(!/^\d+$/.test(hud.level ?? "0") && !/^\d+$/.test(hud.streak ?? "0"), "level and streak are unknown, not 0", `${hud.level} / ${hud.streak}`);
+    check(hud.rows === 0 && /couldn|could not|try again|reload/i.test(hud.board ?? ""), "the board says it could not load instead of showing an empty day", hud.board);
+    check(await count(p, '[data-testid="streak-risk"]') === 0, "no streak warning while today is unknown");
+    await ctx.close();
+  }
+
+  // ── The level-up ceremony: once per level, from the app-wide reward queue. ──
+  // The watcher compares /api/progress with a per-student high-water mark in localStorage.
+  // Seed the mark one level below the fixture's (7), once per tab: an init script runs again
+  // on reload, and re-seeding there would hide exactly the replay this block is looking for.
+  const oneLevelBehind = () => {
+    if (sessionStorage.getItem("zz_seeded")) return;
+    sessionStorage.setItem("zz_seeded", "1");
+    localStorage.setItem("eyebot_rw_tiers_v2_S001", JSON.stringify({ level: 6, lumenTier: 20 }));
+  };
+  console.log("\n══ a level-up ══");
+  {
+    const { ctx, p } = await boot(b, { init: oneLevelBehind });
+    const banner = p.locator('[data-testid="reward-banner"]');
+    const opened = await banner.waitFor({ state: "visible", timeout: 6000 }).then(() => true, () => false);
+    check(opened, "crossing a level opens the ceremony");
+    if (opened) {
+      const seen = await banner.evaluate((d) => ({ modal: d.matches(":modal"), kind: d.dataset.kind, text: d.textContent.replace(/\s+/g, " ").trim() }));
+      check(seen.modal && seen.kind === "level-up", "it is a modal dialog of kind level-up", JSON.stringify(seen));
+      const at = await offCentre(p);
+      check(centred(at), "it opens in the middle of the screen", JSON.stringify(at));
+      check(/Level 7/.test(seen.text) && /Practitioner/.test(seen.text), "it names the new level and its rank in words", seen.text);
+      await banner.getByRole("button", { name: "Continue" }).click({ force: true });
+      await banner.waitFor({ state: "detached", timeout: 4000 }).catch(() => {});
+      check(await count(p, '[data-testid="reward-banner"]') === 0, "Continue closes it");
+      await p.waitForTimeout(1200);
+      check(await count(p, '[data-testid="reward-banner"]') === 0, "and it does not come back");
+    }
+    await p.reload({ waitUntil: "domcontentloaded" });
+    await p.waitForSelector('[data-testid="quest-row-2"]', { timeout: 15000 });
+    await p.waitForTimeout(2500);
+    check(await count(p, '[data-testid="reward-banner"]') === 0, "a reload on the same level replays nothing");
+    await ctx.close();
+  }
+  {
+    const { ctx, p } = await boot(b, { init: oneLevelBehind, extra: { reducedMotion: "reduce" } });
+    const banner = p.locator('[data-testid="reward-banner"]');
+    const opened = await banner.waitFor({ state: "visible", timeout: 6000 }).then(() => true, () => false);
+    check(opened, "under reduced motion the level-up is still announced");
+    if (opened) {
+      const moving = await banner.evaluate((d) => [d, ...d.querySelectorAll("*")].map((e) => getComputedStyle(e).animationName).filter((n) => n && n !== "none"));
+      check(moving.length === 0, "and nothing in it animates", moving.join(", "));
+    }
+    await ctx.close();
+  }
+
+  // ── Reduced motion: loops stop, clocks do not. ──
+  console.log("\n══ reduced motion ══");
+  {
+    const { ctx, p } = await boot(b, { extra: { reducedMotion: "reduce" } });
+    const t1 = await p.locator('[data-testid="boost-timer"]').innerText();
+    await p.waitForTimeout(2300);
+    const t2 = await p.locator('[data-testid="boost-timer"]').innerText();
+    check(/^\d+:\d\d$/.test(t1) && t1 !== t2, "the boost countdown keeps ticking under reduced motion", `${t1} → ${t2}`);
+    await ctx.close();
+  }
 } catch (e) {
-  /* A throw here is a broken harness or a broken box, and it would otherwise exit non-zero
-     with no `FAIL:` line — which reads as "the box is starved", not "the screen is wrong".
-     Name it as a failure so the output is legible either way. */
-  bad(`the harness itself crashed before finishing: ${e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e}`);
+  bad(`harness crashed: ${e?.stack ?? e}`);
+} finally {
+  await b.close();
 }
-
-console.log(failed ? `\nHOME HUD: ${failed} FAILING ASSERTION(S)` : "\nALL HOME-HUD ASSERTIONS PASSED");
-await b.close();
-process.exit(failed ? 1 : 0);
+if (failed) { console.error(`\n${failed} Home lobby check(s) failed`); process.exit(1); }
+console.log("\nHome lobby: all checks passed");

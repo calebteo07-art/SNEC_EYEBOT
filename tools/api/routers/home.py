@@ -49,8 +49,12 @@ def _quest_payload(profile: dict, student_id: str, today) -> tuple[list[dict], d
     role = str(profile.get("role") or "OA").upper()
     quests = daily_quests(student_id, today, list(profile.get("weak_topics") or []), role,
                           DAILY_XP_GOAL)
+    # `metric` is what the quest counts ("flashcards" | "topic:<key>" | "osce" | "tutor" | "xp").
+    # Home's quest board reads it to know where a quest's GO key leads. Additive: nothing an
+    # older client reads has moved.
     rows = [{
         "kind": q.kind, "title": q.title, "target": q.target, "reward_xp": q.reward_xp,
+        "metric": q.metric,
         "progress": min(quest_progress(q, activity), q.target),
         "complete": is_complete(q, activity),
         "claimed": q.kind in state["quests_claimed"],

@@ -1,0 +1,745 @@
+/* Home: the game lobby (docs/design-locks.md, "Home, Game lobby", locked 2026-12-14).
+ * Iris's room, with the quest board as the hero. The shared material (keys, plates, bars,
+ * the scene) is game.css; this file is what only Home has. Every value comes from
+ * tokens.crafted.css; motion is transform and opacity, and every loop is declared once, at
+ * the end, behind both reduced-motion signals. */
+
+.hl {
+  --hl-iris: clamp(240px, 38dvh, 360px);
+  --hl-obj: clamp(112px, 16dvh, 152px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 588px);
+  grid-template-areas: "stage side";
+  align-items: start;
+  gap: var(--ct-space-4) var(--ct-space-5);
+  max-width: var(--ct-max-wide);
+  min-height: calc(100dvh - 96px - var(--gm-pad));
+  margin-inline: auto;
+}
+
+/* ── The stage. ── */
+.hl-stage {
+  grid-area: stage;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  align-self: stretch;
+  min-width: 0;
+  padding-bottom: var(--ct-space-5);
+}
+.hl-bubble {
+  position: relative;
+  max-width: 440px;
+  margin: 0 var(--ct-space-3) var(--ct-space-4);
+  padding: var(--ct-space-3) var(--ct-space-5) var(--ct-space-4);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-lg);
+  background: var(--ct-white);
+  box-shadow: 0 5px 0 var(--gm-ink);
+  text-align: center;
+}
+.hl-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -12px;
+  width: 20px;
+  height: 20px;
+  border: solid var(--gm-ink);
+  border-width: 0 var(--gm-out) var(--gm-out) 0;
+  border-radius: 0 0 5px;
+  background: var(--ct-white);
+  box-shadow: 4px 4px 0 var(--gm-ink);
+  transform: translateX(-50%) rotate(45deg);
+}
+.hl-bubble p { margin: 0; }
+.hl-bubble__eyebrow {
+  color: var(--ct-brand-700);
+  font: 600 var(--ct-size-14) / 1.3 var(--ct-font-display);
+}
+.hl-bubble__title {
+  color: var(--gm-ink);
+  font: 600 var(--ct-size-24) / 1.15 var(--ct-font-display);
+  text-wrap: balance;
+}
+.hl-bubble__title em { color: var(--ct-brand-600); font-style: normal; }
+.hl-bubble__sub {
+  padding-top: 2px;
+  color: var(--ct-text-muted);
+  font-size: var(--ct-size-16);
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.hl-floor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  justify-items: center;
+  gap: var(--ct-space-2);
+  width: 100%;
+  max-width: 660px;
+}
+.hl-iris {
+  position: relative;
+  width: var(--hl-iris);
+  aspect-ratio: 1;
+}
+.hl-iris__pop,
+.hl-iris__body { position: absolute; inset: 0; transform-origin: 50% 90%; }
+.hl-iris__pose {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.hl-iris__shadow,
+.hl-obj__art::before {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 2%;
+  height: 11%;
+  border-radius: 50%;
+  background: radial-gradient(in oklch closest-side,
+      color-mix(in oklch, var(--gm-ink) 46%, transparent),
+      color-mix(in oklch, var(--gm-ink) 22%, transparent) 60%,
+      color-mix(in oklch, var(--gm-ink) 0%, transparent));
+}
+
+/* Things on the floor: the chest, the League shield. They stand in front of Iris, so where
+   the room is narrow and a nameplate reaches past its own column, her hand never covers a
+   word (it did, on a phone held sideways, once the chest was open and its label grew). */
+.hl-obj {
+  position: relative;
+  z-index: var(--ct-z-raised);
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  max-width: 208px;
+  padding-bottom: var(--ct-space-3);
+}
+.hl-obj__btn {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ct-radius-md);
+  background: none;
+  color: var(--ct-white);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+div.hl-obj__btn { cursor: default; }
+.hl-obj__art {
+  position: relative;
+  display: block;
+  width: var(--hl-obj);
+  height: var(--hl-obj);
+  transition: transform var(--ct-dur-quick) var(--ct-ease-spring);
+}
+.hl-obj__art img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.hl-chest[data-state="unknown"] .hl-obj__art img,
+.hl-chest[data-state="loading"] .hl-obj__art img { opacity: 0.55; }
+.hl-obj__plate {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  max-width: 100%;
+  margin-top: -6px;
+  padding: 6px var(--ct-space-3) 7px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: linear-gradient(in oklch to bottom, var(--gm-plate-hi), var(--gm-plate));
+  box-shadow: 0 4px 0 var(--gm-ink);
+  text-align: center;
+}
+.hl-obj__plate b {
+  font: 700 var(--ct-size-14) / 1.1 var(--ct-font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hl-obj__plate small {
+  color: var(--ct-brand-200);
+  font: 600 var(--ct-size-12) / 1.25 var(--ct-font-display);
+}
+button.hl-obj__btn .hl-obj__plate small { white-space: nowrap; }
+.hl-obj__gap { color: var(--ct-lumen-500); }
+.hl-obj__badge {
+  position: absolute;
+  top: 6%;
+  right: 8%;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2.5px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-danger-600);
+  color: var(--ct-white);
+  font: 700 var(--ct-size-16) / 1 var(--ct-font-display);
+}
+.hl-obj__err {
+  margin: var(--ct-space-2) 0 0;
+  padding: var(--ct-space-1) var(--ct-space-2);
+  border: 2px solid var(--ct-danger-600);
+  border-radius: var(--ct-radius-sm);
+  background: var(--ct-danger-50);
+  color: var(--ct-danger-700);
+  font-size: var(--ct-size-12);
+  line-height: 1.3;
+  text-align: center;
+}
+@media (hover: hover) and (pointer: fine) {
+  a.hl-obj__btn:hover .hl-obj__art,
+  button.hl-obj__btn:hover .hl-obj__art { transform: translateY(-5px) scale(1.06); }
+}
+a.hl-obj__btn:active .hl-obj__art,
+button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
+
+/* ── The console: the quest board, free play and the quieter plates, docked beside the room. ── */
+.hl-side {
+  grid-area: side;
+  display: grid;
+  align-content: start;
+  gap: var(--ct-space-4);
+  min-width: 0;
+  padding: var(--ct-space-3);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: calc(var(--ct-radius-lg) + 6px);
+  background: linear-gradient(in oklch to bottom, var(--gm-plate-hi), var(--gm-plate));
+  box-shadow: inset 0 2px 0 color-mix(in oklch, var(--ct-white) 16%, transparent), 0 7px 0 var(--gm-ink);
+}
+.hl-side .gm-panel { box-shadow: none; }
+.hl-board {
+  --gm-ring: var(--ct-brand-700);
+  margin-top: 16px;
+  padding: 0 var(--ct-space-4) var(--ct-space-3);
+}
+.hl-board__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ct-space-3);
+  margin: -18px 0 var(--ct-space-3);
+}
+.hl-stars {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 4px var(--ct-space-2);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--gm-plate);
+  box-shadow: 0 4px 0 var(--gm-ink);
+}
+.hl-star {
+  width: 26px;
+  height: 26px;
+  fill: color-mix(in oklch, var(--ct-brand-300) 42%, var(--gm-plate));
+  stroke: var(--gm-ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  transition: transform var(--ct-dur-move) var(--ct-ease-spring);
+}
+.hl-star[data-lit="true"] { fill: var(--ct-lumen-500); transform: scale(1.12); }
+.hl-quests {
+  display: grid;
+  gap: var(--ct-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hl-quest {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ct-space-3);
+  min-height: 84px;
+  padding: var(--ct-space-2) var(--ct-space-3);
+  border: 2px solid var(--ct-paper-line);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-white);
+  box-shadow: 0 4px 0 var(--ct-paper-line);
+}
+.hl-quest[data-state="ready"] {
+  border-color: var(--ct-lumen-600);
+  background: var(--ct-lumen-50);
+  box-shadow: 0 4px 0 var(--ct-lumen-600);
+}
+.hl-quest[data-state="claimed"] { background: var(--ct-paper-sunk); box-shadow: none; }
+.hl-quest--ghost { background: var(--ct-paper-sunk); box-shadow: none; }
+.hl-quest__ico {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 2px solid var(--ct-brand-200);
+  border-radius: var(--ct-radius-md);
+  background: radial-gradient(in oklch circle at 50% 30%, var(--ct-white), var(--ct-brand-100));
+}
+.hl-quest__ico img { width: 56px; height: 56px; object-fit: contain; }
+.hl-quest__body { min-width: 0; }
+.hl-quest__title {
+  margin: 0 0 6px;
+  color: var(--gm-ink);
+  font: 600 var(--ct-size-19) / 1.2 var(--ct-font-display);
+  text-wrap: balance;
+}
+.hl-quest[data-state="claimed"] .hl-quest__title { color: var(--ct-text-muted); }
+.hl-quest__meter { display: flex; align-items: center; gap: var(--ct-space-2); }
+.hl-quest__n {
+  flex: none;
+  min-width: 30px;
+  color: var(--ct-text-muted);
+  font: 700 var(--ct-size-14) / 1 var(--ct-font-display);
+  font-variant-numeric: tabular-nums;
+}
+.hl-quest__act {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 96px;
+}
+.hl-quest__act .gm-key { min-width: 96px; }
+.hl-quest__done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 var(--ct-space-3);
+  border: 2px solid var(--ct-success-600);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-success-50);
+  color: var(--ct-success-700);
+  font: 700 var(--ct-size-14) / 1 var(--ct-font-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.hl-quest__done svg { width: 18px; height: 18px; }
+.hl-quest__hint {
+  max-width: 96px;
+  color: var(--ct-text-muted);
+  font: 600 var(--ct-size-12) / 1.25 var(--ct-font-display);
+  text-align: center;
+}
+.hl-board__reset {
+  margin: var(--ct-space-3) 0 0;
+  color: var(--ct-text-muted);
+  font-size: var(--ct-size-14);
+  text-align: center;
+}
+.hl-board__reset b { color: var(--gm-ink); font: 700 var(--ct-size-14) / 1 var(--ct-font-display); }
+.hl-board .ct-state { padding-block: var(--ct-space-5); }
+
+/* ── Free play. ── */
+.hl-play { min-width: 0; }
+.hl-play__h { min-height: 32px; margin: 0 0 var(--ct-space-3) var(--ct-space-1); font-size: var(--ct-size-16); }
+.hl-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ct-space-3);
+  margin: 0;
+  padding: 0 0 6px;
+  list-style: none;
+}
+.hl-mode {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 2;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-lg);
+  background: var(--gm-plate);
+  box-shadow: 0 5px 0 var(--gm-ink);
+  color: var(--ct-white);
+  text-decoration: none;
+  overflow: hidden;
+  transition: transform var(--ct-dur-tap) var(--ct-ease-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+.hl-mode__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 84% 50%;
+  transition: transform var(--ct-dur-move) var(--ct-ease-out);
+}
+.hl-mode__plate {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 1px;
+  padding: 7px var(--ct-space-3) 8px;
+  border-top: var(--gm-out) solid var(--gm-ink);
+  background: var(--gm-plate);
+}
+.hl-mode__plate b {
+  font: 700 var(--ct-size-16) / 1.1 var(--ct-font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.hl-mode__plate small { color: var(--ct-brand-200); font-size: var(--ct-size-12); line-height: 1.25; }
+.hl-mode__play { position: absolute; top: var(--ct-space-2); left: var(--ct-space-2); font-size: var(--ct-size-14); }
+.hl-mode__play .gm-key__face { min-height: 32px; padding: 0 var(--ct-space-3); }
+@media (hover: hover) and (pointer: fine) {
+  .hl-mode:hover { transform: translateY(-4px); }
+  .hl-mode:hover .hl-mode__art { transform: scale(1.06); }
+}
+.hl-mode:active { transform: translateY(4px); }
+
+/* ── The quieter plates: the week, the badges. ── */
+.hl-plates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--ct-space-3);
+}
+.hl-plates .gm-panel--dark { border-color: var(--ct-brand-700); background: var(--gm-plate); }
+.hl-badges { --gm-ring: var(--ct-brand-700); }
+.hl-plate {
+  display: grid;
+  align-content: start;
+  gap: var(--ct-space-2);
+  min-width: 0;
+  padding: var(--ct-space-3) var(--ct-space-4);
+}
+.hl-plate__h {
+  margin: 0;
+  color: var(--ct-brand-700);
+  font: 700 var(--ct-size-14) / 1.1 var(--ct-font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.gm-panel--dark .hl-plate__h { color: var(--ct-brand-200); }
+.hl-plate__note { margin: 0; color: var(--ct-text-muted); font-size: var(--ct-size-14); line-height: 1.35; }
+.gm-panel--dark .hl-plate__note { color: var(--ct-brand-200); }
+.hl-plate__top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ct-space-2); }
+.hl-plate__count {
+  color: var(--gm-ink);
+  font: 700 var(--ct-size-16) / 1 var(--ct-font-display);
+  font-variant-numeric: tabular-nums;
+}
+.hl-badges__row { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-2); }
+.hl-badges__row .gm-key { font-size: var(--ct-size-14); }
+.hl-badges__row .gm-key__face { padding: 0 var(--ct-space-3); }
+.hl-badges__medals { display: flex; flex: none; padding-left: 12px; }
+.hl-badges__medals img {
+  width: 48px;
+  height: 48px;
+  margin-left: -12px;
+  border: 2.5px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  object-fit: cover;
+  transition: transform var(--ct-dur-quick) var(--ct-ease-spring);
+}
+.hl-badges__medals img[data-locked="true"] { filter: grayscale(1); opacity: 0.5; }
+@media (hover: hover) and (pointer: fine) {
+  .hl-badges:hover .hl-badges__medals img:not([data-locked]) { transform: translateY(-4px) rotate(-5deg); }
+}
+.hl-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: var(--ct-space-4) var(--ct-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hl-badge {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  text-align: center;
+}
+.hl-badge img {
+  width: 72px;
+  height: 72px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  box-shadow: 0 4px 0 var(--gm-ink);
+  object-fit: cover;
+}
+.hl-badge b { color: var(--ct-text); font: 600 var(--ct-size-14) / 1.15 var(--ct-font-display); }
+.hl-badge small { color: var(--ct-text-muted); font-size: var(--ct-size-12); line-height: 1.25; }
+.hl-badge[data-state="locked"] img,
+.hl-badge[data-state="next"] img { filter: grayscale(1); opacity: 0.45; }
+.hl-badge[data-state="next"] img { outline: 3px solid var(--ct-lumen-500); outline-offset: 2px; opacity: 0.7; }
+
+/* ── The chest opening. The showpiece itself is game.css (`.gm-show`); this is the chest. ── */
+.hl-cer__closed { opacity: 0; }
+
+/* ── A short laptop screen: the console tightens so the whole lobby still fits. ── */
+@media (pointer: fine) and (max-height: 880px) and (min-width: 701px) {
+  .hl-side { gap: var(--ct-space-3); }
+  .hl-quests { gap: var(--ct-space-2); }
+  .hl-quest { min-height: 72px; padding-block: 6px; }
+  .hl-quest__ico { width: 54px; height: 54px; }
+  .hl-quest__ico img { width: 48px; height: 48px; }
+  .hl-mode { aspect-ratio: 2 / 1; }
+  .hl-board__reset { margin-top: var(--ct-space-2); }
+}
+
+/* ── A phone on its side: the room on the left, the board on the right. ── */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .hl {
+    --hl-iris: 128px;
+    --hl-obj: 68px;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--ct-space-3);
+    min-height: 0;
+  }
+  /* Two columns that end together: the room and the quieter plates, the board and free play.
+     The console frame steps aside so its three parts can sit in both columns. */
+  .hl {
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "stage board" "plates board" "plates play";
+  }
+  .hl-side { display: contents; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .hl-side .gm-panel { box-shadow: 0 6px 0 var(--gm-ink); }
+  .hl-board { grid-area: board; }
+  .hl-play { grid-area: play; }
+  .hl-plates { grid-area: plates; align-content: start; padding-bottom: 6px; }
+  .hl-stage { justify-content: flex-start; padding-bottom: 0; }
+  .hl-bubble { margin-bottom: var(--ct-space-3); padding: var(--ct-space-2) var(--ct-space-3); }
+  .hl-bubble__eyebrow,
+  .hl-bubble__sub { display: none; }
+  .hl-bubble__title { font-size: var(--ct-size-16); }
+  /* The room is narrow here, so Iris stands at the back and the chest and the shield sit in
+     front of her, a half-room each: their nameplates get the width their words need. */
+  .hl-floor {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "iris iris" "chest league";
+    gap: 0 var(--ct-space-2);
+  }
+  .hl-iris { grid-area: iris; }
+  .hl-chest { grid-area: chest; }
+  .hl-league { grid-area: league; }
+  .hl-obj { margin-top: -30px; }
+  .hl-obj__gap,
+  .hl-league__word { display: none; }
+  .hl-obj__plate { padding-inline: var(--ct-space-2); }
+  .hl-obj__plate b { font-size: var(--ct-size-12); white-space: normal; }
+  .hl-obj__plate small { text-wrap: balance; }
+  .hl-plates { grid-template-columns: minmax(0, 1fr); }
+  .hl-mode { aspect-ratio: 4 / 3; }
+  .hl-board { padding-inline: var(--ct-space-3); }
+  .hl-quest { gap: var(--ct-space-2); min-height: 0; padding: var(--ct-space-2); }
+  .hl-quest__act,
+  .hl-quest__act .gm-key { min-width: 84px; }
+  .hl-quest__hint { max-width: 84px; }
+  .hl-quest__ico { width: 48px; height: 48px; }
+  .hl-quest__ico img { width: 42px; height: 42px; }
+  .hl-quest__title { font-size: var(--ct-size-16); }
+}
+
+/* ── Held upright (and narrow windows): one column, and the room is a band behind Iris. ── */
+@media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
+  .gm[data-screen="home"] .gm-scene { display: none; }
+  .hl {
+    --hl-iris: 144px;
+    --hl-obj: 84px;
+    --hl-stage-h: 232px;
+    --hl-band: calc(var(--hl-stage-h) + 130px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "stage" "side";
+    align-items: stretch;
+    gap: var(--ct-space-4);
+    min-height: 0;
+    max-width: none;
+  }
+  .hl-stage { height: var(--hl-stage-h); padding-bottom: 0; }
+  /* The room: the wide lobby, cropped so its round window sits behind Iris and its floor
+     under her feet. It runs up behind the HUD and out to both screen edges. */
+  .hl-stage::before {
+    content: "";
+    position: absolute;
+    inset: -130px calc(-1 * var(--gm-pad)) 0;
+    background: var(--ct-lumen-100) url("/brand/home/lobby-wide.webp") no-repeat;
+    background-position: calc(50% + var(--hl-band) * 0.167) 0;
+    background-size: auto 100%;
+  }
+  .hl-stage::after {
+    content: "";
+    position: absolute;
+    inset: auto calc(-1 * var(--gm-pad)) 0;
+    height: 44px;
+    background: linear-gradient(in oklch to bottom,
+        color-mix(in oklch, var(--gm-plate) 0%, transparent),
+        color-mix(in oklch, var(--gm-plate) 55%, transparent) 60%,
+        var(--gm-plate));
+  }
+  .hl-stage > * { z-index: var(--ct-z-raised); }
+  .hl-bubble { margin-bottom: var(--ct-space-3); padding: var(--ct-space-2) var(--ct-space-4); }
+  .hl-bubble__eyebrow,
+  .hl-bubble__sub { display: none; }
+  .hl-bubble__title { font-size: var(--ct-size-19); }
+  .hl-floor { gap: var(--ct-space-1); }
+  .hl-obj { padding-bottom: 0; }
+  .hl-obj__gap,
+  .hl-league__word { display: none; }
+  .hl-obj__plate { padding-inline: var(--ct-space-2); }
+  .hl-obj__plate b { font-size: var(--ct-size-12); }
+  .hl-side { width: 100%; max-width: 680px; margin-inline: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .hl-side .gm-panel { box-shadow: 0 6px 0 var(--gm-ink); }
+  .hl-plates { padding-bottom: 6px; }
+  .hl-board { padding-inline: var(--ct-space-3); }
+  .hl-quest { gap: var(--ct-space-2); min-height: 76px; padding: var(--ct-space-2); }
+  .hl-quest__ico { width: 48px; height: 48px; }
+  .hl-quest__ico img { width: 42px; height: 42px; }
+  .hl-quest__title { font-size: var(--ct-size-16); }
+  .hl-quest__act,
+  .hl-quest__act .gm-key { min-width: 84px; }
+  .hl-quest__hint { max-width: 84px; }
+  .hl-modes { gap: var(--ct-space-2); }
+  .hl-mode { aspect-ratio: 4 / 5; }
+  .hl-mode__plate { padding-inline: var(--ct-space-2); }
+  .hl-mode__plate b { font-size: var(--ct-size-14); }
+  .hl-plates { grid-template-columns: minmax(0, 1fr); }
+}
+/* The narrowest boards give up decoration before they give up words: phones down to 320px
+   upright, and a small phone on its side (an iPhone SE is 667px wide there, and its board is
+   no wider than a 340px phone's). */
+@media (max-width: 380px) {
+  .hl { --hl-iris: 128px; --hl-obj: 72px; }
+}
+@media (max-width: 380px), (pointer: coarse) and (orientation: landscape) and (max-height: 520px) and (max-width: 720px) {
+  .hl-board { padding-inline: var(--ct-space-2); }
+  .hl-board__head { gap: var(--ct-space-2); }
+  .hl-board__head .gm-ribbon { min-height: 36px; padding-inline: var(--ct-space-3); font-size: var(--ct-size-16); }
+  .hl-stars { padding-inline: 6px; }
+  .hl-star { width: 20px; height: 20px; }
+  .hl-mode__plate b { font-size: var(--ct-size-12); }
+  .hl-mode__plate small { display: none; }
+}
+@media (max-width: 340px), (pointer: coarse) and (orientation: landscape) and (max-height: 520px) and (max-width: 700px) {
+  .hl-quest { grid-template-columns: minmax(0, 1fr) auto; }
+  .hl-quest__ico { display: none; }
+}
+/* A tablet held upright: the same column, with room to breathe. */
+@media (pointer: coarse) and (orientation: portrait) and (min-width: 600px) {
+  .hl {
+    --hl-iris: 236px;
+    --hl-obj: 124px;
+    --hl-stage-h: 372px;
+  }
+  .hl-stage::before { background-position: 50% 62%; background-size: cover; }
+  .hl-bubble__sub { display: block; }
+  .hl-bubble__title { font-size: var(--ct-size-24); }
+  .hl-floor { gap: var(--ct-space-2); }
+  .hl-obj__gap { display: block; }
+  .hl-league__word { display: inline; }
+  .hl-obj__plate { padding-inline: var(--ct-space-3); }
+  .hl-obj__plate b { font-size: var(--ct-size-14); }
+  .hl-quest { gap: var(--ct-space-3); padding: var(--ct-space-2) var(--ct-space-3); }
+  .hl-quest__ico { width: 64px; height: 64px; }
+  .hl-quest__ico img { width: 56px; height: 56px; }
+  .hl-quest__title { font-size: var(--ct-size-19); }
+  .hl-mode { aspect-ratio: 5 / 4; }
+  .hl-plates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── Idle loops and one-shot shows. Only when motion is welcome. ── */
+@keyframes hl-breathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-7px) scale(1.012, 0.988); }
+}
+@keyframes hl-groove {
+  0%, 100% { transform: translateY(0) rotate(-5deg); }
+  25% { transform: translateY(-12px) rotate(0deg); }
+  50% { transform: translateY(0) rotate(5deg); }
+  75% { transform: translateY(-12px) rotate(0deg); }
+}
+@keyframes hl-shadow {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.9); opacity: 0.75; }
+}
+@keyframes hl-rattle {
+  0%, 78%, 100% { transform: rotate(0deg) translateY(0); }
+  82% { transform: rotate(-7deg) translateY(-4px); }
+  86% { transform: rotate(6deg) translateY(-6px); }
+  90% { transform: rotate(-4deg) translateY(-3px); }
+  94% { transform: rotate(3deg) translateY(0); }
+}
+@keyframes hl-float {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-9px) rotate(2deg); }
+}
+@keyframes hl-ping {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+@keyframes hl-cer-shake {
+  0% { opacity: 1; transform: scale(0.6) translateY(40px); }
+  18% { opacity: 1; transform: scale(1) translateY(0); }
+  30% { opacity: 1; transform: rotate(-8deg); }
+  42% { opacity: 1; transform: rotate(8deg); }
+  54% { opacity: 1; transform: rotate(-10deg) scale(1.04); }
+  66% { opacity: 1; transform: rotate(10deg) scale(1.08); }
+  78% { opacity: 1; transform: rotate(0deg) scale(1.14); }
+  79%, 100% { opacity: 0; transform: scale(1.14); }
+}
+@keyframes hl-cer-open {
+  0%, 78% { opacity: 0; transform: scale(1.14); }
+  79% { opacity: 1; transform: scale(1.22); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes hl-cer-burst {
+  0%, 76% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+  86% { opacity: 1; transform: scale(1.1) rotate(20deg); }
+  100% { opacity: 1; transform: scale(1) rotate(40deg); }
+}
+@keyframes hl-cer-rise {
+  0%, 80% { opacity: 0; transform: translateY(18px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes hl-enter {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .hl-iris__body { animation: hl-breathe 3.4s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .hl-iris[data-mood="groove"] .hl-iris__body { animation: hl-groove 1.5s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .hl-iris__shadow { animation: hl-shadow 3.4s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .hl-chest[data-state="sealed"] .hl-obj__art img { animation: hl-rattle 3.6s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .hl-obj__art--float img { animation: hl-float 4.2s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .hl-obj__badge { animation: hl-ping 1.1s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .hl-cer .gm-show__rays { animation: hl-cer-burst 1.4s var(--ct-ease-out) backwards, gm-spin 14s linear 1.4s infinite; }
+  html:not([data-motion="reduce"]) .hl-cer__closed { animation: hl-cer-shake 1.4s var(--ct-ease-in-out) backwards; }
+  html:not([data-motion="reduce"]) .hl-cer__open { animation: hl-cer-open 1.4s var(--ct-ease-spring) backwards; } /* impeccable-disable-line bounce-easing -- the foundation's one press spring (2.8% overshoot), a locked token */
+  html:not([data-motion="reduce"]) .hl-cer .gm-show__copy,
+  html:not([data-motion="reduce"]) .hl-cer .gm-key { animation: hl-cer-rise 1.7s var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .hl-bubble,
+  html:not([data-motion="reduce"]) .hl-board,
+  html:not([data-motion="reduce"]) .hl-play,
+  html:not([data-motion="reduce"]) .hl-plates { animation: hl-enter var(--ct-dur-ceremony) var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .hl-board { animation-delay: 60ms; }
+  html:not([data-motion="reduce"]) .hl-play { animation-delay: 120ms; }
+  html:not([data-motion="reduce"]) .hl-plates { animation-delay: 180ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-obj__art,
+  .hl-star,
+  .hl-mode,
+  .hl-mode__art,
+  .hl-badges__medals img { transition: none; }
+}
+html[data-motion="reduce"] :is(.hl-obj__art, .hl-star, .hl-mode, .hl-mode__art, .hl-badges__medals img) { transition: none; }

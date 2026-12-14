@@ -1,6 +1,6 @@
 /* One call for layered feedback (research: visual + optional sound + haptic, scaled to the
- * moment): a tick for taps, a two-note "yes" for a correct answer, a fanfare for rewards.
- * Both halves are off until the student opts in. */
+ * moment): a tick for taps, a two-note "yes" for a correct answer, a fanfare for rewards,
+ * three bright blips as Lumens land. Both halves follow the one "Game sounds" switch. */
 import { haptic } from "./haptics.ts";
 import { playSound, type Cue } from "./sound.ts";
 

@@ -1,13 +1,15 @@
-/* Sound for the Crafted toy system (docs/design-locks.md, 2026-12-14).
+/* Game sounds (docs/design-locks.md, "Full arcade" amendment 2026-12-14).
  *
- * OFF by default. One opt-in ("Sound and vibration") persisted in localStorage, read through
- * useSyncExternalStore so every toggle on the page agrees. The same opt-in gates vibration (haptics.ts). Sounds are synthesised with Web
- * Audio (no files, no loops, nothing that plays before the student opts in) and are never
- * the only carrier of meaning: every cue rides on a visible state change.
+ * ON by default: my call, reversing the Phase 0 opt-in. One switch ("Game sounds", in the
+ * account menu) persisted in localStorage and read through useSyncExternalStore so every
+ * toggle on the page agrees. The same switch gates vibration (haptics.ts). Sounds are
+ * synthesised with Web Audio (no files, no loops) and only ever follow a tap, which is also
+ * what the browser's autoplay rule requires. They are never the only carrier of meaning:
+ * every cue rides on a visible state change.
  *
  * Kept free of React and the DOM at import time so the logic harness can drive it in Node. */
 
-export type Cue = "tap" | "correct" | "reward";
+export type Cue = "tap" | "correct" | "reward" | "coin";
 
 export const SOUND_KEY = "eyebot_sound";
 const EVENT = "eyebot:sound";
@@ -18,8 +20,9 @@ const NOTES: Record<Cue, ReadonlyArray<readonly [number, number, number]>> = {
   tap: [[880, 0, 0.05]],
   correct: [[784, 0, 0.09], [1175, 0.08, 0.14]],
   reward: [[784, 0, 0.1], [988, 0.09, 0.1], [1175, 0.18, 0.1], [1568, 0.27, 0.22]],
+  coin: [[1319, 0, 0.05], [1760, 0.06, 0.05], [2093, 0.12, 0.09]], // Lumens landing in the HUD
 };
-const PEAK: Record<Cue, number> = { tap: 0.035, correct: 0.06, reward: 0.07 };
+const PEAK: Record<Cue, number> = { tap: 0.035, correct: 0.06, reward: 0.07, coin: 0.045 };
 
 function storage(): Storage | null {
   try {
@@ -29,15 +32,15 @@ function storage(): Storage | null {
   }
 }
 
+/** On unless the student switched it off ("off" is the only value that silences). */
 export function isSoundOn(): boolean {
-  return storage()?.getItem(SOUND_KEY) === "on";
+  return storage()?.getItem(SOUND_KEY) !== "off";
 }
 
 export function setSoundOn(on: boolean): void {
   const s = storage();
   try {
-    if (on) s?.setItem(SOUND_KEY, "on");
-    else s?.removeItem(SOUND_KEY);
+    s?.setItem(SOUND_KEY, on ? "on" : "off");
   } catch {
     /* quota or privacy mode: the toggle still works for this page */
   }
@@ -69,7 +72,7 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
-/** Play a cue's sound, if the student opted in. Safe to call from any handler. */
+/** Play a cue's sound unless the student switched sounds off. Call it from a tap handler. */
 export function playSound(name: Cue): void {
   if (isSoundOn()) playTone(name);
 }

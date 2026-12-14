@@ -106,11 +106,8 @@ const browser = await chromium.launch();
 const ctx = await seededContext(browser, BASE, student, { width: 1440, height: 900 }, { reducedMotion: "no-preference" });
 const page = await ctx.newPage();
 
-await assertSurface(page, {
-  name: "home FeatureCarousel", url: "/homepage",
-  ready: '[data-testid="feature-carousel"]',
-  stageSel: ".hm-ring3d", cardSel: '[data-testid="feature-card"]',
-});
+// (Home's FeatureCarousel was the second surface here until Home became the game lobby on
+// 2026-12-14; Free play is three still cards, so there is no drift left to pause.)
 await assertSurface(page, {
   name: "flashcards CardFanCarousel", url: "/flashcards",
   ready: '[data-testid="flash-fan"]',

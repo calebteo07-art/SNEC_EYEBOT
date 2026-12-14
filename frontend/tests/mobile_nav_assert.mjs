@@ -51,7 +51,7 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
   for (const v of VIEWPORTS) {
     const ctx = await seededContext(b, base, who.u, { width: v.width, height: v.height }, { hasTouch: true, isMobile: true });
     const p = await ctx.newPage();
-    await p.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
+    await p.goto(base + "/cases", { waitUntil: "domcontentloaded" }); // a route still on the Atlas Rail (Home is the game shell; its tab bar is home_mobile_assert)
     await p.waitForTimeout(1200);
     const r = await p.evaluate(probe);
 
@@ -84,7 +84,7 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
 {
   const ctx = await seededContext(b, base, student, { width: DESKTOP.width, height: DESKTOP.height });
   const p = await ctx.newPage();
-  await p.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
+  await p.goto(base + "/cases", { waitUntil: "domcontentloaded" }); // a route still on the Atlas Rail (Home is the game shell; its tab bar is home_mobile_assert)
   await p.waitForTimeout(1200);
   const parked = await p.evaluate(() => document.querySelector(".aurora-rail").getBoundingClientRect().x);
   if (parked > -100) die(`desktop: rail is NOT parked off-screen (x=${parked}) — the hover rail regressed`);
@@ -124,7 +124,7 @@ for (const c of [
 ]) {
   const ctx = await seededContext(b, base, student, { width: c.w, height: c.h }, c.touch ? { hasTouch: true } : {});
   const p = await ctx.newPage();
-  await p.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
+  await p.goto(base + "/cases", { waitUntil: "domcontentloaded" }); // a route still on the Atlas Rail (Home is the game shell; its tab bar is home_mobile_assert)
   await p.waitForTimeout(1000);
   const r = await p.evaluate(() => {
     const q = document.querySelector(".aurora-rail").getBoundingClientRect();

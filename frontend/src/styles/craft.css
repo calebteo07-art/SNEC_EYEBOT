@@ -293,6 +293,9 @@ button.ct-chip { cursor: pointer; touch-action: manipulation; }
 .ct-sheet {
   width: min(560px, calc(100% - 2 * var(--ct-gutter)));
   max-height: calc(100svh - 2 * var(--ct-space-6));
+  /* A modal <dialog> is centred by the browser's own `margin: auto`, and Tailwind's reset
+     zeroes every element's margin: without this line the dialog opens in the top-left corner. */
+  margin: auto;
   padding: 0;
   border: 2px solid var(--ct-line);
   border-radius: var(--ct-radius-lg);

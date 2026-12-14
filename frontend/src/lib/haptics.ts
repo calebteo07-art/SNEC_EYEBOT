@@ -1,4 +1,4 @@
-/* Light vibration for the Crafted toy system: gated on the same opt-in as sound
+/* Light vibration for the Crafted toy system: gated on the same switch as sound
  * (lib/sound.ts), skipped under reduced motion, and a silent no-op where the Vibration API
  * is missing (iOS Safari, desktop). Never the only carrier of meaning. */
 import { isSoundOn, type Cue } from "./sound.ts";
@@ -8,6 +8,7 @@ export const VIBRATION: Record<Cue, number | number[]> = {
   tap: 8,
   correct: [12, 40, 12],
   reward: [20, 60, 20, 60, 40],
+  coin: [10, 30, 10],
 };
 
 function reducedMotion(): boolean {
@@ -18,7 +19,7 @@ function reducedMotion(): boolean {
   );
 }
 
-/** Vibrate for a cue if the student opted in. Returns whether a pattern was sent. */
+/** Vibrate for a cue unless sounds are switched off. Returns whether a pattern was sent. */
 export function haptic(name: Cue): boolean {
   if (!isSoundOn() || reducedMotion()) return false;
   const nav = typeof navigator === "undefined" ? null : navigator;

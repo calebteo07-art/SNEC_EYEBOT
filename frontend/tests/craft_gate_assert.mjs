@@ -22,7 +22,7 @@ import { impeccableBrowserBundle } from "./_impeccable.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const CANARY = process.env.CRAFT_GATE_CANARY === "1";
-const CRAFT_ROUTES = ["/craft"];
+const CRAFT_ROUTES = ["/craft", "/homepage"];
 const METADATA_ROUTES = [
   "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001", "/flashcards",
   "/leaderboard", "/studio", "/admin", "/admin/students", "/admin/accounts", "/admin/audit", "/craft",

@@ -1,8 +1,8 @@
-/* Sound + vibration opt-in (Crafted toy foundation, docs/design-locks.md 2026-12-14).
+/* Sound + vibration switch (Full arcade amendment, docs/design-locks.md 2026-12-14).
    Run: node --experimental-strip-types frontend/tests/craft_sound_logic.mjs
 
-   The invariant: nothing makes a noise or buzzes until the student opts in, the opt-in
-   survives a reload, and turning it off really turns it off (including the vibration). */
+   The invariant: a fresh profile has game sounds ON, turning them off survives a reload and
+   really turns both halves off (the vibration too), and turning them back on sticks. */
 import assert from "node:assert";
 
 /* A minimal browser: localStorage, events, matchMedia, vibrate and a recording AudioContext. */
@@ -42,22 +42,31 @@ const { isSoundOn, setSoundOn, subscribeSound, SOUND_KEY } = await import("../sr
 const { haptic } = await import("../src/lib/haptics.ts");
 const { cue } = await import("../src/lib/feedback.ts");
 
-// Off by default: a fresh profile plays nothing and buzzes nothing.
-assert.strictEqual(isSoundOn(), false, "sound is off by default");
+// On by default: a fresh profile hears the reward and feels it.
+assert.strictEqual(isSoundOn(), true, "sound is on by default");
 cue("reward");
-assert.strictEqual(oscillators, 0, "no tone before opting in");
-assert.strictEqual(vibrations.length, 0, "no vibration before opting in");
+assert.strictEqual(oscillators, 4, "the reward cue is four notes");
+assert.deepStrictEqual(vibrations.at(-1), [20, 60, 20, 60, 40], "and one buzz pattern");
 
-// Opting in persists under the documented key and notifies subscribers.
+// Turning it off persists under the documented key and notifies subscribers.
 let notified = 0;
 const unsubscribe = subscribeSound(() => notified++);
-setSoundOn(true);
-assert.strictEqual(store.get(SOUND_KEY), "on", "opt-in is persisted");
-assert.strictEqual(isSoundOn(), true, "a reload reads it back");
+setSoundOn(false);
+assert.strictEqual(store.get(SOUND_KEY), "off", "the opt-out is persisted");
+assert.strictEqual(isSoundOn(), false, "a reload reads it back");
 assert.strictEqual(notified, 1, "toggles notify the page");
+const before = [oscillators, vibrations.length];
+cue("tap");
+cue("coin");
+assert.deepStrictEqual([oscillators, vibrations.length], before, "silent after opting out");
 
+// Turning it back on sticks, and a profile that opted in under the old default stays on.
+setSoundOn(true);
+assert.strictEqual(store.get(SOUND_KEY), "on", "opting back in is persisted");
+assert.strictEqual(isSoundOn(), true);
+assert.strictEqual(notified, 2);
 cue("correct");
-assert.strictEqual(oscillators, 2, "the correct cue is two notes");
+assert.strictEqual(oscillators, before[0] + 2, "the correct cue is two notes");
 assert.deepStrictEqual(vibrations.at(-1), [12, 40, 12], "and one short double buzz");
 
 // Reduced motion keeps the sound but drops the vibration.
@@ -68,25 +77,18 @@ document.documentElement.dataset.motion = "reduce";
 assert.strictEqual(haptic("tap"), false, "the in-app reduce-motion toggle counts too");
 document.documentElement.dataset.motion = "";
 
-// Turning it off removes the key (not "off") and silences both halves.
-setSoundOn(false);
-assert.strictEqual(store.has(SOUND_KEY), false, "opt-out clears the key");
-const before = [oscillators, vibrations.length];
-cue("tap");
-assert.deepStrictEqual([oscillators, vibrations.length], before, "silent after opting out");
-assert.strictEqual(notified, 2);
-
 // Another tab's write is picked up; an unrelated key is not.
 window.dispatchEvent({ type: "storage", key: "something_else" });
 assert.strictEqual(notified, 2, "unrelated storage writes are ignored");
 window.dispatchEvent({ type: "storage", key: SOUND_KEY });
 assert.strictEqual(notified, 3, "the sound key from another tab notifies");
 unsubscribe();
-setSoundOn(true);
+setSoundOn(false);
 assert.strictEqual(notified, 3, "unsubscribe stops notifications");
+setSoundOn(true);
 
 // No Vibration API (iOS Safari): a silent no-op, not a throw.
 Object.defineProperty(globalThis, "navigator", { value: {}, configurable: true });
 assert.strictEqual(haptic("reward"), false, "missing API is a no-op");
 
-console.log("PASS: craft sound + haptics opt-in (off by default, persisted, gated)");
+console.log("PASS: craft sound + haptics switch (on by default, opt-out persisted, gated)");

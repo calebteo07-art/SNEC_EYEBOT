@@ -14,6 +14,9 @@ export interface ChestState { claimed: boolean; key: string; label: string }
 export interface QuestRow {
   kind: string; title: string; target: number; reward_xp: number;
   progress: number; complete: boolean; claimed: boolean;
+  /** What the quest counts ("flashcards" | "topic:<key>" | "osce" | "tutor" | "xp"); the
+   *  quest board reads it to know where GO leads. Additive, so an older response has none. */
+  metric?: string;
 }
 
 /** How much of the chest the DOM is allowed to know.

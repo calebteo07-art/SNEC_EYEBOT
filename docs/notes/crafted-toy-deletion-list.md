@@ -24,11 +24,15 @@ Line counts as of 2026-12-14 (frontend/src).
 - [ ] `Inter` (`--font-sans-src`): app-wide body until every screen migrates
 - [ ] `JetBrains_Mono` (`--font-mono-src`): ~85 `var(--font-mono)` refs in aurora/console/eyebot CSS
 - [ ] `Outfit` (`--font-outfit`): login only (Phase 7)
-- [ ] `Bricolage_Grotesque` (`--font-bricolage-src`): Home, League, Studio (Phases 1, 6, 7)
+- [ ] `Bricolage_Grotesque` (`--font-bricolage-src`): League, Studio (Phases 6, 7). Home stopped using it in Phase 1.
 - [ ] `Manrope` (`--font-manrope-src`): Tutor only (Phase 2)
 
 ## Screen stylesheets (each goes with its screen)
-- [ ] `aurora/home.css` (1,806 lines): Home, Phase 1
+- [x] `aurora/home.css` (1,806 lines): Home, Phase 1 (2026-12-15). With it went
+      `aurora/screens/Dashboard.tsx`, the 14 components in `aurora/components/home/` that only
+      it rendered, `aurora/components/EyeconLogo.tsx`, the Home stage rules at the top of
+      `aurora.css`, and the `.rw-*` reward-banner rules (the banner is `.gm-show` in
+      `styles/game.css` now). `lumenBadges.ts` and `poolToggle.ts` stay: the new Home reads them.
 - [ ] `aurora/aurora.css` (4,067 lines): Tutor, Flashcards, Cases, OSCE station, shell; split as each migrates
 - [ ] `aurora/leaderboard.css` (2,268 lines): League, Phase 6
 - [ ] `aurora/studio.css` (350), `aurora/eyecon.css` (14), `aurora/brand-mascot.css` (60): Studio, Phase 7
@@ -37,6 +41,14 @@ Line counts as of 2026-12-14 (frontend/src).
 - [ ] `aurora/console/console.css` (435): staff console, Phase 8
 - [ ] `aurora/motion.css` (113), `fx/fx.css` (110): when the last Reveal/fx consumer is gone
 - [ ] `aurora/breakpoints.css` (45, documentation only)
+
+## Freed by Phase 1 (Home), not deleted yet
+- [ ] `aurora/brand-mascot.css` `.eyecon-logo*` rules (its only consumer, `EyeconLogo.tsx`, is gone;
+      `.brand-splash` in the same file is still the loading screen of every unmigrated route)
+- [ ] `aurora/lib/hoverPause.ts` is down to one consumer (the flashcards fan); it goes in Phase 3
+- [ ] `public/media/loops/greeting-crew.mp4` + `.jpg`: Home no longer plays the picnic loop
+- [ ] `aurora/AppShell.tsx` Atlas Rail branch, `AtlasRail`, `BrandSplash`: when the last screen joins
+      `components/game/screens.ts`
 
 ## Already replaced in Phase 0
 - [x] `public/manifest.json`: "EyeQ" + gold `#8C6D3F` + forced portrait → EyeBot, paper canvas, PNG icons

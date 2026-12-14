@@ -67,7 +67,7 @@ export const streakDetail = {
   month: monthCells(2026, 7, "2026-07-22", ["2026-07-20", "2026-07-21"]),
 };
 export const progress = {
-  xp: 1240, xp_today: 60, daily_goal: 100, hearts: 4, level: 7, streak: 6, session_count: 18,
+  xp: 1240, coins_earned: 2480, xp_today: 60, daily_goal: 100, hearts: 4, level: 7, streak: 6, session_count: 18,
   learning_velocity: "improving",
   streak_detail: streakDetail,
   weak_topics: ["Glaucoma staging", "Cataract grading"],
@@ -153,9 +153,9 @@ export async function mockApis(ctx, user) {
      need a different payload re-register this route AFTER seededContext and win. */
   await ctx.route("**/api/home", (r) => r.fulfill(J({
     quests: [
-      { kind: "adaptive", title: "Clear 2 decks in Glaucoma", target: 2, reward_xp: 40, progress: 2, complete: true, claimed: false },
-      { kind: "checkin", title: "Check in today", target: 1, reward_xp: 20, progress: 1, complete: true, claimed: true },
-      { kind: "station", title: "Finish an OSCE station", target: 1, reward_xp: 60, progress: 0, complete: false, claimed: false },
+      { kind: "adaptive", metric: "topic:glaucoma", title: "Clear 2 decks in Glaucoma", target: 2, reward_xp: 40, progress: 2, complete: true, claimed: false },
+      { kind: "checkin", metric: "tutor", title: "Check in today", target: 1, reward_xp: 20, progress: 1, complete: true, claimed: true },
+      { kind: "station", metric: "osce", title: "Finish an OSCE station", target: 1, reward_xp: 60, progress: 0, complete: false, claimed: false },
     ],
     chest: { claimed: false, key: "xp2x", label: "Double Lumens for an hour" },
     boost: { multiplier: 1, until: null },

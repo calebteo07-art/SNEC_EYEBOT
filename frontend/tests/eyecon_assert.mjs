@@ -142,13 +142,13 @@ async function studentCtx(customized) {
   const ctx = await studentCtx(true);
   const p = await ctx.newPage();
   await p.goto(`${BASE}/dashboard`, { waitUntil: "networkidle" });
-  await p.waitForSelector(".hm-eyeconmenu-btn", { timeout: 12000 });
+  await p.waitForSelector('[data-testid="hud-profile"]', { timeout: 12000 });
   // the button renders the Eyecon composite (at least the body layer)
-  if ((await p.locator(".hm-eyeconmenu-btn .eyecon-layer").count()) >= 1) ok("home — top-right button renders the customized Eyecon");
+  if ((await p.locator('[data-testid="hud-profile"] .eyecon-layer').count()) >= 1) ok("home — top-right button renders the customized Eyecon");
   else fail("home — Eyecon button missing its avatar");
-  await p.locator(".hm-eyeconmenu-btn").click();
-  await p.waitForSelector('[data-testid="eyecon-menu"]', { timeout: 6000 });
-  const pop = p.locator('[data-testid="eyecon-menu"]');
+  await p.locator('[data-testid="hud-profile"]').click();
+  await p.waitForSelector('[data-testid="account-menu"]', { timeout: 6000 });
+  const pop = p.locator('[data-testid="account-menu"]');
   const hasPw = (await pop.locator("text=Change password").count()) >= 1;
   const hasOut = (await pop.locator("text=Log out").count()) >= 1;
   if (hasPw && hasOut) ok("home — Eyecon popover shows Change password + Log out");
@@ -230,11 +230,11 @@ async function studentCtx(customized) {
   const ctx = await studentCtx(true);
   const p = await ctx.newPage();
   await p.goto(`${BASE}/dashboard`, { waitUntil: "networkidle" });
-  await p.waitForSelector(".hm-eyeconmenu-btn", { timeout: 12000 });
+  await p.waitForSelector('[data-testid="hud-profile"]', { timeout: 12000 });
   await p.evaluate(() => localStorage.setItem("eyebot_tour_seen", "true"));
-  await p.locator(".hm-eyeconmenu-btn").click();
-  await p.waitForSelector('[data-testid="eyecon-menu"]', { timeout: 6000 });
-  await p.locator('[data-testid="eyecon-menu"]').locator("text=Log out").click();
+  await p.locator('[data-testid="hud-profile"]').click();
+  await p.waitForSelector('[data-testid="account-menu"]', { timeout: 6000 });
+  await p.locator('[data-testid="account-menu"]').locator("text=Log out").click();
   const cleared = await p
     .waitForFunction(() => localStorage.getItem("eyebot_tour_seen") === null, { timeout: 8000 })
     .then(() => true).catch(() => false);

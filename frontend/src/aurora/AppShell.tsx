@@ -13,6 +13,8 @@ import { AtlasRail } from "./components/AtlasRail";
 import { CommandPalette, type Destination } from "./components/CommandPalette";
 import { LeagueResult } from "./components/leaderboard/LeagueResult";
 import { RouteReveal } from "@/fx/Reveal";
+import { GameShell } from "@/components/game/GameShell.tsx";
+import { GAME_SCREENS } from "@/components/game/screens.ts";
 
 /* Where the Monday league ceremony may interrupt. An ALLOWLIST, not an exclude-list: a
    full-screen celebration landing mid-OSCE-station or mid-deck would cost a student real
@@ -87,6 +89,17 @@ export function AppShell({ children }: { children: ReactNode }) {
      choice is honoured again on the next rail route. */
   const railPinned = pinned && !immersive;
   const railState = railPinned ? "pinned" : "hidden";
+
+  const game = GAME_SCREENS[pathname];
+  if (game) {
+    return (
+      <>
+        <GameShell scene={game.scene} screen={game.screen}>{children}</GameShell>
+        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} destinations={destinations} />
+        <LeagueResult enabled={!!user && CEREMONY_ROUTES.includes(pathname)} />
+      </>
+    );
+  }
 
   return (
     <div className={`aurora-shell${immersive ? " aurora-shell-immersive" : ""}`} data-rail={railState}>

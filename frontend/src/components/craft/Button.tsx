@@ -1,7 +1,7 @@
 "use client";
 /* The one Button (rule 10). Primary is the press-down toy key: a face that sinks onto a
  * solid edge. One primary per view; secondary, ghost and danger for the rest. Labels stay
- * on one line and ellipsise with a title (rule 5). Taps play the opt-in tap cue. */
+ * on one line and ellipsise with a title (rule 5). Taps play the tap cue (sounds are on by default). */
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { cue } from "@/lib/feedback.ts";
 import { cx } from "./cx.ts";

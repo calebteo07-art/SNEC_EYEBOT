@@ -20,7 +20,9 @@ const base = process.argv[2] ?? "http://127.0.0.1:3100";
 const ok = (m) => console.log("PASS:", m);
 const die = (m) => { console.error("FAIL:", m); process.exit(1); };
 const b = await chromium.launch();
-const ROUTES = ["/homepage", "/cases", "/leaderboard"];
+/* Home moved to the game shell (2026-12-14): its sign-out is the HUD profile's account
+   sheet, asserted in section 6. These are the routes still on the Atlas Rail. */
+const ROUTES = ["/cases", "/leaderboard"];
 const IMMERSIVE = ["/chat", "/flashcards"];
 
 /* 1. The account button exists and is a real target on every route, at every phone size. */
@@ -165,7 +167,7 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
 {
   const ctx = await seededContext(b, base, student, { width: 1440, height: 900 });
   const p = await ctx.newPage();
-  await p.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
+  await p.goto(base + "/cases", { waitUntil: "domcontentloaded" });
   await p.waitForTimeout(1200);
   const r = await p.evaluate(() => ({
     foot: getComputedStyle(document.querySelector(".aurora-rail-foot")).display,
@@ -182,4 +184,48 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
 }
 
 console.log("ALL MOBILE-SIGNOUT ASSERTIONS PASSED");
+/* 6. Home (the game shell): the profile is in the HUD at every phone size, it opens the
+      account sheet, Log out is a real 44px target that can be hit, and it signs out. */
+for (const v of VIEWPORTS) {
+  const ctx = await seededContext(b, base, student, { width: v.width, height: v.height }, { hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  await p.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
+  await p.waitForSelector('[data-testid="hud-profile"]', { timeout: 15000 }).catch(() => {});
+  const r = await p.evaluate(() => {
+    const btn = document.querySelector('[data-testid="hud-profile"]');
+    if (!btn) return null;
+    const bb = btn.getBoundingClientRect();
+    return { w: Math.round(bb.width), h: Math.round(bb.height), onScreen: bb.top >= 0 && bb.left >= 0 && bb.right <= innerWidth + 1 };
+  });
+  if (!r) die(`${v.tag} /homepage: no HUD profile — no sign-out reachable on a phone`);
+  if (r.w < 44 || r.h < 44 || !r.onScreen) die(`${v.tag} /homepage: the HUD profile is ${r.w}x${r.h}, on screen: ${r.onScreen}`);
+  ok(`${v.tag} /homepage: the HUD profile is a real target (${r.w}x${r.h})`);
+  await ctx.close();
+}
+{
+  const ctx = await seededContext(b, base, student, { width: 390, height: 844 }, { hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  await p.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
+  await p.waitForSelector('[data-testid="hud-profile"]', { timeout: 15000 });
+  await p.waitForTimeout(800);
+  await p.click('[data-testid="hud-profile"]');
+  await p.waitForSelector('[data-testid="menu-logout"]', { timeout: 6000 });
+  await p.waitForTimeout(500); // the sheet's rise
+  const out = await p.evaluate(() => {
+    const so = document.querySelector('[data-testid="menu-logout"]');
+    const ob = so.getBoundingClientRect();
+    const mid = document.elementFromPoint(ob.left + ob.width / 2, ob.top + ob.height / 2);
+    return { w: ob.width, h: ob.height, hittable: !!(mid && (mid === so || so.contains(mid))),
+      snec: !!document.querySelector('[data-testid="account-menu"] img[alt*="Singapore National Eye Centre"]') };
+  });
+  if (!out.hittable) die("Home: Log out is not hit-testable in the account sheet");
+  if (out.h < 44) die(`Home: Log out is ${out.w}x${out.h} — under the 44px touch minimum`);
+  if (!out.snec) die("Home: the account sheet lost the SNEC lockup");
+  await p.click('[data-testid="menu-logout"]');
+  await p.waitForTimeout(900);
+  if (!(await p.evaluate(() => !localStorage.getItem("eyebot_user_v1")))) die("Home: Log out did not clear the session");
+  ok(`Home: the profile opens the account sheet, Log out (${out.w.toFixed(0)}x${out.h.toFixed(0)}) is hittable and clears the session, the SNEC lockup is there`);
+  await ctx.close();
+}
+
 await b.close();

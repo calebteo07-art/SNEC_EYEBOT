@@ -4,7 +4,6 @@
    it is discoverable from the style entrypoint rather than being an orphan file. */
 @import "../aurora/breakpoints.css";
 @import "../aurora/aurora.css";
-@import "../aurora/home.css";
 @import "../aurora/studio.css";
 @import "../aurora/leaderboard.css";
 @import "../aurora/tour/tour.css";
@@ -20,6 +19,9 @@
    legacy rule goes to the new system; every name is --ct-/ct- prefixed, so nothing collides. */
 @import "./tokens.crafted.css";
 @import "./craft.css";
+/* The game shell and its material ("Full arcade" amendment), then one file per migrated screen. */
+@import "./game.css";
+@import "./home-lobby.css";
 
 /* Host styles previously inlined in the Vite index.html */
 html, body { height: 100%; margin: 0; }

@@ -49,12 +49,12 @@ const spl = read("src/aurora/components/BrandSplash.tsx");
 not(spl, /EyeconLogo/, "BrandSplash: grooving mascot removed");
 has(spl, /<Logo\b|<Wordmark\b/, "BrandSplash: renders the mono mark / wordmark");
 
-// 6. Home (Dashboard) header — the gem/gradient lockup becomes the mono mark
-const dash = read("src/aurora/screens/Dashboard.tsx");
-not(dash, /name="eye"\s+gem/, "Dashboard: home header eye no longer gem/gradient");
-has(dash, /<Logo\b/, "Dashboard: home header uses the mono <Logo> mark");
-const homecss = read("src/aurora/home.css");
-not(homecss, /\.hm-wm\s*\{[^}]*linear-gradient/, "home.css: .hm-wm wordmark no longer gradient-filled");
+// 6. Home is in the game shell — its tab rail and its loading screen carry the mono mark
+const gnav = read("src/components/game/GameNav.tsx");
+has(gnav, /<Logo\b/, "GameNav: the tab rail carries the mono <Logo> mark");
+const gsplash = read("src/components/game/GameSplash.tsx");
+has(gsplash, /<Logo\b/, "GameSplash: the game's loading screen is the mono mark");
+not(gsplash, /<img\b/, "GameSplash: no mascot raster on the loading screen");
 
 if (fails) { console.error(`\n${fails} assertion(s) failed`); process.exit(1); }
 console.log("\nAll logo-mark assertions passed");

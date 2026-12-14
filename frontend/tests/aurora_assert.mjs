@@ -21,6 +21,18 @@ await navCtx.addCookies([{ name: "eyebot_token", value: "pw-harness", domain: ne
 const JSON_OK = (body) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 await navCtx.route("**/api/**", (r) => r.fulfill(JSON_OK({})));
 await navCtx.route("**/api/auth/me", (r) => r.fulfill(JSON_OK(studentUser)));
+// Home's own payload: without it the catch-all above answers {} and the lobby (correctly)
+// shows its "could not load" states instead of a board to measure.
+await navCtx.route("**/api/home", (r) => r.fulfill(JSON_OK({
+  quests: [
+    { kind: "adaptive", title: "Clear 2 decks in Glaucoma", metric: "topic:glaucoma", target: 2, reward_xp: 40, progress: 1, complete: false, claimed: false },
+    { kind: "breadth", title: "Run 1 OSCE station", metric: "osce", target: 1, reward_xp: 30, progress: 0, complete: false, claimed: false },
+    { kind: "stretch", title: "Earn 150 XP today", metric: "xp", target: 150, reward_xp: 50, progress: 60, complete: false, claimed: false },
+  ],
+  chest: { claimed: false, key: "xp2x", label: "Double Lumens for an hour" },
+  boost: { multiplier: 1, until: null },
+  league: { rank: 5, pool_size: 10, promote_count: 3, division_name: "Volt", xp_to_promotion: 430 },
+})));
 await navCtx.route("**/api/progress", (r) => r.fulfill(JSON_OK({
   xp: 1240, xp_today: 60, daily_goal: 100, hearts: 3, level: 7, streak: 4, session_count: 18,
   learning_velocity: "improving",
@@ -103,7 +115,9 @@ const chunkDelay = async (r) => {
   try { await r.continue(); } catch { /* unrouted mid-flight */ }
 };
 await np.route("**/_next/static/chunks/**", chunkDelay);
-await np.goto(base + "/homepage", { waitUntil: "commit" });
+// Home has moved to the game shell and loads on the game's own dark screen (asserted just
+// below); every route that has not migrated keeps the light brand splash.
+await np.goto(base + "/cases", { waitUntil: "commit" });
 const splash = np.locator('[data-testid="brand-splash"]');
 try {
   await splash.waitFor({ state: "attached", timeout: 8000 });
@@ -115,8 +129,18 @@ try {
   console.error("FAIL: BrandSplash loading boundary never appeared on first paint");
   process.exit(1);
 }
+await np.goto(base + "/homepage", { waitUntil: "commit" });
+try {
+  const gsplash = np.locator('[data-testid="game-splash"]');
+  await gsplash.waitFor({ state: "attached", timeout: 8000 });
+  if ((await gsplash.getAttribute("role")) !== "status") { console.error("FAIL: the game splash is missing role=status"); process.exit(1); }
+  console.log("PASS: Home loads on the game's own splash (the mark on the dark plate)");
+} catch {
+  console.error("FAIL: the game splash never appeared on Home's first paint");
+  process.exit(1);
+}
 await np.unroute("**/_next/static/chunks/**", chunkDelay);
-await np.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
+await np.goto(base + "/cases", { waitUntil: "domcontentloaded" });
 // wait for the rail to actually populate (first dev compile can be slow)
 await np.waitForSelector('.aurora-navitem:has-text("Homepage")', { timeout: 15000 });
 if ((await np.locator('[data-testid="aurora-logo"]').count()) < 1) { console.error("FAIL: EyeBot logo not rendered in the rail"); process.exit(1); }
@@ -135,149 +159,58 @@ await np.locator('.aurora-navitem:has-text("Virtual Patients")').first().click()
 await np.waitForURL("**/cases", { timeout: 6000 });
 console.log("PASS: Atlas Rail renders nav and routes to /cases");
 
-// home structure: the warm bento renders (one non-empty h1 greeting, streak tile,
-// milestone ladder, three feature cards). The greeting card is deliberately chrome-
-// light (no eyebrow / CTA row — stripped 2026-07-10), so only the h1 is asserted.
+// Home is the game lobby (docs/design-locks.md, "Home, Game lobby", locked 2026-12-14). Its
+// behaviour (one primary key, claims, the chest, unknowns) is home_hud_assert.mjs and its
+// phone layout is home_mobile_assert.mjs; this is the structure every other section of this
+// file leans on: the game shell instead of the Atlas Rail, one h1, the board, the plates.
 await np.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
 await np.waitForSelector('[data-testid="home-root"]', { timeout: 15000 });
+await np.waitForSelector('[data-testid="quest-row-0"]', { timeout: 15000 });
 const h1count = await np.locator("main h1").count();
-if (h1count !== 1) { console.error(`FAIL: dashboard main h1 count = ${h1count}`); process.exit(1); }
-if ((await np.locator('[data-testid="streak-tile"]').count()) !== 1) { console.error("FAIL: streak tile missing"); process.exit(1); }
-if ((await np.locator('[data-testid="milestone-ladder"]').count()) !== 0) { console.error("FAIL: the streak vault was removed 2026-07-29 but still renders"); process.exit(1); }
-if ((await np.locator('[data-testid="lumen-ladder"]').count()) !== 1) { console.error("FAIL: Lumens vault ladder missing"); process.exit(1); }
-if ((await np.locator('[data-testid="feature-card"]').count()) !== 3) { console.error("FAIL: expected 3 feature cards"); process.exit(1); }
+if (h1count !== 1) { console.error(`FAIL: Home main h1 count = ${h1count}`); process.exit(1); }
+if ((await np.locator('[data-testid="game-shell"]').count()) !== 1) { console.error("FAIL: Home is not in the game shell"); process.exit(1); }
+if ((await np.locator(".aurora-rail, .aurora-shell").count()) !== 0) { console.error("FAIL: the Atlas Rail shell still renders on Home"); process.exit(1); }
+const tabHrefs = await np.evaluate(() => [...document.querySelectorAll('[data-testid="game-nav"] a')].map((a) => a.getAttribute("href")));
+for (const href of ["/homepage", "/flashcards", "/cases", "/chat", "/leaderboard"]) {
+  if (!tabHrefs.includes(href)) { console.error(`FAIL: the game tab rail is missing ${href} (${tabHrefs.join(" ")})`); process.exit(1); }
+}
+for (const id of ["hud", "quest-board", "free-play", "chest-tile", "streak-tile", "lumen-ladder"]) {
+  if ((await np.locator(`[data-testid="${id}"]`).count()) !== 1) { console.error(`FAIL: Home is missing ${id}`); process.exit(1); }
+}
 const greetText = (await np.locator('[data-testid="greeting"]').innerText()).trim();
-if (!greetText) { console.error("FAIL: greeting h1 is empty"); process.exit(1); }
-console.log("PASS: warm home (greeting h1, streak tile, ONE Lumens vault, 3 feature cards)");
+if (!greetText) { console.error("FAIL: Iris's greeting is empty"); process.exit(1); }
+if ((await np.locator('[data-testid="streak-week"] li').count()) !== 7) { console.error("FAIL: the week row does not show seven days"); process.exit(1); }
+console.log("PASS: Home is the game lobby (game shell + tab rail, one h1, HUD, quest board, free play, chest, week, badges)");
 
-// The Lumens vault is the app's only badge collection: a horizontal shelf of 20 generated
-// medallions. With coins_earned=1800, five tiers are collected, "Keen Eye" (2200) is next
-// and the other fourteen are locked. Verifies the state mapping AND that the art is served.
-const ladder = '[data-testid="lumen-ladder"]';
-if ((await np.locator(`${ladder} .hm-badge`).count()) !== 20) { console.error("FAIL: expected 20 Lumens badges"); process.exit(1); }
-if ((await np.locator(`${ladder} .hm-badge-art`).count()) !== 20) { console.error("FAIL: Lumens badges missing medallion art"); process.exit(1); }
-const bCollected = await np.locator(`${ladder} .hm-badge[data-state="collected"]`).count();
-const bNext = await np.locator(`${ladder} .hm-badge[data-state="next"]`).count();
-const bLocked = await np.locator(`${ladder} .hm-badge[data-state="locked"]`).count();
+// The Lumens badges are the app's only collection: 20 generated medallions on a shelf the
+// Badges plate opens. With coins_earned=1800, five are collected, "Keen Eye" (2200) is next
+// and fourteen are locked.
+await np.locator('[data-testid="badges-open"]').click();
+await np.waitForSelector('[data-testid="badge-shelf"]', { timeout: 6000 });
+const shelf = '[data-testid="badge-shelf"] [data-testid="badge"]';
+if ((await np.locator(shelf).count()) !== 20) { console.error("FAIL: expected 20 Lumens badges on the shelf"); process.exit(1); }
+if ((await np.locator(`${shelf} img`).count()) !== 20) { console.error("FAIL: Lumens badges missing medallion art"); process.exit(1); }
+const bCollected = await np.locator(`${shelf}[data-state="collected"]`).count();
+const bNext = await np.locator(`${shelf}[data-state="next"]`).count();
+const bLocked = await np.locator(`${shelf}[data-state="locked"]`).count();
 if (bCollected !== 5 || bNext !== 1 || bLocked !== 14) { console.error(`FAIL: badge states (collected=${bCollected} next=${bNext} locked=${bLocked})`); process.exit(1); }
 const badgeServed = await np.evaluate(async () => (await fetch("/brand/lumen-badges/first-blink.jpg")).ok);
 if (!badgeServed) { console.error("FAIL: badge art /brand/lumen-badges/first-blink.jpg not served"); process.exit(1); }
+const plateNote = (await np.locator('[data-testid="lumen-ladder"]').innerText()).replace(/\s+/g, " ");
+if (!/5\/20/.test(plateNote) || !/Keen Eye/.test(plateNote)) { console.error(`FAIL: the Badges plate should read 5/20 and name Keen Eye next (${plateNote})`); process.exit(1); }
+await np.keyboard.press("Escape");
+await np.waitForFunction(() => !document.querySelector('[data-testid="badge-shelf"]'), null, { timeout: 4000 }).catch(() => {});
+console.log("PASS: Lumens badges — 20 on the shelf (5 collected, 1 next, 14 locked), the plate names the next one");
 
-// The frame shows EXACTLY five at a time (20 medallions = 4 pages) and opens on the page
-// holding the student's next badge. With coins_earned=1800 that badge is #6 (Keen Eye),
-// so the frame must open on page 2 — not parked at rung 1.
-const framed = () => np.evaluate(() => {
-  const el = document.querySelector('[data-testid="lumen-ladder"] .hm-badges');
-  if (!el) return null;
-  const kids = [...el.children];
-  const stride = kids[5].offsetLeft - kids[0].offsetLeft;
-  const left = el.scrollLeft, right = left + el.clientWidth;
-  // a badge counts as "on show" only if it sits wholly inside the frame
-  const shown = kids.filter((k) => k.offsetLeft >= left - 2 && k.offsetLeft + k.offsetWidth <= right + 2);
-  return { shown: shown.length, first: shown[0]?.querySelector(".hm-badge-name")?.textContent?.trim(),
-    scrollable: el.scrollWidth > el.clientWidth + 4, page: Math.round(left / stride),
-    label: document.querySelector('[data-testid="vault-page"]')?.textContent?.trim() };
-});
-let fr = await framed();
-if (!fr?.scrollable) { console.error("FAIL: the vault frame does not overflow — it cannot page"); process.exit(1); }
-if (fr.shown !== 5) { console.error(`FAIL: expected exactly 5 badges framed, got ${fr.shown}`); process.exit(1); }
-if (fr.page !== 1) { console.error(`FAIL: frame should open on the page holding 'next' (page 2 of 4), got page ${fr.page + 1}`); process.exit(1); }
-if (fr.label !== "2 / 4") { console.error(`FAIL: pager readout = ${fr.label}, expected "2 / 4"`); process.exit(1); }
-
-// ‹ › step exactly one page, and clamp at both ends rather than running off.
-//
-// The pager scrolls SMOOTHLY, and a settled page frames its five badges with ZERO slack —
-// the slot is (100% - 4*gap)/5, so stride is exactly clientWidth + one gap and badge 5k
-// lands dead on the frame's left edge. That makes framed()'s ±2px the WHOLE error budget,
-// and a fixed wait raced it: the scroll takes ~800ms to come to rest, so reading at 650ms
-// sampled the easing tail. A sweep of the wait length shows the verdict is a function of
-// the wait, not of the app — 250-450ms never passes, 650ms passes about half the time,
-// 800ms+ always does. Five stray pixels are enough to push the first badge out of frame and
-// report "First Light" as the first one shown, which is exactly how this failed in the wild.
-// So wait for the shelf to come to REST ON the page the click asked for.
-//
-// Waiting for mere "stillness" is not enough, and the way it fails is instructive: a
-// rAF-driven stillness check cannot tell "the scroll stopped" from "the page stopped
-// painting frames", so one GC pause on a loaded box resolves it mid-flight. There is also
-// a ~2px nudge on the shelf a frame before the real scroll begins, which is enough to look
-// like movement — stillness right after it reads the shelf at its OLD page. Anchoring on
-// the destination is immune to both: a stalled poll simply checks again and still has to
-// find the shelf where the pager promised to put it.
-//
-// ⚠ THE STRIDE IS MEASURED SUB-PIXEL, and the 1px budget below is only meaningful because
-// it is. The slot is `(100% - 4*gap)/5`, so the badge pitch is fractional at any frame
-// width that is not a whole number, and offsetLeft ROUNDS — a per-page error that
-// ACCUMULATES. Measured on a 720.39px frame (the vault beside the streak tile): true stride
-// 734.375, offsetLeft 734, so page 4 sits 1.125px from where an offsetLeft model says it
-// should be. That is a rounding artefact of the RULER, not slack in the shelf, and reading
-// it with offsetLeft spends the whole error budget before the shelf has moved.
-const atRest = async (expected) => {
-  try {
-    await np.waitForFunction((k) => {
-      const el = document.querySelector('[data-testid="lumen-ladder"] .hm-badges');
-      if (!el) return false;
-      const kids = el.children;
-      const stride = kids[5].getBoundingClientRect().left - kids[0].getBoundingClientRect().left;
-      return Math.abs(el.scrollLeft - k * stride) <= 1;
-    }, expected, { timeout: 5000, polling: 50 });
-    return true;
-  } catch { return false; }
-};
-const pageStep = async (dir, expected) => {
-  await np.locator(`[data-testid="vault-${dir}"]`).click();
-  if (!(await atRest(expected))) {
-    const at = await framed();
-    console.error(`FAIL: the vault never came to rest on page ${expected + 1} after ${dir === "prev" ? "‹" : "›"} (page=${at.page + 1} first=${at.first})`);
-    process.exit(1);
-  }
-};
-
-await pageStep("prev", 0);
-fr = await framed();
-if (fr.page !== 0 || fr.first !== "First Blink") { console.error(`FAIL: ‹ did not step back to page 1 (page=${fr.page + 1} first=${fr.first})`); process.exit(1); }
-if (!(await np.locator('[data-testid="vault-prev"]').isDisabled())) { console.error("FAIL: ‹ must be disabled on the first page"); process.exit(1); }
-for (let i = 0; i < 3; i++) await pageStep("next", i + 1);
-fr = await framed();
-if (fr.page !== 3 || fr.shown !== 5) { console.error(`FAIL: › did not reach the last page (page=${fr.page + 1} shown=${fr.shown})`); process.exit(1); }
-if (!(await np.locator('[data-testid="vault-next"]').isDisabled())) { console.error("FAIL: › must be disabled on the last page"); process.exit(1); }
-console.log("PASS: Lumens vault — 20 medallions, 5 framed per page, ‹ › page and clamp, opens on the 'next' page, art served");
-
-// Streak card: the daily-goal % ring is GONE and the whole month renders. July 2026 starts
-// on a Wednesday, so the grid must pad exactly 2 leading cells before the 31 day cells.
-if ((await np.locator('.hm-streak .hm-goalring').count()) !== 0) { console.error("FAIL: the daily-goal % ring was removed 2026-07-29 but still renders"); process.exit(1); }
-if ((await np.locator('.hm-streak .hm-week').count()) !== 0) { console.error("FAIL: the week strip was replaced by the month calendar but still renders"); process.exit(1); }
-const cal = await np.evaluate(() => {
-  const el = document.querySelector('[data-testid="month-calendar"]');
-  if (!el) return null;
-  return { pads: el.querySelectorAll(".hm-calpad").length, days: el.querySelectorAll(".hm-calday").length,
-    month: el.querySelector(".hm-calmonth")?.textContent?.trim(),
-    today: el.querySelectorAll('.hm-calday[data-state="today"]').length,
-    done: el.querySelectorAll('.hm-calday[data-state="done"]').length };
-});
-if (!cal) { console.error("FAIL: month calendar missing from the streak card"); process.exit(1); }
-if (cal.days !== 31) { console.error(`FAIL: expected 31 July cells, got ${cal.days}`); process.exit(1); }
-if (cal.pads !== 2) { console.error(`FAIL: 1 July 2026 is a Wednesday — expected 2 leading blanks, got ${cal.pads}`); process.exit(1); }
-if (cal.month !== "July 2026") { console.error(`FAIL: month label = ${cal.month}`); process.exit(1); }
-if (cal.today !== 1 || cal.done !== 2) { console.error(`FAIL: calendar states (today=${cal.today} done=${cal.done})`); process.exit(1); }
-console.log("PASS: streak card — no goal ring, full month calendar (31 cells, 2 leading blanks, correct states)");
-
-// feature cards must NAVIGATE on tap (ricoe D3): the perpetual drift + 3D projection
-// used to swallow the click and leave the user stuck on the dashboard. A tap on the
-// carousel now routes to a feature (nearest card, resolved at the stage).
-await np.waitForSelector('[data-testid="feature-carousel"]', { timeout: 15000 });
-const cbox = await np.locator('[data-testid="feature-carousel"]').boundingBox();
-await np.mouse.click(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2);
-// Wait for the route to actually change instead of budgeting a flat 600ms for it — the
-// same race as the vault pager above, and it failed the same way against an unchanged
-// bundle. The assertion below is unchanged: a tap that genuinely does not route still
-// fails, it just gets a real navigation's worth of time to prove it did.
+// A Free play card must NAVIGATE on tap.
+await np.locator('[data-testid="free-play"] a').first().click();
 await np.waitForURL((u) => ["/chat", "/cases", "/flashcards"].includes(new URL(u).pathname),
   { timeout: 8000 }).catch(() => {});
 const featPath = new URL(np.url()).pathname;
 if (!["/chat", "/cases", "/flashcards"].includes(featPath)) {
-  console.error(`FAIL: tapping a feature card did not route (still ${featPath})`); process.exit(1);
+  console.error(`FAIL: tapping a Free play card did not route (still ${featPath})`); process.exit(1);
 }
-console.log(`PASS: feature card tap routes to a feature (${featPath})`);
+console.log(`PASS: a Free play card routes to its screen (${featPath})`);
 await np.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
 await np.waitForSelector('[data-testid="home-root"]', { timeout: 15000 });
 
@@ -286,34 +219,7 @@ await np.setViewportSize({ width: 390, height: 844 });
 await np.waitForTimeout(400);
 const overflow = await np.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 if (overflow > 2) { console.error(`FAIL: horizontal overflow at 390px = ${overflow}px`); process.exit(1); }
-console.log("PASS: dashboard has no horizontal overflow at 390px");
-
-// The Eyecon crew loop IS the greeting card (design-lock Home, 7th pass): a full-bleed
-// <video> carrying its own poster. This replaced the single animated <EyeconLogo> that had
-// stood in a flex track beside the copy.
-// ⚠ THE CROP ANCHOR IS ASSERTED, NOT DECORATIVE. The card is ~1.45:1 against a 1.80:1 clip,
-// so `cover` discards 19% of the width; only a RIGHT anchor discards it from the empty side.
-// Centre-anchored (the CSS default) it takes 9.5% off each edge and amputates the specs
-// Eyecon — the exact bug that killed the 4th pass's loop ("the waving eyecon is cut off").
-// Needs a desktop viewport: the phone tiers suppress the clip entirely. The `cases` block
-// below opens by setting this same size, so nothing is left disturbed.
-await np.setViewportSize({ width: 1440, height: 900 });
-await np.waitForTimeout(300);
-const greetLoop = np.locator('[data-testid="greet-loop"]');
-if ((await greetLoop.count()) < 1) { console.error("FAIL: greeting crew loop missing on Home"); process.exit(1); }
-const loopSrc = (await greetLoop.getAttribute("src")) ?? "";
-if (!/\/media\/loops\/greeting-crew\.mp4$/.test(loopSrc)) { console.error(`FAIL: greeting loop src is '${loopSrc}', expected /media/loops/greeting-crew.mp4`); process.exit(1); }
-const loopPoster = (await greetLoop.getAttribute("poster")) ?? "";
-if (!/\/media\/loops\/greeting-crew\.jpg$/.test(loopPoster)) { console.error(`FAIL: greeting loop has no crew poster (poster=${loopPoster})`); process.exit(1); }
-const loopCss = await greetLoop.evaluate((el) => {
-  const s = getComputedStyle(el);
-  return { pos: s.objectPosition, fit: s.objectFit, muted: el.muted, loop: el.loop, shown: s.display };
-});
-if (loopCss.shown === "none") { console.error("FAIL: greeting loop is suppressed at 1440px (desktop should play it)"); process.exit(1); }
-if (loopCss.fit !== "cover") { console.error(`FAIL: greeting loop object-fit is '${loopCss.fit}', expected cover`); process.exit(1); }
-if (!/^100%/.test(loopCss.pos)) { console.error(`FAIL: greeting loop is not right-anchored (object-position=${loopCss.pos}) — cover will amputate the right-hand Eyecon`); process.exit(1); }
-if (!loopCss.muted || !loopCss.loop) { console.error(`FAIL: greeting loop must be muted+looping (muted=${loopCss.muted} loop=${loopCss.loop})`); process.exit(1); }
-console.log("PASS: Home greeting — the Eyecon crew loop, right-anchored cover, muted + looping");
+console.log("PASS: Home has no horizontal overflow at 390px");
 
 // cases: the Atlas Map renders and a region pin filters the case list.
 await np.setViewportSize({ width: 1440, height: 900 });
@@ -979,8 +885,9 @@ if (new URL(np.url()).pathname !== "/flashcards") { console.error(`FAIL: 'New de
 console.log("PASS: flashcards — 'New deck' returns to the topic fan");
 
 // SNEC co-brand: the rail carries the SNEC logo on authenticated screens. Flashcards
-// is immersive (no rail), so return to a rail route before asserting the logo.
-await np.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
+// is immersive (no rail), so return to a rail route before asserting the logo. (Home is in
+// the game shell now; its SNEC lockup is in the profile sheet.)
+await np.goto(base + "/cases", { waitUntil: "domcontentloaded" });
 await np.waitForSelector('.aurora-navitem:has-text("Homepage")', { timeout: 15000 });
 if ((await np.locator('.aurora-snec[alt="Singapore National Eye Centre"]').count()) < 1) {
   console.error("FAIL: SNEC logo missing from the Atlas Rail"); process.exit(1);
@@ -999,18 +906,18 @@ const PORTRAIT_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQA
 const DEFAULT_CFG = { version: 2, bodyColor: "peach", irisColor: "blue", eyeShape: "round", lashes: "natural", mouth: "smile", blush: "peach", glasses: "none", topper: "none", accessory: "none", outfit: "none", background: "mist" };
 await navCtx.route("**/api/avatar", (r) =>
   r.fulfill(JSON_OK({ config: DEFAULT_CFG, axes: {}, customized: true, portrait_status: "none", portrait_url: null })));
-// The greeting card is ALWAYS the brand crew loop, even for a customized student — the
-// custom Eyecon lives only on the home popover + leaderboard. The 7th pass swapped the single
-// default <EyeconLogo> for the four-Eyecon clip, so the surface changed but the invariant did
-// not: a per-student render must never reach this card.
+// Iris on Home's stage is ALWAYS the brand mascot, even for a customized student: the
+// student's own Eyecon lives in the HUD portrait and on the leaderboard, never on the stage.
 await np.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
-await np.waitForSelector('.hm-greet [data-testid="greet-loop"]', { timeout: 15000 });
-if ((await np.locator(".hm-greet .hm-eyecon img.hm-eyecon-img").count()) > 0) {
-  console.error("FAIL: greeting shows a custom render for a customized student (should always be the brand crew loop)"); process.exit(1);
+await np.waitForSelector('[data-testid="iris"] img', { timeout: 15000 });
+const irisSrcs = await np.evaluate(() => [...document.querySelectorAll('[data-testid="iris"] img')].map((i) => i.getAttribute("src")));
+if (irisSrcs.length !== 1 || !/^\/brand\/(iris\.png|poses\/(wave|cheer|groove)\.webp)$/.test(irisSrcs[0])) {
+  console.error(`FAIL: the stage mascot is not the brand Iris (${irisSrcs.join(", ")})`); process.exit(1);
 }
-const greetLoopSrc = (await np.locator('.hm-greet [data-testid="greet-loop"]').getAttribute("src")) ?? "";
-if (!/\/media\/loops\/greeting-crew\.mp4$/.test(greetLoopSrc)) { console.error(`FAIL: greeting is not the brand crew loop (src=${greetLoopSrc})`); process.exit(1); }
-console.log("PASS: Home greeting — always the BRAND crew loop, even when customized");
+if ((await np.locator('[data-testid="hud-profile"] .eyecon-wrap, [data-testid="hud-profile"] img, [data-testid="hud-profile"] svg').count()) < 1) {
+  console.error("FAIL: the HUD portrait does not show the student's Eyecon"); process.exit(1);
+}
+console.log("PASS: Home — the stage is always the brand Iris; the student's Eyecon is the HUD portrait");
 
 // Leaderboard — "The League": the tier band + a PODIUM holding ranks 1-3 + the ranked board
 // holding rank 4 down. (The podium was deleted on 2026-08-03 and restored on 2026-08-04 by
@@ -1160,18 +1067,19 @@ const rmPage = await navCtx.newPage();
 await rmPage.emulateMedia({ reducedMotion: "reduce" });
 await rmPage.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
 await rmPage.waitForSelector('[data-testid="streak-tile"]', { timeout: 15000 });
-// ⚠ THE GREETING IS A <video>, AND NO CSS PROPERTY PAUSES ONE — `animation:none` is what
-// freezes every other surface on Home and it does nothing here. The card is suppressed
-// instead, falling back to its own background-image (the same still as the video's poster),
-// so reduced motion still gets the picnic, just held. Asserting `animation` on this card
-// would have passed vacuously forever.
-const rmVid = await rmPage.locator(".hm-greetvid").first().evaluate((el) => getComputedStyle(el).display);
-if (rmVid !== "none") { console.error(`FAIL: reduced motion did not stop the greeting loop (display=${rmVid})`); process.exit(1); }
-const rmPoster = await rmPage.locator(".hm-greet").first().evaluate((el) => getComputedStyle(el).backgroundImage);
-if (!/greeting-crew\.jpg/.test(rmPoster)) { console.error(`FAIL: reduced-motion greeting has no still to fall back to (background-image=${rmPoster})`); process.exit(1); }
-const rmAnim = await rmPage.locator(".hm-flame").first().evaluate((el) => getComputedStyle(el).animationName);
-if (rmAnim !== "none") { console.error(`FAIL: reduced motion did not freeze the streak flame (animationName=${rmAnim})`); process.exit(1); }
-console.log("PASS: reduced motion stops the greeting loop (poster holds) and freezes the flame");
+await rmPage.waitForSelector('[data-testid="quest-row-0"]', { timeout: 15000 });
+// Home is "always a bit alive": Iris breathes, the chest rattles, motes drift. Under reduced
+// motion every one of those loops is off (the craft gate counts running animations; this
+// names the three a student would notice).
+const rmLoops = await rmPage.evaluate(() => Object.fromEntries(
+  [["iris", ".hl-iris__body"], ["chest", ".hl-chest .hl-obj__art img"], ["motes", ".gm-scene__motes i"]].map(([k, sel]) => {
+    const el = document.querySelector(sel);
+    return [k, el ? getComputedStyle(el).animationName : "missing"];
+  })));
+for (const [k, v] of Object.entries(rmLoops)) {
+  if (v !== "none") { console.error(`FAIL: reduced motion did not stop Home's ${k} loop (animationName=${v})`); process.exit(1); }
+}
+console.log("PASS: reduced motion stops Home's idle loops (Iris, the chest, the motes)");
 
 // (The mandatory first-login gate — uncustomized → forced/unskippable welcome Studio,
 //  customized → never gated, re-customization locked — is covered end-to-end by
