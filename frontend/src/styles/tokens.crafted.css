@@ -1,0 +1,182 @@
+/* Crafted toy: THE token file (docs/design-locks.md, "Crafted toy foundation", 2026-12-14).
+ *
+ * Every colour in the new system lives here and nowhere else; craft components and
+ * migrated screens read these vars, never a literal. Names carry a `--ct-` prefix because
+ * the legacy layers (aurora/tokens.css, index.css, gemini-gradients.css) already own
+ * --ink, --paper, --lumen, --radius-*, --dur-* and --font-display with other meanings.
+ * Drop the prefix only once those layers are deleted (docs/notes/crafted-toy-deletion-list.md).
+ *
+ * Colour is authored in OKLCH and shipped as hex (OKLCH in the comment): the brand hue
+ * 248 is the median hue of the 11,597 iris pixels in public/brand/iris.png. */
+
+:root {
+  /* ── Brand, hue 248 (Iris's eye). 600 is the primary fill: 4.7:1 under white text. ── */
+  --ct-brand-50: #f1f8ff;   /* oklch(.975 .012 248) */
+  --ct-brand-100: #e1f0ff;  /* oklch(.948 .025 248) */
+  --ct-brand-200: #c4e2ff;  /* oklch(.900 .050 248) */
+  --ct-brand-300: #99cdff;  /* oklch(.830 .089 248) */
+  --ct-brand-400: #5ab1ff;  /* oklch(.740 .141 248) */
+  --ct-brand-500: #0191ee;  /* oklch(.640 .172 248) large type / UI only (3.3:1) */
+  --ct-brand-600: #0177c5;  /* oklch(.555 .149 248) */
+  --ct-brand-700: #0261a2;  /* oklch(.480 .128 248) */
+  --ct-brand-800: #004a7e;  /* oklch(.400 .107 248) press edge under brand-600 */
+  --ct-brand-900: #00355c;  /* oklch(.320 .086 248) */
+  --ct-brand-950: #00223e;  /* oklch(.245 .066 248) dark showpiece surface */
+  --ct-brand-1000: #001226; /* oklch(.180 .048 248) dark showpiece ground */
+
+  /* ── Ink: neutrals tinted to hue 248. Text floor on light = ink-600 (5.5:1). ── */
+  --ct-ink-0: #fcfdff;
+  --ct-ink-50: #f5fafe;
+  --ct-ink-100: #edf2f8;
+  --ct-ink-200: #dfe5ec;
+  --ct-ink-300: #cbd2d9;
+  --ct-ink-400: #a4acb4;
+  --ct-ink-500: #7f878f;
+  --ct-ink-600: #626a72;
+  --ct-ink-700: #4b545c;
+  --ct-ink-800: #363e46;
+  --ct-ink-900: #1f272f;
+  --ct-ink-950: #101820;
+
+  /* ── Paper: the one sanctioned neutral outside hue 248 (the warm-white canvas). ── */
+  --ct-paper: #fdfaf6;      /* oklch(.985 .006 75) */
+  --ct-paper-sunk: #f6f2ec; /* oklch(.962 .009 75) */
+  --ct-paper-line: #e5dfd6; /* oklch(.905 .013 75) */
+  --ct-white: #ffffff;
+
+  /* ── Semantic. Text on a light tint uses the 700 step (≥ 4.7:1 on its own 50). ── */
+  --ct-success-50: #e4fae8;
+  --ct-success-100: #c9f5d0;
+  --ct-success-500: #17a750;
+  --ct-success-600: #018c3f;
+  --ct-success-700: #007132;
+  --ct-success-900: #003f18;
+  --ct-warning-50: #fff3e6;
+  --ct-warning-100: #ffe7cc;
+  --ct-warning-500: #fba100; /* fill under ink-950 text only */
+  --ct-warning-600: #c98000;
+  --ct-warning-700: #996001;
+  --ct-warning-900: #573400;
+  --ct-danger-50: #ffefee;
+  --ct-danger-100: #ffdfdc;
+  --ct-danger-500: #ed4a49;
+  --ct-danger-600: #d02b31; /* fill under white text: 5.2:1 */
+  --ct-danger-700: #ac1922;
+  --ct-danger-900: #65000a;
+  /* Lumen: reward gold for Lumens, the chest and the League. */
+  --ct-lumen-50: #fff6e4;
+  --ct-lumen-100: #ffebc1;
+  --ct-lumen-500: #fdc010;
+  --ct-lumen-600: #d6a204;
+  --ct-lumen-700: #a27900;
+  --ct-lumen-900: #5c4301;
+
+  /* ── Roles. Components read these, so a [data-surface="dark"] scope re-skins them. ── */
+  --ct-bg: var(--ct-paper);
+  --ct-bg-sunk: var(--ct-paper-sunk);
+  --ct-surface: var(--ct-white);
+  --ct-line: var(--ct-paper-line);
+  --ct-text: var(--ct-ink-900);
+  --ct-text-muted: var(--ct-ink-700);
+  --ct-text-quiet: var(--ct-ink-600);
+  --ct-accent: var(--ct-brand-600);
+  --ct-accent-text: var(--ct-brand-700);
+  --ct-accent-soft: var(--ct-brand-50);
+  --ct-on-accent: var(--ct-white);
+  --ct-accent-edge: var(--ct-brand-800);
+  --ct-focus: var(--ct-brand-600);
+
+  /* ── Type: three faces (next/font/local in app/layout.tsx) and eight sizes. ── */
+  --ct-font-display: var(--ct-font-display-src), ui-rounded, system-ui, sans-serif;
+  --ct-font-text: var(--ct-font-text-src), system-ui, sans-serif;
+  --ct-font-code: var(--ct-font-code-src), ui-monospace, monospace;
+  --ct-size-12: 0.75rem;  /* floor: captions, chart ticks, the exam clock label */
+  --ct-size-14: 0.875rem; /* small UI */
+  --ct-size-16: 1rem;     /* body */
+  --ct-size-19: 1.1875rem;/* questions, lead */
+  --ct-size-24: 1.5rem;   /* titles */
+  --ct-size-32: clamp(1.625rem, 1.2rem + 1.4vw, 2rem);
+  --ct-size-44: clamp(2.125rem, 1.5rem + 2.4vw, 2.75rem);
+  --ct-size-64: clamp(2.75rem, 1.6rem + 4.6vw, 4rem);
+  --ct-leading-tight: 1.1;
+  --ct-leading-body: 1.5;
+
+  /* ── Space (8 steps), widths (3) and the one page gutter. ── */
+  --ct-space-1: 4px;
+  --ct-space-2: 8px;
+  --ct-space-3: 12px;
+  --ct-space-4: 16px;
+  --ct-space-5: 24px;
+  --ct-space-6: 32px;
+  --ct-space-7: 48px;
+  --ct-space-8: 64px;
+  --ct-max-reading: 60ch; /* ≈ 75 characters a line in Atkinson Hyperlegible */
+  --ct-max-app: 1120px;
+  --ct-max-wide: 1360px;
+  --ct-gutter: clamp(16px, 4vw, 40px);
+  --ct-target: 24px; /* minimum hit area; 44px under (pointer: coarse) */
+
+  /* ── Shape: radii and the crafted-toy solid edge (no blur glow). ── */
+  --ct-radius-sm: 8px;
+  --ct-radius-md: 14px;
+  --ct-radius-lg: 20px;
+  --ct-radius-full: 999px;
+  --ct-edge-sm: 3px;
+  --ct-edge-md: 5px;
+  /* The one soft shadow, for overlays only, tinted to the brand hue. */
+  --ct-shadow-overlay: 0 1px 2px color-mix(in oklch, var(--ct-brand-1000) 12%, transparent),
+    0 18px 40px -12px color-mix(in oklch, var(--ct-brand-1000) 28%, transparent);
+  /* Eased scrim: a multi-stop fade, never a hard two-stop (rule 6). */
+  --ct-scrim: linear-gradient(in oklch to bottom,
+      color-mix(in oklch, var(--ct-brand-1000) 0%, transparent) 0%,
+      color-mix(in oklch, var(--ct-brand-1000) 3%, transparent) 19%,
+      color-mix(in oklch, var(--ct-brand-1000) 11%, transparent) 34%,
+      color-mix(in oklch, var(--ct-brand-1000) 24%, transparent) 47%,
+      color-mix(in oklch, var(--ct-brand-1000) 40%, transparent) 59%,
+      color-mix(in oklch, var(--ct-brand-1000) 56%, transparent) 71%,
+      color-mix(in oklch, var(--ct-brand-1000) 70%, transparent) 84%,
+      color-mix(in oklch, var(--ct-brand-1000) 78%, transparent) 100%);
+
+  /* ── Motion: start at 0 and add only what explains the change. ── */
+  --ct-dur-tap: 120ms;
+  --ct-dur-quick: 200ms;
+  --ct-dur-move: 320ms;
+  --ct-dur-ceremony: 500ms;
+  --ct-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ct-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* A damped spring (bounce ≈ 0.15). Browsers without linear() drop the transition. */
+  --ct-ease-spring: linear(0, 0.105, 0.319, 0.543, 0.73, 0.865, 0.952, 1.001, 1.023, 1.028,
+      1.026, 1.02, 1.013, 1.008, 1.004, 1.001, 1, 0.999, 0.999, 1);
+
+  /* ── Layers: eight, named. Nothing in the new system uses a raw z-index. ── */
+  --ct-z-base: 0;
+  --ct-z-raised: 1;
+  --ct-z-sticky: 10;
+  --ct-z-nav: 20;
+  --ct-z-overlay: 30;
+  --ct-z-modal: 40;
+  --ct-z-toast: 50;
+  --ct-z-gate: 60;
+}
+
+@media (pointer: coarse) {
+  :root { --ct-target: 44px; }
+}
+
+/* Dark showpieces: check-in, the OSCE station, flashcards and reward ceremonies. */
+[data-surface="dark"] {
+  --ct-bg: var(--ct-brand-1000);
+  --ct-bg-sunk: var(--ct-brand-1000);
+  --ct-surface: var(--ct-brand-950);
+  --ct-line: var(--ct-brand-800);
+  --ct-text: var(--ct-ink-0);
+  --ct-text-muted: var(--ct-brand-200);
+  --ct-text-quiet: var(--ct-brand-300);
+  --ct-accent: var(--ct-brand-600);
+  --ct-accent-text: var(--ct-brand-300);
+  --ct-accent-soft: var(--ct-brand-900);
+  --ct-on-accent: var(--ct-white);
+  --ct-accent-edge: var(--ct-brand-1000);
+  --ct-focus: var(--ct-brand-300);
+  color-scheme: dark;
+}

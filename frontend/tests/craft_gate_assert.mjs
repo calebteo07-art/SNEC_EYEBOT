@@ -1,0 +1,290 @@
+/* The Crafted toy quality gate (mega prompt section 7; docs/design-locks.md 2026-12-14).
+ *
+ * Every route in CRAFT_ROUTES is audited on phone, phone landscape, tablet and laptop, and
+ * fails on any of: text under 12px or thin small text, an axe-core WCAG 2.2 AA violation,
+ * a control label wrapping to a second line, sideways document overflow, an interactive
+ * element with no visible focus ring on a keyboard pass, a tap target under 24px (44px on
+ * a coarse pointer), a running animation on a non-compositor property, rAF under 24 fps at
+ * 4x CPU throttle on the phone, a font outside the three, a console error on load, or an
+ * Impeccable slop finding. METADATA_ROUTES (every route) must carry a title, description
+ * and share image.
+ *
+ * A screen joins CRAFT_ROUTES the day it migrates; legacy screens are not held to this
+ * until then. Run: node frontend/tests/craft_gate_assert.mjs http://127.0.0.1:3000
+ *
+ * CRAFT_GATE_CANARY=1 plants one violation per check into each page and passes only if
+ * every check then FAILS: the proof that a green run is not a check that stopped biting. */
+import { chromium } from "playwright";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { student, seededContext } from "./_mocks.mjs";
+import { impeccableBrowserBundle } from "./_impeccable.mjs";
+
+const base = process.argv[2] ?? "http://127.0.0.1:3000";
+const CANARY = process.env.CRAFT_GATE_CANARY === "1";
+const CRAFT_ROUTES = ["/craft"];
+const METADATA_ROUTES = [
+  "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001", "/flashcards",
+  "/leaderboard", "/studio", "/admin", "/admin/students", "/admin/accounts", "/admin/audit", "/craft",
+];
+const VIEWPORTS = [
+  { tag: "phone", width: 390, height: 844, coarse: true },
+  { tag: "phone-landscape", width: 844, height: 390, coarse: true },
+  { tag: "tablet", width: 820, height: 1180, coarse: true },
+  { tag: "laptop", width: 1440, height: 900, coarse: false },
+];
+const FONT_FAMILIES = /^(ctDisplay|ctText|ctCode)( Fallback)?$/;
+/* Properties the compositor animates alone, plus the discrete ones a <dialog> needs. */
+const COMPOSITOR = new Set(["transform", "opacity", "translate", "scale", "rotate", "overlay", "display", "visibility"]);
+
+const require = createRequire(import.meta.url);
+const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+const IMPECCABLE_JS = readFileSync(impeccableBrowserBundle(), "utf8");
+
+const fails = [];
+const ok = (m) => console.log("PASS:", m);
+const check = (cond, msg, detail = []) => {
+  if (cond) ok(msg);
+  else { fails.push(msg); console.log("FAIL:", msg); for (const d of detail.slice(0, 12)) console.log("   ", d); }
+};
+
+/* ── 1. Metadata: read the server's HTML, as a crawler or a chat unfurl would. ── */
+const titles = new Map();
+for (const route of METADATA_ROUTES) {
+  const html = await (await fetch(base + route, { headers: { Cookie: "eyebot_token=pw-harness" }, redirect: "manual" })).text();
+  const meta = (attr, name) => html.match(new RegExp(`<meta[^>]+${attr}="${name}"[^>]+content="([^"]*)"`))?.[1] ?? "";
+  const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";
+  titles.set(route, title);
+  const missing = [
+    !title && "title", !meta("name", "description") && "description",
+    !/\/og\.png$/.test(meta("property", "og:image")) && "og:image",
+    meta("name", "twitter:card") !== "summary_large_image" && "twitter:card",
+  ].filter(Boolean);
+  check(missing.length === 0, `${route} has title, description and share image`, missing);
+}
+const distinct = new Set([...titles.entries()].filter(([r]) => r !== "/cases/C001").map(([, t]) => t));
+check(distinct.size === METADATA_ROUTES.length - 1, "every route has its own <title>", [...titles.entries()].map(([r, t]) => `${r}: ${t}`));
+
+/* ── 2. The per-viewport audit. ── */
+const b = await chromium.launch();
+for (const route of CRAFT_ROUTES) {
+  for (const vp of VIEWPORTS) {
+    const at = `${route} @ ${vp.tag}`;
+    const ctx = await seededContext(b, base, student, { width: vp.width, height: vp.height },
+      vp.coarse ? { hasTouch: true, isMobile: true } : {});
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(base + route, { waitUntil: "networkidle" });
+    await page.evaluate(() => document.fonts.ready);
+    // Settle: computed style read through a live transition reports a stale frame.
+    await page.waitForTimeout(400);
+    if (CANARY) await plantCanaries(page);
+
+    check(errors.length === 0, `${at}: no console errors on load`, errors);
+
+    const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+    check(coarse === vp.coarse, `${at}: pointer is ${vp.coarse ? "coarse" : "fine"} as emulated`);
+
+    const fonts = await page.evaluate(() => [...new Set([...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/"/g, "")))]);
+    const strays = fonts.filter((f) => !/^(ctDisplay|ctText|ctCode)( Fallback)?$/.test(f));
+    check(strays.length === 0, `${at}: only the three Crafted toy faces load`, strays);
+
+    const text = await page.evaluate(() => {
+      const bad = [];
+      const firstFamily = new Set();
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const el = n.parentElement;
+        if (!el || !n.textContent.trim() || el.closest("script,style,noscript,[aria-hidden='true'],[hidden]")) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const cs = getComputedStyle(el);
+        if (cs.visibility === "hidden") continue;
+        const size = parseFloat(cs.fontSize);
+        const weight = parseInt(cs.fontWeight, 10);
+        const who = `${el.tagName.toLowerCase()}.${[...el.classList].join(".")} "${n.textContent.trim().slice(0, 30)}"`;
+        if (size < 12) bad.push(`${size}px ${who}`);
+        else if (size < 16 && weight < 400) bad.push(`weight ${weight} at ${size}px ${who}`);
+        firstFamily.add(cs.fontFamily.split(",")[0].trim().replace(/"/g, ""));
+      }
+      return { bad, families: [...firstFamily] };
+    });
+    check(text.bad.length === 0, `${at}: no text under 12px, no thin small text`, text.bad);
+    const strayFamilies = text.families.filter((f) => !FONT_FAMILIES.test(f));
+    check(strayFamilies.length === 0, `${at}: every text node is set in a Crafted toy face`, strayFamilies);
+
+    await page.addScriptTag({ content: AXE });
+    const axe = await page.evaluate(async () => {
+      const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } });
+      return r.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
+    });
+    check(axe.length === 0, `${at}: axe-core WCAG 2.2 AA clean`, axe);
+
+    // A label wraps when one of its text nodes spans two line boxes. (Measuring the whole
+    // element would count the press-down face, which sits 5px above the button box.)
+    const wrapped = await page.evaluate(() => [...document.querySelectorAll("button, [role=button], [role=tab], a.ct-btn, .ct-chip, .ct-badge")]
+      .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden")
+      .filter((el) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (!n.textContent.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          const tops = [...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.top);
+          if (tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 4) return true;
+        }
+        return false;
+      })
+      .map((el) => `"${el.textContent.trim().slice(0, 40)}"`));
+    check(wrapped.length === 0, `${at}: no button, chip or tab label wraps`, wrapped);
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(overflow <= 0, `${at}: nothing scrolls sideways (${overflow}px)`);
+
+    const min = vp.coarse ? 44 : 24;
+    const small = await page.evaluate((min) => [...document.querySelectorAll("button, a[href], input, select, textarea, [role=tab], [tabindex]:not([tabindex='-1'])")]
+      .filter((el) => el.getClientRects().length && !el.closest("[hidden],[inert],dialog:not([open])"))
+      .map((el) => [el, el.getBoundingClientRect()])
+      .filter(([, r]) => r.width > 0 && (r.width < min - 0.5 || r.height < min - 0.5))
+      .map(([el, r]) => `${Math.round(r.width)}x${Math.round(r.height)} ${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 30)}"`), min);
+    check(small.length === 0, `${at}: tap targets at least ${min}px`, small);
+
+    // Keyboard pass: every tabbable element takes focus in turn and shows a 2px ring.
+    const tabbable = await page.evaluate(() => [...document.querySelectorAll("button, a[href], input, select, textarea, [tabindex]")]
+      .filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length && !el.closest("[hidden],[inert],dialog:not([open])")).length);
+    await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+    const seen = new Set();
+    const ringless = [];
+    for (let i = 0; i < tabbable + 2; i++) {
+      await page.keyboard.press("Tab");
+      const f = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el || el === document.body) return null;
+        const cs = getComputedStyle(el);
+        const ring = cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2;
+        const key = el.id || `${el.tagName}:${(el.textContent || el.getAttribute("aria-label") || el.getAttribute("name") || "").trim().slice(0, 40)}:${Math.round(el.getBoundingClientRect().top + scrollY)}`;
+        return { key, ring, label: `${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 30)}"` };
+      });
+      if (!f) continue;
+      seen.add(f.key);
+      if (!f.ring) ringless.push(f.label);
+    }
+    check(ringless.length === 0, `${at}: every focused element shows a 2px focus ring`, ringless);
+    check(seen.size >= tabbable, `${at}: the keyboard reaches all ${tabbable} tabbable elements (${seen.size})`);
+
+    // Motion: at rest, and through an overlay opening.
+    const paintBound = async () => page.evaluate((allowed) => document.getAnimations()
+      .filter((a) => a.playState === "running")
+      .flatMap((a) => {
+        const props = a.transitionProperty ? [a.transitionProperty]
+          : (a.effect?.getKeyframes?.() ?? []).flatMap((k) => Object.keys(k).filter((p) => !["offset", "easing", "composite", "computedOffset"].includes(p)));
+        return props.filter((p) => !allowed.includes(p)).map((p) => `${a.animationName || a.transitionProperty}: ${p}`);
+      }), [...COMPOSITOR]);
+    const rest = await paintBound();
+    const opener = page.getByRole("button", { name: "Open a modal" });
+    let during = [];
+    if (await opener.count()) {
+      await page.keyboard.press("Escape");
+      await opener.click();
+      await page.waitForTimeout(40);
+      during = await paintBound();
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+    }
+    check(rest.length + during.length === 0, `${at}: only compositor properties animate`, [...rest, ...during]);
+
+    if (vp.tag === "phone") {
+      const cdp = await ctx.newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      const fps = (ms) => page.evaluate((ms) => new Promise((done) => {
+        let frames = 0;
+        const t0 = performance.now();
+        const tick = (t) => { frames++; if (t - t0 < ms) requestAnimationFrame(tick); else done((frames * 1000) / (t - t0)); };
+        requestAnimationFrame(tick);
+      }), ms);
+      if (CANARY) await page.evaluate(() => {
+        const burn = () => { const t = performance.now(); while (performance.now() - t < 60); requestAnimationFrame(burn); };
+        requestAnimationFrame(burn);
+      });
+      const atRest = await fps(1500);
+      let moving = atRest;
+      if (await opener.count()) {
+        const measuring = fps(800);
+        await opener.click();
+        moving = await measuring;
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(400);
+      }
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      check(atRest >= 24 && moving >= 24, `${at}: ≥ 24 fps at 4x CPU throttle (rest ${atRest.toFixed(0)}, opening ${moving.toFixed(0)})`);
+    }
+
+    // Impeccable's own browser build on the rendered page (no puppeteer needed).
+    await page.addScriptTag({ content: IMPECCABLE_JS });
+    // Page-level findings come from every stylesheet in the global bundle, which still carries
+    // the legacy layers until each screen migrates; the craft source files are scanned file by
+    // file in CI (npx impeccable detect) instead. Element findings are this route's own.
+    const slop = await page.evaluate(() => {
+      const groups = window.impeccableDetect?.();
+      if (!Array.isArray(groups)) return ["detector did not load"];
+      return groups.filter((g) => !g.isPageLevel && !g.isHidden).flatMap((g) => g.findings
+        .filter((f) => !f.advisory)
+        .map((f) => `${f.type} (${f.detail}) at ${g.selector}`));
+    });
+    check(slop.length === 0, `${at}: Impeccable finds no slop`, slop);
+
+    await ctx.close();
+  }
+
+  // Reduced motion: the idle loop stops entirely.
+  const ctx = await seededContext(b, base, student, { width: 390, height: 844 }, { reducedMotion: "reduce", hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto(base + route, { waitUntil: "networkidle" });
+  const loops = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getTiming().iterations === Infinity).length);
+  check(loops === 0, `${route}: reduced motion stops every idle loop (${loops} running)`);
+  await ctx.close();
+}
+await b.close();
+
+if (CANARY) {
+  const MUST_BITE = ["console errors", "under 12px", "Crafted toy face", "axe-core", "label wraps", "scrolls sideways",
+    "tap targets", "focus ring", "compositor properties", "fps", "Impeccable"];
+  const blunt = MUST_BITE.filter((k) => !fails.some((f) => f.includes(k)));
+  if (blunt.length) {
+    console.error(`\ncanary: these checks did NOT catch their planted violation: ${blunt.join(", ")}`);
+    process.exit(1);
+  }
+  console.log(`\ncanary: all ${MUST_BITE.length} planted violations were caught`);
+  process.exit(0);
+}
+
+if (fails.length) {
+  console.error(`\n${fails.length} craft gate check(s) failed`);
+  process.exit(1);
+}
+console.log("\ncraft gate: all checks passed");
+
+/* One deliberate violation per check, injected into the live page (canary mode only). */
+async function plantCanaries(page) {
+  await page.addStyleTag({ content: `
+    @keyframes canary-glow { to { box-shadow: 0 0 12px currentColor; } }
+    .canary-glow { animation: canary-glow 1s infinite alternate; }
+    .canary-wrap { width: 70px; white-space: normal; outline: none !important; }
+    .canary-wrap:focus-visible { outline: none !important; }` });
+  await page.evaluate(() => {
+    console.error("canary: planted console error");
+    document.querySelector("main").insertAdjacentHTML("afterbegin", `
+      <div id="canary">
+        <p style="font-size:11px">canary tiny text</p>
+        <p style="font-family:Georgia,serif">canary serif text</p>
+        <p style="color:#c8c8c8;background:#ffffff">canary low contrast</p>
+        <button class="canary-wrap">canary wrapping label</button>
+        <button style="width:18px;height:18px;padding:0">x</button>
+        <div style="width:150vw;height:2px"></div>
+        <p class="canary-glow">canary glow</p>
+        <h3 style="background:linear-gradient(90deg,#f0f,#0ff);-webkit-background-clip:text;background-clip:text;color:transparent">canary gradient text</h3>
+      </div>`);
+  });
+}

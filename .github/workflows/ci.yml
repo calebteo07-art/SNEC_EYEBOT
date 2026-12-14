@@ -72,6 +72,13 @@ jobs:
         # that existed, passed, and gated nothing. Browser harnesses exclude themselves
         # by their playwright import and run further down. See tests/_run_logic.mjs.
         run: npm run test:logic
+      - name: Impeccable slop detector on the Crafted toy sources
+        # Deterministic rules, no LLM or key. Pinned to 3.6.1, the last release whose detector
+        # is readable JS (4.x downloads a compiled engine at run time); see tests/_impeccable.mjs.
+        # Scans only the files that have migrated (tests/_craft_sources.mjs): the legacy
+        # layers would fail it until each screen is rebuilt. Rendered routes are scanned too,
+        # by the craft gate harness with the detector's own browser build.
+        run: node tests/_impeccable.mjs detect
       - name: Production build
         run: npm run build
 

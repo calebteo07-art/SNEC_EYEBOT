@@ -1,0 +1,44 @@
+# Crafted toy: what to delete as screens migrate
+
+The Crafted toy foundation (`docs/design-locks.md`, 2026-12-14) landed beside the old
+layers so no live screen changed. Each item below goes once its last consumer has migrated.
+Tick it off in the commit that deletes it, and say which screen freed it.
+
+Line counts as of 2026-12-14 (frontend/src).
+
+## Delete now: no live consumer
+- [ ] `Playfair_Display` in `app/layout.tsx` (6 font files; every consumer is a dead selector in `aurora.css`)
+- [ ] `Bungee` in `app/layout.tsx` (0 consumers of `--font-arcade`)
+- [ ] `components/ui/button.tsx` (67 lines, orphaned shadcn button; `craft/Button` replaces it)
+- [ ] `index.css` `@theme inline` font aliases pointing at `--font-dm-sans`, `--font-jetbrains`,
+      `--font-instrument` (none exist; the same trap shipped Times New Roman once)
+
+## Token layers (go when the last legacy screen migrates)
+- [ ] `aurora/tokens.css` (83 lines): `--ink`, `--paper`, `--surface-*`, `--radius*`, `--dur-*`, `--ease-*`
+- [ ] `styles/index.css` `:root` + `@theme inline` colour/radius blocks (176 lines in the file)
+- [ ] `styles/gemini-gradients.css` (372 lines, ~77% dead, 131 `!important`)
+- [ ] `styles/fonts.css` (46 lines, relic of the PHOTOPIC type stack)
+- [ ] Then drop the `--ct-` prefix from `styles/tokens.crafted.css` in one rename commit
+
+## Fonts (go with the screens that use them)
+- [ ] `Inter` (`--font-sans-src`): app-wide body until every screen migrates
+- [ ] `JetBrains_Mono` (`--font-mono-src`): ~85 `var(--font-mono)` refs in aurora/console/eyebot CSS
+- [ ] `Outfit` (`--font-outfit`): login only (Phase 7)
+- [ ] `Bricolage_Grotesque` (`--font-bricolage-src`): Home, League, Studio (Phases 1, 6, 7)
+- [ ] `Manrope` (`--font-manrope-src`): Tutor only (Phase 2)
+
+## Screen stylesheets (each goes with its screen)
+- [ ] `aurora/home.css` (1,806 lines): Home, Phase 1
+- [ ] `aurora/aurora.css` (4,067 lines): Tutor, Flashcards, Cases, OSCE station, shell; split as each migrates
+- [ ] `aurora/leaderboard.css` (2,268 lines): League, Phase 6
+- [ ] `aurora/studio.css` (350), `aurora/eyecon.css` (14), `aurora/brand-mascot.css` (60): Studio, Phase 7
+- [ ] `aurora/tour/tour.css` (51): onboarding, Phase 7
+- [ ] `styles/eyebot.css` (1,304 lines, ~83% dead): login, Phase 7
+- [ ] `aurora/console/console.css` (435): staff console, Phase 8
+- [ ] `aurora/motion.css` (113), `fx/fx.css` (110): when the last Reveal/fx consumer is gone
+- [ ] `aurora/breakpoints.css` (45, documentation only)
+
+## Already replaced in Phase 0
+- [x] `public/manifest.json`: "EyeQ" + gold `#8C6D3F` + forced portrait → EyeBot, paper canvas, PNG icons
+- [x] `themeColor` `#EEF0F8` → `#fdfaf6` (`--ct-paper`)
+- [x] SVG-only app icons → PNG 192/512, maskable 512 and apple-touch 180 (`frontend/scripts/render-brand-assets.mjs`)

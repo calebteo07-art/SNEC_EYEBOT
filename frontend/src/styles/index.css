@@ -16,6 +16,10 @@
 @import './gemini-gradients.css';
 @import '../fx/fx.css';
 @import "../aurora/console/console.css";
+/* Crafted toy (2026-12-14): the new token file and component layer. Last, so a tie with a
+   legacy rule goes to the new system; every name is --ct-/ct- prefixed, so nothing collides. */
+@import "./tokens.crafted.css";
+@import "./craft.css";
 
 /* Host styles previously inlined in the Vite index.html */
 html, body { height: 100%; margin: 0; }

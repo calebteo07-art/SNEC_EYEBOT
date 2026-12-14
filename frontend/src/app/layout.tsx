@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Inter, JetBrains_Mono, Outfit, Playfair_Display, Bricolage_Grotesque, Manrope, Bungee } from "next/font/google";
+import localFont from "next/font/local";
 import "@/styles/index.css";
 import { Providers } from "./providers";
 
@@ -63,13 +64,64 @@ const arcade = Bungee({
   display: "swap",
 });
 
+/* Crafted toy type (docs/design-locks.md, 2026-12-14): the three faces the new system
+   allows, self-hosted from src/fonts (OFL, latin, variable weight) so the build never
+   fetches them. preload:false keeps them off legacy pages until a screen migrates and
+   actually uses them; the old families above go once their last consumer does
+   (docs/notes/crafted-toy-deletion-list.md). */
+const ctDisplay = localFont({
+  src: "../fonts/fredoka-wght.woff2",
+  weight: "300 700",
+  variable: "--ct-font-display-src",
+  display: "swap",
+  preload: false,
+});
+const ctText = localFont({
+  src: [
+    { path: "../fonts/atkinson-next-wght.woff2", weight: "200 800", style: "normal" },
+    { path: "../fonts/atkinson-next-wght-italic.woff2", weight: "200 800", style: "italic" },
+  ],
+  variable: "--ct-font-text-src",
+  display: "swap",
+  preload: false,
+});
+/* Its zero is slashed by design (rule 7), verified on this exact file. */
+const ctCode = localFont({
+  src: "../fonts/atkinson-mono-wght.woff2",
+  weight: "200 800",
+  variable: "--ct-font-code-src",
+  display: "swap",
+  preload: false,
+});
+
+const SITE_DESCRIPTION =
+  "Practise eye-care skills with a Socratic tutor, virtual patients, flashcards and a daily streak, built for SNEC ophthalmic assistants, technicians and patient service associates.";
+
 export const metadata: Metadata = {
-  title: "EyeBot — SNEC Clinical Education",
-  description: "AI-powered clinical education for SNEC ophthalmic professionals",
+  metadataBase: new URL("https://snec-ai-chatbot.onrender.com"),
+  title: { default: "EyeBot · SNEC clinical training", template: "%s · EyeBot" },
+  description: SITE_DESCRIPTION,
+  applicationName: "EyeBot",
   manifest: "/manifest.json",
+  openGraph: {
+    type: "website",
+    siteName: "EyeBot",
+    title: "EyeBot · SNEC clinical training",
+    description: SITE_DESCRIPTION,
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Iris, the EyeBot mascot, beside the EyeBot wordmark" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "EyeBot · SNEC clinical training",
+    description: SITE_DESCRIPTION,
+    images: ["/og.png"],
+  },
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
-    apple: "/icon.svg",
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
   appleWebApp: {
     capable: true,
@@ -85,14 +137,15 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#EEF0F8",
+  /* = --ct-paper, the Crafted toy canvas. */
+  themeColor: "#fdfaf6",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${mono.variable} ${display.variable} ${flourish.variable} ${homeDisplay.variable} ${manrope.variable} ${arcade.variable}`}
+      className={`${sans.variable} ${mono.variable} ${display.variable} ${flourish.variable} ${homeDisplay.variable} ${manrope.variable} ${arcade.variable} ${ctDisplay.variable} ${ctText.variable} ${ctCode.variable}`}
       data-motion=""
     >
       <body>

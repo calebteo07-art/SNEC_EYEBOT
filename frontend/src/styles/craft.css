@@ -1,0 +1,407 @@
+/* Crafted toy components (src/components/craft). One rule set per pattern; every value
+ * comes from tokens.crafted.css. Motion animates transform and opacity only (rule 3);
+ * reduced motion keeps fades and drops movement (block at the end). */
+
+/* ── Shared: the focus ring (rule 11) and one-line labels (rule 5). ── */
+.ct-focusable:focus-visible,
+.ct-btn:focus-visible,
+.ct-chip:focus-visible,
+.ct-tab:focus-visible,
+.ct-input:focus-visible,
+.ct-sheet__close:focus-visible {
+  outline: 2px solid var(--ct-focus);
+  outline-offset: 2px;
+}
+.ct-label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Button: a solid edge under a face that presses down onto it. ── */
+.ct-btn {
+  --btn-face: var(--ct-accent);
+  --btn-ink: var(--ct-on-accent);
+  --btn-edge: var(--ct-accent-edge);
+  --btn-line: transparent;
+  --btn-lift: var(--ct-edge-md);
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  min-width: var(--ct-target);
+  min-height: var(--ct-target);
+  padding: var(--btn-lift) 0 0;
+  border: 0;
+  border-radius: var(--ct-radius-md);
+  background: var(--btn-edge);
+  color: var(--btn-ink);
+  font: 600 var(--ct-size-16) / 1.2 var(--ct-font-display);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.ct-btn__face {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ct-space-2);
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--ct-space-5);
+  border: 2px solid var(--btn-line);
+  border-radius: inherit;
+  background: var(--btn-face);
+  transform: translateY(calc(-1 * var(--btn-lift)));
+  transition: transform var(--ct-dur-tap) var(--ct-ease-out);
+}
+.ct-btn--lg { font-size: var(--ct-size-19); }
+.ct-btn--lg .ct-btn__face { min-height: 56px; padding: 0 var(--ct-space-6); }
+.ct-btn--sm { font-size: var(--ct-size-14); --btn-lift: var(--ct-edge-sm); }
+.ct-btn--sm .ct-btn__face { min-height: 36px; padding: 0 var(--ct-space-4); }
+.ct-btn--block { display: flex; width: 100%; }
+@media (hover: hover) and (pointer: fine) {
+  .ct-btn:hover .ct-btn__face { transform: translateY(calc(-1 * var(--btn-lift) - 1px)); }
+}
+.ct-btn:active .ct-btn__face { transform: translateY(0); transition-duration: 60ms; }
+.ct-btn--secondary {
+  --btn-face: var(--ct-surface);
+  --btn-ink: var(--ct-accent-text);
+  --btn-edge: var(--ct-line);
+  --btn-line: var(--ct-line);
+}
+.ct-btn--danger {
+  --btn-face: var(--ct-danger-600);
+  --btn-ink: var(--ct-white);
+  --btn-edge: var(--ct-danger-900);
+}
+.ct-btn--ghost {
+  --btn-face: transparent;
+  --btn-ink: var(--ct-accent-text);
+  --btn-edge: transparent;
+  --btn-lift: 0px;
+}
+/* Rule 9: the ghost highlight breathes past its text; the negative margin keeps the
+   text on the column's edge. */
+.ct-btn--ghost { margin-inline: calc(-1 * var(--ct-space-3)); }
+.ct-btn--ghost .ct-btn__face { padding: 0 var(--ct-space-3); }
+@media (hover: hover) and (pointer: fine) {
+  .ct-btn--ghost:hover .ct-btn__face { background: var(--ct-accent-soft); transform: none; }
+}
+.ct-btn--ghost:active .ct-btn__face { background: var(--ct-accent-soft); }
+.ct-btn:disabled,
+.ct-btn[aria-disabled="true"] {
+  --btn-face: var(--ct-bg-sunk);
+  --btn-ink: var(--ct-text-quiet);
+  --btn-edge: var(--ct-line);
+  --btn-line: var(--ct-line);
+  cursor: not-allowed;
+}
+.ct-btn:disabled .ct-btn__face,
+.ct-btn[aria-disabled="true"] .ct-btn__face { transform: translateY(calc(-1 * var(--btn-lift))); }
+.ct-btn__glyph { flex: none; width: 1.15em; height: 1.15em; }
+
+/* ── Chip: a pill that can toggle; selected carries a check, not colour alone. ── */
+.ct-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-1);
+  max-width: 100%;
+  min-height: var(--ct-target);
+  padding: 0 var(--ct-space-3);
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-surface);
+  color: var(--ct-text);
+  font: 600 var(--ct-size-14) / 1.2 var(--ct-font-text);
+  white-space: nowrap;
+}
+button.ct-chip { cursor: pointer; touch-action: manipulation; }
+@media (hover: hover) and (pointer: fine) {
+  button.ct-chip:hover { border-color: var(--ct-accent); }
+}
+.ct-chip[aria-pressed="true"] {
+  border-color: var(--ct-accent);
+  background: var(--ct-accent-soft);
+  color: var(--ct-accent-text);
+}
+.ct-chip__glyph { flex: none; width: 1em; height: 1em; }
+
+/* ── Card: white on paper, a line and a solid lip; no grey blur shadow. ── */
+.ct-card {
+  min-width: 0;
+  padding: var(--ct-space-5);
+  border: 2px solid var(--ct-line);
+  border-bottom-width: calc(2px + var(--ct-edge-sm));
+  border-radius: var(--ct-radius-lg);
+  background: var(--ct-surface);
+  color: var(--ct-text);
+}
+.ct-card--sunk { background: var(--ct-bg-sunk); border-bottom-width: 2px; }
+.ct-card__title {
+  margin: 0 0 var(--ct-space-2);
+  font: 600 var(--ct-size-24) / var(--ct-leading-tight) var(--ct-font-display);
+}
+
+/* ── Badge: a short status or count, always words or a number. ── */
+.ct-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-1);
+  padding: 2px var(--ct-space-2);
+  border-radius: var(--ct-radius-sm);
+  font: 700 var(--ct-size-12) / 1.4 var(--ct-font-text);
+  white-space: nowrap;
+  background: var(--ct-accent-soft);
+  color: var(--ct-accent-text);
+}
+.ct-badge--success { background: var(--ct-success-50); color: var(--ct-success-700); }
+.ct-badge--warning { background: var(--ct-warning-50); color: var(--ct-warning-700); }
+.ct-badge--danger { background: var(--ct-danger-50); color: var(--ct-danger-700); }
+.ct-badge--lumen { background: var(--ct-lumen-100); color: var(--ct-lumen-900); }
+.ct-badge--count { font-family: var(--ct-font-code); font-variant-numeric: slashed-zero tabular-nums; }
+.ct-badge__glyph { width: 1.1em; height: 1.1em; }
+
+/* ── Tabs: a segmented row; the selected tab is a raised white key. ── */
+.ct-tabs {
+  display: inline-flex;
+  max-width: 100%;
+  gap: var(--ct-space-1);
+  padding: var(--ct-space-1);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-bg-sunk);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ct-tab {
+  flex: none;
+  min-height: var(--ct-target);
+  padding: 0 var(--ct-space-4);
+  border: 2px solid transparent;
+  border-radius: var(--ct-radius-sm);
+  background: transparent;
+  color: var(--ct-text-muted);
+  font: 600 var(--ct-size-14) / 1.2 var(--ct-font-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ct-tab[aria-selected="true"] {
+  border-color: var(--ct-line);
+  border-bottom-width: calc(2px + var(--ct-edge-sm));
+  background: var(--ct-surface);
+  color: var(--ct-text);
+}
+
+/* ── Progress: the fill scales (compositor-only); the words say the number. ── */
+.ct-progress { display: grid; gap: var(--ct-space-1); min-width: 0; }
+.ct-progress__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ct-space-3);
+  color: var(--ct-text-muted);
+  font: 600 var(--ct-size-14) / 1.3 var(--ct-font-text);
+}
+.ct-progress__value { font-family: var(--ct-font-code); font-variant-numeric: slashed-zero tabular-nums; }
+.ct-progress__track {
+  height: 12px;
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-bg-sunk);
+  box-shadow: inset 0 0 0 2px var(--ct-line);
+  overflow: hidden;
+}
+.ct-progress__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ct-accent);
+  transform: scaleX(var(--ct-fill, 0));
+  transform-origin: left center;
+  transition: transform var(--ct-dur-move) var(--ct-ease-out);
+}
+.ct-progress--lumen .ct-progress__fill { background: var(--ct-lumen-500); }
+.ct-progress--success .ct-progress__fill { background: var(--ct-success-500); }
+.ct-ring { position: relative; display: inline-grid; place-items: center; }
+.ct-ring svg { display: block; transform: rotate(-90deg); }
+.ct-ring__track { stroke: var(--ct-bg-sunk); }
+.ct-ring__fill { stroke: var(--ct-accent); stroke-linecap: round; }
+.ct-ring__label {
+  position: absolute;
+  font: 600 var(--ct-size-16) / 1 var(--ct-font-code);
+  font-variant-numeric: slashed-zero tabular-nums;
+  color: var(--ct-text);
+}
+
+/* ── Input + OTP: a big readable field; errors say what and how to fix. ── */
+.ct-field { display: grid; gap: var(--ct-space-1); min-width: 0; }
+.ct-field__label { color: var(--ct-text); font: 600 var(--ct-size-14) / 1.3 var(--ct-font-text); }
+.ct-field__hint { color: var(--ct-text-muted); font: 400 var(--ct-size-14) / 1.4 var(--ct-font-text); }
+.ct-field__error {
+  display: flex;
+  gap: var(--ct-space-1);
+  align-items: flex-start;
+  color: var(--ct-danger-700);
+  font: 600 var(--ct-size-14) / 1.4 var(--ct-font-text);
+}
+.ct-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 var(--ct-space-4);
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-surface);
+  color: var(--ct-text);
+  font: 400 var(--ct-size-16) / 1.4 var(--ct-font-text);
+}
+.ct-input:focus-visible { border-color: var(--ct-accent); }
+.ct-input[aria-invalid="true"] { border-color: var(--ct-danger-600); }
+.ct-input::placeholder { color: var(--ct-text-quiet); }
+.ct-otp {
+  max-width: 16ch;
+  font: 600 var(--ct-size-32) / 1 var(--ct-font-code);
+  font-variant-numeric: slashed-zero tabular-nums;
+  letter-spacing: 0.3em;
+  text-align: center;
+  min-height: 64px;
+}
+
+/* ── Toast: rendered through sonner's custom slot so there is one toast system. ── */
+.ct-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-3);
+  width: 100%;
+  max-width: 360px;
+  padding: var(--ct-space-3) var(--ct-space-4);
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-surface);
+  color: var(--ct-text);
+  box-shadow: var(--ct-shadow-overlay);
+  font: 400 var(--ct-size-16) / 1.4 var(--ct-font-text);
+}
+.ct-toast__glyph { flex: none; width: 22px; height: 22px; margin-top: 1px; }
+.ct-toast__title { display: block; font-weight: 700; }
+.ct-toast--success .ct-toast__glyph { color: var(--ct-success-600); }
+.ct-toast--danger .ct-toast__glyph { color: var(--ct-danger-600); }
+.ct-toast--info .ct-toast__glyph { color: var(--ct-accent); }
+
+/* ── Modal + sheet: a native <dialog> (focus trap, Esc, inert page for free). ── */
+.ct-sheet {
+  width: min(560px, calc(100% - 2 * var(--ct-gutter)));
+  max-height: calc(100svh - 2 * var(--ct-space-6));
+  padding: 0;
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-lg);
+  background: var(--ct-surface);
+  color: var(--ct-text);
+  box-shadow: var(--ct-shadow-overlay);
+  overflow: auto;
+  overscroll-behavior: contain;
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--ct-dur-quick) var(--ct-ease-out),
+    transform var(--ct-dur-move) var(--ct-ease-out),
+    overlay var(--ct-dur-quick) allow-discrete, display var(--ct-dur-quick) allow-discrete;
+}
+.ct-sheet::backdrop {
+  background: color-mix(in oklch, var(--ct-brand-1000) 48%, transparent);
+  opacity: 1;
+  transition: opacity var(--ct-dur-quick) var(--ct-ease-out),
+    overlay var(--ct-dur-quick) allow-discrete, display var(--ct-dur-quick) allow-discrete;
+}
+@starting-style {
+  .ct-sheet[open] { opacity: 0; transform: translateY(12px) scale(0.98); }
+  .ct-sheet[open]::backdrop { opacity: 0; }
+}
+.ct-sheet__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ct-space-3);
+  padding: var(--ct-space-5) var(--ct-space-5) 0;
+}
+.ct-sheet__title { margin: 0; font: 600 var(--ct-size-24) / var(--ct-leading-tight) var(--ct-font-display); }
+.ct-sheet__body { padding: var(--ct-space-3) var(--ct-space-5) var(--ct-space-5); }
+.ct-sheet__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ct-space-3);
+  padding: 0 var(--ct-space-5) var(--ct-space-5);
+}
+.ct-sheet__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: calc(-1 * var(--ct-space-2)) calc(-1 * var(--ct-space-2)) 0 0;
+  border: 0;
+  border-radius: var(--ct-radius-full);
+  background: transparent;
+  color: var(--ct-text-muted);
+  cursor: pointer;
+}
+.ct-sheet__close svg { width: 22px; height: 22px; }
+@media (hover: hover) and (pointer: fine) {
+  .ct-sheet__close:hover { background: var(--ct-bg-sunk); }
+}
+/* On a phone the sheet variant docks to the bottom edge, thumb-reachable. */
+@media (pointer: coarse) {
+  .ct-sheet--sheet {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    border-bottom: 0;
+    border-radius: var(--ct-radius-lg) var(--ct-radius-lg) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  @starting-style {
+    .ct-sheet--sheet[open] { transform: translateY(40px); }
+  }
+}
+
+/* ── Empty + error states: calm, specific, one way forward. ── */
+.ct-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--ct-space-3);
+  max-width: var(--ct-max-reading);
+  margin: 0 auto;
+  padding: var(--ct-space-7) var(--ct-space-4);
+  text-align: center;
+}
+.ct-state__art { width: 96px; height: 96px; object-fit: contain; }
+.ct-state__glyph { width: 48px; height: 48px; color: var(--ct-text-quiet); }
+.ct-state--error .ct-state__glyph { color: var(--ct-danger-600); }
+.ct-state__title { margin: 0; font: 600 var(--ct-size-24) / var(--ct-leading-tight) var(--ct-font-display); color: var(--ct-text); }
+.ct-state__body { margin: 0; color: var(--ct-text-muted); font: 400 var(--ct-size-16) / var(--ct-leading-body) var(--ct-font-text); text-wrap: pretty; }
+
+/* ── Quotes hang (rule 17): native in Safari, a negative indent elsewhere. ── */
+.ct-quote { hanging-punctuation: first last; }
+@supports not (hanging-punctuation: first) {
+  .ct-quote--opens { text-indent: -0.42em; }
+}
+
+/* ── Idle motion primitive: a gentle breath, paused off-screen and in hidden tabs. ── */
+@keyframes ct-breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.015); }
+}
+.ct-breathe { animation: ct-breathe 4.2s var(--ct-ease-in-out) infinite; }
+.ct-breathe[data-idle="paused"] { animation-play-state: paused; }
+
+/* ── Reduced motion: keep fades, drop movement. ── */
+@media (prefers-reduced-motion: reduce) {
+  .ct-btn__face, .ct-progress__fill { transition: none; }
+  .ct-breathe { animation: none; }
+  .ct-sheet { transform: none; transition-property: opacity, overlay, display; }
+  @starting-style { .ct-sheet[open] { transform: none; } }
+}
+html[data-motion="reduce"] :is(.ct-btn__face, .ct-progress__fill) { transition: none; }
+html[data-motion="reduce"] .ct-breathe { animation: none; }
+html[data-motion="reduce"] .ct-sheet { transform: none; transition-property: opacity, overlay, display; }

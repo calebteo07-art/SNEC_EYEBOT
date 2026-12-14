@@ -7,7 +7,7 @@ the same features rebuilt from scratch repeatedly (flashcards: 4+ full redesigns
 days) for lack of a written spec to refine against.
 
 ## "Crafted toy" foundation (Phase 0) — LOCKED 2026-12-14
-Supersedes **Global language (2026-06-13)** below (confirmed by Caleb 2026-12-14: pairing A,
+Supersedes **Global language (2026-06-13)** below (my call, 2026-12-14: pairing A,
 warm paper canvas, palette as shown). Every other lock in this
 file is reopened by the redesign, but each is replaced only by its own screen's brief, in
 order: Home → Tutor → Flashcards → OSCE/Cases → Check-in → League → Studio/onboarding/login →
@@ -55,9 +55,11 @@ show a dotted zero and ignore `slashed-zero`. One modular type scale (≤ 8 size
 floor 12 px, weight ≥ 400 below 16 px. Mono + `slashed-zero tabular-nums` for OTPs, temp
 passwords, IDs, timers, scores and counters.
 
-**Tokens** (one file, `frontend/src/styles/tokens.crafted.css`, exposed to Tailwind 4 via
-`@theme`): colour ramps above; type scale; spacing 4·8·12·16·24·32·48·64 (8 steps); 3 content
-max-widths (reading 68ch, app 1120 px, wide 1360 px) + one page gutter `clamp(16px,4vw,40px)`;
+**Tokens** (one file, `frontend/src/styles/tokens.crafted.css`, every name `--ct-`-prefixed
+because the legacy layers already own `--ink`, `--paper`, `--radius-*` and `--font-display`;
+the prefix drops when they are deleted): colour ramps above; type scale; spacing 4·8·12·16·24·32·48·64 (8 steps); 3 content
+max-widths (reading 60ch, which measures ≈ 75 characters a line in Atkinson; app 1120 px;
+wide 1360 px) + one page gutter `clamp(16px,4vw,40px)`;
 radii 8/14/20/full; a `[data-surface="dark"]` scope (brand-950/1000 grounds, ink-0 text) for
 the showpieces; elevation = solid bottom edge (0/3/5 px, tinted to the surface hue) plus
 at most one tinted soft shadow for overlays; motion durations 120/200/320/500 ms, ease-out
@@ -87,10 +89,15 @@ horizontal overflow, missing focus indicator on a keyboard pass, tap targets < 2
 non-compositor running animations + rAF fps < 24 at 4× CPU throttle, fonts outside the three,
 console errors, per-route title/description/OG. Plus a source lint (100vh/h-screen, raw
 hex/rgba outside the token file, `outline: none` without `:focus-visible`) and the Impeccable
-detector pinned to an exact version (`detect` only; no hook, no `init`/`document`), with any
-rule that fights a section-2 decision suppressed with a one-line reason. In Phase 0 the gate
-runs against a token/component **specimen route** and in CI; legacy screens are reported, not
-failed, until each one migrates.
+detector pinned to **3.6.1**, the last release whose detector is readable JS (4.x is a launcher
+that downloads a compiled engine, which can't be read before use, and has the `--github` flag
+3.6.1 lacks): `detect` only, no hook, no `init`/`document`, no optional puppeteer, no install
+scripts. It scans the migrated source files in CI and, through its own browser build, every
+gated route in the harness. Any rule that fights a section-2 decision is suppressed with a
+one-line reason (none needed yet). In Phase 0 the gate runs against the **`/craft` specimen
+route** and in CI; legacy screens join (`CRAFT_ROUTES`, `tests/_craft_sources.mjs`) as each one
+migrates. `CRAFT_GATE_CANARY=1` plants one violation per check and passes only if every check
+fails, the proof a green run still bites.
 
 **Acceptance criteria (Phase 0).**
 - Swatches and three pairings shown and confirmed; chosen fonts self-hosted, `zero` verified.
