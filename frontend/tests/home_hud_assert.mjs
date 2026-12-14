@@ -142,10 +142,12 @@ try {
     const html = await p.content();
     check(!html.includes(SECRET), "a sealed chest leaks its drop nowhere in the document");
 
-    // The claim: two fast taps, one POST, and the grant is celebrated.
-    const claim = p.locator('[data-testid="quest-claim-1"]');
-    await claim.click({ force: true }); // force: the primary key bounces forever, so it is never "stable" to Playwright
-    await claim.click({ force: true, timeout: 1000 }).catch(() => {});
+    // The claim: two fast taps, one POST, and the grant is celebrated. Both taps land in ONE
+    // task, before React can re-render the key as disabled: two Playwright clicks are two tasks,
+    // and whether a render fits between them is the machine's speed, not the app's guard (this
+    // check passed here and failed on a slower runner for exactly that reason).
+    const twoTaps = (el) => { el.click(); el.click(); };
+    await p.locator('[data-testid="quest-claim-1"]').evaluate(twoTaps);
     const flew = await p.waitForSelector(".gm-fly img", { state: "attached", timeout: 4000 }).then(() => true, () => false);
     await p.waitForSelector('[data-testid="iris"][data-mood="cheer"]', { timeout: 4000 }).catch(() => {});
     check(flew, "a granted claim flies coins to the HUD");
@@ -160,9 +162,7 @@ try {
       "after the claim the one primary key moves to the next quest's GO", JSON.stringify(keys2));
 
     // The chest: one POST, the ceremony names the GRANT, and it does not come back.
-    const chest = p.locator('button[data-testid="chest-tile"]');
-    await chest.click();
-    await chest.click({ force: true, timeout: 1000 }).catch(() => {});
+    await p.locator('button[data-testid="chest-tile"]').evaluate(twoTaps);
     await p.waitForSelector('[data-testid="chest-ceremony"][open]', { timeout: 4000 }).catch(() => {});
     check(posts.chest === 1, "two fast taps on the chest send one POST", `${posts.chest} sent`);
     const cer = await p.locator('[data-testid="chest-ceremony"]').innerText().catch(() => "");

@@ -8,10 +8,11 @@
  * Kept rules (docs/design-locks.md, Home lock), each with a test:
  *  - unknown is not empty: `quests === null` is a failed read and says so. It never renders
  *    "0 of 3";
- *  - CLAIM exists only for `complete && !claimed`, and one claim is in flight at a time;
+ *  - CLAIM exists only for `complete && !claimed`, and one claim is in flight at a time (a
+ *    ref, not `claim.isPending`: that is last render's value, and two taps fit in one frame);
  *  - the coin flight, the cheer and the sound fire from the claim's SUCCESS, and only when
  *    the server granted something (grantedLumens): a repeat claim fires none of it. */
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { formatCountdown, sgtMsToMidnight, type QuestRow } from "@/aurora/lib/hud";
 import { useClaimQuest } from "@/hooks/useHome";
 import { apiErrorMessage } from "@/aurora/lib/apiError";
@@ -54,9 +55,14 @@ export function QuestBoard({
     return () => clearInterval(id);
   }, []);
 
+  const inFlight = useRef(false);
   const doClaim = (q: QuestRow, from: HTMLElement) => {
-    if (claim.isPending) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     claim.mutate(q.kind, {
+      onSettled: () => {
+        inFlight.current = false;
+      },
       onSuccess: (res) => {
         const paid = grantedLumens(res, q.reward_xp);
         if (paid === 0) return; // a repeat or a refusal: the board reconciles, nothing celebrates

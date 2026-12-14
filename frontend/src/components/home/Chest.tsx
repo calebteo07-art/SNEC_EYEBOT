@@ -7,7 +7,9 @@
  *    it would spoil the one surprise the day has;
  *  - the ceremony opens ONLY from the claim's success callback, and only when the server
  *    granted something (`ok && !already_claimed`). A repeat reconciles to "spent", silently;
- *  - one claim in flight at a time; a failed claim says so and leaves the chest sealed;
+ *  - one claim in flight at a time, held by a ref: `claim.isPending` is a value from the last
+ *    render, so two taps inside one frame both read "idle" and both POST. A failed claim says
+ *    so and leaves the chest sealed;
  *  - an unknown chest (a failed read) is not a sealed one you can tap. */
 import { useCallback, useRef, useState } from "react";
 import { chestReveal, type ChestState } from "@/aurora/lib/hud";
@@ -23,6 +25,7 @@ export function Chest({ chest, loading }: { chest: ChestState | null; loading?: 
   const [ceremony, setCeremony] = useState(false);
   const [failed, setFailed] = useState(false);
   const claim = useClaimChest();
+  const inFlight = useRef(false);
   const tile = useRef<HTMLElement | null>(null);
   const setTile = (el: HTMLElement | null) => {
     tile.current = el;
@@ -32,10 +35,14 @@ export function Chest({ chest, loading }: { chest: ChestState | null; loading?: 
   const unknown = !chest;
 
   const open = () => {
-    if (claim.isPending) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     cue("tap");
     setFailed(false);
     claim.mutate(undefined, {
+      onSettled: () => {
+        inFlight.current = false;
+      },
       onSuccess: (res) => {
         if (!res.ok) {
           setFailed(true);
