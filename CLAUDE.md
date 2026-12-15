@@ -117,8 +117,14 @@ A fresh worktree has no `node_modules`: junction it to the main repo for `typech
 symlink), or `npm ci` in the worktree when a concurrent session is churning the shared
 dir. Drop the junction with the reparse-point delete, **never `Remove-Item -Recurse`**.
 
-After a completed task, stage + commit + **push directly to `main`** — no feature
-branch, no asking first (user policy, 2026-06-29). `main` auto-deploys to Render prod,
+**Redesign work never ships here (my call, 2026-12-16).** `main` is the app SNEC
+students use today. The competition redesign lives on the `competition` branch: base
+that work on it (`git switch -c <short-name> origin/competition` after `EnterWorktree`),
+follow that branch's CLAUDE.md and push `HEAD:competition`. The `SessionStart` hook
+says which branch a worktree ships to.
+
+After a completed live-app task, stage + commit + **push directly to `main`** — no
+feature branch, no asking first (user policy, 2026-06-29). `main` auto-deploys to Render prod,
 so **verify green first** (the relevant pytest / typecheck / build / assert harness
 must pass) — never ship red. Stage only the files for this task. Ship from the worktree:
 
