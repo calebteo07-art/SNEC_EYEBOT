@@ -189,315 +189,6 @@ Kept verbatim from the original app (explicit user preference). Do not restyle.
 mark** (refreshed with the rest of the app) — still mono ink on the light card, no colour
 or brand chrome added, so "verbatim/minimal" holds. The photoreal Living-Eye hero is unchanged.
 
-## Flashcards — LOCKED 2026-06-30 · re-themed "Light Arcade" 2026-08-11 (supersedes "Dark Arcade" 2026-07-12, which superseded "Grand Prix") · topic-picker → 3D depth-banked COVERFLOW 2026-07-12 (readable at the full role syllabus, OA 26 / OT 31 topics)
-> **A new brief is PROPOSED for `competition`** (2026-12-15): *Flashcards, "The game-show
-> stage" Phase 3*, further down this file. It is not approved and nothing is built. Until I
-> approve it this lock stands; on `main` it stands regardless.
-
-**Theme (2026-08-11 — user-directed, supersedes "Dark Arcade")**: the flashcards world
-is **one light ARCADE world** — clinical active-recall as an addictive game, in **classic/arcade
-language** (no Mario/Grand-Prix/racing terms anywhere — copy, class names, or `--fc-*` tokens).
-**Selection, intro, study and results all share ONE warm cream ground** (`--fc-plate-2 →
---fc-ground → --fc-ground-2`) with a **slow moving colour-bloom** (`@keyframes flash-drift` on
-`.flash-root::before`, topic-hue driven — beautiful, never distracting) so pick → play is one
-seamless scene with **no jump**.
-
-> **Lock break, recorded.** This reverses the 2026-07-12 dark ground, which itself existed to
-> kill a bright-sky→dark jump. **The invariant that decision protected is preserved verbatim —
-> ONE ground across all four surfaces — only its value flipped.** Spec:
-> `docs/superpowers/specs/2026-08-11-flashcards-light-arcade-design.md`. Everything below that
-> is not about *colour* (coverflow depth/windowing, hover-pause geometry, sticker coplanarity,
-> the deck ladder, forfeit, scoring, copy) is **unchanged**.
-
-**Two rules carry the theme, and both are the inverse of what worked on graphite:**
-1. **GLOW → STRIKE.** Depth was ranked by glow (neon masked rims, blurred shadows,
-   `mix-blend-mode: screen`); none of that reads on cream. Objects are now **STRUCK** using the
-   recipe already locked for Home and The League (`home.css:45`): a `--fc-mat` (#2A1F3D) outline
-   plus a **zero-blur lip**. ⚠ An outline is **never 1px and never 1.5px** — Chrome snaps to the
-   banned hairline and `getComputedStyle` then misreports it as "1px".
-2. **BRIGHT NEON IS A FILL, NEVER INK.** The palette keeps its hues (red #ff3b30, blue #22bcff,
-   green #2ee85a, coin #ffd21e, peach, purple) but every one is **fill-only with dark ink on
-   top**. Type and borders use the **`--fc-*-ink`** counterparts (coin #7A5200, green #0B6B27,
-   red #B3160D, blue #0A6B9C, purple #5B33C4). Coin at #ffd21e is **1.4:1** on this ground and
-   was the title *and* score colour; green is 1.7:1. Reversing this is invisible in review and
-   unreadable in daylight.
-
-**Ground + ink come from Home's palette** (`home.css:10`), not a second light system, so the game
-hub and the game read as one world. **Small text takes `--fc-ink2` (4.95:1) as its floor;
-`--fc-ink3` is decoration only, never type.** The ground's darkest stop is capped at
-`--fc-ground-2` **because** `--fc-ink2` on `--fc-ground-3` lands at 4.46:1 — the ground's floor is
-set by the lightest ink that must survive on it.
-
-**Selection** is a **large 3D COVERFLOW** (a rotating depth carousel, one dominant front card) of
-topic cards (`CardFanCarousel`) over the light ground — **no race numbers, no pagination dots**,
-neutral **plate** arrows only (struck, not glass), a topic-hue pool under the cards. **Study/intro**
-is the **light plate card** (front `--fc-plate`, back `--fc-plate-2`) with an **animated topic-hue
-rim**; the study card **matches the intro card** — same plate + rim and a **light question header
-with a topic eyebrow** (NOT a coloured banner). The **topic photos are unchanged** — no
-regeneration; the opaque hue frame plus the new mat outline holds them off the ground.
-
-**Gate:** `frontend/tests/flashcards_light_assert.mjs` (auto-discovered into CI) asserts the ground
-is light on all four surfaces + the reveal, that they share ONE ground, and **sweeps every element
-carrying its own text for WCAG AA** — it proves its own contrast maths against published anchors
-first, and abstains (rather than guessing) on text over the topic photos. A **persistent HUD** above the flip
-carries `Q n / N` + segment pips (left) and **SCORE + STREAK ×N** (right); score ticks up on reveal,
-**no grid-position / overtake mechanic**. Tap an answer → the **power meter** fills (`ChargeBeat`
-transparent tap-through timer) → the card **rolls + flips** to the payoff (**PERFECT! / MISS** +
-score + combo + a streak callout) over the model answer (**"Explanation"**). **Answer buttons are
-light NEUTRAL by default (never red)**; a correct lock is **✓ bright green**, a wrong lock is **✗
-bright red** — card-verdict red is reserved for wrong answers (icon + colour, colour-blind-safe); a
-second, permitted red lives on the fixed top-left **Pause** control (control-chrome, not a verdict —
-see the Pause/Quit bullet below), so the two reds never collide in one glance. A correct reveal cycles
-a bright celebratory rim. The **reveal back face is fully CENTRED** and the **Next button sinks to
-the card's bottom**.
-**Acceptance criteria when refining**: selection + activity share ONE light moving-gradient ground;
-topic cards are LARGE with no numbers/dots; study card = light plate on BOTH faces matching the
-intro card; answer buttons neutral (green ✓ / red ✗ only on lock); reveal centred with Next at the
-bottom; **carousel motion (topic select) + real 3D flip (activity) are mandatory and never regress**;
-verdicts icon+colour; everything **freezes hard under reduced motion** (no drift, no roll, instant
-flip, spinner slows); WCAG-legible.
-- **Selection**: the coverflow (`CardFanCarousel`) — a 3D depth carousel with ONE dominant front card;
-  continuous auto-drift, drag/flick to spin,
-  neutral glass arrows nudge (**no dots**, **no race numbers**, **no wheels/speed-lines/asphalt**);
-  freezes to a static parked coverflow (Mixed facing front) under reduced motion. **Topic pick is resolved at the STAGE, not
-  per-card**: cards are `pointer-events:none` and a tap opens the topic whose live on-screen centre
-  is nearest the pointer. **Never regress to a per-card `<button>` onClick** — the drift + 3D
-  projection make each card a moving, mis-projected target, so taps fall through to `.fan-layout`
-  and do nothing (shipped broken 2026-07-11; identical to the home FeatureCarousel failure).
-  Keyboard Enter still picks via the button. **The harness must click a topic in FULL motion** —
-  the pick was only ever tested after reduced motion froze the fan, which hid the bug. Per-topic
-  Nano Banana photos (SG stock-photo look, plain solid-blue scrubs, no institutional branding —
-  see the topic-art contract below), in a premium image card with a topic-hue frame + halo. No
-  difficulty picker, fixed 10-card decks, no scroll (dvh-sized).
-  **Motion geometry (amended 2026-07-12, user-directed — CRITERION: the front card must be clearly
-  dominant and readable at the REAL role syllabus size, OA/PSA 26 topics / OT 31)**: the picker is a
-  **3D depth-banked COVERFLOW**. Each frame, per card, `.fan-ring` writes a coverflow transform as a
-  smooth function of the card's signed distance from the front: the centre card is pushed **FORWARD**
-  (`+frontZ`, bigger, upright, opaque, on top), neighbours are pushed **BACK** (`-backZ`/`-stepZ`) and
-  **banked away** (`rotateY` saturating to `±TILT` 54°), sliding out sideways (`translateX` gap1 + stepX).
-  `.fan-layout` stays a **flat, full-stage pointer catcher** (a tap anywhere resolves against live card
-  rects). **⚠ TWO THINGS ARE MANDATORY, both because a real role has 26–31 topics:**
-  1. **Real DEPTH, not a flat ring.** The earlier ring pushed EVERY card to nearly the same depth
-     (`translateZ(radius)`); under a weak `perspective(2500)` all the windowed cards were ~the same size
-     and read as one overlapping slab (shipped broken TWICE). The fix is `perspective: 1200px` **plus**
-     forward/back Z, so the front card is unmistakably the biggest. **Never flatten the perspective or
-     drop the front/back Z split.**
-  2. **WINDOWING.** Only the front card ± `WINDOW` (3) is drawn; the rest park at opacity 0. The pool
-     still contains EVERY role topic (nothing is excluded — all 26/31 are reachable by drag/arrows);
-     windowing only bounds what's VISIBLE so many topics never crush.
-  Every other selection invariant is preserved — LARGE cards, no numbers/dots, neutral glass arrows,
-  drag/flick + one-topic arrow nudge, **stage-resolved pick** (which also skips parked out-of-window
-  cards), and a reduced-motion freeze **parked with Mixed facing front**.
-  **Criterion changed 2026-07-13 (user-directed — topic cards 100% opaque):** every VISIBLE card is
-  now **fully opaque** — the front card AND both banked neighbours (`opacity: clamp01(WINDOW - a)` in
-  `CardFanCarousel`'s paint loop, so `a ≤ WINDOW-1` ⇒ 1). Depth + bank alone rank the cards; there is
-  no dimming of neighbours. The opacity fades **only across the final window step** (`a` = `WINDOW-1` →
-  `WINDOW`) so a card entering/leaving the window still eases 1→0 instead of popping. **Windowing is
-  untouched** — cards beyond `WINDOW` still park at `opacity 0`; that hard cap is what keeps 26–31
-  topics from crushing into a slab and must never be removed. **ALWAYS verify the picker at the real ~26-topic scale, not the toy harness mock — the
-  harness `flashcards/topics` mock is now the full 26-topic OA syllabus (27 cards) so a crush-at-scale
-  regression fails CI.**
-  **Criterion added 2026-07-24 (user-directed — "hover pause in both spinning parts, but only hover
-  over a small region to pause"): HOVER-PAUSE.** The continuous drift **holds while the cursor rests on
-  the FRONT CARD**, and only there — a box the card's **laid-out** size (`offsetWidth/offsetHeight`,
-  never its 3D-projected client rect, which would breathe with the animation) centred on the stage,
-  shared with the home carousel as `inFrontCardZone` (`aurora/lib/hoverPause.ts`). **The zone must stay
-  the front card**: grown to the whole stage it would stop the ring wherever the mouse happened to rest,
-  which is the regression `hover_pause_assert` exists to catch. Only the **idle drift** is held — an
-  arrow nudge or a flick already in flight still eases home, so the arrows keep working with the cursor
-  parked mid-stage. Hover is resolved **by geometry at the stage**, never a CSS `:hover` target: the
-  cards are `pointer-events:none` and a real hover target would swallow the taps the stage exists to
-  catch (the same failure as the per-card `onClick` above). **Mouse only** (`pointerType === "mouse"`) —
-  touch has no hover and a finger drag must never leave the ring frozen. Reduced motion is unaffected
-  (already parked). Guarded by `hoverPause_logic.mjs` (the zone maths) + `hover_pause_assert.mjs` (the
-  live wiring, both surfaces), both in CI.
-- **Flat card face + enlarged cards + gold-title lede (refine 2026-07-12, user-directed)**: the topic
-  card interior is now **completely flat** — the glassy inner treatment is gone (the `.fan-card-gloss`
-  white-gloss overlay + the inner `inset` highlight/vignette box-shadows on `.fan-card-media`), leaving
-  just the image inside the **kept** colourful outline (4px hue frame + crisp ring + wide hue halo) and
-  the outer depth shadow. Cards are **enlarged** (desktop 300×392 → **348×452**, mobile 220×288 →
-  **252×328**; `getCardWidth`, the `.fan-card` centering margins and both `.fan-stage` height clamps move
-  together so the bigger forward front card never clips). The lede's **top line** (`.flash-setup-title`,
-  the rotating `flashTaunt` dare) is the addictive arcade **coin-gold** (`--fc-coin`) — enlarged to
-  `clamp(46,9.2vw,88)`, 900, in `--fc-coin-ink` with a hard mat drop-lip (2026-08-11: the glow it
-  used to harmonize with the bloom by cannot make type legible on a light ground; an edge can) — so it
-  **dominates**; the **sub** (`.flash-step-sub`) is **enlarged** to `clamp(16,3.2vw,23)` but keeps its
-  original **neutral gray `#b9c2ce`** (I reverted the sub colour back 2026-07-12), so the gold title
-  overpowers by colour + scale. **Criteria changed**: *card-face material* (glass → flat), *card size*
-  (larger), *lede type/colour* (title white→gold, both lines enlarged; sub stays gray). Every other
-  Selection invariant is preserved (coverflow depth/windowing, stage-resolved pick, no numbers/dots,
-  neutral glass arrows, reduced-motion freeze).
-- **Deck-ladder STICKER on the topic card (refine 2026-07-29, user-directed — "show the 1/5
-  decks at the top right corner of the topic card with a slick sticker on top of the card")**:
-  the per-topic 5-deck ladder is now read off a **die-cut sticker peeled onto the card's
-  top-right corner** instead of the caption line. **Criterion amended**: "topic cards carry no
-  numbers/dots" still bans **race numbers** and **pagination dots** — it never banned meaning;
-  exactly ONE numeric sticker (`n/5` + a `DECKS` microlabel) is now permitted, and nothing else
-  numeric may join it. The sticker is a **disc** that **overhangs** the corner, is tilted ~7°,
-  wears a near-white **die-cut edge** + drop shadow (so it reads as a sticker, not a HUD chip),
-  and casts a drop shadow onto the photo — a sticker sits *on top of* the image, it isn't
-  printed into it. Its edge is a **conic-gradient progress sweep** of the cleared fraction.
-  Three states: **fresh** `0/5` (neutral, no sweep) → **climbing** `n/5` (topic-hue sweep) →
-  **cleared** `5/5` (**coin-gold** ring + glow — the arcade "cleared" read, and the visual echo
-  of the topic retiring from Lumens). Rules:
-  - It must live **outside `.fan-card-media`** — that box is `overflow:hidden` and would clip
-    the overhang, which is the whole sticker read.
-  - **⚠ NO `translateZ`.** Lifting the sticker off the card face inside `.fan-card`'s
-    `preserve-3d` was tried first and looked great on the upright front card — and broke every
-    neighbour: at a 54° bank a +12px Z offset projects into a large X/Y shift, so the side
-    stickers **detached** from their corners and floated as orbs across the front card. Keep
-    the sticker **coplanar** with the face; it then banks with its own card and the deeper ones
-    sort correctly behind. The "on top" read comes from the die-cut edge, shadow, tilt and
-    overhang, not from depth. Left-side neighbours legitimately occlude their own sticker (their
-    top-right corner is rotated away) — that is honest 3D, not a bug to chase.
-  - **No sticker** on the Mixed card (no ladder) or a locked "coming soon" topic (nothing to
-    climb) — a `0/5` there is noise.
-  - The **caption sub no longer states the counter**. The sticker is the single place progress
-    is stated; never render both — that redundancy is what this refine removed. The old prose
-    helper `deckProgress()` was deleted with its caller rather than left as dead code.
-  - Progress numerals come from the pure `deckSticker()` in `deckLadder.ts` (clamped, and
-    `null` on a missing/zero `deck_count`), guarded by `flashcards_deckladder_logic.mjs`; the
-    live wiring + all three states are asserted in `aurora_assert.mjs`.
-  Every other Selection invariant is preserved (coverflow depth/windowing, stage-resolved pick,
-  flat card face, neutral glass arrows, hover-pause, reduced-motion freeze).
-- **Study**: instant-tap MCQ on the light plate — persistent HUD (**score + streak**) above the flip,
-  a **light question header** with a topic eyebrow, **neutral option buttons** (✓ green / ✗
-  red on lock), **power meter** at the base. Reveal = **Charge → Roll + Flip → Payoff** (power-meter
-  fill is the charge, transparent tap-through `ChargeBeat`; 3D flip to the light back face, flash,
-  **PERFECT!/MISS** verdict + score + combo + streak callout, **centred**, Next at the bottom). The
-  deck-load wait shows a **classic ring spinner** (`.flash-spinner`); the old `3·2·1·GO` start-lights
-  (`GridLights`) are **removed**. Per-topic hue rim; green/red verdicts.
-  - **Criterion changed 2026-07-13 (user-directed — the streak reads as a real fire emoji + transforms
-    drastically):** the HUD streak flame is no longer the abstract CSS teardrop cluster (`.flash-flames`
-    5×`<i>`); it is now a proper **flame SILHOUETTE** — an inline SVG (Lucide-flame path) with an outer
-    gradient **body** + a hotter inner **core**, so it unmistakably reads as 🔥. It **escalates per tier**
-    on the SAME locked colour-ramp (cold → **lit** warm orange → **blaze** gold → **inferno** red-white →
-    **max** blue-white plasma): the whole glyph **grows** with `--fire`, the flame licks + the core
-    flickers faster, **embers** rise from blaze up, and max adds a pulsing heat **halo**. Kept: left-gutter
-    placement (flame LEFT of the number), baseline-alignment with Score (the flame is `position:absolute`
-    so it adds no row height), and a **hard freeze under reduced motion** (static coloured flame, no
-    licking/embers/halo). Selectors: `.flash-flame` / `.flash-flame-svg` / `.flash-flame-body` /
-    `.flash-flame-core` / `.flash-embers`; `@keyframes flame-lick` / `flame-core` / `ember-rise` /
-    `flame-halo`. The `.flash-fire.is-*` tier vars (`--flame-base/mid/hi/tip/core`, `--wild`,
-    `--flame-speed`) are unchanged — refine the ramp within them, never revert to the teardrop cluster.
-  **Full-motion paint invariant (2026-07-11, still holds)**: any study-card element whose base state
-  is `opacity:0` MUST have its reveal `@keyframes` defined. The options (`.flash-option`) start at
-  `opacity:0` and depend on `@keyframes flash-rise`; a referenced-but-missing (no-op) animation once
-  stranded **every MCQ answer invisible in FULL motion** — a "blank" card body. Reduced motion HID it
-  (it force-sets `.flash-option opacity:1`) and a plain `.click()` succeeds at `opacity:0`, so it went
-  uncaught. **Define the keyframe (never delete it)**; the harness enters study in FULL motion and
-  asserts the options actually PAINT (computed `opacity → ~1`). The **decorative** loops — `fan-in`
-  (coverflow/stage entrance), `flash-seg` (current-pip breathe), `flash-ignite` (option tap-spark),
-  `flash-pulse` (armed multi-select lock throb), `flash-drift` (background bloom), `flash-spin`
-  (loading ring) — are real `@keyframes` and **hard-frozen/slowed under both reduced-motion paths**
-  (`html[data-motion="reduce"]` + the `prefers-reduced-motion` media block); refine within them,
-  never strip them as "unused".
-  **Shell layers stay out of flow (2026-07-11)**: FlashShell's engraved background layers —
-  `EngravingField` (`.flash-engravings` / `.flash-engraving`) + `BrownianField` (`.flash-bg` /
-  `.flash-spot`) — MUST be `position:absolute; inset:0` at z0, behind the z2 `.flash-content`.
-  A 2026-07-11 CSS rewrite dropped these rules but kept the components, so they rendered IN
-  FLOW; their unstyled, unsized glyph/spot SVGs ballooned the box to ~20000px and shoved the
-  whole intro/card ~20000px BELOW the viewport — it painted fine but off-screen = the "blank
-  screen after a topic pick." Like the paint bug, a `waitForSelector`/`innerText` check passes
-  on off-screen content, so the harness now asserts the intro's box sits WITHIN the viewport,
-  not merely that it is attached to the DOM.
-  - **Criterion changed 2026-07-12 (option tiles fill the card; no tap-to-lock hint line):** the
-    front face used to carry a `.flash-hint` foot line ("tap to lock — no submit" / "tap all that
-    apply, then lock") and short option boxes pinned near the top, leaving a dead gap above the
-    power meter. Now the hint line is **gone** — a single-select card locks instantly on tap (no
-    hint, no submit), and only multi-select keeps a control (its lone lock reticle, right-aligned;
-    the qhead "Select all" badge already signals multi). The option list `flex:1`-grows and the
-    tiles share that height (`.flash-options > li { flex:1 1 0 }`) so they **fill the space between
-    the question header and the meter** — bigger boxes, bigger text (`.flash-otext` ~17–20px, lamp
-    38px), no white space inside the card. Harness asserts `.flash-hint` is absent on the study card.
-  - **Criterion changed 2026-08-03 (a picked multi-select option is legible on its own; hover
-    is never a selection signal):** selection used to be carried by the tile border alone —
-    `.is-picked` recoloured `border-color` and added a 3px ring, and left the `.flash-lamp` chip
-    byte-identical to an untouched option. `:hover` spoke the *same* violet language one
-    specificity step higher (`:hover:not(:disabled)` (0,3,0) vs `.is-picked` (0,2,0)) and its
-    box-shadow carries no ring, so a hovered picked tile and a hovered unpicked tile computed to
-    the **identical** border with no ring on either. On touch, where `:hover` latches onto the
-    last-tapped element, a *deselected* option kept reading as selected — Branda, 2026-08-03:
-    "an option appears selected, but upon submission it is not recorded as selected."
-    Now: picked fills the **lamp** (fixed `--fc-mat` chip, near-white ✓ in place of the letter) and
-    lifts the tile; hover is wrapped in `@media (hover: hover)` and excludes `.is-picked`.
-    ⚠ **The chip's POLARITY inverted with the ground on 2026-08-11 and the reasoning did not**:
-    on the graphite tile it was a near-white chip with dark ink, on the light tile it is mat ink
-    with a near-white ✓. The rule is "a FIXED chip, not the hue" — mirror it, never drop it. The
-    chip fill is deliberately **not** the topic hue — `--flash-topic-hue` spans 184–260°, and at
-    88%/62% its luminance swings .16 (violet) → .59 (cyan), so a white ✓ reads ~5:1 on the violet
-    topics and **~1.6:1 on the cyan ones**. A fixed chip is ~15:1 on every topic; topic identity
-    stays on the tile border + ring, where nothing has to be read against it. The
-    lamp is deliberately the primary signal — hover styles the tile and **never** the chip, so
-    selection cannot be impersonated or erased by a stray hover state. Keep that separation: a
-    restyle may move the colours, but "picked" must stay legible without the border, and no
-    `:hover` rule may reach a picked option. Gated by `flashcards_option_state_logic.mjs`
-    (cascade, at the source) + `flashcards_multiselect_assert.mjs` (looks-picked === recorded).
-    The ✓/✗ green/red **lock** grammar is unchanged — the picked chip is pre-lock and violet.
-- **Pause / Quit (Task 24)**: a **neon-red PAUSE control** replaces **Exit** once a game is under
-  way — same fixed **top-left** position as the retired Exit, distinguished by the pause-bars icon
-  + "Pause" label, red permitted here as control-chrome (see the reworded verdict-red note above).
-  Tapping it opens a light-arcade `PauseMenu` (`data-testid="flash-pausemenu"`) on a **dark scrim**
-  — the scrim is not a surface, it is the absence of one: **Resume** / **Switch
-  deck** / **Quit game**. Both **Switch deck** and **Quit** forfeit the round: each asks for a confirm,
-  then deducts a flat **20 Lumens** (`POST /api/flashcards/forfeit`, server-owned amount). Quit routes
-  home to `/homepage`; Switch deck re-rolls to the topic picker. The lifetime `coins_earned` counter
-  (badges) is untouched — only the spendable balance takes the hit.
-  - **Criterion changed 2026-07-12 (was "Switch deck is penalty-free"):** penalty-free Switch deck was
-    a Lumens quit loophole — pause → Switch deck → the free Home on selection let a student bail a
-    losing round for nothing. The forfeit is now bound to the **round-active** invariant (first study
-    card rendered → deck finished), not to one button, and fires **exactly once per round** on *every*
-    unfinished exit: Switch deck, Quit, browser Back, ⌘K→away, refresh/tab-close (`pagehide`+`sendBeacon`,
-    best-effort). Selection / Begin-intro / loading / empty / results are not active rounds ⇒ free to
-    leave. Guard: `forfeitGuard.ts::createRoundForfeit().spend()`. Spec:
-    `docs/superpowers/specs/2026-07-12-flashcards-quit-forfeit-loophole-design.md`.
-- **One coin glyph app-wide (Task 24)**: the HUD **Score** stat and the reveal **Payoff** points both
-  render the single `<Lumen>` coin — the old flat, two-circle local `CoinIcon` in
-  `McqCard.tsx` is retired. Every Lumens surface in the app (flashcards, home, leaderboard, tutor
-  rewards) now shares this one glyph; never reintroduce a bespoke coin icon.
-  - **Criterion changed 2026-07-12 (was "engraved-iris" = a colored blue eye on the disc):** the coin
-    is now an eye **engraved INTO the gold** — a struck medallion whose eye motif (chiselled almond,
-    domed iris ring, iris striations, deep pupil recess, catch-light) is minted from the **same metal**,
-    read purely by **tonal-gold relief** (double-offset bevel: a dark wall up-left + a bright wall
-    down-right). NO colored eye — no blue iris / white sclera / black pupil pasted on top; the deepest
-    recess is warm dark (`#5a3d00`/`#2a1c00`), never blue/white/black-as-colour. Legible down to 14px
-    (the pupil anchors the read); verify at 14/18px, not just large. Refine the metal/relief within this
-    lock; never regress to a colour-filled eye. `frontend/src/aurora/components/Lumen.tsx`.
-  - **Optional `spark` prop (celebratory surfaces only):** adds a slow sheen sweep + a rim twinkle + an
-    occasional blink (the engraved eye squashes shut, ~5.2s cycle). Enabled ONLY on the reveal **Payoff**
-    (correct answers) and the **RewardBanner**; **off by default** so the many small inline coins
-    (leaderboard rows, home, HUD) stay calm and never distract. Freezes under reduced motion (OS pref +
-    the app `data-motion="reduce"` toggle). Keep motion opt-in and hero-only.
-- **Topic intro (ricoe B5)**: a fan pick shows a pre-deck `TopicIntro` beat before Q1 — a "Ready"
-  kicker, the topic name, a one-line blurb (`TOPIC_BLURBS`), an `N questions · mixed difficulty ·
-  instant scoring` meta and a "Press start" CTA — in the same light arcade card language. Deck loads
-  in the background; tutor-handoff and `?mode=review` flows skip it.
-  - **Criterion changed 2026-07-12 (was "intro top-left → Home/dashboard"):** the intro's top-left
-    control now reads **"Topics"** and steps **back to the topic fan** (in-place selection reset), not
-    the dashboard — the intro is a "which topic?" beat, so its natural back is the picker. Still a
-    free exit (the intro is not an active round → no forfeit). `Flashcards.tsx::backToTopics`;
-    `FlashShell` `exitLabel` prop. Selection/loading/empty/results keep the "Home" → dashboard control.
-- **Combo burst (ricoe B3)**: crossing into a new multiplier tier fires a loud, game-phrased
-  `ComboBurst` slam (DOUBLE UP ×2 / ON FIRE ×3 / UNSTOPPABLE ×4 / GODLIKE 10+) with the ×N, a
-  shockwave ring and the streak count; `pointer-events:none`, self-dismissing, keeps rewarding
-  every 2-in-a-row past the ×4 cap. Phrase + multiplier from `comboCallout`/`comboMultiplier`.
-- **Topic-art contract** (`tools/media/generate_flashcards_topics.py`; per-topic prompts in the
-  sibling data file `flashcard_topic_subjects.json`, 3:4). Every image must be: bright professional
-  **stock-photo** look; **clinically/anatomically accurate AND instantly recognizable** (an OA/OT/PSA
-  names the exact topic in one glance — the top priority); any people reflect **Singapore's**
-  multi-ethnic mix; any scrubs **plain solid blue — no trim/piping/collar/lanyard/badge/ID**;
-  **no text/letters/numbers/labels/UI/watermark** (a clinical scan *image* on a screen is fine, sans
-  readable text); **no logos or SNEC/SingHealth/institutional branding**. **Faces are welcome** (the
-  old "hands-only / faces minimal" rule is retired — recognition beats face-avoidance). **Model tier
-  is a flash/pro mix** (`model_for` / `PRO_TOPICS`): **pro** (`gemini-3-pro-image`) for fine clinical
-  detail — eye/fundus macros, pathology, plates, diagnostic scans, obscure instruments (PAM/HRT); **flash**
-  (`gemini-3.1-flash-image`) for clinic scenes/people. One image per `topic_key` + `mixed`. Regenerated
-  46/46 + **adversarially verified** (one strict ophthalmic reviewer per image) 2026-07-11. Gotcha:
-  never name a device brand in the prompt (the model prints it as on-device text/branding); describe
-  instruments functionally.
-- **Out of scope for refinements**: scoring model (deterministic, no AI in study loop),
-  two-pool role content model {OA=PSA}+{OT}, 50-cards-per-topic mandate.
-
 ## Home (`/homepage`), "Game lobby" Phase 1 — LOCKED 2026-12-14
 Supersedes **Home / Dashboard (LOCKED 2026-07-01, refined through 2026-08-06)**. The old lock's
 770 lines live in git history (`97f2b5f:docs/design-locks.md`, lines 459–1228); its rules that
@@ -1368,16 +1059,16 @@ tiers; `CheckInGuard`, `onboardingStage` and the first-login order; Home's HUD s
 streak sheet; the login screen's exit veil (Phase 7); station announcements or any voice; new
 Iris poses; generated art (a rendered 3D station would be its own listed, approved batch).
 
-## Flashcards (`/flashcards`), "The game-show stage" Phase 3 — PROPOSED 2026-12-15 (not approved, nothing built)
-**Status: a brief waiting for my yes.** No product code exists for it. Until I approve it the
-Flashcards lock near the top of this file ("Light Arcade", 2026-08-11) stands on
-`competition`, and on `main` it stands whatever happens here. When I approve it this heading
-becomes LOCKED, the old section is deleted from this branch (it stays in git history) and the
-build starts. Built on the Phase 0 foundation as amended by **Full arcade (2026-12-14)**,
-which names this screen's hook: the combo counter. My brief for it: a dark showpiece, "more
-addicting like a game". This is the second pass. My note on the first mock, a dark plum
-stage with two pale spotlights and four identical blue keys: "more colorful and more
-immersive".
+## Flashcards (`/flashcards`), "The game-show stage" Phase 3 — LOCKED 2026-12-15
+Supersedes **Flashcards (LOCKED 2026-06-30, re-themed "Light Arcade" 2026-08-11)**. The old
+lock's 304 lines live in git history (`86b8686:docs/design-locks.md`, lines 192–495); every
+criterion in it is named below as kept or changed. It still governs `main`, which keeps the
+old screen. Built on the Phase 0 foundation as amended by **Full arcade (2026-12-14)**, which
+names this screen's hook: the combo counter. My brief for it: a dark showpiece, "more
+addicting like a game". It took three passes. The first mock was a dark plum stage with two
+pale spotlights: "more colorful and more immersive". The second added the set, the lights,
+the audience and four answer keys in four colours: "i want the choice boxes to be same color
+but not too dull, other than that make the boxes bigger, can proceed now". This is that.
 
 **Job.** Drill ten questions and want another ten. One glance says what the next answer is
 worth and how long the run has lasted.
@@ -1414,11 +1105,12 @@ stage, and an audience in the pit. Iris is the host.
   carries the
   question number, the topic, "Select all" when it applies, and the **stake**: what a right
   answer pays now, combo included, before I answer.
-- **The answers.** Four toy keys in four colours: blue, magenta, teal and violet, each with a
-  lettered lamp. None is the verdict's green or red and none is the gold of the primary key,
-  and the letter, not the colour, names the answer. Pressing one locks it: a gold ring, a
-  short drum roll on the board's bulbs (0.9 s, a tap skips it), then the verdict. The right
-  key turns green with a tick, a wrong pick red with a cross, the rest go dark and step back.
+- **The answers.** Four big toy keys in one colour: the shell's blue at its brightest, never
+  the deep navy of the first mock, each with a lettered lamp. They are the biggest things on
+  the stage after the board: 76 px tall or more on a laptop, 64 px or more on a phone, with
+  type one step larger than body. Pressing one locks it: a gold ring, a short drum roll on
+  the board's bulbs (0.9 s, a tap skips it), then the verdict. The right key turns green
+  with a tick, a wrong pick red with a cross, the rest go dark and step back.
 - **The board flips.** A real 3D flip to its other side: PERFECT! or MISS on a ribbon, what
   the card paid and how ("6 for the card × 2 combo"), the explanation, and the tutor's note
   on my typed reason when the card asked for one. The explanation is not in the page until
@@ -1444,9 +1136,8 @@ stage, and an audience in the pit. Iris is the host.
   set and gold. Every colour is a `--ct-` token or a mix of two: the pink, teal, violet and
   magenta the token set has no name for are mixed `in oklch` from brand blue with danger red
   or success green, so they keep their chroma. Gold is the primary key and the reward; green
-  and red are verdicts only and always carry an icon and a word; every other command key is
-  blue. The four answer keys are the one exception to "blue is every other action" in the
-  Full arcade amendment: they are the game's pieces, not commands. Text sits on a plate (the
+  and red are verdicts only and always carry an icon and a word; every other key is blue,
+  the answers included. The colour is in the set, not in the keys. Text sits on a plate (the
   cream board, a dark violet sign), never on velvet or the backdrop.
 
 **Why it is not another screen (the distinctness rule).** Old Flashcards on `main` is a light
@@ -1456,7 +1147,8 @@ classroom where the chalkboard is the conversation; the consult is a deep-blue e
 This is the only night-time stage, in crimson, violet and gold, the only screen with an
 audience, the only one whose scene moves when I start, and its layout (board, answer keys,
 host, sign) is shared with none of them. Mock, old beside new:
-`.tmp/flashcards/flashcards-game-show-mock.png` (scratch, not committed).
+`.tmp/flashcards/flashcards-game-show-mock.png` (scratch, not committed; it shows the second
+pass, before the answer keys went back to one colour).
 
 **Layout.** The screen never scrolls as a whole.
 - **Laptop** (fine pointer): tab rail | stage, the pit and its audience along the bottom.
@@ -1543,10 +1235,8 @@ combo; one new cue for a miss.
   are the board's bulbs, the score is the pot, the streak is the combo sign with three heats.
   The flame goes: the shell's HUD flame is the daily streak, and one glyph should mean one
   thing.
-- *Options neutral before the lock, green tick or red cross only after it:* the grammar is
-  **kept** (no option wears a verdict colour before the lock); "neutral" is **changed** to
-  four colours, blue, magenta, teal and violet, measured at 4.7:1 or better under their
-  white text.
+- *Options neutral before the lock, green tick or red cross only after it:* **kept.** They
+  are bright blue toy keys now, all four the same, and bigger.
 - *The power meter and its 1.7 s charge, tap to skip:* **changed** to the 0.9 s drum roll,
   tap to skip. The pause before the verdict stays; the meter goes.
 - *Verdict centred, PERFECT! / MISS, Next at the bottom:* **kept**; Next keeps one place.
@@ -1625,8 +1315,9 @@ missed; drill; reduced motion throughout.
 15. The craft gate passes on `/flashcards` at its four viewports for the deck pick, a deck
     in play, a verdict and the curtain call, and its canary still catches every planted fault.
 16. No copy claims that no AI is involved.
-17. No answer key wears verdict green, verdict red or the primary's gold before the lock,
-    and each key's white text passes AA on both ends of its face.
+17. The answer keys are one colour, the shell's blue; none wears verdict green, verdict red
+    or the primary's gold before the lock; each is at least 76 px tall on a laptop and 64 px
+    on a phone, and its text passes AA on both ends of its face.
 18. The audience reacts once per verdict and never loops; with the stage lights, stars and
     sparkles running, the phone still holds 24 fps at 4× throttle.
 
