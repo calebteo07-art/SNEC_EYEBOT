@@ -1,8 +1,9 @@
 # EyeBot — Agent Operating Guide
 
 > **Not Caleb? Stop and read `AGENTS.md` first. It overrides this file for you.**
-> Everything below is Caleb's rules for his own sessions; the "push to `main`" workflow in
-> it is his alone. If you are a contributor, or an agent working for one:
+> Everything below is Caleb's rules for his own sessions; pushing straight to
+> `competition`, as the Git section does, is his alone. If you are a contributor, or an
+> agent working for one:
 > - Branch from `competition` and open a pull request **into `competition`**. Never push to
 >   `main`, never open a pull request into `main`: `main` deploys to production.
 > - Everything runs keyless (`MOCK_MODE`; every `/api` call mocked in the harnesses). You
@@ -123,35 +124,41 @@ POSIX snippets above also run via the Bash tool.
 **Worktree per session (user policy, 2026-08-05).** Several sessions edit this repo at
 once. **Before your first `Edit`/`Write`, call `EnterWorktree`** — it branches from
 `origin/main` (`worktree.baseRef: fresh`), so you never inherit another session's
-unpushed commits, WIP files, index or `.next`. The `SessionStart` hook
-(`session_worktree.py`) tells you which side you're on. Read-only work needs no worktree.
+unpushed commits, WIP files, index or `.next`. This is the `competition` branch, so then
+base the worktree on it: `git switch -c <short-name> origin/competition`. The
+`SessionStart` hook (`session_worktree.py`) tells you which side you're on and which
+branch you ship to. Read-only work needs no worktree.
 A fresh worktree has no `node_modules`: junction it to the main repo for `typecheck`
 (`next build` through a junction needs `--webpack`; Turbopack rejects an out-of-root
 symlink), or `npm ci` in the worktree when a concurrent session is churning the shared
 dir. Drop the junction with the reparse-point delete, **never `Remove-Item -Recurse`**.
 
-After a completed task, stage + commit + **push directly to `main`** — no feature
-branch, no asking first (user policy, 2026-06-29). `main` auto-deploys to Render prod,
-so **verify green first** (the relevant pytest / typecheck / build / assert harness
-must pass) — never ship red. Stage only the files for this task. Ship from the worktree:
+**Two versions, two ship targets (my call, 2026-12-16).** This branch, `competition`, is
+the redesign. Redesign work ships here and **never to `main`**: `main` is the app SNEC
+students use today, it auto-deploys to Render prod, and it only gets live-app fixes,
+made from a worktree based on `origin/main` under `main`'s own CLAUDE.md.
+
+After a completed task, stage + commit + **push directly to `competition`** — no feature
+branch, no asking first. **Verify green first** (the relevant pytest / typecheck / build /
+assert harness must pass) — never ship red. Stage only the files for this task. Ship from
+the worktree:
 
 ```bash
 git add <this task's files> && git commit
-git fetch origin main
-git rebase origin/main      # if this pulls anything in, RE-RUN the gates
-git push origin HEAD:main   # fast-forward; carries only your commits
+git fetch origin competition
+git rebase origin/competition      # if this pulls anything in, RE-RUN the gates
+git push origin HEAD:competition   # fast-forward; carries only your commits
+gh run list --branch competition   # a cancelled run is not a pass
 ```
 
-Re-`git fetch` immediately *before* the push — `origin/main` has moved twice inside one
-verify cycle. Then keep working in the same worktree (it's good for the whole session,
-and leaving drops the `node_modules` you set up); cleanup is the keep/remove prompt at
-session exit, so only call `ExitWorktree` when the user asks. **Never push the shared
-checkout's local
+Re-`git fetch` immediately *before* the push — several sessions push to `competition`.
+Then keep working in the same worktree (it's good for the whole session, and leaving
+drops the `node_modules` you set up); cleanup is the keep/remove prompt at session exit,
+so only call `ExitWorktree` when the user asks. **Never push the shared checkout's local
 `main`** — it carries other sessions' unpushed, unverified work.
 
-**Exception:** a change that breaks prod the moment it lands but *before* out-of-band
-setup (a new required env var/secret, a DB migration, a fail-closed guard) — still
-ship, but say so plainly and coordinate the setup so `main` never boots broken.
+Teammates never push: they open pull requests into `competition` from their forks, and
+only I merge (`CONTRIBUTING.md`).
 
 **Voice (the repo is public and is Caleb's portfolio).** Commit messages, comments and
 docs are written as Caleb, in the first person: "my call, 2026-08-06", never "(user,
