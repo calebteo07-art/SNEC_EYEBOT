@@ -16,6 +16,11 @@
         "narrow window" breakpoint, so it is here to prove the tier is chosen by pointer,
         orientation and height, never by width.
      6. EVERY TARGET is at least 44x44 on a coarse pointer, on the greeting and in a thread.
+     7. THE LONGEST GREETING STILL LEAVES ROOM. The greeting is drawn at random from fourteen
+        openers and sixteen second lines, so a fold check on whatever came up proves little:
+        the longest opener with a ten-letter name pushed RESUME under the ledge on a tablet,
+        a 768px laptop and a 360x800 phone while this harness passed. The two longest are
+        pinned here at every size the board promises room for the first saved note.
 
    /api/chat is mocked: nothing here reaches a model.
    Run:  node frontend/tests/tutor_mobile_assert.mjs [base]
@@ -40,8 +45,12 @@ const SAVED = [{
   ],
 }];
 
-async function boot(b, width, height, { touch = true, saved = false } = {}) {
-  const ctx = await seededContext(b, base, student, { width, height }, touch ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {});
+async function boot(b, width, height, { touch = true, saved = false, greet = null, name = null } = {}) {
+  const who = name ? { ...student, full_name: name } : student;
+  const ctx = await seededContext(b, base, who, { width, height }, touch ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {});
+  // The screen picks its greeting with Math.random and never repeats the last one it stored:
+  // a fixed draw and a stored "last" make the pick this exact opener and second line.
+  if (greet) await ctx.addInitScript(({ r, last }) => { localStorage.setItem("eyebot_tutor_greet", JSON.stringify(last)); Math.random = () => r; }, greet);
   if (saved) await ctx.addInitScript((s) => { if (!localStorage.getItem("eyebot_tutor_sessions:S001")) localStorage.setItem("eyebot_tutor_sessions:S001", JSON.stringify(s)); }, SAVED);
   await ctx.route("**/api/end-session", (r) => r.fulfill(J({ ok: true })));
   await ctx.route("**/api/chat", (r) => r.fulfill({ status: 200, contentType: "text/event-stream", body: `data: ${JSON.stringify({ text: NUDGE })}\n\ndata: [DONE]\n\n` }));
@@ -128,6 +137,25 @@ try {
     await ctx.close();
   }
 
+  const LONGEST = [
+    ["Ready to learn something sneaky", { r: 0.36, last: { o: 0, s: 0 } }],   // opener 5, second line 6
+    ["Here to outsmart yesterday's you", { r: 0.75, last: { o: 13, s: 0 } }], // opener 9, second line 12
+  ];
+  for (const [w, h, touch, label] of [[390, 844, true, "phone"], [360, 800, true, "small phone"], [820, 1180, true, "tablet"], [1366, 768, false, "laptop"], [1440, 900, false, "tall laptop"]]) {
+    console.log(`\n══ ${w}x${h} · the longest greetings, ${label} ══`);
+    for (const [opener, greet] of LONGEST) {
+      const { ctx, p } = await boot(b, w, h, { touch, saved: true, greet, name: "Maximilian Tan" });
+      const said = (await p.locator(T("tutor-hello")).textContent()) ?? "";
+      const r = await rects(p, { hello: T("tutor-hello"), note: T("tutor-note"), resume: T("tutor-resume"), board: T("tutor-landing") });
+      const gone = missing(r);
+      check(said.startsWith(opener) && said.includes("Maximilian"), `the greeting is pinned to "${opener}, Maximilian"`, said);
+      check(!gone.length && r.hello.top >= r.board.top - 1 && r.hello.hit, "…and it starts on the board", gone.join(", ") || JSON.stringify(r.hello));
+      check(!gone.length && r.note.bottom <= r.board.bottom && r.resume.bottom <= r.board.bottom && r.resume.hit, "the first saved note and RESUME clear the ledge",
+        gone.join(", ") || `note ends ${r.note.bottom}, RESUME ${r.resume.bottom}, the board ends ${r.board.bottom}`);
+      await ctx.close();
+    }
+  }
+
   for (const w of [360, 320]) {
     console.log(`\n══ ${w}px wide ══`);
     const { ctx, p } = await boot(b, w, 720, { saved: true });
@@ -136,6 +164,17 @@ try {
     check(!missing(r).length && r.clip.left >= 0 && r.ask.right <= w && r.ask.hit && r.field.w >= 120, `attach, a usable field and ASK fit across ${w}px`, JSON.stringify({ clip: r.clip?.left, field: r.field?.w, ask: r.ask?.right }));
     const tiny = await small(p);
     check(tiny.length === 0, `every target is at least 44x44 at ${w}px`, tiny.slice(0, 4).join("; "));
+    // 360px is most Android phones: the placeholder wrapped there and its second line was cut off.
+    if (w === 360) {
+      const ph = await p.locator(T("tutor-field")).evaluate((f) => {
+        const cs = getComputedStyle(f), ps = getComputedStyle(f, "::placeholder");
+        const c = document.createElement("canvas").getContext("2d");
+        c.font = `${ps.fontWeight} ${ps.fontSize} ${ps.fontFamily}`;
+        return { text: Math.ceil(c.measureText(f.placeholder).width), room: Math.floor(f.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)), typed: parseFloat(cs.fontSize) };
+      });
+      check(ph.text <= ph.room, "the field's placeholder fits on one line at 360px", `${ph.text}px of text in ${ph.room}px`);
+      check(ph.typed >= 16, "…and what is typed is still 16px, so the phone does not zoom on focus", `${ph.typed}px`);
+    }
     await openThread(p);
     check(await sideways(p) === 0, `a thread does not scroll sideways at ${w}px`, `${await sideways(p)}px`);
     const t = await rects(p, { wipe: T("tutor-new"), say: T("tutor-say"), ask: T("tutor-ask") });

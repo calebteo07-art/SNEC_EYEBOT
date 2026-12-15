@@ -56,6 +56,9 @@ async function settle(p) {
 for (const route of ROUTES) {
   const p = await ctx.newPage();
   await p.goto(base + route, { waitUntil: "domcontentloaded" });
+  // The screen itself must be up before "settled" means anything: on a slow box the shell
+  // settled first and this passed over a Tutor whose entrance had not started (2026-12-15).
+  await p.waitForSelector("main h1", { state: "attached", timeout: 30000 });
   await settle(p);
 
   const bad = await p.evaluate(() => {

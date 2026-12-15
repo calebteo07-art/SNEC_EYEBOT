@@ -825,6 +825,13 @@ order (rail → HUD → NEW CHAT → lesson → attach → field → ASK).
   full. On a tall laptop with nothing saved it is written at the largest size with the
   corner doodle beside it; with saved notes it keeps the smaller hand so the notes fit above
   the ledge, and under 840 px of height a note drops its summary line.
+- **A saved note gets room first.** The greeting is drawn from fourteen openers and sixteen
+  second lines, and the longest of them pushed RESUME under the ledge. With a note to pick
+  up, the greeting gives up its second line and corner doodle on a tablet and on a laptop
+  under 840 px, and on a phone under 844 px it is written smaller with Iris lower. The
+  first note and RESUME then clear the ledge with the longest opener and a ten-letter name
+  at 390×844, 360×800, 820×1180, 1366×768 and 1440×900 (`tutor_mobile_assert` pins both
+  longest openers). A 667 px phone and a 1024 px tablet are too short and scroll to it.
 - **On its side** the starter cards are flat row cards in one row that scrolls sideways, as
   on the phone: five full cards do not fit in 390 px of height.
 - **Keyboard order.** NEW CHAT comes before the lesson, not after it as first written: on a
@@ -834,6 +841,9 @@ order (rail → HUD → NEW CHAT → lesson → attach → field → ASK).
   filter, and they never animate.
 - **Two motion waivers**, line-scoped in `tutor.css` (`bounce-easing`): the sticky note's
   slap and a card's rattle under its magnet. A new bounce anywhere else still fails.
+- **Entrances fill backwards.** The note's slap, Iris's bubble and the squiggle under the
+  name end where the element already is, so none keeps a transform once settled
+  (`fixed_overlay_assert`, which now waits for the screen before it samples).
 - **The pennants swing ten times in one 36 s iteration**, not once in a 3.6 s one. React
   listens for `animationiteration` at the root, so every loop boundary wakes the main thread
   even for a composited animation: seventeen pennants cost 68 main-thread frames in 3 s of

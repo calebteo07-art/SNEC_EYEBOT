@@ -652,6 +652,12 @@
   overflow: hidden auto;
 }
 .tu-field::placeholder { color: var(--ct-text-quiet); }
+/* Under 380 px the field is narrower than "Ask EyeBot anything…", which wrapped onto a second
+   line the field then clipped. There it is one line, written a size smaller on the same line
+   box; what the student types keeps its 16 px, so the phone never zooms on focus. */
+@media (max-width: 379px) {
+  .tu-field::placeholder { font-size: var(--ct-size-14); line-height: calc(var(--tu-field-size) * 1.35); white-space: nowrap; }
+}
 .tu-tray .tu-field:focus-visible { outline: 3px solid var(--ct-white); outline-offset: 3px; }
 .tu[data-dragging] .tu-field { outline: 3px dashed var(--ct-lumen-500); outline-offset: 3px; }
 .tu-ask { --key-lift: 7px; font-size: var(--ct-size-24); }
@@ -966,6 +972,29 @@
   .tu-think > svg { width: 20px; height: 20px; }
 }
 
+/* ── Making room for the saved notes. ──
+   The greeting is one of fourteen openers over one of sixteen second lines, and a first name
+   can be long. The longest of them pushed RESUME under the ledge on an upright tablet, a
+   768 px laptop and a 360x800 phone. When there is something to pick up, the board makes room
+   for it: the greeting gives up its second line and its corner doodle, and on a short phone
+   it is written smaller with Iris sitting lower. Measured with every opener and second line
+   and a ten-letter name at each size (tutor_mobile_assert pins the longest); a 667 px phone
+   and a 1024 px tablet are too short for it and scroll to the note. */
+@media (max-height: 843px) and (pointer: coarse) and (orientation: portrait) and (max-width: 599px) {
+  .tu:not([data-phase="chat"]):has(.tu-notes) { --tu-iris: 90px; --tu-perch: 46px; }
+  .tu-body:has(.tu-notes) { padding-top: var(--ct-space-3); }
+  .tu-body:has(.tu-notes) .tu-hello { margin-bottom: var(--ct-space-3); }
+  .tu-body:has(.tu-notes) .tu-hello__title { font-size: var(--ct-size-24); }
+}
+@media (pointer: coarse) and (orientation: portrait) and (min-width: 600px) {
+  .tu-body:has(.tu-notes) .tu-hello__sub { display: none; }
+}
+@media (max-height: 839px) and (pointer: fine) and (min-width: 701px) {
+  .tu-body:has(.tu-notes) .tu-hello { margin-bottom: var(--ct-space-4); padding-right: 0; }
+  .tu-body:has(.tu-notes) .tu-hello__title { font-size: var(--ct-size-32); }
+  .tu-body:has(.tu-notes) .tu-hello__sub, .tu-body:has(.tu-notes) .tu-doodle--corner { display: none; }
+}
+
 /* ── Idle loops and one-shot shows. Only when motion is welcome: under either reduced-motion
    signal every state still changes, and nothing moves. ── */
 @keyframes tu-breathe { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-6px) scale(1.012, 0.988); } }
@@ -980,6 +1009,9 @@
   5%, 15%, 25%, 35%, 45%, 55%, 65%, 75%, 85%, 95% { transform: rotate(5deg); }
 }
 @keyframes tu-dot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.55; } 30% { transform: translateY(-6px); opacity: 1; } }
+/* The three entrances below end where the element already is, so they fill `backwards` only.
+   Filling forwards would leave an identity transform on a settled element, and any transform
+   makes it the containing block for a position: fixed descendant (fixed_overlay_assert). */
 @keyframes tu-slap { from { opacity: 0; transform: translateY(-18px) scale(1.28) rotate(7deg); } }
 @keyframes tu-write { from { opacity: 0; transform: translateY(8px); } }
 @keyframes tu-hop { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-14px) rotate(4deg); } }
@@ -1000,13 +1032,13 @@
   html:not([data-motion="reduce"]) .tu-say--think i { animation: tu-dot 1.2s var(--ct-ease-in-out) infinite; }
   html:not([data-motion="reduce"]) :is(.tu-typing, .tu-say--think) i:nth-child(2) { animation-delay: 0.15s; }
   html:not([data-motion="reduce"]) :is(.tu-typing, .tu-say--think) i:nth-child(3) { animation-delay: 0.3s; }
-  html:not([data-motion="reduce"]) .tu-msg--me[data-fresh] { animation: tu-slap 0.36s var(--ct-ease-spring) both; } /* impeccable-disable-line bounce-easing -- a sticky note is slapped onto the board: one overshoot, once, on a note the student just sent (Tutor lock, Motion) */
+  html:not([data-motion="reduce"]) .tu-msg--me[data-fresh] { animation: tu-slap 0.36s var(--ct-ease-spring) backwards; } /* impeccable-disable-line bounce-easing -- a sticky note is slapped onto the board: one overshoot, once, on a note the student just sent (Tutor lock, Motion) */
   html:not([data-motion="reduce"]) .tu-msg[data-fresh]:not(.tu-msg--me),
-  html:not([data-motion="reduce"]) .tu-say { animation: tu-write 0.3s var(--ct-ease-out) both; }
+  html:not([data-motion="reduce"]) .tu-say { animation: tu-write 0.3s var(--ct-ease-out) backwards; }
   html:not([data-motion="reduce"]) .tu-caret { animation: tu-tap 0.44s var(--ct-ease-in-out) infinite; }
   html:not([data-motion="reduce"]) .tu-turn { animation: tu-nudge 1.1s var(--ct-ease-in-out) infinite; }
   html:not([data-motion="reduce"]) .tu-cards li { animation: tu-jiggle 7s var(--ct-ease-in-out) infinite; animation-delay: calc(var(--i, 0) * 1.4s + 1.2s); } /* impeccable-disable-line bounce-easing -- a card under a magnet rattles for a third of a second every seven, one card at a time, to say "press me" (Tutor lock, Motion) */
-  html:not([data-motion="reduce"]) .tu-hello__title em svg { transform-origin: 0 50%; animation: tu-draw 0.6s 0.35s var(--ct-ease-out) both; }
+  html:not([data-motion="reduce"]) .tu-hello__title em svg { transform-origin: 0 50%; animation: tu-draw 0.6s 0.35s var(--ct-ease-out) backwards; }
   html:not([data-motion="reduce"]) .tu.is-wiping .tu-wipe { display: block; }
   html:not([data-motion="reduce"]) .tu.is-wiping .tu-wipe i { animation: tu-wipe 560ms var(--ct-ease-in-out) both; }
   html:not([data-motion="reduce"]) .tu.is-wiping .tu-body { animation: tu-fade 420ms 120ms var(--ct-ease-out) both; }
