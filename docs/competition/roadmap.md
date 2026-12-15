@@ -134,18 +134,24 @@ them, and wave 1 moves typing into this room when the typed station retires.
   expression clips for the patient (one reel per patient, scrubbed to the state it needs),
   which wait on a generation batch I have not approved yet.
 
-## Lane F: Flashcards, the game-show stage (wave 1, mine)
+## Lane F: Flashcards, the game-show stage (built)
 
-Owner: Caleb. **Do not edit these files**; the mock is ready and with me.
+Owner: Caleb. Landed on `competition` on 2026-12-16; its lock is "Flashcards, the game-show
+stage" in `docs/design-locks.md`, with an as-built section. New work on this screen goes
+through that lock.
 
-- **Files:** `frontend/src/aurora/screens/Flashcards.tsx`, `frontend/src/aurora/components/flashcards/`,
-  `frontend/src/app/(shell)/flashcards/`, `frontend/src/hooks/useFlashcards.ts`,
-  `frontend/src/aurora/lib/deckLadder.ts`, `forfeitGuard.ts`, `hoverPause.ts`,
-  `frontend/public/media/flashcards/`, a new `frontend/src/components/flashcards/` and
-  `frontend/src/styles/flashcards.css`, the `flashcards_*` and `hover*` harnesses.
-- **The place:** a game-show stage with curtains, a spotlight and the combo counter, which is
-  built here; the MCQ scoring and deck ladder rules stay.
-- **Done:** the screen lane checklist above, plus the `immersive` branch removed from `AppShell.tsx`.
+- **Files:** `frontend/src/components/flashcards/` (the round reducer `round.ts`, the scoring
+  `rules.ts`, `taunts.ts`, the deck pick, the round and the curtain call),
+  `frontend/src/styles/flashcards.css`, `frontend/src/app/(shell)/flashcards/`,
+  `frontend/src/hooks/useFlashcards.ts`, `frontend/src/aurora/lib/deckLadder.ts`,
+  `forfeitGuard.ts`, `frontend/public/media/flashcards/`, and the `flashcards_*` harnesses
+  with `_flash_fixtures.mjs` and `_flash_shot.mjs`.
+- **The place:** Iris's game-show stage: curtains shut for the deck pick, START pulls them,
+  a cream board in a gold frame, four blue answer keys, the combo sign and its pot, an
+  audience that hops and ducks, and a curtain call. The MCQ scoring, the deck ladder, the
+  forfeit and the save payload are unchanged.
+- **Done:** the screen lane checklist above; the old screen, the coverflow, `hoverPause.ts`
+  and the `immersive` branch of `AppShell.tsx` are gone.
 
 ## Lane P: Patients, the clinic waiting room (wave 1, mine)
 
