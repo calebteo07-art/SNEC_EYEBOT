@@ -1375,7 +1375,9 @@ Flashcards lock near the top of this file ("Light Arcade", 2026-08-11) stands on
 becomes LOCKED, the old section is deleted from this branch (it stays in git history) and the
 build starts. Built on the Phase 0 foundation as amended by **Full arcade (2026-12-14)**,
 which names this screen's hook: the combo counter. My brief for it: a dark showpiece, "more
-addicting like a game".
+addicting like a game". This is the second pass. My note on the first mock, a dark plum
+stage with two pale spotlights and four identical blue keys: "more colorful and more
+immersive".
 
 **Job.** Drill ten questions and want another ten. One glance says what the next answer is
 worth and how long the run has lasted.
@@ -1385,25 +1387,38 @@ on a select-all card, REVEAL on a card that asks for a reason, NEXT after a verd
 on the last card), NEW DECK at the curtain call. A single-answer card has no gold key until
 it is answered: pressing an answer is the action.
 
-**Direction: Iris's game-show stage.** A toy theatre with the house lights down. Crimson
-velvet curtains, a valance with a scalloped hem and a gold fringe, a boarded stage with
-footlights along its lip, two spotlights. Iris is the host.
+**Direction: Iris's game-show stage.** A toy theatre on show night. Crimson velvet curtains,
+a valance with a scalloped hem, a gold fringe and a festoon of coloured bulbs, a boarded
+stage, and an audience in the pit. Iris is the host.
+- **The set.** Behind the curtains, a painted backdrop that runs from deep violet at the top
+  to magenta at the boards, with a sunburst behind the board and sparkles across it. Four
+  stage lights (pink, gold, teal, sky blue) cross it and sweep slowly. Cut-out stars hang
+  from the flies on strings and sway. The boards are warm amber and catch the backdrop's
+  pink.
+- **The audience.** A row of little one-eyed creatures in the pit along the bottom of the
+  screen, in gold, pink, teal, blue and violet, looking up at the board. They hop when I am
+  right and duck when I miss. They are in the scene on every view of a laptop and a tablet
+  on its side; a phone has no room for a pit.
 - **Curtains closed: pick tonight's deck.** A marquee sign in bulbs carries the dare (the
   rotating taunts I already wrote, never the same one twice running). Under it, **Tonight's
   deck**: one deck already chosen for me, with its photo, why it was chosen, its rung on the
   ladder ("Deck 2 of 5 · Steady"), five stars for the decks cleared, a one-line blurb, what
   the round pays, and START. Beside it, the **poster wall**: every deck in my syllabus pinned
-  up as a poster (photo, name, stars, `n/5`), weak spots flagged in words. Pressing a poster
-  makes it tonight's deck; it starts nothing. Iris stands on the apron and waves.
-- **START pulls the curtains.** They travel to the wings, the spotlights come on and the
+  up as a poster (photo, name, stars, `n/5`), each a little crooked on its own pastel card
+  with a coloured pushpin, weak spots flagged in words. Pressing a poster makes it tonight's
+  deck; it starts nothing. Iris stands on the apron and waves.
+- **START pulls the curtains.** They travel to the wings, the stage lights come on and the
   question board drops in on two ropes. This is the only time the scene changes.
-- **The board.** A cream show card. Its top edge is a row of ten bulbs, one a question: lit
-  green with a tick, red with a cross, a white ring for the one in play. It carries the
+- **The board.** A cream show card in a gold frame. Its top edge is a row of ten bulbs, one
+  a question: lit green with a tick, red with a cross, a white ring for the one in play. It
+  carries the
   question number, the topic, "Select all" when it applies, and the **stake**: what a right
   answer pays now, combo included, before I answer.
-- **The answers.** Four blue toy keys, each with a lettered lamp. Pressing one locks it: a
-  gold ring, a short drum roll on the board's bulbs (0.9 s, a tap skips it), then the verdict.
-  The right key turns green with a tick, a wrong pick red with a cross, the rest step back.
+- **The answers.** Four toy keys in four colours: blue, magenta, teal and violet, each with a
+  lettered lamp. None is the verdict's green or red and none is the gold of the primary key,
+  and the letter, not the colour, names the answer. Pressing one locks it: a gold ring, a
+  short drum roll on the board's bulbs (0.9 s, a tap skips it), then the verdict. The right
+  key turns green with a tick, a wrong pick red with a cross, the rest go dark and step back.
 - **The board flips.** A real 3D flip to its other side: PERFECT! or MISS on a ribbon, what
   the card paid and how ("6 for the card × 2 combo"), the explanation, and the tutor's note
   on my typed reason when the card asked for one. The explanation is not in the page until
@@ -1411,8 +1426,9 @@ footlights along its lip, two spotlights. Iris is the host.
 - **The combo sign.** A marquee beside the board (across the top on a phone): the multiplier
   in lights, five bulbs that light one per right answer in a row (×2 at two, ×3 at five),
   "3 in a row" in words, and the **pot**: the Lumens this round has earned so far. It has
-  three heats, cold, gold and blazing, one per multiplier that exists. A miss puts the bulbs
-  out. The burst words stay (DOUBLE UP, ON FIRE, UNSTOPPABLE, GODLIKE at the same counts) and
+  three heats, cold, gold and blazing, one per multiplier that exists, and its bulbs heat
+  from teal through gold to pink as the run grows. A miss puts the bulbs out. The burst
+  words stay (DOUBLE UP, ON FIRE, UNSTOPPABLE, GODLIKE at the same counts) and
   are slammed on the sign and said by Iris, never laid over the question.
 - **Iris hosts.** On her mark at stage left with one speech bubble: the single live line that
   says what just happened ("Three in a row. Keep it going!"). She grooves on a streak, cheers
@@ -1421,31 +1437,40 @@ footlights along its lip, two spotlights. Iris is the host.
 - **Curtain call.** The board comes back with the score out of ten, the coach's line, the
   tally (from cards, accuracy bonus, paid to you), the best combo and the deck's new star.
   Only now do coins fly to the HUD. Keys: NEW DECK (gold), DRILL THE n YOU MISSED, DONE.
+- **Confetti.** Thrown from the wings on a right answer and at the curtain call, in the
+  set's colours, gone in about a second, never over the text for longer than that.
 - **Material and colour.** The foundation's toy material: 3px ink outline, a solid lip, no
-  blur, no glow (a spotlight is a hard-edged cone). Crimson velvet and gold on a dark
-  plum-blue house, every colour a mix of `--ct-` tokens. Blue is every key that is not the
-  primary; gold is the primary and the reward; green and red are verdicts only and always
-  carry an icon and a word. Text sits on a plate (the cream board, a dark sign), never on
-  velvet.
+  blur, no glow (a stage light is a hard-edged cone). Crimson velvet, a violet-to-magenta
+  set and gold. Every colour is a `--ct-` token or a mix of two: the pink, teal, violet and
+  magenta the token set has no name for are mixed `in oklch` from brand blue with danger red
+  or success green, so they keep their chroma. Gold is the primary key and the reward; green
+  and red are verdicts only and always carry an icon and a word; every other command key is
+  blue. The four answer keys are the one exception to "blue is every other action" in the
+  Full arcade amendment: they are the game's pieces, not commands. Text sits on a plate (the
+  cream board, a dark violet sign), never on velvet or the backdrop.
 
 **Why it is not another screen (the distinctness rule).** Old Flashcards on `main` is a light
 cream arcade with a spinning coverflow and a card in the middle of an empty page. Home is
 Iris's sunlit room in cream and gold with a quest board; the Tutor is her slate-green
 classroom where the chalkboard is the conversation; the consult is a deep-blue exam room.
-This is the only dark, crimson stage, the only screen whose scene moves when I start, and its
-layout (board, answer keys, host, sign) is shared with none of them. Mock, old beside new:
+This is the only night-time stage, in crimson, violet and gold, the only screen with an
+audience, the only one whose scene moves when I start, and its layout (board, answer keys,
+host, sign) is shared with none of them. Mock, old beside new:
 `.tmp/flashcards/flashcards-game-show-mock.png` (scratch, not committed).
 
 **Layout.** The screen never scrolls as a whole.
-- **Laptop** (fine pointer): tab rail | stage. Round: Iris at stage left, board over answers
-  in the middle, sign at stage right, the gold key on the apron, always in the same place.
-  Deck pick: marquee and Tonight's deck on the left, the poster wall on the right, scrolling
-  inside itself and fading out above the footlights.
+- **Laptop** (fine pointer): tab rail | stage, the pit and its audience along the bottom.
+  Round: Iris at stage left, board over answers in the middle, sign at stage right, hanging
+  stars in the gaps, the gold key on the apron, always in the same place. Deck pick: marquee
+  and Tonight's deck on the left, the poster wall on the right, scrolling inside itself and
+  fading out above the boards.
 - **Phone upright:** HUD; one row with pause, Iris's face and the sign; the board; the
   answers; the gold key. Deck pick is one column that scrolls inside the stage: marquee,
   Tonight's deck with START above the fold, then the wall three posters across.
 - **Phone on its side:** board on the left, answers and the gold key on the right, the sign
   as a strip above the board. No Iris, no floor.
+- A phone keeps the backdrop, the stage lights, the sparkles, the valance and its festoon;
+  it has no boards, pit, audience or hanging stars.
 - **Tablet:** the phone layout at the laptop's type sizes.
 - Long questions and answers scroll inside the board or the answer column, never the page.
 
@@ -1456,7 +1481,12 @@ under both reduced-motion signals, entrances fill backwards):
 - the board drops in, and flips on a verdict (instant under reduced motion);
 - a pressed key sinks onto its lip; the drum roll chases the board's bulbs;
 - points fly from the board to the pot; at the curtain call the pot flies to the HUD coin;
-- the sign's bulbs light one at a time, and chase at ×3 no faster than three flashes a second.
+- the sign's bulbs light one at a time, and chase at ×3 no faster than three flashes a second;
+- the stage lights sweep a few degrees, the hanging stars sway, the sparkles twinkle, each
+  as several swings inside one long iteration (a short loop wakes the main thread);
+- the audience hops once on a right answer and ducks once on a miss;
+- confetti falls for about a second on a right answer and at the curtain call, and is not
+  thrown at all under reduced motion.
 
 **Sound.** The shell's Game sounds switch governs all of it (the old screen's own mute button
 goes). Tap, coin and reward as elsewhere; the right-answer cue steps up in pitch with the
@@ -1513,8 +1543,10 @@ combo; one new cue for a miss.
   are the board's bulbs, the score is the pot, the streak is the combo sign with three heats.
   The flame goes: the shell's HUD flame is the daily streak, and one glyph should mean one
   thing.
-- *Options neutral before the lock, green tick or red cross only after it:* **kept.** They
-  are blue toy keys now.
+- *Options neutral before the lock, green tick or red cross only after it:* the grammar is
+  **kept** (no option wears a verdict colour before the lock); "neutral" is **changed** to
+  four colours, blue, magenta, teal and violet, measured at 4.7:1 or better under their
+  white text.
 - *The power meter and its 1.7 s charge, tap to skip:* **changed** to the 0.9 s drum roll,
   tap to skip. The pause before the verdict stays; the meter goes.
 - *Verdict centred, PERFECT! / MISS, Next at the bottom:* **kept**; Next keeps one place.
@@ -1541,8 +1573,9 @@ combo; one new cue for a miss.
 - **Deleted when built:** `aurora/screens/Flashcards.tsx`, `aurora/components/flashcards/`,
   the flashcards rules in `aurora.css`, the `immersive` branch in `AppShell`.
 
-**Art.** Everything new is drawn in code: curtains, valance, boards, footlights, spotlights,
-ropes, bulbs, the sign. Reused as they are: the 46 topic photos, Iris (`iris.png` and the
+**Art.** Everything new is drawn in code: curtains, valance, festoon, backdrop, stage
+lights, hanging stars, boards, the audience, ropes, bulbs, the sign, confetti. Reused as
+they are: the 46 topic photos, Iris (`iris.png` and the
 wave, groove and cheer poses), the Lumen coin. **No generated image is needed to build this.**
 Proposed and optional, for a separate yes, never called without one: two more Iris poses in
 the format of `public/brand/poses/*.webp`, anchored to `iris.png` on the flash image model
@@ -1592,6 +1625,10 @@ missed; drill; reduced motion throughout.
 15. The craft gate passes on `/flashcards` at its four viewports for the deck pick, a deck
     in play, a verdict and the curtain call, and its canary still catches every planted fault.
 16. No copy claims that no AI is involved.
+17. No answer key wears verdict green, verdict red or the primary's gold before the lock,
+    and each key's white text passes AA on both ends of its face.
+18. The audience reacts once per verdict and never loops; with the stage lights, stars and
+    sparkles running, the phone still holds 24 fps at 4× throttle.
 
 **Carried lessons.** Home's and the Tutor's, plus the old screen's: never a moving target;
 test the pick and the first card in full motion, not only frozen; a latch is a ref, not a
