@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 /* Metadata only: the page below is a client component and cannot export it (rule 2). */
 export const metadata: Metadata = {
   title: "Virtual patients",
-  description: "Pick a virtual patient and run the OSCE station from history to handover.",
+  description: "The clinic waiting room: pick your next virtual patient, see how far through the clinic you are, and call them into the consult room.",
 };
 
 export default function Layout({ children }: { children: ReactNode }) {

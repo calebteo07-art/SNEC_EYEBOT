@@ -11,10 +11,12 @@ export const GAME_SCREENS: Record<string, GameScreen> = {
   "/homepage": { scene: "lobby", screen: "home" },
   "/chat": { scene: "classroom", screen: "tutor" },
   "/flashcards": { scene: "theatre", screen: "flashcards" },
+  "/cases": { scene: "waiting", screen: "cases" },
 };
 
-/* The voice consult is the first screen with a case in its address, so it is matched by
- * shape. The typed station beside it (/cases/<id>) keeps the Atlas Rail until its own phase. */
+/* The consult room is the screen with a case in its address, so it is matched by shape. The
+ * typed station has retired into it: typing is the consult room's type mode
+ * (/cases/<id>/talk?mode=type), and the waiting room calls every patient in there. */
 const TALK = /^\/cases\/[^/]+\/talk$/;
 const CONSULT: GameScreen = { scene: "consult", screen: "talk" };
 

@@ -308,7 +308,7 @@ import { gameScreen } from "../src/components/game/screens.ts";
 {
   assert.deepStrictEqual(gameScreen("/cases/C001/talk"), { scene: "consult", screen: "talk" });
   assert.strictEqual(gameScreen("/cases/C001"), undefined, "the typed station keeps its own shell");
-  assert.strictEqual(gameScreen("/cases"), undefined);
+  assert.deepStrictEqual(gameScreen("/cases"), { scene: "waiting", screen: "cases" });
   assert.strictEqual(gameScreen("/cases/C001/talk/more"), undefined);
   assert.strictEqual(gameScreen("/cases//talk"), undefined);
   assert.deepStrictEqual(gameScreen("/homepage"), { scene: "lobby", screen: "home" });

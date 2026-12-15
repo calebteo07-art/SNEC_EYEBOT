@@ -55,12 +55,18 @@ function Hair({ look, layer }: { look: Look; layer: "back" | "front" }) {
   return <path className="pt-hair" d="M120 204c-8-64 27-104 80-104s88 40 80 104c-6-28-16-44-30-52-34 8-66 8-100 0-14 8-24 24-30 52z" />;
 }
 
-export function Patient({ look, state, name }: { look: Look; state: AvatarState; name: string }) {
+/* `chair={false}` leaves the exam chair out (the waiting room seats them on its own benches);
+   `decorative` drops the image role and name for a patient whose words are said beside it. */
+export function Patient({ look, state, name, chair = true, decorative = false }: {
+  look: Look; state: AvatarState; name: string; chair?: boolean; decorative?: boolean;
+}) {
   const old = look.band === "senior" || look.band === "elderly";
+  const a11y = decorative
+    ? { "aria-hidden": true as const }
+    : { "data-testid": "patient", role: "img", "aria-label": `${name}, the patient` };
   return (
     <div
       className="pt-pt"
-      data-testid="patient"
       data-pose={state.pose}
       data-emotion={state.emotion}
       data-mouth={state.mouth}
@@ -69,14 +75,15 @@ export function Patient({ look, state, name }: { look: Look; state: AvatarState;
       data-hair={look.hair}
       data-top={look.top}
       data-band={look.band}
-      role="img"
-      aria-label={`${name}, the patient`}
+      {...a11y}
     >
-      <svg className="pt-pt__layer" viewBox={BOX} aria-hidden="true">
-        <rect className="pt-chair" x="140" y="92" width="120" height="96" rx="34" />
-        <rect className="pt-chair" x="60" y="156" width="280" height="360" rx="74" />
-        <rect className="pt-chair-pad" x="92" y="190" width="216" height="330" rx="52" />
-      </svg>
+      {chair ? (
+        <svg className="pt-pt__layer" viewBox={BOX} aria-hidden="true">
+          <rect className="pt-chair" x="140" y="92" width="120" height="96" rx="34" />
+          <rect className="pt-chair" x="60" y="156" width="280" height="360" rx="74" />
+          <rect className="pt-chair-pad" x="92" y="190" width="216" height="330" rx="52" />
+        </svg>
+      ) : null}
 
       <div className="pt-pt__body" aria-hidden="true">
         <svg className="pt-pt__layer" viewBox={BOX} aria-hidden="true">

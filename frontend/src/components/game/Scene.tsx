@@ -10,10 +10,12 @@
  * theatre: a toy theatre on show night, all drawn in code (flashcards.css): a painted backdrop,
  * four stage lights, hanging stars, the boards, an audience in the pit, two curtains and a
  * valance. The curtains open and the audience reacts by reading the Flashcards screen's state
- * off its root (:has), so the scene takes no props and holds no state. */
+ * off its root (:has), so the scene takes no props and holds no state.
+ * waiting: the waiting hall's seafoam wall, drawn in code (waiting.css). Its signs, chart,
+ * board, seats and counter belong to the screen. */
 import type { CSSProperties } from "react";
 
-export type SceneName = "lobby" | "classroom" | "consult" | "theatre";
+export type SceneName = "lobby" | "classroom" | "consult" | "theatre" | "waiting";
 
 const FLAGS = 17;
 
@@ -73,7 +75,7 @@ export function Scene({ name }: { name: SceneName }) {
         <Pennants />
       ) : name === "theatre" ? (
         <Theatre />
-      ) : name === "consult" ? null : (
+      ) : name === "consult" || name === "waiting" ? null : (
         <>
           <div className="gm-scene__ray" />
           <div className="gm-scene__motes"><i /><i /><i /><i /><i /><i /><i /></div>

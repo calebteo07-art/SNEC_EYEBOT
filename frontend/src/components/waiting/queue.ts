@@ -183,11 +183,6 @@ export function consultUrl(caseId: string, mode: ConsultMode): string {
   return mode === "type" ? `${room}?mode=type` : room;
 }
 
-/** What Iris calls out. */
-export function callLine(num: number | undefined, name: string): string {
-  return `${num ?? ""}, ${name}, please!`.replace(/^, /, "");
-}
-
 /** The words a screen reader hears for a seat; the drawn ticket says the same. */
 export function seatLabel(c: WaitingCase, num: number | undefined, procedure: string): string {
   const who = `${num ?? ""} ${c.patient.name}, ${c.patient.age}`.trim();
