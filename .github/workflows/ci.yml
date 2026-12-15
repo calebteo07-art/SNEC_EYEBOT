@@ -3,8 +3,12 @@ name: CI
 on:
   push:
     branches: ["**"]
+  # competition: my teammates open pull requests into it, many from forks. A fork's branch
+  # never pushes here, so without this a pull request into competition ran nothing at all.
+  # Fork runs get a read-only token and no secrets, and this workflow uses neither: every
+  # gate below runs keyless (MOCK_MODE, every /api call mocked in the harnesses).
   pull_request:
-    branches: [main]
+    branches: [main, competition]
 
 # Feature branches: a newer push cancels the in-flight run, which is where the CI-minute
 # saving is worth having.

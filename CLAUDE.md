@@ -1,5 +1,18 @@
 # EyeBot — Agent Operating Guide
 
+> **Not Caleb? Stop and read `AGENTS.md` first. It overrides this file for you.**
+> Everything below is Caleb's rules for his own sessions; the "push to `main`" workflow in
+> it is his alone. If you are a contributor, or an agent working for one:
+> - Branch from `competition` and open a pull request **into `competition`**. Never push to
+>   `main`, never open a pull request into `main`: `main` deploys to production.
+> - Everything runs keyless (`MOCK_MODE`; every `/api` call mocked in the harnesses). You
+>   need none of Caleb's secrets and never the live database. No live AI call on his keys.
+> - Before the pull request: `python -m pytest -q`, then in `frontend/`: `npm ci
+>   --ignore-scripts`, `npm run typecheck`, `npm run test:logic`, `node tests/_impeccable.mjs
+>   detect`, and the browser harnesses for what you touched (`CONTRIBUTING.md`).
+> - UI work goes through its lock in `docs/design-locks.md` and the craft gate.
+> - Never commit secrets, `.env`, `data.sql` or any database dump.
+
 EyeBot is a **production** AI training platform for **SNEC** (Singapore National
 Eye Centre) allied-health students — Ophthalmic Assistants (OA), Technicians (OT),
 Patient Service Associates (PSA): a Socratic tutor, virtual-patient OSCE stations,
