@@ -123,6 +123,12 @@ a Supabase read and that route is a `sendBeacon` fired during page unload. The c
 swept off `app.routes` in `tests/cases/test_gate_sweep.py`, so a new case endpoint is
 gated by default rather than by memory.
 
+The **voice consult** (`/cases/{id}/talk`, `frontend/src/components/patients/`) is a second
+front end on these same routes and adds none: the browser turns the student's speech into text
+and the patient's reply into a voice (`frontend/src/lib/speech.ts`), so the server sees the same
+`/chat`, `/observe`, `/action`, `/submit` and `/forfeit` bodies a typed station sends and never
+receives audio. A spoken transcript is graded by the path a typed one is.
+
 `POST /api/cases/{id}/submit` returns **503** when the AI grader is unavailable, and
 persists nothing in that case — no attempt row, no XP, no session log — so the student's
 resubmit is a real retry. It never returns a degraded or invented score.

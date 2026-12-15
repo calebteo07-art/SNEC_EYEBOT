@@ -920,7 +920,9 @@ the floor.
 **The one primary action: the microphone.** One gold key under the patient. It reads the
 state in words: TAP TO TALK, LISTENING, CUT IN while the patient speaks, busy while they
 think. Before the consult it is START; in the handover it is SUBMIT. When the checklist's
-current step is hands-only, the gold key is that step's key and the mic waits.
+current step is hands-only, the gold key is that step's key and the mic waits (HANDS FIRST).
+When the microphone cannot be used, SEND is the gold key and the mic reads TRY THE MIC, or
+TYPE BELOW where the browser has no recogniser at all.
 
 **Direction: the consult room.** Each mode is a room in Iris's clinic: Home is the sunlit
 lobby seen from a corner, the Tutor is the green classroom seen face on. Patients is the exam
@@ -931,7 +933,8 @@ planned for the station.
   toy material (ink outline, flat fills, one solid shadow). They are alive at rest (breath,
   blinks), lean in and watch you while you speak, look away while they think, and move their
   mouth while they speak, with a face that follows what they say (calm, worried, in pain,
-  unsure, relieved). A ring on the floor under the chair is lit while the floor is theirs.
+  unsure, relieved). The lamp over the chair is bright while the floor is theirs and low
+  while it is yours.
 - **The chart box** on the wall is a tumbling-E chart: every optotype on a 5×5 grid (three
   bars, two gaps, each a fifth of the letter's height) and each row's height in the ratio of
   its line (6/60, 6/36, 6/24, 6/18, 6/12, 6/9, 6/6). It is the room's cool light.
@@ -961,7 +964,8 @@ planned for the station.
    procedures). When the current step is one, its key appears beside Iris: a quick one ticks
    on the press and shows its result on a card; an assessed one opens the mic to Iris, and
    you say how you do it (or type it). It is graded by `/action` exactly as typed technique
-   is, and the grade shows on the clipboard.
+   is, and the grade shows on the clipboard. A reading stays on the caption plate with
+   Iris's word on the technique above it, because the next step usually needs the reading.
 4. **Ending.** END CONSULT stops the voices and opens the handover: Findings and Next steps,
    each with a dictate key and a keyboard. SUBMIT grades it; BACK returns to the patient.
 5. **Debrief.** The score counts up to the server's `/100`, with its verdict, the pass line,
@@ -985,7 +989,9 @@ planned for the station.
   grader reads what was said, not what was planned.
 - **One reply per turn.** A listening window accepts one final result, then closes. Recognition
   runs with `continuous` off and is restarted each turn, because Android Chrome repeats
-  results in continuous mode.
+  results in continuous mode. After three windows in a row with nothing said the mic pauses
+  itself and says so (Android Chrome chimes every time recognition starts), and the key
+  reads TAP TO TALK.
 - **Singapore.** Recognition asks for `en-SG` and falls back to `en-GB`, then `en-US`, if the
   browser refuses the tag. The voice is the first match of `en-SG`, `en-GB`, any English, by
   the patient's gender where the voice says it, slowed a little for a patient of 75 or more.
@@ -1008,8 +1014,9 @@ planned for the station.
   keeps `microphone=()` everywhere else; the talk route answers with `microphone=(self)`
   and is entered by a full page load, because the policy is fixed when a document loads.
 
-**The avatar is a layer.** `avatarState` (pure) turns the consult's state into
-`{ pose: idle | listening | thinking | speaking, emotion, mouth: rest | talk }`, and one
+**The avatar is a layer.** `avatarOf` (pure, in `components/patients/consult.ts`) turns the
+consult's state into
+`{ pose: idle | listening | thinking | speaking, emotion, mouth: rest | talk, nod }`, and one
 component draws it. A prerendered clip or sprite sheet drops in as a second renderer of the
 same state: each pose and emotion is a labelled time range to loop, and `talk` is a range to
 play over the current pose. The first version is drawn in code; no image or clip was
@@ -1045,15 +1052,32 @@ medical claim a cartoon cannot keep.
   twelve-character floor, same `/action` grade.
 - **The patient list gets one switch**, Type or Talk, above the journey. It is the only
   change to the legacy list.
+- **Leaving costs from START, not from the moment the page opens.** The typed station arms
+  the forfeit as it loads. Here the card is where a student first reads where their voice
+  goes, so saying no to it has to be free: a fresh consult is left from its card with no
+  confirm and no charge, and nothing is saved until START. A consult that a reload
+  interrupted is already under way, so its card still asks and still charges.
+- **A tab of the place you are inside asks too.** The Patients tab is lit while a consult is
+  open, and the tab bar used to ignore a press on the lit tab as "already here", which would
+  have left a consult by the back door. A tab is now skipped only when it is the page you
+  are on. This is the one change to the game shell (`GameNav`).
+- **The leave confirm holds the microphone, not the patient.** Nothing listens behind the
+  confirm, but a sentence the patient is in the middle of is finished. Confirming stops it.
 
-**Layout.** Nothing scrolls as a whole; only the clipboard and the transcript scroll.
+**Layout.** In a consult nothing scrolls as a whole; only the clipboard and the transcript
+scroll. The card before, the handover and the debrief are one sheet each, which scrolls on a
+short screen under its keys: START, SUBMIT and MORE PATIENTS stay in reach.
 - **Laptop**: tab rail | the room. The patient in the middle, the chart box on the wall
   behind, Iris and the hands key at the left of the desk, the clipboard at the right, the
   caption plate and the keys along the bottom.
 - **Phone upright**: HUD; the patient; the caption plate; the keys (type, mic, end); the tab
-  bar. Iris sits small on the caption plate's corner; the clipboard is behind CHART.
+  bar. Iris stands small on the desk's edge in the stage's corner; the clipboard is behind
+  CHART. Up to 480px wide the bar keeps the patient's name whole and leaves the procedure to
+  the card before and the chart, and the card's way back is its arrow alone (the word stays
+  for a screen reader), so START sits beside it on one row.
 - **Phone on its side**: slim rail; the patient at the left, the caption plate and keys at
-  the right. Chosen by pointer, orientation and height, never width.
+  the right. Chosen by pointer, orientation and height, never width. The stage is one
+  patient wide there, so the chart box is left out rather than shown round their head.
 - **Tablet**: the phone layout, larger.
 
 **Motion and sound.** Every loop compositor-only, in long iterations, stopped under reduced
@@ -1082,8 +1106,10 @@ unavailable; debrief (pass, fail, safety flag); leave confirm; reduced motion; k
    typed station's shape; two presses in one task post once; a 503 keeps the form and a retry
    posts again; after the debrief nothing can post.
 6. Leaving mid-consult: the confirm, exactly one `/forfeit`, and neither the recogniser nor
-   the voice is running afterwards. A reload resumes transcript, ticks and clock and charges
-   nothing more.
+   the voice is running afterwards. A reload resumes transcript, ticks and clock, and a
+   reload followed by leaving is still one charge (the page cannot tell a reload from a
+   close, so the reload is that one charge, as it is on the typed station). Leaving from the
+   card before START is free.
 7. Phone upright at 390×844 and 360×800: the patient, the caption, the mic and END are on
    screen without scrolling. On its side at 844×390, 740×360 and 667×375, and on a tablet and
    a laptop, the same four are on screen. No sideways overflow down to 320 px; every target
@@ -1092,6 +1118,17 @@ unavailable; debrief (pass, fail, safety flag); leave confirm; reduced motion; k
    the card and in a consult at phone, phone landscape, tablet and laptop with every loop
    running. No harness reaches a model or a microphone; typecheck, build, pytest and CI are
    green on `competition`.
+
+**As built (2026-12-15).** `frontend/src/lib/speech.ts` is the seam (the browser's two
+engines, or whatever is planted at `window.__eyebotSpeech`). `components/patients/` holds
+the pure rules (`consult.ts`), the engine (`useConsult.ts`, the typed station's orchestration
+with a voice on it), the drawn patient and room, and the four views (`Before`,
+`ConsultRoom`, `Handover`, `Debrief`); `styles/patients.css` is the room. The gate is
+`tests/voice_consult_logic.mjs` (the rules) and `tests/voice_consult_assert.mjs` (a scripted
+speech layer and a mocked patient API, holding these eight criteria), with the
+card and the in-consult state in the craft gate. **Not verified by any of it:** a real
+microphone, a real phone, real model replies, and whether `en-SG` hears Singaporean speech
+better than `en-GB`.
 
 **Carried lessons.** The Tutor's and Home's, plus: a pending flag is not a latch, a ref is;
 a loop's every iteration wakes the main thread, so loops here run long iterations; transient

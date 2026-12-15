@@ -69,6 +69,11 @@ correct and shared across workers. Login `5/min`, reset `3/min`, AI endpoints
 
 - **CSP** and frame/sniff/referrer/permissions headers are set by Next
   (`next.config.ts`) on every page; FastAPI re-asserts the API-level headers.
+- **Permissions-Policy** denies camera, microphone and geolocation on every page but one: the
+  voice consult (`/cases/{id}/talk`) is served with `microphone=(self)`, because that is where
+  a student talks to the patient. The policy is fixed when a document loads, so the patient
+  list opens that route with a full page load. The audio goes to the browser's own speech
+  recogniser and never to EyeBot: the server receives only the words, as it would if typed.
 - **CORS** is locked to an explicit origin in production (`ALLOWED_ORIGINS`);
   wildcard is rejected by the boot guard. Credentials are only enabled with an
   explicit origin.
