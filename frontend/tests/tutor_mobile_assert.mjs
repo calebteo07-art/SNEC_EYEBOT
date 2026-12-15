@@ -1,84 +1,200 @@
 #!/usr/bin/env node
-/* Tutor on a phone.
- *
- * 1. The 5 SUGGESTIONS chips (Tutor.tsx:32-38) wrap to 3-4 rows above the composer on a
- *    390px screen and crowd out the thread. I wanted them gone on mobile
- *    ("i want to remove the shortcut questions in tutor for mobile", 2026-07-17).
- *    DESKTOP KEEPS THEM — that half of the assertion is what makes this a refit rather
- *    than a deletion, and it is why the fix is CSS (`.aurora-chat-followups{display:none}`
- *    at the phone tiers) and not a JS `isMobile` branch: a hydration branch would have to
- *    guess the viewport during SSR and would flash the wrong markup.
- * 2. `.aurora-chat-back` is a 32x32 tap target in LANDSCAPE (measured 32x32 at 844x390
- *    and 932x430; portrait was already 44 via the max-width:700px block — that block is
- *    width-gated, and a landscape phone is 844-932px WIDE, so it never matched).
- *
- * Usage: node --unhandled-rejections=warn tests/tutor_mobile_assert.mjs [baseUrl]
- */
+/* The Tutor on a phone (docs/design-locks.md, "Tutor, Iris's classroom", criterion 5).
+   Coarse-pointer contexts on purpose: the phone tiers gate on `(pointer: coarse)`, and a
+   default Playwright context is a fine pointer that would never render them.
+
+     1. THE FOLD. At 390x844 the greeting, the starter cards, the first saved note with its
+        RESUME key and the whole tray sit above the tab bar at first paint.
+     2. IN A THREAD the tray and the newest message are on screen, and "Your turn!" with them.
+     3. STARTERS OPEN THE BOARD ON EVERY DEVICE AND NEVER SIT INSIDE A THREAD. My 2026-07-17
+        call took the shortcut questions off the phone thread, because five chips wrapped to
+        four rows above the composer. This is that rule's regression test, widened: five cards
+        on the greeting, none once a conversation has started, phone or laptop.
+     4. NOTHING SCROLLS SIDEWAYS from 390px down to 320px, on the greeting or in a thread.
+     5. ON ITS SIDE (844x390, 932x430, 740x360, 667x375): the HUD is one row, the field and ASK
+        are on screen, and the lesson is at least 300px wide. 667px is narrower than the
+        "narrow window" breakpoint, so it is here to prove the tier is chosen by pointer,
+        orientation and height, never by width.
+     6. EVERY TARGET is at least 44x44 on a coarse pointer, on the greeting and in a thread.
+
+   /api/chat is mocked: nothing here reaches a model.
+   Run:  node frontend/tests/tutor_mobile_assert.mjs [base]
+*/
 import { chromium } from "playwright";
-import { student, seededContext } from "./_mocks.mjs";
+import { student, seededContext, J } from "./_mocks.mjs";
 import { VIEWPORTS, DESKTOP } from "./_viewports.mjs";
 
-const base = process.argv[2] ?? "http://127.0.0.1:3100";
-const ok = (m) => console.log("PASS:", m);
-const die = (m) => { console.error("FAIL:", m); process.exit(1); };
-const b = await chromium.launch();
+const base = process.argv[2] ?? `http://127.0.0.1:${process.env.HARNESS_PORT ?? 3000}`;
+let failed = 0;
+const check = (cond, m, detail = "") => (cond ? console.log("PASS:", m) : (console.error(`FAIL: ${m}${detail ? ` (${detail})` : ""}`), failed++));
+const T = (id) => `[data-testid="${id}"]`;
 
-/* /chat opens on the greeting LANDING; the followups + the back arrow only exist once
-   you're in the conversation, so every case has to actually start one. */
-async function openConversation(p) {
-  await p.goto(base + "/chat", { waitUntil: "domcontentloaded" });
-  await p.waitForSelector(".aurora-composer-field", { timeout: 20000 });
-  await p.locator(".aurora-composer-field").first().fill("What is the cup-to-disc ratio?");
-  await p.locator(".aurora-composer-field").first().press("Enter");
-  await p.waitForSelector(".aurora-chat-convo", { timeout: 15000 });
-  await p.waitForTimeout(1200); // phase leaving -> chat (460ms) + entrance
-}
+const NUDGE = "💭 Good one. Before I tell you: when you press on the cornea with the tonometer tip, what do you think the eye pushes back with?";
+const SAVED = [{
+  id: "s-1", startedAt: Date.now() - 4 * 60_000, updatedAt: Date.now() - 3 * 60_000,
+  topic: "How do I measure IOP?",
+  preview: "Goldmann applanation flattens a 3.06 mm circle of cornea. At that size the force on the dial, times ten, reads the pressure in mmHg.",
+  messages: [
+    { type: "user", id: "u0", text: "How do I measure IOP?", paid: 5 },
+    { type: "ai", id: "a0", text: "Goldmann applanation flattens a 3.06 mm circle of cornea. At that size the force on the dial, times ten, reads the pressure in mmHg." },
+  ],
+}];
 
-for (const v of [...VIEWPORTS, DESKTOP]) {
-  const ctx = await seededContext(
-    b, base, student,
-    { width: v.width, height: v.height },
-    v.touch ? { hasTouch: true, isMobile: true } : {},
-  );
+async function boot(b, width, height, { touch = true, saved = false } = {}) {
+  const ctx = await seededContext(b, base, student, { width, height }, touch ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {});
+  if (saved) await ctx.addInitScript((s) => { if (!localStorage.getItem("eyebot_tutor_sessions:S001")) localStorage.setItem("eyebot_tutor_sessions:S001", JSON.stringify(s)); }, SAVED);
+  await ctx.route("**/api/end-session", (r) => r.fulfill(J({ ok: true })));
+  await ctx.route("**/api/chat", (r) => r.fulfill({ status: 200, contentType: "text/event-stream", body: `data: ${JSON.stringify({ text: NUDGE })}\n\ndata: [DONE]\n\n` }));
   const p = await ctx.newPage();
-  await openConversation(p);
+  await p.goto(base + "/chat", { waitUntil: "domcontentloaded" });
+  await p.waitForSelector(T("tutor-landing"), { timeout: 30000 });
+  await p.evaluate(() => document.fonts.ready);
+  await p.waitForTimeout(900);
+  return { ctx, p };
+}
+/* Ask one question and wait for the board to come to rest on the reply. */
+async function openThread(p) {
+  await p.locator(T("tutor-field")).fill("How do I measure IOP?");
+  // The armed key hops, so it is never "stable": press it where it is.
+  await p.locator(T("tutor-ask")).click({ force: true });
+  await p.waitForSelector(T("tutor-turn"), { timeout: 30000 });
+  // The first question's reward opens over the board once the reply ends.
+  const reward = p.locator(T("reward-banner"));
+  await reward.waitFor({ timeout: 8000 }).catch(() => {});
+  if (await reward.count()) await reward.getByRole("button", { name: "Continue" }).click({ force: true, timeout: 3000 }).catch(() => {});
+  await p.waitForFunction(() => !document.querySelector('[data-testid="reward-banner"]'), null, { timeout: 15000 });
+  await p.waitForTimeout(900);
+}
+const rects = (p, sels) => p.evaluate((sels) => Object.fromEntries(Object.entries(sels).map(([name, sel]) => {
+  const all = [...document.querySelectorAll(sel)];
+  const e = name.endsWith(":last") ? all.at(-1) : all[0];
+  if (!e) return [name, null];
+  const r = e.getBoundingClientRect();
+  // The browser's own hit test at the middle: on screen, and nothing lying over it.
+  const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return [name, { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height), hit: !!top && (top === e || e.contains(top)) }];
+})), sels);
+const sideways = (p) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const small = (p) => p.evaluate(() => [...document.querySelectorAll("button, a[href], input, select, textarea, [role=tab], [tabindex]:not([tabindex='-1'])")]
+  .filter((el) => el.getClientRects().length && !el.closest("[hidden],[inert],dialog:not([open])"))
+  .map((el) => [el, el.getBoundingClientRect()])
+  .filter(([, r]) => r.width > 0 && (r.width < 43.5 || r.height < 43.5))
+  .map(([el, r]) => `${Math.round(r.width)}x${Math.round(r.height)} ${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 24)}"`));
+const missing = (r) => Object.entries(r).filter(([, v]) => !v).map(([k]) => k);
 
-  const r = await p.evaluate(() => {
-    const f = document.querySelector(".aurora-chat-followups");
-    const back = document.querySelector(".aurora-chat-back");
-    const bb = back?.getBoundingClientRect();
-    return {
-      followupsExist: !!f,
-      followupsDisplay: f ? getComputedStyle(f).display : null,
-      chipCount: f ? f.querySelectorAll("button").length : 0,
-      chipsPainted: f ? [...f.querySelectorAll("button")].filter((c) => c.getBoundingClientRect().height > 0).length : 0,
-      back: bb ? { w: Math.round(bb.width), h: Math.round(bb.height) } : null,
-    };
-  });
+const b = await chromium.launch();
+try {
+  console.log("\n══ 390x844 · the greeting, with one saved conversation ══");
+  {
+    const { ctx, p } = await boot(b, 390, 844, { saved: true });
+    const r = await rects(p, {
+      nav: T("game-nav"), hello: T("tutor-hello"), card: T("tutor-starter"), note: T("tutor-note"), resume: T("tutor-resume"),
+      tray: T("tutor-tray"), clip: T("tutor-clip"), field: T("tutor-field"), ask: T("tutor-ask"),
+    });
+    const gone = missing(r);
+    check(gone.length === 0, "the greeting, a card, the saved note, the tray and the tab bar render", gone.join(", "));
+    if (!gone.length) {
+      check(r.nav.bottom >= 842 && r.nav.top > 700, "the tab bar is pinned to the bottom", JSON.stringify(r.nav));
+      check(r.hello.top >= 0 && r.hello.bottom <= r.tray.top && r.hello.hit, "the greeting is on the board at first paint", JSON.stringify(r.hello));
+      check(r.card.left >= 0 && r.card.right <= 390 && r.card.bottom <= r.tray.top && r.card.hit, "the first starter card is whole and on the board", JSON.stringify(r.card));
+      check(r.note.top >= r.card.bottom && r.note.bottom <= r.tray.top, "the first saved note is on the board, under the cards", `${r.note.top}–${r.note.bottom}, tray at ${r.tray.top}`);
+      check(r.resume.bottom <= r.tray.top && r.resume.hit, "…with its RESUME key on screen and nothing over it", JSON.stringify(r.resume));
+      check(r.tray.bottom <= r.nav.top, "the tray sits above the tab bar", `${r.tray.bottom} vs ${r.nav.top}`);
+      check(r.field.hit && r.ask.hit && r.clip.hit && r.ask.bottom <= r.nav.top, "attach, the field and ASK are on screen and nothing covers them");
+    }
+    check(await p.locator(T("tutor-starter")).count() === 5, "five starter cards open the board");
+    check(await sideways(p) === 0, "nothing scrolls sideways");
+    const tiny = await small(p);
+    check(tiny.length === 0, "every target on the greeting is at least 44x44", tiny.slice(0, 4).join("; "));
 
-  if (v.touch) {
-    // The chips must be GONE — not merely transparent. A 0-height painted chip still
-    // steals the composer's space, which is the actual complaint.
-    if (r.followupsDisplay !== "none") {
-      die(`${v.tag}: suggestion chips still shown (display=${r.followupsDisplay}, ${r.chipsPainted} chips painted)`);
+    console.log("\n══ 390x844 · in a thread ══");
+    await openThread(p);
+    const t = await rects(p, {
+      nav: T("game-nav"), tray: T("tutor-tray"), field: T("tutor-field"), ask: T("tutor-ask"), wipe: T("tutor-new"),
+      board: T("tutor-lesson"), "reply:last": T("tutor-reply"), turn: T("tutor-turn"),
+    });
+    const lost = missing(t);
+    check(lost.length === 0, "the thread, NEW CHAT and the tray render", lost.join(", "));
+    if (!lost.length) {
+      check(t.tray.bottom <= t.nav.top && t.field.hit && t.ask.hit, "the tray is on screen above the tab bar");
+      check(t["reply:last"].bottom <= t.tray.top && t["reply:last"].bottom > t.board.top, "the newest message is on screen", `${t["reply:last"].top}–${t["reply:last"].bottom}, board ${t.board.top}–${t.tray.top}`);
+      check(t.turn.bottom <= t.tray.top && t.turn.top >= t.board.top, "…and so is Your turn! under it", JSON.stringify(t.turn));
+      check(t.wipe.hit && t.wipe.right <= 390 && t.wipe.bottom <= t.board.top + 8, "NEW CHAT hangs on the wall, off the lesson", JSON.stringify(t.wipe));
     }
-    ok(`${v.tag}: suggestion chips removed on mobile`);
-  } else {
-    // Desktop is untouched — this is the control.
-    if (!r.followupsExist || r.followupsDisplay === "none" || r.chipsPainted !== 5) {
-      die(`${v.tag}: DESKTOP must keep all 5 suggestion chips (display=${r.followupsDisplay}, painted=${r.chipsPainted})`);
-    }
-    ok(`${v.tag}: desktop keeps all 5 suggestion chips`);
+    check(await p.locator(T("tutor-starter")).count() === 0, "no starter sits inside the thread");
+    check(await sideways(p) === 0, "nothing scrolls sideways in a thread");
+    const tiny2 = await small(p);
+    check(tiny2.length === 0, "every target in a thread is at least 44x44", tiny2.slice(0, 4).join("; "));
+    await ctx.close();
   }
 
-  if (v.touch) {
-    if (!r.back) die(`${v.tag}: .aurora-chat-back missing`);
-    if (r.back.w < 44 || r.back.h < 44) die(`${v.tag}: .aurora-chat-back is ${r.back.w}x${r.back.h} — under the 44x44 touch target`);
-    ok(`${v.tag}: .aurora-chat-back is ${r.back.w}x${r.back.h}`);
+  for (const w of [360, 320]) {
+    console.log(`\n══ ${w}px wide ══`);
+    const { ctx, p } = await boot(b, w, 720, { saved: true });
+    check(await sideways(p) === 0, `the greeting does not scroll sideways at ${w}px`, `${await sideways(p)}px`);
+    const r = await rects(p, { clip: T("tutor-clip"), field: T("tutor-field"), ask: T("tutor-ask"), nav: T("game-nav") });
+    check(!missing(r).length && r.clip.left >= 0 && r.ask.right <= w && r.ask.hit && r.field.w >= 120, `attach, a usable field and ASK fit across ${w}px`, JSON.stringify({ clip: r.clip?.left, field: r.field?.w, ask: r.ask?.right }));
+    const tiny = await small(p);
+    check(tiny.length === 0, `every target is at least 44x44 at ${w}px`, tiny.slice(0, 4).join("; "));
+    await openThread(p);
+    check(await sideways(p) === 0, `a thread does not scroll sideways at ${w}px`, `${await sideways(p)}px`);
+    const t = await rects(p, { wipe: T("tutor-new"), say: T("tutor-say"), ask: T("tutor-ask") });
+    check(!!t.wipe && t.wipe.right <= w && t.wipe.hit, `NEW CHAT is on screen and nothing covers it at ${w}px`, JSON.stringify(t.wipe));
+    check(!t.say || !t.wipe || t.say.right <= t.wipe.left, "Iris's bubble stops short of NEW CHAT", `${t.say?.right} vs ${t.wipe?.left}`);
+    await ctx.close();
   }
 
-  await ctx.close();
+  /* Three real phones on their side, plus the widest one in the shared matrix. */
+  for (const [w, h] of [[844, 390], [932, 430], [740, 360], [667, 375]]) {
+    console.log(`\n══ ${w}x${h} · on its side ══`);
+    const { ctx, p } = await boot(b, w, h, { saved: true });
+    const r = await rects(p, { nav: T("game-nav"), profile: T("hud-profile"), lumens: T("hud-lumens"), hello: T("tutor-hello"), field: T("tutor-field"), ask: T("tutor-ask"), clip: T("tutor-clip") });
+    const gone = missing(r);
+    check(gone.length === 0, "the rail, the HUD, the greeting and the tray render", gone.join(", "));
+    if (!gone.length) {
+      check(r.nav.left === 0 && r.nav.w <= 110, "the tabs are a slim rail down the left edge", JSON.stringify(r.nav));
+      check(Math.abs(r.profile.top + r.profile.h / 2 - (r.lumens.top + r.lumens.h / 2)) <= 12, "the HUD is one row", `${r.profile.top} vs ${r.lumens.top}`);
+      check(r.hello.hit && r.hello.top >= 0, "the greeting is on screen", JSON.stringify(r.hello));
+      check(r.field.hit && r.ask.hit && r.clip.hit && r.ask.bottom <= h && r.ask.right <= w, "the field and ASK are on screen", `ASK ends at ${r.ask.bottom} of ${h}`);
+    }
+    check(await p.locator(T("tutor-starter")).count() === 5, "five starter cards open the board");
+    check(await sideways(p) === 0, "the greeting does not scroll sideways");
+    const tiny = await small(p);
+    check(tiny.length === 0, "every target on the greeting is at least 44x44", tiny.slice(0, 4).join("; "));
+
+    await openThread(p);
+    const t = await rects(p, { board: T("tutor-lesson"), "reply:last": T("tutor-reply"), field: T("tutor-field"), ask: T("tutor-ask"), wipe: T("tutor-new"), profile: T("hud-profile"), lumens: T("hud-lumens") });
+    const lost = missing(t);
+    check(lost.length === 0, "the thread and NEW CHAT render", lost.join(", "));
+    if (!lost.length) {
+      check(t.board.w >= 300, "the lesson is at least 300px wide", `${t.board.w}px`);
+      check(t.field.hit && t.ask.hit && t.ask.bottom <= h, "the field and ASK stay on screen in a thread");
+      check(t["reply:last"].bottom <= t.field.top && t["reply:last"].bottom > t.board.top, "the newest message is on screen", `${t["reply:last"].top}–${t["reply:last"].bottom}`);
+      check(t.wipe.hit && t.wipe.right <= w, "NEW CHAT is on screen and nothing covers it", JSON.stringify(t.wipe));
+      check(Math.abs(t.profile.top + t.profile.h / 2 - (t.lumens.top + t.lumens.h / 2)) <= 12, "the HUD is still one row");
+    }
+    check(await p.locator(T("tutor-starter")).count() === 0, "no starter sits inside the thread");
+    check(await sideways(p) === 0, "a thread does not scroll sideways");
+    const tiny2 = await small(p);
+    check(tiny2.length === 0, "every target in a thread is at least 44x44", tiny2.slice(0, 4).join("; "));
+    await ctx.close();
+  }
+
+  /* The rest of the shared matrix, and the laptop: the starter rule holds on every device. */
+  for (const v of [...VIEWPORTS.filter((v) => v.tag === "portrait-sm"), DESKTOP]) {
+    console.log(`\n══ ${v.tag} ${v.width}x${v.height} · starters ══`);
+    const { ctx, p } = await boot(b, v.width, v.height, { touch: v.touch });
+    check(await p.locator(T("tutor-starter")).count() === 5, `${v.tag}: five starter cards open the board`);
+    await openThread(p);
+    check(await p.locator(T("tutor-starter")).count() === 0, `${v.tag}: no starter sits inside the thread`);
+    await ctx.close();
+  }
+} catch (e) {
+  console.error("FAIL: the harness itself threw:", e?.stack ?? e);
+  failed++;
+} finally {
+  await b.close();
 }
 
-console.log("ALL TUTOR-MOBILE ASSERTIONS PASSED");
-await b.close();
+if (failed) { console.error(`\n${failed} TUTOR-MOBILE ASSERTION(S) FAILED`); process.exit(1); }
+console.log("\nALL TUTOR-MOBILE ASSERTIONS PASSED");

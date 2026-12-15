@@ -25,7 +25,8 @@ Line counts as of 2026-12-14 (frontend/src).
 - [ ] `JetBrains_Mono` (`--font-mono-src`): ~85 `var(--font-mono)` refs in aurora/console/eyebot CSS
 - [ ] `Outfit` (`--font-outfit`): login only (Phase 7)
 - [ ] `Bricolage_Grotesque` (`--font-bricolage-src`): League, Studio (Phases 6, 7). Home stopped using it in Phase 1.
-- [ ] `Manrope` (`--font-manrope-src`): Tutor only (Phase 2)
+- [ ] `Manrope` (`--font-manrope-src`): Studio (Phase 7). The Tutor stopped using it in Phase 2,
+      but `aurora/studio.css` pins it for the Studio's body text, so it stays loaded until then.
 
 ## Screen stylesheets (each goes with its screen)
 - [x] `aurora/home.css` (1,806 lines): Home, Phase 1 (2026-12-15). With it went
@@ -33,7 +34,16 @@ Line counts as of 2026-12-14 (frontend/src).
       it rendered, `aurora/components/EyeconLogo.tsx`, the Home stage rules at the top of
       `aurora.css`, and the `.rw-*` reward-banner rules (the banner is `.gm-show` in
       `styles/game.css` now). `lumenBadges.ts` and `poolToggle.ts` stay: the new Home reads them.
-- [ ] `aurora/aurora.css` (4,067 lines): Tutor, Flashcards, Cases, OSCE station, shell; split as each migrates
+- [x] The Tutor's layer, Phase 2 (2026-12-15). It had no stylesheet of its own: out went
+      `aurora/screens/Tutor.tsx`, the six components only it rendered (`TutorLanding`,
+      `ChatField`, `FollowupChip`, `Composer`, `ChatThread`, `MessageBubble` in
+      `aurora/components/`), the Tutor's 300-odd lines in `aurora.css` (the `.aurora-chat` scope,
+      the composer, the greeting landing, the immersive `/chat` shell) and its rules in
+      `motion.css` (bubble pop, composer entrance, the three-dot bounce). The Tutor is
+      `components/tutor/` and `styles/tutor.css` now. `tutorSessions.ts`, `tutorSessionEnd.ts`,
+      `tutorGreeting.ts`, `tutorImages.ts` and `autogrow.ts` stay: the new Tutor or the OSCE
+      station reads them.
+- [ ] `aurora/aurora.css` (3,682 lines after Phase 2): Flashcards, Cases, OSCE station, shell; split as each migrates
 - [ ] `aurora/leaderboard.css` (2,268 lines): League, Phase 6
 - [ ] `aurora/studio.css` (350), `aurora/eyecon.css` (14), `aurora/brand-mascot.css` (60): Studio, Phase 7
 - [ ] `aurora/tour/tour.css` (51): onboarding, Phase 7
@@ -49,6 +59,11 @@ Line counts as of 2026-12-14 (frontend/src).
 - [ ] `public/media/loops/greeting-crew.mp4` + `.jpg`: Home no longer plays the picnic loop
 - [ ] `aurora/AppShell.tsx` Atlas Rail branch, `AtlasRail`, `BrandSplash`: when the last screen joins
       `components/game/screens.ts`
+
+## Freed by Phase 2 (Tutor), not deleted yet
+- [ ] `public/media/loops/tutor-mascot.mp4`: the old landing's mascot loop; nothing plays it now
+- [ ] `tools/media/generate_tutor_mascot.py`, `tools/media/tutor_mascot.py`: the scripts that made it
+- [ ] `aurora/AppShell.tsx` `immersive` branch is down to `/flashcards`; it goes in Phase 3
 
 ## Already replaced in Phase 0
 - [x] `public/manifest.json`: "EyeQ" + gold `#8C6D3F` + forced portrait → EyeBot, paper canvas, PNG icons

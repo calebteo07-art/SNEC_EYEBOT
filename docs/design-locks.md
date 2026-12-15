@@ -811,7 +811,37 @@ sent and waiting; streaming; a nudge is newest (your turn); an answer is newest;
 reply; images attached, being prepared, and refused (too many, unreadable); a resumed thread
 whose images were not saved; a question seeded from another screen; a long thread (the board
 scrolls, the newest message in view); a tally past five; reduced motion; sound off; keyboard
-order (rail → HUD → lesson → NEW CHAT → attach → field → ASK).
+order (rail → HUD → NEW CHAT → lesson → attach → field → ASK).
+
+**As built (2026-12-15).** What the build settled that this brief left open or had wrong:
+- **A lead is not a nudge.** A reply that thinks aloud and then answers keeps its opening
+  line as quiet chalk beside a small bulb, uncircled. The yellow ring and THINK FIRST are
+  only for a finished reply that only asks back, so the ring always means "your turn".
+- **What a question pays.** "+5 a question" is a dashed chalk tag on a wiped patch in the
+  board's top corner before a conversation. On a phone or tablet it hangs on the wall as a
+  paper tag, where NEW CHAT will be, and under 360 px it is not shown. NEW CHAT takes its
+  place once a conversation starts.
+- **The greeting fills the board it has.** It is centred top to bottom when the board is not
+  full. On a tall laptop with nothing saved it is written at the largest size with the
+  corner doodle beside it; with saved notes it keeps the smaller hand so the notes fit above
+  the ledge, and under 840 px of height a note drops its summary line.
+- **On its side** the starter cards are flat row cards in one row that scrolls sideways, as
+  on the phone: five full cards do not fit in 390 px of height.
+- **Keyboard order.** NEW CHAT comes before the lesson, not after it as first written: on a
+  phone it hangs on the wall above the board, and one DOM order serves every size.
+- **Chalk without a live filter.** Written chalk gets its grain from a tiled mask and the
+  slate's grain is one background layer, both painted once. Only the two doodles use an SVG
+  filter, and they never animate.
+- **Two motion waivers**, line-scoped in `tutor.css` (`bounce-easing`): the sticky note's
+  slap and a card's rattle under its magnet. A new bounce anywhere else still fails.
+- **The pennants swing ten times in one 36 s iteration**, not once in a 3.6 s one. React
+  listens for `animationiteration` at the root, so every loop boundary wakes the main thread
+  even for a composited animation: seventeen pennants cost 68 main-thread frames in 3 s of
+  an idle board, 28 after. A new idle loop in this room gets a long iteration for the same
+  reason, and `tutor_field_perf_assert` holds the field's latency to 5x of the still room.
+- **Manrope is still loaded.** The Eyecon Studio pins it for its body text, so it goes in
+  Phase 7. The typing-dot rules only the old Tutor used went with it; the OSCE station's
+  text dots are untouched.
 
 **Acceptance criteria.**
 1. Exactly one primary key on `/chat` in every state, ASK, in the DOM and on screen before
@@ -840,6 +870,12 @@ order (rail → HUD → lesson → NEW CHAT → attach → field → ASK).
    typing in the field stays within budget of the same page with them stopped. Every kept
    rule above still has a passing test; the Tutor harnesses are rewritten for the new layout,
    not dropped; typecheck, build, pytest and CI green on `competition`.
+   *(As built: `tutor_assert` is the classroom's behaviour gate (criteria 1 to 4, and this
+   one's art and contrast checks), `tutor_mobile_assert` its phone gate (criterion 5),
+   `tutor_field_perf_assert` the loops-running against loops-stopped comparison, and
+   `tutor_board_logic` and `reward_queue_logic` hold the pure rules. `/chat` is in the craft
+   gate twice, on its greeting and in a thread: the gate asks one question with `/api/chat`
+   mocked, because nothing a student spends time with is in the DOM at load.)*
 
 **Carried lessons.** Home's, plus: any text left in the body font pulls Inter onto a migrated
 route; an `aria-label` that differs from the visible words fails axe, so hidden wording goes

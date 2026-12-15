@@ -6,7 +6,9 @@
 
 /* `imageCount` is the only trace an attachment leaves: images are never stored, so a
    reopened thread can say how many rode with a question but can never show them again. */
-export interface StoredMessage { type: "ai" | "user"; id: string; text: string; imageCount?: number }
+/* `paid` is the Lumens a question really earned when it was asked, so a reopened thread shows
+   the same coin chips and the same total it showed live, and never invents one. */
+export interface StoredMessage { type: "ai" | "user"; id: string; text: string; imageCount?: number; paid?: number }
 export interface StoredSession {
   id: string;
   startedAt: number;

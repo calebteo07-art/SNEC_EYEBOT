@@ -22,7 +22,34 @@ import { impeccableBrowserBundle } from "./_impeccable.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const CANARY = process.env.CRAFT_GATE_CANARY === "1";
-const CRAFT_ROUTES = ["/craft", "/homepage"];
+const CRAFT_ROUTES = ["/craft", "/homepage", "/chat"];
+/* A screen that opens on one state and is used in another is audited in both. The Tutor opens
+   on its greeting; the thread (a sticky note, a circled nudge, Iris's bubble, NEW CHAT) is
+   where a student spends the time, and none of it is in the DOM at load. `enter` drives the
+   page there with /api/chat mocked: no audit ever reaches a model. */
+const CRAFT_STATES = [{
+  route: "/chat",
+  state: "thread",
+  enter: async (page) => {
+    await page.context().route("**/api/chat", (r) => r.fulfill({
+      status: 200, contentType: "text/event-stream",
+      body: `data: ${JSON.stringify({ text: "💭 Good one. Before I tell you: what do you think the eye pushes back with?" })}\n\ndata: [DONE]\n\n`,
+    }));
+    await page.locator('[data-testid="tutor-field"]').fill("How do I measure IOP?");
+    // The armed key bounces, so it is never "stable": press it where it is.
+    await page.locator('[data-testid="tutor-ask"]').click({ force: true });
+    await page.waitForSelector('[data-testid="tutor-turn"]', { timeout: 20000 });
+    // The first question's reward opens over the board once the reply ends: close it, or the
+    // audit would be of the reward and an inert page behind it.
+    const reward = page.locator('[data-testid="reward-banner"]');
+    await reward.waitFor({ timeout: 6000 }).catch(() => {});
+    if (await reward.count()) await reward.getByRole("button", { name: "Continue" }).click({ force: true }).catch(() => {});
+    await page.waitForFunction(() => !document.querySelector('[data-testid="reward-banner"]'), null, { timeout: 10000 });
+    // Let the note's slap, Iris's hop and the coins finish: the audit is of the resting thread.
+    await page.waitForTimeout(1600);
+  },
+}];
+const SCREENS = [...CRAFT_ROUTES.map((route) => ({ route })), ...CRAFT_STATES];
 const METADATA_ROUTES = [
   "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001", "/flashcards",
   "/leaderboard", "/studio", "/admin", "/admin/students", "/admin/accounts", "/admin/audit", "/craft",
@@ -67,9 +94,10 @@ check(distinct.size === METADATA_ROUTES.length - 1, "every route has its own <ti
 
 /* ── 2. The per-viewport audit. ── */
 const b = await chromium.launch();
-for (const route of CRAFT_ROUTES) {
+for (const { route, state, enter } of SCREENS) {
+  const name = state ? `${route} (${state})` : route;
   for (const vp of VIEWPORTS) {
-    const at = `${route} @ ${vp.tag}`;
+    const at = `${name} @ ${vp.tag}`;
     const ctx = await seededContext(b, base, student, { width: vp.width, height: vp.height },
       vp.coarse ? { hasTouch: true, isMobile: true } : {});
     const page = await ctx.newPage();
@@ -78,6 +106,7 @@ for (const route of CRAFT_ROUTES) {
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.goto(base + route, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
+    if (enter) await enter(page);
     // Settle: computed style read through a live transition reports a stale frame.
     await page.waitForTimeout(400);
     if (CANARY) await plantCanaries(page);
@@ -242,8 +271,9 @@ for (const route of CRAFT_ROUTES) {
   const ctx = await seededContext(b, base, student, { width: 390, height: 844 }, { reducedMotion: "reduce", hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   await page.goto(base + route, { waitUntil: "networkidle" });
+  if (enter) await enter(page);
   const loops = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getTiming().iterations === Infinity).length);
-  check(loops === 0, `${route}: reduced motion stops every idle loop (${loops} running)`);
+  check(loops === 0, `${name}: reduced motion stops every idle loop (${loops} running)`);
   await ctx.close();
 }
 await b.close();

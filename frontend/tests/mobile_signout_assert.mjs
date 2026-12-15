@@ -5,11 +5,12 @@
    /cases, /leaderboard or /admin had NO way to end their session. On a shared
    institutional device that is a real problem, not a cosmetic one.
 
-   /chat and /flashcards are deliberately EXCLUDED: they are immersive and rail-less on a
-   phone by design (aurora.css `.aurora-shell-immersive .aurora-rail { display: none }`) —
-   each owns its own exit affordance and its own complete lockup. That exclusion is not
-   taken on trust; part 3 asserts it, so if a rail ever appears there (or their lockup
-   disappears) this test says so rather than silently passing.
+   /flashcards is deliberately EXCLUDED: it is immersive and rail-less on a phone by design
+   (aurora.css `.aurora-shell-immersive .aurora-rail { display: none }`) — it owns its own
+   exit affordance and its own complete lockup. That exclusion is not taken on trust; part 3
+   asserts it, so if a rail ever appears there (or its lockup disappears) this test says so
+   rather than silently passing. /chat used to be the other immersive route; the Tutor is on
+   the game shell now, so its sign-out is the HUD profile's account sheet (section 6).
 
    Run: node frontend/tests/mobile_signout_assert.mjs [base] */
 import { chromium } from "playwright";
@@ -20,10 +21,12 @@ const base = process.argv[2] ?? "http://127.0.0.1:3100";
 const ok = (m) => console.log("PASS:", m);
 const die = (m) => { console.error("FAIL:", m); process.exit(1); };
 const b = await chromium.launch();
-/* Home moved to the game shell (2026-12-14): its sign-out is the HUD profile's account
-   sheet, asserted in section 6. These are the routes still on the Atlas Rail. */
+/* Home moved to the game shell (2026-12-14) and the Tutor followed (2026-12-15): their
+   sign-out is the HUD profile's account sheet, asserted in section 6. These are the routes
+   still on the Atlas Rail. */
 const ROUTES = ["/cases", "/leaderboard"];
-const IMMERSIVE = ["/chat", "/flashcards"];
+const IMMERSIVE = ["/flashcards"];
+const GAME_SHELL = [["/homepage", "Home"], ["/chat", "Tutor"]];
 
 /* 1. The account button exists and is a real target on every route, at every phone size. */
 for (const v of VIEWPORTS) {
@@ -116,9 +119,9 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
   await ctx.close();
 }
 
-/* 3. The immersive exclusion, asserted rather than assumed: /chat and /flashcards are
-      rail-less on a phone AND carry their own complete EyeBot+SNEC lockup. If either half
-      of that stops being true, the routes are no longer legitimately exempt. */
+/* 3. The immersive exclusion, asserted rather than assumed: /flashcards is rail-less on a
+      phone AND carries its own complete EyeBot+SNEC lockup. If either half of that stops
+      being true, the route is no longer legitimately exempt. */
 {
   const ctx = await seededContext(b, base, student, { width: 390, height: 844 }, { hasTouch: true, isMobile: true });
   for (const route of IMMERSIVE) {
@@ -131,7 +134,7 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
       return {
         railShown: !!rail && getComputedStyle(rail).display !== "none",
         snec: [...document.querySelectorAll(".aurora-snec")].some(vis),
-        eyebot: [...document.querySelectorAll(".aurora-cobrand svg, .aurora-chat-name")].some(vis),
+        eyebot: [...document.querySelectorAll(".aurora-cobrand svg")].some(vis),
       };
     });
     if (r.railShown) die(`${route}: the rail is showing on a phone — it is immersive/rail-less by design; if this is intended it must carry a sign-out`);
@@ -184,28 +187,30 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
 }
 
 console.log("ALL MOBILE-SIGNOUT ASSERTIONS PASSED");
-/* 6. Home (the game shell): the profile is in the HUD at every phone size, it opens the
-      account sheet, Log out is a real 44px target that can be hit, and it signs out. */
-for (const v of VIEWPORTS) {
-  const ctx = await seededContext(b, base, student, { width: v.width, height: v.height }, { hasTouch: true, isMobile: true });
-  const p = await ctx.newPage();
-  await p.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
-  await p.waitForSelector('[data-testid="hud-profile"]', { timeout: 15000 }).catch(() => {});
-  const r = await p.evaluate(() => {
-    const btn = document.querySelector('[data-testid="hud-profile"]');
-    if (!btn) return null;
-    const bb = btn.getBoundingClientRect();
-    return { w: Math.round(bb.width), h: Math.round(bb.height), onScreen: bb.top >= 0 && bb.left >= 0 && bb.right <= innerWidth + 1 };
-  });
-  if (!r) die(`${v.tag} /homepage: no HUD profile — no sign-out reachable on a phone`);
-  if (r.w < 44 || r.h < 44 || !r.onScreen) die(`${v.tag} /homepage: the HUD profile is ${r.w}x${r.h}, on screen: ${r.onScreen}`);
-  ok(`${v.tag} /homepage: the HUD profile is a real target (${r.w}x${r.h})`);
-  await ctx.close();
+/* 6. The game shell (Home, the Tutor): the profile is in the HUD at every phone size, it
+      opens the account sheet, Log out is a real 44px target that can be hit, and it signs out. */
+for (const [route] of GAME_SHELL) {
+  for (const v of VIEWPORTS) {
+    const ctx = await seededContext(b, base, student, { width: v.width, height: v.height }, { hasTouch: true, isMobile: true });
+    const p = await ctx.newPage();
+    await p.goto(base + route, { waitUntil: "domcontentloaded" });
+    await p.waitForSelector('[data-testid="hud-profile"]', { timeout: 15000 }).catch(() => {});
+    const r = await p.evaluate(() => {
+      const btn = document.querySelector('[data-testid="hud-profile"]');
+      if (!btn) return null;
+      const bb = btn.getBoundingClientRect();
+      return { w: Math.round(bb.width), h: Math.round(bb.height), onScreen: bb.top >= 0 && bb.left >= 0 && bb.right <= innerWidth + 1 };
+    });
+    if (!r) die(`${v.tag} ${route}: no HUD profile — no sign-out reachable on a phone`);
+    if (r.w < 44 || r.h < 44 || !r.onScreen) die(`${v.tag} ${route}: the HUD profile is ${r.w}x${r.h}, on screen: ${r.onScreen}`);
+    ok(`${v.tag} ${route}: the HUD profile is a real target (${r.w}x${r.h})`);
+    await ctx.close();
+  }
 }
-{
+for (const [route, name] of GAME_SHELL) {
   const ctx = await seededContext(b, base, student, { width: 390, height: 844 }, { hasTouch: true, isMobile: true });
   const p = await ctx.newPage();
-  await p.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
+  await p.goto(base + route, { waitUntil: "domcontentloaded" });
   await p.waitForSelector('[data-testid="hud-profile"]', { timeout: 15000 });
   await p.waitForTimeout(800);
   await p.click('[data-testid="hud-profile"]');
@@ -218,13 +223,13 @@ for (const v of VIEWPORTS) {
     return { w: ob.width, h: ob.height, hittable: !!(mid && (mid === so || so.contains(mid))),
       snec: !!document.querySelector('[data-testid="account-menu"] img[alt*="Singapore National Eye Centre"]') };
   });
-  if (!out.hittable) die("Home: Log out is not hit-testable in the account sheet");
-  if (out.h < 44) die(`Home: Log out is ${out.w}x${out.h} — under the 44px touch minimum`);
-  if (!out.snec) die("Home: the account sheet lost the SNEC lockup");
+  if (!out.hittable) die(`${name}: Log out is not hit-testable in the account sheet`);
+  if (out.h < 44) die(`${name}: Log out is ${out.w}x${out.h} — under the 44px touch minimum`);
+  if (!out.snec) die(`${name}: the account sheet lost the SNEC lockup`);
   await p.click('[data-testid="menu-logout"]');
   await p.waitForTimeout(900);
-  if (!(await p.evaluate(() => !localStorage.getItem("eyebot_user_v1")))) die("Home: Log out did not clear the session");
-  ok(`Home: the profile opens the account sheet, Log out (${out.w.toFixed(0)}x${out.h.toFixed(0)}) is hittable and clears the session, the SNEC lockup is there`);
+  if (!(await p.evaluate(() => !localStorage.getItem("eyebot_user_v1")))) die(`${name}: Log out did not clear the session`);
+  ok(`${name}: the profile opens the account sheet, Log out (${out.w.toFixed(0)}x${out.h.toFixed(0)}) is hittable and clears the session, the SNEC lockup is there`);
   await ctx.close();
 }
 

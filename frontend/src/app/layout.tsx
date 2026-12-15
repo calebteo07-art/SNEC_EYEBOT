@@ -46,9 +46,9 @@ const homeDisplay = Bricolage_Grotesque({
   variable: "--font-bricolage-src",
   display: "swap",
 });
-/* Manrope — the reading sans for the Tutor/Chat surface. Scoped to `.aurora-chat`
-   via --font-sans (see aurora.css); the "Mono + Electric" accent labels (var(--font-mono))
-   stay JetBrains Mono. Loaded here so the CSS var is available app-wide. */
+/* Manrope — the Eyecon Studio's body sans (studio.css pins it). It was the old Tutor's
+   reading face too; the Tutor is on the three Crafted toy faces now, so Manrope goes the
+   day the Studio migrates. */
 const manrope = Manrope({
   weight: ["400", "500", "600", "700"],
   subsets: ["latin"],

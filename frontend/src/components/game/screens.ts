@@ -7,4 +7,5 @@ import type { SceneName } from "./Scene.tsx";
  * layout can pick the right loading screen before the shell chunk arrives. */
 export const GAME_SCREENS: Record<string, { scene: SceneName; screen: string }> = {
   "/homepage": { scene: "lobby", screen: "home" },
+  "/chat": { scene: "classroom", screen: "tutor" },
 };

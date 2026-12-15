@@ -7,7 +7,7 @@ const CheckInGuard = dynamic(
   { ssr: false },
 );
 const Tutor = dynamic(
-  () => import("@/aurora/screens/Tutor").then((m) => m.Tutor),
+  () => import("@/components/tutor/TutorScreen.tsx").then((m) => m.TutorScreen),
   { ssr: false },
 );
 

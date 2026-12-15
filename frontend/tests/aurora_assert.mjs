@@ -318,64 +318,54 @@ const restoredN = await np.locator('[data-testid="case-list"] .aurora-case').cou
 if (restoredN !== allN) { console.error(`FAIL: 'All patients' did not restore the full list (${restoredN}/${allN})`); process.exit(1); }
 console.log("PASS: 'All patients' clears the lens and restores the full patient list");
 
-// tutor greeting landing (ricoe A2): /chat OPENS on the greeting landing (hello h1 +
-// prompt + recent sessions), not the thread. cosmic wash, composer, SNEC co-brand, one h1.
+// The Tutor is Iris's classroom (docs/design-locks.md, "Tutor (/chat), Iris's classroom",
+// locked 2026-12-15): /chat opens on the greeting board, in the game shell, with the chalk
+// tray under it. What the screen DOES (turns, Lumens, rewards, NEW CHAT) is tutor_assert.mjs
+// and its phone layout is tutor_mobile_assert.mjs; this is the structure and the two paths
+// only a real browser can prove: the SSE stream, and a picked file reaching /api/chat.
 await np.goto(base + "/chat", { waitUntil: "domcontentloaded" });
-await np.waitForSelector(".aurora-chat", { timeout: 15000 });
-const wash = await np.locator(".aurora-chat").evaluate((el) => getComputedStyle(el).backgroundImage);
-if (!wash.includes("linear-gradient")) { console.error(`FAIL: chat cosmic wash missing (bg=${wash})`); process.exit(1); }
-if ((await np.locator('[data-testid="tutor-landing"]').count()) < 1) { console.error("FAIL: tutor greeting landing not shown on /chat"); process.exit(1); }
-if ((await np.locator(".aurora-composer").count()) < 1) { console.error("FAIL: composer not rendered"); process.exit(1); }
-// Branding lock (ricoe §6.6 / E2): the rail (which carries the lockup) is hidden on the
-// immersive Tutor, so the FULL EyeBot + SNEC co-brand lockup must be present on the landing
-// — a lone SNEC mark is not a lockup. Assert BOTH marks inside the landing.
-const ldEb = await np.locator('[data-testid="tutor-landing"] .aurora-cobrand-mark-wrap [data-testid="aurora-logo"]').count();
-const ldSnec = await np.locator('[data-testid="tutor-landing"] .aurora-snec').count();
-if (ldEb < 1) { console.error("FAIL: EyeBot mark missing on the Tutor landing (lone SNEC is not a lockup)"); process.exit(1); }
-if (ldSnec < 1) { console.error("FAIL: SNEC mark missing on the Tutor landing"); process.exit(1); }
-// Dancing Iris greets above the hello (Branding lock) — a Veo <video> anchored to the
-// homepage iris.png as its poster/fallback (no clip needed keyless: the poster renders).
-const iris = np.locator('[data-testid="tutor-landing"] .tl-iris');
-if ((await iris.count()) < 1) { console.error("FAIL: Iris mascot missing on the Tutor landing"); process.exit(1); }
-const irisPoster = (await iris.getAttribute("poster")) ?? (await iris.getAttribute("src")) ?? "";
-if (!/\/brand\/iris\.png/.test(irisPoster)) { console.error(`FAIL: Tutor mascot not anchored to iris.png (poster=${irisPoster})`); process.exit(1); }
-// Tutor reading sans = Manrope, scoped to .aurora-chat (mono accent labels stay JetBrains).
-const tlFont = await np.locator('[data-testid="tutor-landing"] .tl-hello')
-  .evaluate((el) => getComputedStyle(el).fontFamily).catch(() => "");
-if (!/manrope/i.test(tlFont)) { console.error(`FAIL: Tutor hello not Manrope (fontFamily=${tlFont})`); process.exit(1); }
-// Recent sessions are real localStorage conversations now — with none seeded (harness),
-// the landing shows NOTHING there (no hardcoded starter pills, no empty-state cards).
-if ((await np.locator('[data-testid="tutor-landing"] .tl-starter').count()) !== 0) {
-  console.error("FAIL: tutor landing still renders hardcoded STARTERS"); process.exit(1);
-}
+await np.waitForSelector('[data-testid="tutor-landing"]', { timeout: 15000 });
+if ((await np.locator('[data-testid="game-shell"]').count()) !== 1) { console.error("FAIL: the Tutor is not in the game shell"); process.exit(1); }
+if ((await np.locator(".aurora-rail, .aurora-shell, .aurora-chat").count()) !== 0) { console.error("FAIL: the old Tutor shell still renders on /chat"); process.exit(1); }
+if ((await np.locator('[data-testid="tutor-tray"] [data-testid="tutor-field"]').count()) !== 1) { console.error("FAIL: the chalk tray has no field"); process.exit(1); }
+// Iris is the tutor: she is on the screen, and she is the homepage Iris.
+const irisSrc = (await np.locator('[data-testid="tutor-iris"] img').first().getAttribute("src")) ?? "";
+if (!/\/brand\/(iris\.png|poses\/)/.test(irisSrc)) { console.error(`FAIL: the Tutor's mascot is not Iris (src=${irisSrc})`); process.exit(1); }
+// The greeting is written in the display face, like every other screen of the game.
+const helloFont = await np.locator('[data-testid="tutor-hello"]').evaluate((el) => getComputedStyle(el).fontFamily).catch(() => "");
+// The font loader serves Fredoka under the family name `ctDisplay` (see app/layout.tsx).
+if (!/^"?ctDisplay\b/.test(helloFont)) { console.error(`FAIL: the Tutor's greeting is not in the display face, Fredoka (fontFamily=${helloFont})`); process.exit(1); }
+// Five starters, always; saved conversations only when there are some (none are seeded here).
+if ((await np.locator('[data-testid="tutor-starter"]').count()) !== 5) { console.error("FAIL: the greeting board should pin five starter cards"); process.exit(1); }
+if ((await np.locator('[data-testid="tutor-note"]').count()) !== 0) { console.error("FAIL: the board shows saved conversations with none saved"); process.exit(1); }
 const chatH1 = await np.locator("main h1").count();
 if (chatH1 !== 1) { console.error(`FAIL: chat main h1 count = ${chatH1}`); process.exit(1); }
-console.log("PASS: Tutor greeting landing — cosmic wash, prompt, full EyeBot + SNEC lockup, dancing Iris, one h1");
+console.log("PASS: Tutor greeting board (game shell, Iris, chalk greeting, five starters, the tray, one h1)");
 
-// SSE: mock /api/chat as an event-stream; sending must append the streamed reply
-// through the new composer + thread (proves the streaming reader path survived the rebuild).
+// SSE: mock /api/chat as an event-stream; asking must write the streamed reply on the board.
 await navCtx.route("**/api/chat", (r) => r.fulfill({
   status: 200,
   contentType: "text/event-stream",
   body: 'data: {"text":"The optic "}\n\ndata: {"text":"disc is pale."}\n\ndata: [DONE]\n\n',
 }));
 await np.goto(base + "/chat", { waitUntil: "domcontentloaded" });
-await np.waitForSelector(".aurora-composer-field", { timeout: 15000 });
-await np.locator(".aurora-composer-field").fill("Tell me about the optic disc");
-await np.locator(".aurora-composer-send").click();
-await np.waitForFunction(() => document.body.innerText.includes("The optic disc is pale."), { timeout: 8000 });
-// asking from the landing cross-faded into the live thread (ricoe A2); the EyeBot reply
-// avatar is the default Eyecon mascot (ricoe A3).
-if ((await np.locator('.aurora-msg.is-eyebot .aurora-msg-avatar img.aurora-msg-mascot').count()) < 1) {
-  console.error("FAIL: EyeBot reply avatar not using the default Eyecon mascot"); process.exit(1);
+await np.waitForSelector('[data-testid="tutor-field"]', { timeout: 15000 });
+await np.locator('[data-testid="tutor-field"]').fill("Tell me about the optic disc");
+// The armed gold key bounces, so it is never "stable": press it where it is.
+await np.locator('[data-testid="tutor-ask"]').click({ force: true });
+await np.waitForFunction(() => document.querySelector('[data-testid="tutor-reply"]')?.textContent?.includes("The optic disc is pale."), null, { timeout: 8000 });
+if ((await np.locator('[data-testid="tutor-question"]').count()) !== 1) { console.error("FAIL: the question is not on the board as a sticky note"); process.exit(1); }
+// The reply's portrait is the default Eyecon mascot.
+if ((await np.locator('[data-testid="tutor-reply"] .tu-ava img[src*="/brand/iris.png"]').count()) < 1) {
+  console.error("FAIL: the tutor's reply portrait is not the default Iris"); process.exit(1);
 }
-console.log("PASS: Tutor landing→thread transition + SSE stream + Eyecon mascot reply avatar");
+console.log("PASS: Tutor greeting → lesson + SSE stream + Iris portrait on the reply");
 
 // Image attachment (2026-08-12): drive the REAL path — a real file into the real input,
 // the real canvas downscale, the real request body. The unit test pins the triage rules;
 // only this proves the picked file actually reaches /api/chat as an inline image, that an
-// image alone is sendable with no typed question, and that the thumbnail renders in the
-// student's own bubble. A 1x1 PNG in must come out as JPEG: that is the re-encode running.
+// image alone is sendable with no typed question, and that the thumbnail renders on the
+// student's own note. A 1x1 PNG in must come out as JPEG: that is the re-encode running.
 const PNG_1x1 = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64");
@@ -392,22 +382,22 @@ await navCtx.route("**/api/chat", (r) => {
 await np.goto(base + "/chat", { waitUntil: "domcontentloaded" });
 // The file input is deliberately hidden (the paperclip is the affordance), so wait for it
 // to be ATTACHED — the default `visible` would never resolve.
-await np.waitForSelector(".aurora-composer-file", { state: "attached", timeout: 15000 });
-await np.locator(".aurora-composer-file").first()
+await np.waitForSelector('[data-testid="tutor-tray"] input[type="file"]', { state: "attached", timeout: 15000 });
+await np.locator('[data-testid="tutor-tray"] input[type="file"]').first()
   .setInputFiles({ name: "disc.png", mimeType: "image/png", buffer: PNG_1x1 });
-await np.waitForSelector(".aurora-shot img", { timeout: 8000 });
+await np.waitForSelector('[data-testid="tutor-shots"] img', { timeout: 8000 });
 // The student is told what happens to the picture, at the moment they attach it.
-const hint = (await np.locator(".aurora-composer-hint").first().innerText().catch(() => "")) || "";
+const hint = (await np.locator('[data-testid="tutor-shots-hint"]').first().innerText().catch(() => "")) || "";
 if (!/not saved/i.test(hint) || !/patient/i.test(hint)) {
   console.error(`FAIL: attachment hint must say the image is not saved and warn off patient data (got: ${hint})`);
   process.exit(1);
 }
-// An image with no typed question must be sendable.
-if ((await np.locator(".aurora-composer-send").count()) < 1) {
-  console.error("FAIL: send must enable on an attached image with no typed text"); process.exit(1);
-}
-await np.locator(".aurora-composer-send").click();
-await np.waitForFunction(() => document.body.innerText.includes("That is an optic disc."), { timeout: 8000 });
+// An image with no typed question must be sendable: the gold key arms (it bounces), and it sends.
+await np.waitForSelector('[data-testid="tutor-ask"].gm-key--pulse', { timeout: 4000 }).catch(() => {
+  console.error("FAIL: ASK must arm on an attached image with no typed text"); process.exit(1);
+});
+await np.locator('[data-testid="tutor-ask"]').click({ force: true });
+await np.waitForFunction(() => document.querySelector('[data-testid="tutor-reply"]')?.textContent?.includes("That is an optic disc."), null, { timeout: 8000 });
 
 const sent = chatBody?.messages?.[chatBody.messages.length - 1];
 if (!sent?.images?.length) {
@@ -424,11 +414,11 @@ if (typeof sent.images[0].data !== "string" || sent.images[0].data.length < 100
 if (!/what can you tell me about this image/i.test(sent.content || "")) {
   console.error(`FAIL: an image with no question must still ask one (content=${sent.content})`); process.exit(1);
 }
-if ((await np.locator(".aurora-msg.is-user .aurora-msg-shots img").count()) < 1) {
-  console.error("FAIL: the sent bubble does not show its attachment"); process.exit(1);
+if ((await np.locator('[data-testid="tutor-question"] .tu-sticky__shots img').count()) < 1) {
+  console.error("FAIL: the sent note does not show its attachment"); process.exit(1);
 }
-if ((await np.locator(".aurora-composer-shots .aurora-shot").count()) !== 0) {
-  console.error("FAIL: the composer strip must clear once the message is sent"); process.exit(1);
+if ((await np.locator('[data-testid="tutor-shots"] img').count()) !== 0) {
+  console.error("FAIL: the tray's strip must clear once the message is sent"); process.exit(1);
 }
 console.log("PASS: Tutor image attachment — picked file downscaled, sent inline, rendered, strip cleared");
 
@@ -437,13 +427,13 @@ console.log("PASS: Tutor image attachment — picked file downscaled, sent inlin
 // student meant to paste. The discriminator is text/plain, and both directions are pinned
 // here because getting it wrong is silent either way.
 await np.goto(base + "/chat", { waitUntil: "domcontentloaded" });
-await np.waitForSelector(".aurora-composer-field", { timeout: 15000 });
+await np.waitForSelector('[data-testid="tutor-field"]', { timeout: 15000 });
 // The wait for the thumbnail happens IN the page, and reports what it found — a bare
 // waitForSelector here just times out and names the selector, which says nothing about
 // whether the clipboard carried the file, whether the handler claimed it, or whether the
 // decode failed. Each of those needs a different fix.
 const paste = await np.evaluate(async (b64) => {
-  const ta = document.querySelector(".aurora-composer-field");
+  const ta = document.querySelector('[data-testid="tutor-field"]');
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
@@ -460,13 +450,14 @@ const paste = await np.evaluate(async (b64) => {
   const mixed = fire(true);
   const imageOnly = fire(false);
   const deadline = Date.now() + 15000;
-  while (Date.now() < deadline && !document.querySelector(".aurora-shot img")) {
+  const thumbs = () => document.querySelectorAll('[data-testid="tutor-shots"] img');
+  while (Date.now() < deadline && !thumbs().length) {
     await new Promise((r) => setTimeout(r, 100));
   }
   return {
     mixed, imageOnly,
-    attached: document.querySelectorAll(".aurora-shot img").length,
-    notice: (document.querySelector(".aurora-composer-note")?.textContent ?? "").trim(),
+    attached: thumbs().length,
+    notice: (document.querySelector('[data-testid="tutor-notice"]')?.textContent ?? "").trim(),
   };
 }, PNG_1x1.toString("base64"));
 if (paste.mixed.prevented !== false) {
@@ -1033,24 +1024,24 @@ for (const r of A11Y_ROUTES) {
   await np.goto(base + r, { waitUntil: "domcontentloaded" });
   // Poll the DOM for the condition this loop actually asserts, rather than holding an element
   // handle: waitForSelector resolves a HANDLE, and a screen that re-renders while settling
-  // (the Tutor landing does) can swap the h1 out from under it — the wait then never
+  // (the old Tutor landing did) can swap the h1 out from under it — the wait then never
   // satisfies even though the page is fine. That flaked ~50% of Linux CI runs with
   // "locator resolved to visible <h1 class=tl-hello> … Timeout". Polling is immune to the
   // swap and still fails honestly if the h1 never arrives or never settles at exactly one.
   await np.waitForFunction(() => document.querySelectorAll("main h1").length === 1, null, { timeout: 15000, polling: 100 });
   const mains = await np.locator("main").count();
   const h1s = await np.locator("main h1").count();
-  if (r === "/chat" || r === "/flashcards") {
-    // Immersive routes: the Atlas Rail falls away (no <nav>); navigation is a
-    // labelled back/exit affordance. Demand exactly one main + one h1 + that exit.
-    const back = await np.locator(".aurora-chat-back, [data-testid='flash-exit']").count();
+  if (r === "/flashcards") {
+    // The immersive route: the Atlas Rail falls away (no <nav>); navigation is a
+    // labelled exit affordance. Demand exactly one main + one h1 + that exit.
+    const back = await np.locator("[data-testid='flash-exit']").count();
     if (mains !== 1 || h1s !== 1 || back < 1) { console.error(`FAIL: a11y landmarks on ${r} (main=${mains}, h1=${h1s}, back=${back})`); process.exit(1); }
   } else {
     const navs = await np.locator("nav").count();
     if (mains !== 1 || h1s !== 1 || navs < 1) { console.error(`FAIL: a11y landmarks on ${r} (main=${mains}, h1=${h1s}, nav=${navs})`); process.exit(1); }
   }
 }
-console.log("PASS: a11y — every route has one main + one h1; rail nav off-chat, back link on the immersive Tutor");
+console.log("PASS: a11y — every route has one main + one h1; a nav everywhere but Flashcards, which has its exit");
 await np.setViewportSize({ width: 390, height: 844 });
 for (const r of A11Y_ROUTES) {
   await np.goto(base + r, { waitUntil: "domcontentloaded" });

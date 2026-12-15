@@ -6,7 +6,7 @@
    words. Shift+Enter was mapped to a newline INTO a box that could neither show newlines
    nor be dragged taller. In a station whose entire premise is grading how a student phrases
    a question and describes a technique, the input was the one thing they could not read
-   back. The Tutor already solved this (components/Composer.tsx); this is that solution
+   back. The Tutor's old composer already solved this; this is that solution
    extracted so both features share it instead of one of them having it. */
 
 /** Ceiling in px — about six lines, past which the field scrolls rather than eating the pane. */

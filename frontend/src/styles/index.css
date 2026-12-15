@@ -22,6 +22,7 @@
 /* The game shell and its material ("Full arcade" amendment), then one file per migrated screen. */
 @import "./game.css";
 @import "./home-lobby.css";
+@import "./tutor.css";
 
 /* Host styles previously inlined in the Vite index.html */
 html, body { height: 100%; margin: 0; }

@@ -191,7 +191,6 @@ html[data-motion="reduce"] .aurora-navitem[data-active="true"]::before { animati
 .aurora-cobrand-mark-wrap { display: inline-flex; }
 /* placements */
 .aurora-checkin-cobrand { justify-content: center; margin: 0 auto 18px; }
-.aurora-chat-snec { width: 54px; margin-left: 6px; flex-shrink: 0; }
 .flash-cobrand { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 6; opacity: 0.92; }
 .aurora-profile { display: flex; align-items: center; gap: 10px; padding: 4px 6px; min-width: 0; }
 .aurora-avatar {
@@ -1701,242 +1700,17 @@ html[data-motion="reduce"] .aurora-grade { animation: none !important; }
 .aurora-eyebot .aurora-pchip[data-active="true"] { border-color: #185FA5; background: rgba(55,138,221,.16); color: #0C447C; }
 .aurora-eyebot .aurora-pchip[data-active="true"] .ic { color: #185FA5; }
 
-/* ─────────────────── Tutor chat — "Mono + Electric / Live Wire" ─────────────────── */
-/* A warm-monochrome reading surface (ivory + charcoal) lit by a single electric-indigo
-   accent and a layer of live motion graphics: a drifting constellation canvas, a
-   blinking realistic eye, an OCT header trace, charging bubble borders and a glowing
-   caret. Layout, sizing, radii and bubble shapes are unchanged from the cosmos build. */
-@property --chat-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-
-.aurora-chat {
-  --mono-canvas: #F4F3EF;
-  --mono-card: #FBFBF9;
-  --mono-ink: #15161B;
-  --mono-ink-2: #5C5C56;
-  --mono-ink-3: #8A8A83;
-  --mono-line: rgba(20, 20, 25, 0.12);
-  --elec: #5B5BFF;
-  --elec-deep: #2A2BE0;
-  --elec-soft: rgba(91, 91, 255, 0.13);
-  /* legacy aliases so any shared rule still resolves */
-  --chat-ink: var(--mono-ink);
-  --chat-ink-dim: var(--mono-ink-2);
-  --chat-line: var(--mono-line);
-  /* Reading sans on the Tutor/Chat surface = Manrope, scoped here so the "Mono + Electric"
-     accent labels (var(--font-mono)) are untouched. .tl-hello inherits, .tl-sub /
-     .aurora-chat-name set no family, .aurora-composer-field uses var(--font-sans) — all
-     resolve to Manrope under this override. */
-  --font-sans: var(--font-manrope-src), system-ui, sans-serif;
-  position: relative;
-  display: flex; flex-direction: column; height: 100%; min-height: 0;
-  color: var(--mono-ink);
-  font-family: var(--font-sans);
-  background: linear-gradient(180deg, #F2F0E8 0%, #EBE9E0 100%);
-}
-
-/* Intensified electric mesh — deep, slow-drifting indigo blooms behind the constellation */
-.aurora-chat::before {
-  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background:
-    radial-gradient(58% 50% at 88% -4%, rgba(91, 91, 255, 0.30), transparent 60%),
-    radial-gradient(54% 46% at 2% 8%, rgba(132, 96, 255, 0.24), transparent 60%),
-    radial-gradient(70% 56% at 52% 114%, rgba(60, 104, 255, 0.24), transparent 62%),
-    radial-gradient(40% 38% at 70% 64%, rgba(91, 91, 255, 0.14), transparent 64%);
-  background-size: 170% 170%;
-  animation: chat-mesh 17s ease-in-out infinite;
-}
-@keyframes chat-mesh { 0%, 100% { background-position: 14% 8%; } 50% { background-position: 86% 92%; } }
-
-/* Live constellation canvas behind every panel (the sliding scan-sweep was removed
-   per ricoe A1 — the constellation + drifting mesh remain the tutor's motion identity) */
-.aurora-chat-field { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
-
-/* Header — ivory frosted glass, the living realistic eye + an OCT scan trace */
-.aurora-chat-head {
-  position: relative; z-index: 2;
-  display: flex; align-items: center; gap: 10px;
-  padding: 10px clamp(12px, 3vw, 20px);
-  border-bottom: 1px solid var(--mono-line);
-  background: rgba(251, 251, 249, 0.66);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
-}
-.aurora-chat-back { display: grid; place-items: center; width: 32px; height: 32px; margin-left: -6px; color: var(--mono-ink); flex-shrink: 0; }
-.aurora-chat-avatar { flex-shrink: 0; }
-.aurora-chat-name { font-size: 17.9px; font-weight: 600; letter-spacing: -0.01em; color: var(--mono-ink); margin: 0; flex: 1; min-width: 0; line-height: 1.1; }
-
-/* Living eye — a photoreal iris under an electric ring, a slow breathing zoom and a
-   periodic blink lid. Keeps the 36px footprint of the old gradient ring. */
-.aurora-chat-eye { display: block; position: relative; width: 36px; height: 36px; flex-shrink: 0; }
-.aurora-chat-eye-orb { position: absolute; inset: 2px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 16px -3px rgba(91, 91, 255, 0.6); }
-.aurora-chat-eye-orb img { width: 100%; height: 100%; object-fit: cover; display: block; transform-origin: 50% 50%; animation: chat-eye-breathe 6.5s ease-in-out infinite; }
-.aurora-chat-eye-lid { position: absolute; inset: 0; background: var(--mono-ink); transform: translateY(-101%); animation: chat-blink 6.5s ease-in-out infinite; }
-.aurora-chat-eye-ring { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
-  background: conic-gradient(from var(--chat-ang), transparent 0 58%, var(--elec) 80%, #CBCBFF 90%, transparent 100%);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.5px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.5px));
-  animation: chat-charge 3.4s linear infinite; }
-@keyframes chat-eye-breathe { 0%, 100% { transform: scale(1.02); } 50% { transform: scale(1.12); } }
-@keyframes chat-blink { 0%, 91%, 100% { transform: translateY(-101%); } 95% { transform: translateY(0); } 98% { transform: translateY(-101%); } }
-@keyframes chat-charge { to { --chat-ang: 360deg; } }
-
-.aurora-chat-oct { flex-shrink: 0; width: 96px; height: 16px; opacity: 0.85; }
-.aurora-chat-oct polyline { fill: none; stroke: var(--elec); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 56 220; animation: chat-oct 2.8s linear infinite; }
-@keyframes chat-oct { to { stroke-dashoffset: -276; } }
-
-/* Thread — transparent over the canvas (header + composer stay frosted) */
-.aurora-chat-thread { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; background: transparent; }
-.aurora-chat-inner { max-width: none; min-height: 100%; box-sizing: border-box; margin: 0 auto; padding: 22px clamp(14px, 2.5vw, 32px) 14px; display: flex; flex-direction: column; gap: 14px; }
-/* Bottom-anchor a sparse thread (IG/iMessage style) so there's no empty space
-   below the composer; collapses cleanly once the thread overflows. */
-.aurora-chat-inner > :first-child { margin-top: auto; }
-
-/* Message rows */
-.aurora-msg { display: flex; gap: 10px; align-items: flex-end; max-width: 90%; }
-.aurora-msg.is-eyebot { align-self: flex-start; }
-.aurora-msg.is-user { align-self: flex-end; }
-.aurora-msg-avatar { flex-shrink: 0; }
-/* Holds the default Eyecon mascot photo (round). Soft light fill behind the
-   transparent PNG so the peach character reads on the ivory thread. */
-.aurora-msg-ring { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; background: radial-gradient(120% 120% at 50% 22%, #FFFFFF 0%, #EEF0FF 100%); box-shadow: 0 0 0 1px rgba(91, 91, 255, 0.4), 0 4px 12px -6px rgba(91, 91, 255, 0.5); }
-.aurora-msg-mascot { width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; display: block; }
-.aurora-msg-stack { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-
-/* Bubbles — ivory paper for EyeBot, confident charcoal for the student */
-.aurora-msg-bubble { position: relative; padding: 16px 22px; border-radius: 22px; font-size: 23.5px; line-height: 1.55; overflow-wrap: anywhere; }
-.is-eyebot .aurora-msg-bubble {
-  background: var(--mono-card); color: var(--mono-ink); border: 1px solid var(--mono-line);
-  border-radius: 6px 22px 22px 22px; white-space: pre-wrap;
-  box-shadow: 0 14px 34px -22px rgba(20, 20, 25, 0.5);
-}
-.is-user .aurora-msg-bubble {
-  background: var(--mono-ink); color: #F4F3EF; border-radius: 22px 22px 6px 22px; white-space: pre-wrap;
-  box-shadow: 0 16px 38px -18px rgba(20, 20, 25, 0.55);
-}
-
-/* Streaming EyeBot bubble — a bead of electric light charges around the border */
-.is-eyebot .aurora-msg-bubble.is-streaming::before, .aurora-msg-think.is-streaming::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
-  background: conic-gradient(from var(--chat-ang), transparent 0 62%, var(--elec) 80%, #C9C9FF 90%, transparent 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
-  animation: chat-charge 1.4s linear infinite; pointer-events: none;
-}
-
-/* "Think" lead (the 💭 reflective opener) — the same ivory paper with an electric
-   inset rule, deliberately quieter than the answer bubble. */
-.aurora-msg-think {
-  position: relative;
-  background: var(--mono-card);
-  border: 1px solid var(--mono-line);
-  border-radius: 22px 22px 22px 6px; padding: 16px 22px;
-  display: flex; flex-direction: column; gap: 5px; max-width: 100%;
-  box-shadow: inset 2.5px 0 0 var(--elec), 0 12px 30px -22px rgba(20, 20, 25, 0.5);
-}
-.aurora-msg-think-label { font-size: 15.7px; font-weight: 600; letter-spacing: 0.01em; color: var(--elec-deep); }
-.aurora-msg-think-text { font-size: 23.5px; line-height: 1.55; color: var(--mono-ink); font-weight: 500; white-space: pre-wrap; overflow-wrap: anywhere; }
-
-/* Streaming caret — a glowing electric bar */
-.aurora-msg-bubble .aurora-caret, .aurora-msg-think .aurora-caret { background: var(--elec); box-shadow: 0 0 8px var(--elec), 0 0 2px var(--elec); }
-
-/* Typing dots (three <i> spans; bounce defined in motion.css) — electric on ivory */
+/* Typing dots in the OSCE station's two chat panes (text dots). The Tutor's own three-dot
+   bounce moved to styles/tutor.css with the rest of that screen. */
 .aurora-typing { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; }
-.aurora-typing i { width: 9px; height: 9px; border-radius: 50%; background: var(--elec); display: inline-block; box-shadow: 0 0 8px -1px rgba(91, 91, 255, 0.7); }
 
-/* Footer + composer — ivory frosted glass */
-.aurora-chat-foot { position: relative; z-index: 2; padding: 8px clamp(14px, 2.5vw, 32px) 12px; border-top: 1px solid var(--mono-line); background: rgba(251, 251, 249, 0.66); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
-.aurora-chat-foot-inner { max-width: none; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-.aurora-chat-followups { display: flex; gap: 8px; flex-wrap: wrap; }
-/* The 5 suggestion chips wrap to 3-4 rows above the composer on a 390px screen and
-   crowd out the thread — the student's own question is what matters, and the chips are
-   a desktop convenience. Removed on phones; DESKTOP KEEPS THEM (user-directed,
-   2026-07-17: "i want to remove the shortcut questions in tutor for mobile").
-   Deliberately CSS and not a JS `isMobile` branch: this component server-renders, so a
-   hydration branch would have to guess the viewport on the server and would flash the
-   wrong markup before correcting itself. A media query has no such window. */
-@media (max-width: 640px) and (pointer: coarse), (max-height: 480px) and (pointer: coarse) {
-  .aurora-chat-followups { display: none; }
-}
-.aurora-followup { position: relative; border: 1px solid var(--mono-line); background: var(--mono-card); border-radius: 999px; padding: 8px 16px; font-size: 16.8px; font-weight: 500; color: var(--mono-ink-2); cursor: pointer; overflow: visible; transition: color .2s var(--mo-ease), border-color .2s var(--mo-ease), transform .2s var(--mo-ease), box-shadow .2s var(--mo-ease); }
-.aurora-followup span { position: relative; z-index: 1; }
-.aurora-followup:hover { color: var(--mono-ink); border-color: rgba(91, 91, 255, 0.4); transform: translateY(-2px); box-shadow: 0 8px 18px -10px rgba(91, 91, 255, 0.5); }
-.aurora-followup[data-active="true"] { color: var(--elec-deep); border-color: transparent; }
-.aurora-followup[data-active="true"]::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
-  background: conic-gradient(from var(--chat-ang), transparent 0 55%, var(--elec) 78%, #C9C9FF 88%, transparent 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
-  animation: chat-charge 2.6s linear infinite; pointer-events: none;
-}
-
-.aurora-composer { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; background: var(--mono-card); border: 1px solid var(--mono-line); border-radius: 28px; padding: 7px 8px 7px 18px; transition: border-color .2s var(--mo-ease), box-shadow .2s var(--mo-ease); }
-.aurora-chat .aurora-composer:focus-within { border-color: rgba(91, 91, 255, 0.7); box-shadow: 0 0 16px 1px rgba(91, 91, 255, 0.45), 0 0 36px 4px rgba(91, 91, 255, 0.28); }
-.aurora-composer-field { flex: 1; min-width: 0; border: none; background: none; outline: none; resize: none; font-family: var(--font-sans); font-size: 22.4px; line-height: 1.5; color: var(--mono-ink); padding: 11px 4px; max-height: 176px; }
-.aurora-chat .aurora-composer-field:focus, .aurora-chat .aurora-composer-field:focus-visible { outline: none; box-shadow: none; }
-.aurora-composer-field::placeholder { color: var(--mono-ink-3); }
-.aurora-composer-send { position: relative; flex-shrink: 0; border: none; background: var(--elec); color: #fff; font-weight: 600; font-size: 17.9px; font-family: var(--font-sans); cursor: pointer; padding: 10px 20px; border-radius: 999px; box-shadow: 0 8px 22px -8px rgba(91, 91, 255, 0.7); }
-.aurora-composer-send::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: chat-send-pulse 2.4s ease-out infinite; }
-.aurora-composer-send:disabled { opacity: 0.5; cursor: not-allowed; }
-.aurora-composer-send:disabled::after { animation: none; }
-@keyframes chat-send-pulse { 0% { box-shadow: 0 0 0 0 rgba(91, 91, 255, 0.5); } 70% { box-shadow: 0 0 0 12px rgba(91, 91, 255, 0); } 100% { box-shadow: 0 0 0 0 rgba(91, 91, 255, 0); } }
-
-/* Image attachments (2026-08-12) — refines the Tutor Chat lock's composer criterion only
-   (text-only input -> text + up to 3 images). The wrap is a plain column and the strip only
-   mounts when something is attached, so an empty composer keeps the exact geometry it had
-   before attachments existed. */
-.aurora-composer-wrap { display: flex; flex-direction: column; gap: 8px; }
-.aurora-composer-file { display: none; }
-/* 44x44, not 40 — the mobile audit's fingertip floor, and this is a phone-first control
-   (a snap of an OCT printout is taken on the phone that is attaching it). */
-.aurora-composer-clip { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: 999px; background: none; color: var(--mono-ink-2); cursor: pointer; transition: color .18s var(--mo-ease), background-color .18s var(--mo-ease); }
-.aurora-composer-clip:hover:not(:disabled) { color: var(--elec); background-color: rgba(91, 91, 255, 0.09); }
-.aurora-composer-clip:disabled { opacity: 0.4; cursor: not-allowed; }
-/* The 18px left inset is for a bare textarea; a clip sits in that space itself. */
-.aurora-composer:has(.aurora-composer-clip) { padding-left: 8px; }
-.aurora-composer[data-dragging] { border-color: rgba(91, 91, 255, 0.7); box-shadow: 0 0 0 3px rgba(91, 91, 255, 0.16); }
-
-.aurora-composer-shots { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 6px; }
-/* The tile does NOT clip — the image rounds itself instead. overflow:hidden would clip
-   hit-testing too, and the remove control below needs to reach a fingertip target the
-   68px tile has no room for. */
-.aurora-shot { position: relative; flex: none; width: 68px; height: 68px; border-radius: 14px; border: 1px solid var(--mono-line); background: var(--mono-card); }
-.aurora-shot img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 13px; }
-.aurora-shot-x { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: none; border-radius: 999px; background: rgba(17, 17, 17, 0.72); color: #fff; cursor: pointer; }
-/* 20px reads right on a 68px tile; 44px is what a fingertip needs. Expand the target,
-   not the dot. (The mobile audit cannot reach this — it never attaches an image.) */
-.aurora-shot-x::after { content: ""; position: absolute; inset: -12px; }
-.aurora-composer-hint { flex: 1; min-width: 190px; font-family: var(--font-sans); font-size: 13px; line-height: 1.45; color: var(--mono-ink-3); }
-.aurora-composer-note { margin: 0; padding: 0 6px; font-family: var(--font-sans); font-size: 13.5px; line-height: 1.45; color: var(--elec); }
-
-/* Sent thumbnails ride inside the student's own bubble. A reopened thread has no bytes
-   left to show, so it gets the count line instead. */
-.aurora-msg-shots { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.aurora-msg-shots img { display: block; width: 132px; max-width: 46vw; border-radius: 12px; }
-.aurora-msg-shots-gone { display: block; margin-bottom: 6px; font-size: 13px; opacity: 0.82; }
-
-/* Reduced motion — freeze every chat motion graphic, keep the final state */
-html[data-motion="reduce"] .aurora-chat::before,
-html[data-motion="reduce"] .aurora-chat-eye-orb img,
-html[data-motion="reduce"] .aurora-chat-eye-lid,
-html[data-motion="reduce"] .aurora-chat-eye-ring,
-html[data-motion="reduce"] .aurora-chat-oct polyline,
-html[data-motion="reduce"] .aurora-msg-bubble.is-streaming::before,
-html[data-motion="reduce"] .aurora-msg-think.is-streaming::before,
-html[data-motion="reduce"] .aurora-followup[data-active="true"]::before,
-html[data-motion="reduce"] .aurora-composer-send::after { animation: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .aurora-chat::before, .aurora-chat-eye-orb img, .aurora-chat-eye-lid, .aurora-chat-eye-ring,
-  .aurora-chat-oct polyline, .aurora-msg-bubble.is-streaming::before, .aurora-msg-think.is-streaming::before,
-  .aurora-followup[data-active="true"]::before, .aurora-composer-send::after { animation: none !important; }
-}
-
-/* Immersive /chat + /flashcards — full-bleed; the mesh is not rendered, and the rail is
-   hover-reveal only: AppShell suspends the pin on these routes, so the shell is always
+/* Immersive /flashcards — full-bleed; the mesh is not rendered, and the rail is
+   hover-reveal only: AppShell suspends the pin on this route, so the shell is always
    data-rail="hidden" here (--rail-w → 0, no reserved width) and no parked rail can cover
-   the canvas or the screen's own top-left exit control. */
+   the canvas or the screen's own top-left exit control. (The Tutor was the other immersive
+   route until it joined the game shell on 2026-12-15.) */
 .aurora-shell-immersive .aurora-main { width: 100%; }
 .aurora-shell-immersive .aurora-main-scroll { padding: 0; height: 100dvh; }
-.aurora-shell-immersive .aurora-chat { height: 100dvh; }
 /* Mobile keeps the immersive canvas edge-to-edge — no bottom bar; each screen owns
    its own back/exit affordance, and its own complete EyeBot+SNEC lockup (the rail-less
    branch of the branding lock). Coarse-inclusive: on width alone a 932x430 landscape
@@ -1951,82 +1725,6 @@ html[data-motion="reduce"] .aurora-composer-send::after { animation: none !impor
    A self-themed dark scope like .aurora-chat — a coherent dark admin surface
    that keeps the light rail (NOT added to the immersive list). Phase 3 ships the
    base scope + routed stub; Phase 5 fills the tiles, charts, roster + drill-down. */
-/* ─── Tutor greeting landing (ricoe A2) ───────────────────────────────────────
-   The empty state of /chat: a hello + prompt + recent sessions, which cross-fades
-   into the live thread. The constellation canvas is shared, so the swap reads as one
-   surface. Gemini-accented (gradient name, gradient prompt focus) on the ivory tutor. */
-.aurora-chat-convo { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.aurora-chat-convo[data-entering] { animation: tl-convo-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1); }
-@keyframes tl-convo-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-
-.tutor-landing { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column;
-  overflow-y: auto; padding: 0 clamp(16px, 4vw, 40px); animation: tl-in 0.5s ease; }
-@keyframes tl-in { from { opacity: 0; } to { opacity: 1; } }
-.tutor-landing[data-leaving] { animation: tl-out 0.46s cubic-bezier(0.4, 0, 0.2, 1) forwards; pointer-events: none; }
-@keyframes tl-out { to { opacity: 0; transform: translateY(-22px) scale(0.985); filter: blur(3px); } }
-
-.tl-top { display: flex; align-items: center; justify-content: space-between; padding: 14px 2px 0; flex: 0 0 auto; }
-.tl-cobrand { flex: 0 0 auto; }
-
-.tl-hero { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; text-align: center;
-  padding: clamp(14px, 5vh, 60px) 0 20px; }
-/* Iris greeter stage — holds the dancing-Iris <video> (see .tl-iris below); the iris.png
-   poster shows under reduced motion / with no clip. */
-.tl-iriswrap { position: relative; display: flex; align-items: center; justify-content: center;
-  width: 216px; height: 216px; margin-bottom: clamp(2px, 1.4vh, 12px); }
-/* The Veo clip bakes a FLAT tutor-ivory background matching the page, and we feather the
-   video's edges to transparent with a radial mask — so there's no rounded-box seam, just
-   the dancer with a soft ivory halo that dissolves into the tutor surface (reads as one
-   layer). object-fit: cover center-crops the 16:9 clip to the square; iris.png (transparent)
-   is the poster and shows with no clip / under reduced motion. */
-.tl-iris { display: block; width: 216px; height: 216px; object-fit: cover; object-position: 50% 48%;
-  -webkit-mask-image: radial-gradient(closest-side at 50% 50%, #000 72%, transparent 100%);
-  mask-image: radial-gradient(closest-side at 50% 50%, #000 72%, transparent 100%); }
-.tl-hello { font-family: inherit; font-size: clamp(40px, 6.2vw, 74px); font-weight: 700; letter-spacing: -0.03em;
-  line-height: 1.04; margin: 0; color: var(--mono-ink); }
-.tl-hello em { font-style: normal;
-  background: linear-gradient(100deg, #4285F4, #9B72F6 28%, #EC4899 50%, #9B72F6 72%, #4285F4);
-  background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: tl-name-flow 1.2s linear infinite; }
-@keyframes tl-name-flow { to { background-position: -300% 0; } }
-/* Freeze the name gradient under reduced motion (app toggle + OS preference). */
-html[data-motion="reduce"] .tl-hello em { animation: none; background-position: 0 0; }
-@media (prefers-reduced-motion: reduce) { .tl-hello em { animation: none; background-position: 0 0; } }
-.tl-sub { margin: 16px 0 0; font-size: clamp(16px, 1.9vw, 21px); color: var(--mono-ink-2); font-weight: 500; }
-.tl-prompt { width: min(760px, 100%); margin: 30px auto 0; }
-.tl-prompt .aurora-composer { border-radius: 24px; padding: 12px 12px 12px 22px; min-height: 70px; align-items: center;
-  box-shadow: 0 18px 44px -22px rgba(60, 60, 120, 0.4); }
-/* The generic clip compensation is (0,2,0) and so LOSES the tie to the rule above, which
-   is also (0,2,0) and later — leaving the landing's paperclip inset 22px against its own
-   12px Send inset. Re-state it scoped, at (0,3,0). */
-.tl-prompt .aurora-composer:has(.aurora-composer-clip) { padding-left: 12px; }
-.tl-prompt .aurora-composer-field { font-size: 18px; }
-.tl-prompt .aurora-composer:focus-within { border-color: rgba(91, 91, 255, 0.7);
-  box-shadow: 0 0 0 3px rgba(123, 92, 246, 0.18), 0 18px 44px -20px rgba(60, 60, 120, 0.45); }
-
-.tl-recent { flex: 1 1 auto; width: min(760px, 100%); margin: 0 auto; padding: 4px 0 40px; }
-.tl-recent-h { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-  color: var(--mono-ink-3); margin: 0 0 10px; }
-.tl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
-.tl-card { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; text-align: left;
-  padding: 12px 13px 11px; border-radius: 14px; background: var(--mono-card); border: 1px solid var(--mono-line);
-  cursor: pointer; box-shadow: 0 1px 2px rgba(20, 20, 40, 0.04);
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s; }
-.tl-card:hover { transform: translateY(-3px); box-shadow: 0 16px 30px -18px rgba(60, 60, 120, 0.4); border-color: rgba(91, 91, 255, 0.4); }
-.tl-card-topic { font-weight: 700; font-size: 13.5px; color: var(--mono-ink); letter-spacing: -0.01em;
-  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-.tl-card-sum { font-size: 12px; color: var(--mono-ink-2); line-height: 1.4; display: -webkit-box;
-  -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-.tl-card-foot { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 3px; }
-.tl-card-when { font-size: 11px; color: var(--mono-ink-3); font-weight: 600; }
-.tl-card-go { font-size: 12.5px; font-weight: 700; color: #5B5BFF; opacity: 0; transform: translateX(-4px);
-  transition: opacity 0.16s, transform 0.16s; }
-.tl-card:hover .tl-card-go { opacity: 1; transform: none; }
-
-html[data-motion="reduce"] .tutor-landing,
-html[data-motion="reduce"] .tutor-landing[data-leaving],
-html[data-motion="reduce"] .aurora-chat-convo[data-entering] { animation: none !important; }
-
 /* CoBrand mascot mark (used by the rail-less-page co-brand lockup) */
 .aurora-cobrand-mark { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; object-position: 50% 42%; display: block; }
 
@@ -2328,8 +2026,6 @@ html[data-motion="reduce"] .aurora-checkin-meter-fill::after { animation: none; 
      calibrated dot stays centred (the dot is centred on its point via
      translate, so symmetric padding keeps it on-point). 19px dot + 2x12.5 = 44. */
   .aurora-pin { padding: 12.5px; }
-  /* Chat back arrow → full touch square. */
-  .aurora-chat-back { width: 44px; height: 44px; }
   /* Clickable feed name → comfortable tap height. */
   .aurora-feed-name { display: inline-flex; align-items: center; min-height: 44px; }
 }

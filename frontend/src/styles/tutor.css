@@ -1,0 +1,1017 @@
+/* The Tutor, "Iris's classroom" (docs/design-locks.md, Tutor lock 2026-12-15).
+ *
+ * The place: a classroom wall with one huge chalkboard. The board IS the conversation: the
+ * tutor writes on it in chalk, the student's questions are sticky notes slapped onto it, the
+ * starters are index cards held by magnets, and the composer is the chalk tray.
+ *
+ * Every colour is a --ct- token or a mix of tokens, nothing here is a generated image, motion
+ * animates transform and opacity only, and every animation is declared once at the end behind
+ * both reduced-motion signals. Each child of the board names its own column: an auto-placed
+ * lesson re-flowed into the gutter the day the gutter's contents were hidden. */
+
+.gm[data-screen="tutor"] {
+  /* The classroom's colours, each mixed from the foundation's tokens (oklab: no hue drift). */
+  --tu-slate: color-mix(in oklab, var(--ct-success-700) 40%, var(--ct-ink-900));
+  --tu-slate-hi: color-mix(in oklab, var(--ct-success-700) 52%, var(--ct-ink-800));
+  --tu-slate-lo: color-mix(in oklab, var(--ct-success-900) 62%, var(--ct-ink-950));
+  --tu-chalk: var(--ct-ink-0);
+  --tu-chalk-soft: color-mix(in oklab, var(--ct-ink-0) 76%, var(--tu-slate));
+  --tu-chalk-yellow: color-mix(in oklab, var(--ct-lumen-500) 45%, var(--ct-lumen-50));
+  --tu-chalk-pink: color-mix(in oklab, var(--ct-danger-500) 28%, var(--ct-danger-50));
+  --tu-chalk-blue: var(--ct-brand-300);
+  --tu-wood: color-mix(in oklab, color-mix(in oklab, var(--ct-warning-900) 70%, var(--ct-warning-500)) 86%, var(--ct-ink-900));
+  --tu-wood-hi: color-mix(in oklab, color-mix(in oklab, var(--ct-warning-700) 62%, var(--ct-lumen-500)) 88%, var(--ct-ink-800));
+  --tu-wood-lo: color-mix(in oklab, var(--ct-warning-900) 78%, var(--ct-ink-950));
+  --tu-wall: var(--ct-brand-100);
+  --tu-cast: color-mix(in oklab, var(--tu-slate-lo) 78%, transparent);
+  --tu-frame: 16px;
+  /* The screen never scrolls as a whole: the lesson scrolls inside the board. */
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--tu-wall);
+}
+.gm[data-screen="tutor"] .gm-main { display: grid; min-height: 0; }
+
+/* ── The wall: painted boards, light from above, a string of pennants. ── */
+.gm-scene[data-scene="classroom"] .gm-scene__art {
+  background-color: var(--tu-wall);
+  background-image:
+    linear-gradient(in oklab to bottom, color-mix(in oklab, var(--ct-white) 70%, transparent), color-mix(in oklab, var(--ct-white) 0%, transparent) 46%),
+    repeating-linear-gradient(90deg,
+      color-mix(in oklab, var(--ct-brand-300) 0%, transparent) 0 54px,
+      color-mix(in oklab, var(--ct-brand-300) 46%, transparent) 54px 56px);
+  background-size: auto;
+}
+.tu-bunting {
+  --sag: 30px;
+  position: absolute;
+  top: 0;
+  left: var(--gm-rail);
+  right: 0;
+  height: 92px;
+}
+/* The string is a parabola two sags tall, so its lowest point hangs one sag down. */
+.tu-bunting__string { position: absolute; top: 6px; left: 0; width: 100%; height: calc(var(--sag) * 2); overflow: visible; }
+.tu-bunting__string path { fill: none; stroke: var(--ct-brand-800); stroke-width: 2.5; stroke-linecap: round; }
+/* A flag hangs where the string is: the same parabola, 4·sag·t·(1 − t). */
+.tu-flag {
+  --flag: var(--ct-danger-500);
+  position: absolute;
+  left: calc(var(--t) * 100%);
+  top: calc(6px + var(--sag) * 4 * var(--t) * (1 - var(--t)));
+  width: 28px;
+  height: 32px;
+  margin-left: -14px;
+  transform-origin: 50% 0;
+}
+.tu-flag svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.tu-flag path { fill: var(--flag); stroke: var(--gm-ink); stroke-width: 2.5; stroke-linejoin: round; }
+.tu-flag:nth-of-type(5n + 2) { --flag: var(--ct-lumen-500); }
+.tu-flag:nth-of-type(5n + 3) { --flag: var(--ct-brand-500); }
+.tu-flag:nth-of-type(5n + 4) { --flag: var(--ct-success-500); }
+.tu-flag:nth-of-type(5n + 5) { --flag: var(--ct-warning-500); }
+
+/* ── The board: a wooden frame, a slate, a chalk tray. ── */
+.tu {
+  --tu-gutter: clamp(190px, 19vw, 280px);
+  --tu-iris: clamp(150px, 27vh, 250px);
+  --tu-perch: 0px;
+  /* The room beside the greeting that the corner doodle takes. 0 wherever it is not drawn. */
+  --tu-corner: clamp(200px, 17vw, 240px);
+  --tu-corner-top: 4px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: [perch] var(--tu-perch) [slate] minmax(0, 1fr) [tray] auto [end];
+  min-width: 0;
+  min-height: 0;
+}
+.tu-frame {
+  position: relative;
+  z-index: var(--ct-z-raised);
+  grid-column: 1;
+  grid-row: slate / end;
+  display: grid;
+  /* A subgrid, so the tray's height is the parent's tray row and Iris's feet land on the
+     ledge. Without subgrid the board still lays out; she just stands a little low. */
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--tu-frame) var(--tu-frame) 0;
+  border-radius: 26px;
+  background-color: var(--tu-wood);
+  background-image:
+    linear-gradient(in oklab to bottom, color-mix(in oklab, var(--tu-wood-hi) 90%, transparent) 0 5px, color-mix(in oklab, var(--tu-wood-hi) 0%, transparent) 5px),
+    repeating-linear-gradient(91deg,
+      color-mix(in oklab, var(--tu-wood-lo) 0%, transparent) 0 26px,
+      color-mix(in oklab, var(--tu-wood-lo) 34%, transparent) 26px 27px,
+      color-mix(in oklab, var(--tu-wood-lo) 0%, transparent) 27px 61px);
+  box-shadow: 0 0 0 var(--gm-out) var(--gm-ink), 0 9px 0 var(--gm-out) color-mix(in oklab, var(--ct-brand-900) 26%, transparent);
+}
+/* Brass screws, because a toy shows how it is put together. */
+.tu-frame::before,
+.tu-frame::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-lumen-500);
+}
+.tu-frame::before { left: 18px; }
+.tu-frame::after { right: 18px; }
+
+.tu-slate {
+  position: relative;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: var(--tu-gutter) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: 13px 13px 5px 5px;
+  background-color: var(--tu-slate);
+  color: var(--tu-chalk);
+  overflow: clip;
+}
+/* Yesterday's lesson, wiped: smudges, the sweep of an eraser, and a fine grain. The grain is
+   blended into this one background when it is painted, so it costs nothing per frame (a
+   blended layer over the board would be composited again every time a card jiggled). */
+.tu-slate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--tu-slate);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .231 -.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(in oklab to bottom, color-mix(in oklab, var(--tu-slate-lo) 92%, transparent) 0 7px, color-mix(in oklab, var(--tu-slate-lo) 0%, transparent) 7px),
+    linear-gradient(in oklab to top, color-mix(in oklab, var(--ct-white) 9%, transparent), color-mix(in oklab, var(--ct-white) 0%, transparent) 110px),
+    radial-gradient(in oklab 75% 80% at 50% 42%, color-mix(in oklab, var(--tu-slate-lo) 0%, transparent) 58%, color-mix(in oklab, var(--tu-slate-lo) 62%, transparent) 100%),
+    radial-gradient(in oklab 46% 38% at 68% 30%, color-mix(in oklab, var(--tu-slate-hi) 80%, transparent), color-mix(in oklab, var(--tu-slate-hi) 0%, transparent)),
+    radial-gradient(in oklab 34% 44% at 22% 64%, color-mix(in oklab, var(--tu-slate-hi) 62%, transparent), color-mix(in oklab, var(--tu-slate-hi) 0%, transparent)),
+    radial-gradient(in oklab 30% 30% at 92% 86%, color-mix(in oklab, var(--tu-slate-lo) 55%, transparent), color-mix(in oklab, var(--tu-slate-lo) 0%, transparent)),
+    repeating-linear-gradient(104deg,
+      color-mix(in oklab, var(--ct-white) 0%, transparent) 0 38px,
+      color-mix(in oklab, var(--ct-white) 2.6%, transparent) 38px 71px,
+      color-mix(in oklab, var(--ct-white) 0%, transparent) 71px 113px);
+  background-blend-mode: soft-light, normal, normal, normal, normal, normal, normal, normal;
+  pointer-events: none;
+}
+.tu-slate > * { position: relative; z-index: var(--ct-z-raised); }
+
+.tu-slate > .tu-dust { position: absolute; z-index: var(--ct-z-base); inset: 0; pointer-events: none; }
+.tu-dust i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s, 5px);
+  height: var(--s, 5px);
+  border-radius: var(--ct-radius-full);
+  background: var(--tu-chalk);
+  opacity: 0;
+}
+.tu-dust i:nth-child(1) { --x: 14%; --y: 62%; --s: 5px; --d: 0s; --t: 10s; }
+.tu-dust i:nth-child(2) { --x: 31%; --y: 78%; --s: 4px; --d: 2.6s; --t: 12s; }
+.tu-dust i:nth-child(3) { --x: 48%; --y: 70%; --s: 6px; --d: 5.1s; --t: 9s; }
+.tu-dust i:nth-child(4) { --x: 63%; --y: 84%; --s: 4px; --d: 1.2s; --t: 13s; }
+.tu-dust i:nth-child(5) { --x: 79%; --y: 66%; --s: 5px; --d: 6.4s; --t: 11s; }
+.tu-dust i:nth-child(6) { --x: 91%; --y: 80%; --s: 4px; --d: 3.8s; --t: 10s; }
+
+/* Chalk has a grain. A tiled mask, not a live filter: it is painted once. */
+.tu-chalked {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -1.2 1.45'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E");
+  mask-size: 200px 200px;
+}
+
+/* The gutter beside the lesson: the sign, a doodle or the tally. Iris stands under it. */
+.tu-side {
+  display: grid;
+  grid-column: 1;
+  align-content: start;
+  justify-items: center;
+  gap: var(--ct-space-5);
+  min-width: 0;
+  padding: 118px var(--ct-space-3) 0 var(--ct-space-4);
+}
+.tu-slate > .tu-sign {
+  position: absolute;
+  z-index: var(--ct-z-sticky);
+  top: 0;
+  left: calc(var(--tu-gutter) / 2 + 4px);
+  margin: 0;
+  padding-top: 26px;
+  translate: -50% 0;
+  transform-origin: 50% 0;
+  filter: drop-shadow(6px 7px 0 var(--tu-cast));
+}
+.tu-sign::before,
+.tu-sign::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  width: 3px;
+  height: 32px;
+  border-radius: 2px;
+  background: var(--ct-ink-200);
+}
+.tu-sign::before { left: 22px; rotate: 7deg; }
+.tu-sign::after { right: 22px; rotate: -7deg; }
+.tu-sign span {
+  position: relative;
+  display: block;
+  padding: 7px var(--ct-space-5) 6px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-bottom-width: 8px;
+  border-radius: var(--ct-radius-md);
+  background: linear-gradient(in oklab to bottom, var(--ct-brand-600), var(--ct-brand-800));
+  color: var(--ct-white);
+  font: 700 var(--ct-size-24) / 1.1 var(--ct-font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  -webkit-text-stroke: 4px var(--gm-ink);
+  paint-order: stroke fill;
+}
+.tu-doodle { width: 100%; max-width: 190px; height: auto; overflow: visible; }
+.tu-doodle * { fill: none; stroke: var(--tu-chalk); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.tu-doodle .is-blue { stroke: var(--tu-chalk-blue); }
+.tu-doodle .is-yellow { stroke: var(--tu-chalk-yellow); }
+.tu-doodle .is-pink { stroke: var(--tu-chalk-pink); }
+.tu-doodle .is-dot { fill: var(--tu-chalk); stroke: none; }
+/* The doodle beside the greeting. It belongs to the greeting, so it moves with it and the
+   title wraps before it instead of running over it. */
+.tu-doodle--corner { position: absolute; z-index: var(--ct-z-base); top: var(--tu-corner-top); right: 0; width: calc(var(--tu-corner) - 40px); max-width: none; opacity: 0.86; rotate: -3deg; pointer-events: none; }
+
+/* The tally: one chalk stroke a question, struck through at five. */
+.tu-score { display: grid; justify-items: center; gap: var(--ct-space-2); width: 100%; }
+.tu-score__h { margin: 0; color: var(--tu-chalk-blue); font: 600 var(--ct-size-14) / 1.2 var(--ct-font-display); letter-spacing: 0.14em; text-transform: uppercase; }
+.tu-tally { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ct-space-2) var(--ct-space-4); min-height: 40px; }
+.tu-tally__five { position: relative; display: flex; gap: 9px; }
+.tu-tally b { display: block; width: 6px; height: 40px; border-radius: 3px; background: var(--tu-chalk); }
+.tu-tally b:nth-child(2n) { rotate: 3deg; }
+.tu-tally b:nth-child(3n) { rotate: -4deg; }
+.tu-tally__five[data-full]::after {
+  content: "";
+  position: absolute;
+  left: -7px;
+  right: -7px;
+  top: 17px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--tu-chalk);
+  rotate: -28deg;
+}
+.tu-score__lum { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--tu-chalk-yellow); font: 700 var(--ct-size-24) / 1 var(--ct-font-display); }
+.tu-score__lum img { width: 28px; height: 28px; }
+
+/* The lesson: everything written or pinned on the board. Only this scrolls, and it fades
+   out under the ledge instead of being cut by it. */
+.tu-body {
+  grid-column: -2 / -1;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--ct-space-5) var(--ct-space-6) var(--ct-space-7) var(--ct-space-2);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--ct-white) 30%, transparent) transparent;
+  mask-image: linear-gradient(to bottom, black calc(100% - var(--tu-foot, 46px)), transparent calc(100% - 8px));
+}
+.tu-body:focus-visible { outline-offset: -5px; }
+.tu-tools {
+  position: relative;
+  z-index: var(--ct-z-nav);
+  grid-column: 1;
+  grid-row: slate;
+  align-self: start;
+  justify-self: end;
+  margin: calc(var(--tu-frame) + var(--ct-space-3)) calc(var(--tu-frame) + var(--ct-space-4)) 0 0;
+}
+.tu-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 5px var(--ct-space-3) 5px 6px;
+  border: 2.5px dashed color-mix(in oklab, var(--tu-chalk-yellow) 80%, transparent);
+  border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
+  /* Written on a patch wiped clean: its own dark ground, whatever the slate does behind it. */
+  background: color-mix(in oklab, var(--tu-slate) 55%, var(--tu-slate-lo));
+  color: var(--tu-chalk);
+  font: 600 var(--ct-size-14) / 1 var(--ct-font-display);
+  rotate: 2deg;
+  pointer-events: none;
+}
+.tu-rate img { width: 24px; height: 24px; }
+.tu-rate b { color: var(--tu-chalk-yellow); font-weight: 700; }
+.tu-wipe-key svg { width: 22px; height: 22px; }
+.tu-wipe-key:disabled .gm-key__face,
+.tu-clip:disabled .gm-key__face { opacity: 0.55; }
+
+/* Before a conversation. The greeting and what is pinned under it sit in the middle of the
+   board when they do not fill it (auto margins, so a taller board of notes still scrolls from
+   its top), and nothing in the column is squeezed to make room. */
+.tu[data-phase="landing"] .tu-body { display: flex; flex-direction: column; }
+.tu[data-phase="landing"] .tu-body > * { flex: none; }
+.tu[data-phase="landing"] .tu-body > :first-child { margin-top: auto; }
+.tu[data-phase="landing"] .tu-body > :last-child { margin-bottom: auto; }
+.tu-hello { position: relative; margin: var(--ct-space-2) 0 var(--ct-space-5); padding-right: var(--tu-corner); }
+.tu-hello__title {
+  /* Room inside the box for the squiggle under the name: the chalk mask ends at the box. */
+  margin: 0 -8px -0.34em;
+  padding: 0 8px 0.34em;
+  color: var(--tu-chalk);
+  font: 600 var(--ct-size-44) / 1.12 var(--ct-font-display);
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+.tu-hello__title em { position: relative; display: inline-block; color: var(--tu-chalk-yellow); font-style: normal; }
+.tu-hello__title em svg { position: absolute; left: -4%; bottom: -0.24em; width: 108%; height: 0.3em; overflow: visible; }
+.tu-hello__title em path { fill: none; stroke: var(--tu-chalk-yellow); stroke-width: 5; stroke-linecap: round; }
+.tu-hello__sub { max-width: 50ch; margin: var(--ct-space-3) 0 0; color: var(--tu-chalk-soft); font-size: var(--ct-size-19); line-height: 1.45; }
+.tu-h {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-3);
+  margin: 0 0 var(--ct-space-4);
+  color: var(--tu-chalk-blue);
+  font: 600 var(--ct-size-14) / 1.2 var(--ct-font-display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.tu-h::after { content: ""; flex: 1; border-top: 2.5px dashed color-mix(in oklab, var(--tu-chalk-blue) 42%, transparent); }
+
+/* Starters: index cards under magnets. A card is a key: it lifts, straightens and presses. */
+.tu-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: var(--ct-space-5) var(--ct-space-4); margin: 0 0 var(--ct-space-6); padding: 12px 0 0; list-style: none; }
+.tu-cards li { display: grid; min-width: 0; }
+.tu-card {
+  --card: var(--ct-paper);
+  --magnet: var(--ct-brand-500);
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--ct-space-2);
+  min-width: 0;
+  min-height: 132px;
+  padding: 22px var(--ct-space-2) 12px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-bottom-width: 8px;
+  border-radius: var(--ct-radius-md);
+  background: var(--card);
+  color: var(--gm-ink);
+  font: 600 var(--ct-size-16) / 1.22 var(--ct-font-display);
+  text-align: center;
+  rotate: var(--tilt, 0deg);
+  filter: drop-shadow(5px 7px 0 var(--tu-cast));
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--ct-dur-quick) var(--ct-ease-spring), rotate var(--ct-dur-quick) var(--ct-ease-out);
+}
+.tu-cards li:nth-child(5n + 1) .tu-card { --card: var(--ct-lumen-50); --magnet: var(--ct-danger-500); --tilt: -2.2deg; }
+.tu-cards li:nth-child(5n + 2) .tu-card { --card: var(--ct-brand-50); --magnet: var(--ct-warning-500); --tilt: 1.4deg; }
+.tu-cards li:nth-child(5n + 3) .tu-card { --card: var(--ct-danger-50); --magnet: var(--ct-brand-500); --tilt: -1deg; }
+.tu-cards li:nth-child(5n + 4) .tu-card { --card: var(--ct-success-50); --magnet: var(--ct-danger-500); --tilt: 2deg; }
+.tu-cards li:nth-child(5n + 5) .tu-card { --card: var(--ct-paper); --magnet: var(--ct-success-500); --tilt: -1.6deg; }
+.tu-card::before {
+  content: "";
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  border: 2.5px solid var(--gm-ink);
+  border-bottom-width: 5px;
+  border-radius: var(--ct-radius-full);
+  background:
+    radial-gradient(in oklab circle at 34% 30%, color-mix(in oklab, var(--ct-white) 88%, transparent) 0 16%, color-mix(in oklab, var(--ct-white) 0%, transparent) 17%),
+    var(--magnet);
+}
+.tu-card__ico {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2.5px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: color-mix(in oklab, var(--magnet) 26%, var(--ct-white));
+}
+.tu-card__ico svg { width: 24px; height: 24px; }
+.tu-card__line { display: block; white-space: nowrap; }
+.tu-card:active { transform: translateY(4px) scale(0.98); }
+@media (hover: hover) and (pointer: fine) {
+  .tu-card:hover { rotate: 0deg; transform: translateY(-6px) scale(1.04); }
+  .tu-card:hover:active { transform: translateY(4px) scale(0.98); }
+}
+
+/* Saved conversations: notes taped to the board. */
+.tu-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--ct-space-4); margin: 0; padding: 8px 0 0; list-style: none; }
+.tu-note {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "topic topic" "sum sum" "when act";
+  align-items: end;
+  gap: 4px var(--ct-space-3);
+  min-width: 0;
+  padding: var(--ct-space-4) var(--ct-space-3) var(--ct-space-3) var(--ct-space-4);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-bottom-width: 7px;
+  border-radius: 6px 6px var(--ct-radius-md) 6px;
+  background: linear-gradient(in oklab to bottom, var(--ct-white), var(--ct-paper-sunk));
+  color: var(--gm-ink);
+  rotate: var(--tilt, 0deg);
+  filter: drop-shadow(5px 7px 0 var(--tu-cast));
+}
+.tu-notes li:nth-child(3n + 1) { --tilt: -0.9deg; }
+.tu-notes li:nth-child(3n + 2) { --tilt: 0.7deg; }
+.tu-notes li:nth-child(3n + 3) { --tilt: -0.4deg; }
+.tu-note::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  width: 62px;
+  height: 20px;
+  margin-left: -31px;
+  border: 2px solid color-mix(in oklab, var(--gm-ink) 55%, transparent);
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--ct-lumen-100) 82%, transparent);
+  rotate: -3deg;
+}
+.tu-note__topic { grid-area: topic; min-width: 0; margin: 0; font: 600 var(--ct-size-19) / 1.2 var(--ct-font-display); text-wrap: balance; overflow-wrap: anywhere; }
+/* Two lines of the tutor's last words at most, so three notes in a row stay one height. */
+.tu-note__sum { grid-area: sum; display: -webkit-box; min-width: 0; margin: 0 0 var(--ct-space-2); color: var(--ct-text-muted); font-size: var(--ct-size-14); line-height: 1.4; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.tu-note__when { grid-area: when; align-self: center; color: var(--ct-text-quiet); font: 600 var(--ct-size-14) / 1.2 var(--ct-font-display); }
+.tu-note .gm-key { grid-area: act; }
+
+/* In a conversation. */
+.tu[data-phase="chat"] .tu-body {
+  padding-top: var(--ct-space-7);
+  mask-image: linear-gradient(to bottom, transparent 0, black var(--tu-fade, 40px), black calc(100% - var(--tu-foot, 46px)), transparent calc(100% - 8px));
+}
+.tu-thread { display: grid; align-content: start; gap: var(--ct-space-5); max-width: 860px; margin-inline: auto; }
+.tu-msg { display: flex; align-items: flex-start; gap: var(--ct-space-3); min-width: 0; }
+.tu-msg--me { justify-content: flex-end; align-items: center; }
+.tu-ava {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-top: -4px;
+  border: 3px solid var(--tu-chalk);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-brand-100);
+  overflow: hidden;
+}
+.tu-ava img { display: block; width: 100%; height: 100%; object-fit: cover; scale: 1.2; }
+.tu-reply { display: grid; gap: var(--ct-space-4); min-width: 0; }
+.tu-chalk { min-width: 0; max-width: 62ch; color: var(--tu-chalk); font-size: var(--ct-size-19); line-height: 1.55; overflow-wrap: anywhere; }
+.tu-chalk p { margin: 0; white-space: pre-wrap; }
+.tu-chalk p + p { margin-top: 0.7em; }
+/* A sticky note, slapped on. */
+.tu-sticky {
+  position: relative;
+  min-width: 0;
+  max-width: min(46ch, 74%);
+  margin: 0;
+  padding: 11px var(--ct-space-4) 12px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-bottom-width: 7px;
+  border-radius: 4px 4px 18px 4px;
+  background: linear-gradient(in oklab 160deg, var(--ct-lumen-100), color-mix(in oklab, var(--ct-lumen-500) 30%, var(--ct-lumen-100)));
+  color: var(--gm-ink);
+  font-size: var(--ct-size-19);
+  font-weight: 500;
+  line-height: 1.4;
+  rotate: var(--tilt, -1.2deg);
+  filter: drop-shadow(4px 6px 0 var(--tu-cast));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tu-msg--me:nth-of-type(4n + 3) .tu-sticky { --tilt: 1deg; }
+.tu-sticky__shots { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--ct-space-2); }
+.tu-sticky__shots img { display: block; width: 96px; height: 96px; border: 2.5px solid var(--gm-ink); border-radius: var(--ct-radius-sm); object-fit: cover; }
+.tu-sticky__gone { display: block; margin-bottom: 4px; color: var(--ct-text-muted); font-size: var(--ct-size-14); }
+.tu-pay { display: inline-flex; flex: none; align-items: center; gap: 4px; color: var(--tu-chalk-yellow); font: 700 var(--ct-size-16) / 1 var(--ct-font-display); }
+.tu-pay img { width: 24px; height: 24px; }
+/* The line the tutor thinks aloud before it answers: quieter chalk beside a drawn bulb. */
+.tu-think {
+  position: relative;
+  min-width: 0;
+  max-width: 60ch;
+  padding: 0 var(--ct-space-5) 0 calc(var(--ct-space-5) + 3px);
+  color: var(--tu-chalk-soft);
+  font-size: var(--ct-size-19);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.tu-think > svg { position: absolute; top: 0.2em; left: 0; width: 20px; height: 20px; color: var(--tu-chalk-yellow); }
+.tu-think p { margin: 0; white-space: pre-wrap; }
+/* The nudge: when that line is all the tutor wrote, it is circled in yellow chalk so it reads
+   as a question back, not an answer. The text keeps its place; the ring is drawn round it. */
+.tu-think[data-nudge] {
+  margin-top: 6px;
+  padding: var(--ct-space-4) var(--ct-space-5) var(--ct-space-3);
+  border: 3px solid var(--tu-chalk-yellow);
+  border-radius: 255px 22px 225px 22px / 22px 225px 22px 255px;
+  color: var(--tu-chalk);
+}
+.tu-tag {
+  position: absolute;
+  top: -13px;
+  left: var(--ct-space-5);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--ct-space-2);
+  background: var(--tu-slate);
+  color: var(--tu-chalk-yellow);
+  font: 700 var(--ct-size-14) / 1.6 var(--ct-font-display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tu-tag svg { width: 18px; height: 18px; }
+.tu-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  justify-self: start;
+  margin: -6px 0 0 62px;
+  color: var(--tu-chalk-yellow);
+  font: 700 var(--ct-size-24) / 1 var(--ct-font-display);
+  rotate: -3deg;
+}
+.tu-turn svg { width: 44px; height: 40px; overflow: visible; }
+.tu-turn path { fill: none; stroke: var(--tu-chalk-yellow); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.tu-typing { display: inline-flex; gap: 9px; padding: 14px 4px; }
+.tu-typing i,
+.tu-say--think i { display: block; width: 11px; height: 11px; border-radius: var(--ct-radius-full); background: var(--tu-chalk); }
+.tu-say--think i { background: var(--ct-brand-600); }
+/* The stick of chalk at the end of a line still being written. */
+.tu-caret { display: inline-block; width: 7px; height: 20px; margin-left: 4px; border-radius: 3px; background: var(--tu-chalk); vertical-align: -3px; rotate: 18deg; transform-origin: 50% 100%; }
+
+/* ── The tray: a wooden ledge that holds the chalk and takes the question. ── */
+.tu-tray {
+  position: relative;
+  z-index: var(--ct-z-sticky);
+  grid-row: 2;
+  min-width: 0;
+  margin-top: 13px;
+  padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4) calc(var(--tu-gutter) + var(--ct-space-2));
+  border-radius: 0 0 23px 23px;
+  background-image: linear-gradient(in oklab to top, var(--tu-wood-lo) 0 7px, color-mix(in oklab, var(--tu-wood-lo) 0%, transparent) 7px);
+}
+.tu-tray::before {
+  content: "";
+  position: absolute;
+  inset: -16px -7px auto;
+  height: 17px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: 9px;
+  background: linear-gradient(in oklab to bottom, var(--tu-wood-hi) 0 5px, color-mix(in oklab, var(--tu-wood-hi) 62%, var(--tu-wood)) 5px);
+}
+.tu-chalks { position: absolute; right: 26px; bottom: calc(100% + 14px); display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
+.tu-chalks i { display: block; width: 46px; height: 13px; border: 2.5px solid var(--gm-ink); border-radius: 5px; background: var(--tu-chalk); }
+.tu-chalks i:nth-child(2) { width: 34px; background: var(--tu-chalk-yellow); rotate: -5deg; translate: 0 -1px; }
+.tu-chalks i:nth-child(3) { width: 40px; background: var(--tu-chalk-pink); rotate: 3deg; }
+.tu-chalks b { display: block; width: 68px; height: 28px; margin-right: 8px; border: 2.5px solid var(--gm-ink); border-radius: 7px; background: linear-gradient(in oklab to bottom, var(--tu-wood-hi) 0 11px, var(--ct-ink-700) 11px); }
+/* What is attached to the next question, and anything the student needs telling about it. */
+.tu-shots { display: grid; gap: var(--ct-space-2); margin: 0 0 var(--ct-space-3); }
+.tu-shots__list { display: flex; flex-wrap: wrap; gap: var(--ct-space-4); margin: 0; padding: 6px 0 0; list-style: none; }
+.tu-shot {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-bottom-width: 6px;
+  border-radius: var(--ct-radius-sm);
+  background: var(--ct-white);
+  rotate: -2deg;
+}
+.tu-shot:nth-child(2n) { rotate: 1.5deg; }
+.tu-shot img { display: block; width: 100%; height: 100%; border-radius: 4px; object-fit: cover; }
+.tu-shot__x {
+  position: absolute;
+  top: -16px;
+  right: -16px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ct-radius-full);
+  background: none;
+  color: var(--ct-white);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.tu-shot__x svg { width: 28px; height: 28px; padding: 5px; border: 2.5px solid var(--gm-ink); border-radius: var(--ct-radius-full); background: var(--ct-danger-600); }
+.tu-shot__x:active svg { scale: 0.9; }
+.tu-shots__hint { max-width: 64ch; margin: 0; color: var(--ct-lumen-50); font-size: var(--ct-size-14); line-height: 1.35; }
+.tu-notice { margin: 0 0 var(--ct-space-2); color: var(--ct-white); font: 600 var(--ct-size-14) / 1.35 var(--ct-font-display); }
+.tu-dock__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: var(--ct-space-3); }
+.tu-clip .gm-key__face { width: 52px; min-height: 52px; padding: 0; }
+.tu-clip svg { width: 22px; height: 22px; }
+/* The field grows with what is typed: the wrapper lays the same text out, unseen, in the same
+   cell, and the textarea stretches to match. No script, and it works in every browser. */
+.tu-grow {
+  --tu-field-pad: 15px var(--ct-space-4);
+  --tu-field-size: var(--ct-size-19);
+  display: grid;
+  min-width: 0;
+}
+.tu-grow::after,
+.tu-field {
+  grid-area: 1 / 1;
+  min-width: 0;
+  max-height: 148px;
+  padding: var(--tu-field-pad);
+  border: var(--gm-out) solid var(--gm-ink);
+  font: 400 var(--tu-field-size) / 1.35 var(--ct-font-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tu-grow::after { content: attr(data-value) " "; border-color: transparent; visibility: hidden; overflow: hidden; }
+.tu-field {
+  display: block;
+  width: 100%;
+  margin: 0;
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-white);
+  box-shadow: inset 0 4px 0 var(--ct-paper-line);
+  color: var(--ct-text);
+  resize: none;
+  overflow: hidden auto;
+}
+.tu-field::placeholder { color: var(--ct-text-quiet); }
+.tu-tray .tu-field:focus-visible { outline: 3px solid var(--ct-white); outline-offset: 3px; }
+.tu[data-dragging] .tu-field { outline: 3px dashed var(--ct-lumen-500); outline-offset: 3px; }
+.tu-ask { --key-lift: 7px; font-size: var(--ct-size-24); }
+.tu-ask .gm-key__face { min-height: 52px; padding: 0 var(--ct-space-5); }
+.tu-hint { margin: 6px 2px 0; color: var(--ct-lumen-50); font-size: var(--ct-size-14); line-height: 1.2; text-align: right; }
+
+/* ── Iris: on the ledge beside the lesson, standing on her books. ── */
+.tu-iris {
+  position: relative;
+  z-index: var(--ct-z-nav);
+  grid-column: 1;
+  grid-row: slate;
+  align-self: end;
+  justify-self: start;
+  display: grid;
+  justify-items: center;
+  width: var(--tu-iris);
+  margin: 0 0 0 calc(var(--tu-frame) + (var(--tu-gutter) - var(--tu-iris)) / 2 + 4px);
+  pointer-events: none;
+}
+.tu-iris__body { position: relative; z-index: var(--ct-z-raised); width: 100%; margin-bottom: -7%; transform-origin: 50% 100%; }
+.tu-iris__pose { display: block; width: 100%; height: auto; filter: drop-shadow(13px 7px 0 var(--tu-cast)); }
+.tu-iris[data-mood="groove"] .tu-iris__pose { scale: 1.06; }
+.tu-books { display: grid; justify-items: center; width: 70%; filter: drop-shadow(10px 5px 0 var(--tu-cast)); }
+.tu-books i {
+  --book: var(--ct-danger-500);
+  display: block;
+  height: 20px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: 6px 4px 4px 6px;
+  background:
+    linear-gradient(in oklab to bottom, color-mix(in oklab, var(--ct-white) 34%, transparent) 0 4px, color-mix(in oklab, var(--ct-white) 0%, transparent) 4px),
+    linear-gradient(90deg, var(--book) 0 12%, var(--ct-lumen-100) 12% 17%, var(--book) 17% 86%, var(--ct-paper) 86%);
+}
+.tu-books i:nth-child(1) { width: 80%; margin-bottom: -3px; translate: -6px 0; }
+.tu-books i:nth-child(2) { --book: var(--ct-brand-600); width: 100%; height: 24px; }
+/* Her bubble. It says whose turn it is, so it is the screen's live status. */
+.tu-say {
+  position: absolute;
+  z-index: var(--ct-z-sticky);
+  bottom: 96%;
+  left: 50%;
+  width: max-content;
+  max-width: calc(var(--tu-gutter) - 20px);
+  margin: 0;
+  padding: var(--ct-space-2) var(--ct-space-4);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-bottom-width: 7px;
+  border-radius: var(--ct-radius-lg);
+  background: var(--ct-white);
+  color: var(--gm-ink);
+  font: 600 var(--ct-size-19) / 1.2 var(--ct-font-display);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  translate: -50% 0;
+  /* Iris lets a press through to the board behind her; her bubble is a solid thing on top of it. */
+  pointer-events: auto;
+}
+.tu-say em { color: var(--ct-brand-600); font-style: normal; }
+.tu-say::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -15px;
+  width: 16px;
+  height: 16px;
+  border: solid var(--gm-ink);
+  border-width: 0 var(--gm-out) var(--gm-out) 0;
+  border-radius: 0 0 5px 0;
+  background: var(--ct-white);
+  transform: translateX(-50%) rotate(45deg);
+}
+.tu-say--think { display: flex; gap: 7px; padding: var(--ct-space-3) var(--ct-space-4); }
+
+/* The eraser's sweep when a new chat starts. */
+.tu-slate > .tu-wipe { position: absolute; z-index: var(--ct-z-sticky); inset: 0; display: none; pointer-events: none; overflow: clip; }
+.tu-wipe i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 46%;
+  background: linear-gradient(in oklab 90deg, color-mix(in oklab, var(--tu-slate-hi) 0%, transparent), color-mix(in oklab, var(--tu-slate-hi) 96%, transparent) 30% 70%, color-mix(in oklab, var(--tu-slate-hi) 0%, transparent));
+  transform: translateX(-110%) skewX(-12deg);
+}
+
+/* A tall laptop with nothing saved yet: the greeting has the board to itself, so it is written
+   large. With notes on the board it keeps the smaller hand, and all of it fits above the ledge. */
+@media (min-height: 840px) and (min-width: 1200px) and (pointer: fine) {
+  .tu-body:not(:has(.tu-notes)) .tu-hello { --tu-corner: clamp(210px, 22vw, 310px); --tu-corner-top: 22px; margin-bottom: var(--ct-space-6); }
+  .tu-body:not(:has(.tu-notes)) .tu-hello__title { font-size: var(--ct-size-64); }
+}
+/* Below that a note is its question, its age and RESUME: the summary is the line that goes. */
+@media (max-height: 839px) and (pointer: fine) and (min-width: 701px) {
+  .tu-note__sum { display: none; }
+}
+/* A laptop: NEW CHAT sits over the board's top right corner, so the lesson keeps clear of it. */
+@media (min-width: 701px) and (pointer: fine) {
+  .tu[data-phase="chat"] .tu-body { padding-right: 196px; }
+}
+/* The tally needs the gutter's height: below this Iris's bubble would land on it. */
+@media (max-height: 800px) and (pointer: fine) and (min-width: 701px) {
+  .tu-score { display: none; }
+}
+/* ── A short laptop. ── */
+@media (max-height: 760px) and (pointer: fine) and (min-width: 701px) {
+  .tu { --tu-corner: 0px; }
+  .tu-hello { margin-bottom: var(--ct-space-4); }
+  .tu-hello__title { font-size: var(--ct-size-32); }
+  .tu-hello__sub, .tu-doodle--corner { display: none; }
+  .tu-cards { grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: var(--ct-space-4) var(--ct-space-3); margin-bottom: var(--ct-space-5); }
+  .tu-card { min-height: 112px; padding-top: 18px; font-size: var(--ct-size-14); }
+  .tu-card__ico { width: 38px; height: 38px; }
+  .tu-side { padding-top: 96px; }
+  .tu-side .tu-doodle { max-width: 150px; }
+  .tu-body { padding-top: var(--ct-space-4); }
+  .tu-hint { display: none; }
+}
+/* A narrow laptop window: the gutter gives way first. */
+@media (max-width: 1000px) and (pointer: fine) and (min-width: 701px) {
+  .tu { --tu-gutter: 168px; --tu-iris: clamp(120px, 22vh, 150px); --tu-corner: 0px; }
+  .tu-sign span { padding-inline: var(--ct-space-4); font-size: var(--ct-size-19); }
+  .tu-doodle--corner { display: none; }
+  .tu[data-phase="chat"] .tu-body { --tu-fade: 72px; padding-top: var(--ct-space-8); padding-right: var(--ct-space-5); }
+}
+
+/* ── A phone on its side: the same board, everything smaller, no room for the gutter's extras. ── */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .gm[data-screen="tutor"] { --tu-frame: 9px; }
+  .tu { --tu-gutter: 104px; --tu-iris: 88px; --tu-corner: 0px; }
+  .tu-bunting { display: none; }
+  .tu-frame { border-radius: 18px; }
+  .tu-slate > .tu-sign { left: calc(var(--tu-gutter) / 2 + 2px); padding-top: 14px; }
+  .tu-sign::before, .tu-sign::after { height: 18px; }
+  .tu-sign::before { left: 14px; }
+  .tu-sign::after { right: 14px; }
+  .tu-sign span { padding: 4px var(--ct-space-3) 3px; border-bottom-width: 5px; font-size: var(--ct-size-16); -webkit-text-stroke-width: 3px; }
+  .tu-side, .tu-doodle--corner, .tu-books, .tu-chalks, .tu-hint, .tu-hello__sub { display: none; }
+  .tu-body { --tu-foot: 22px; padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-5) 2px; }
+  .tu[data-phase="chat"] .tu-body { --tu-fade: 20px; padding-top: var(--ct-space-5); padding-right: 112px; }
+  .tu-new__rest { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .tu-wipe-key .gm-key__face { min-height: 44px; padding: 0 var(--ct-space-3); }
+  .tu-hello { max-width: none; margin: 0 132px var(--ct-space-2) 0; }
+  .tu-hello__title { font-size: var(--ct-size-24); }
+  .tu-h { margin-bottom: var(--ct-space-2); }
+  /* The board is some 200px tall here: the cards lie flat (glyph beside the words) and ride
+     one row that scrolls sideways, so all of each card is on the board. */
+  .tu-cards {
+    display: flex;
+    gap: var(--ct-space-3);
+    margin: 0 calc(-1 * var(--ct-space-4)) var(--ct-space-3) -2px;
+    padding: 14px var(--ct-space-4) 10px 4px;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--ct-space-3);
+    scrollbar-width: none;
+    mask-image: linear-gradient(in oklab to right, black 0, black calc(100% - 40px), color-mix(in oklab, black 40%, transparent) calc(100% - 16px), transparent 100%);
+  }
+  .tu-cards li { flex: none; scroll-snap-align: start; }
+  .tu-card { grid-auto-flow: column; justify-content: start; align-items: center; min-height: 64px; padding: 10px var(--ct-space-4) 6px var(--ct-space-3); border-bottom-width: 6px; font-size: var(--ct-size-14); text-align: left; }
+  .tu-card__ico { width: 36px; height: 36px; }
+  .tu-card__ico svg { width: 20px; height: 20px; }
+  .tu-chalk, .tu-think, .tu-sticky { font-size: var(--ct-size-16); }
+  .tu-thread { gap: var(--ct-space-4); }
+  .tu-turn { margin-left: 56px; font-size: var(--ct-size-19); }
+  .tu-turn svg { width: 34px; height: 30px; }
+  .tu-tray { margin-top: 10px; padding: var(--ct-space-2) var(--ct-space-2) var(--ct-space-2) calc(var(--tu-gutter) + 2px); }
+  .tu-tray::before { inset: -12px -4px auto; height: 13px; }
+  .tu-shots { margin-bottom: var(--ct-space-2); }
+  .tu-shot { width: 56px; height: 56px; }
+  .tu-shots__hint { display: none; }
+  .tu-dock__row { gap: var(--ct-space-2); }
+  .tu-clip .gm-key__face { width: 44px; min-height: 44px; }
+  .tu-grow { --tu-field-pad: 12px var(--ct-space-3); --tu-field-size: var(--ct-size-16); }
+  .tu-grow::after, .tu-field { max-height: 96px; }
+  .tu-ask { --key-lift: 5px; font-size: var(--ct-size-19); }
+  .tu-ask .gm-key__face { min-height: 46px; padding: 0 var(--ct-space-4); }
+  .tu-iris { margin-bottom: 8px; margin-left: calc(var(--tu-frame) + 10px); }
+  .tu-say { bottom: 94%; max-width: calc(var(--tu-gutter) - 4px); padding: 4px var(--ct-space-2); border-bottom-width: 5px; border-radius: var(--ct-radius-md); font-size: var(--ct-size-14); }
+  .tu-say::after { bottom: -11px; width: 12px; height: 12px; }
+  .tu-say--think { padding: var(--ct-space-2) var(--ct-space-3); }
+  .tu-tools { margin: calc(var(--tu-frame) + var(--ct-space-2)) calc(var(--tu-frame) + var(--ct-space-3)) 0 0; }
+  .tu-think > svg { width: 18px; height: 18px; }
+}
+
+/* ── Held upright (and narrow windows): Iris perches on top of the board and looks down at
+   the lesson; the board takes the whole width. ── */
+@media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
+  .gm[data-screen="tutor"] { --tu-frame: 9px; padding-bottom: var(--gm-tabbar); }
+  .tu { --tu-gutter: 0px; --tu-iris: 124px; --tu-perch: 74px; --tu-corner: 0px; }
+  .tu-bunting { --sag: 18px; top: 58px; left: 0; height: 60px; }
+  /* Nine flags fit a phone's width where seventeen would crowd it. */
+  .tu-flag { width: 22px; height: 26px; margin-left: -11px; }
+  .tu-flag:nth-of-type(2n) { display: none; }
+  .tu-frame { border-radius: 20px; }
+  .tu-frame::before { left: 12px; }
+  .tu-frame::after { right: 12px; }
+  .tu-slate { grid-template-columns: minmax(0, 1fr); }
+  .tu-side, .tu-doodle--corner, .tu-books, .tu-hint, .tu-chalks b { display: none; }
+  /* No room for the sign: the heading stays for a screen reader, in the usual hidden box. */
+  .tu-slate > .tu-sign, .tu-sign span { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* The board is too narrow to share: what a question pays, and NEW CHAT during a conversation,
+     hang on the wall beside Iris, so nothing floats over the greeting or the lesson. */
+  .tu-tools { grid-row: perch; align-self: end; margin: 0 2px var(--ct-space-3) 0; }
+  /* On the wall the rate is a paper tag, not chalk. */
+  .tu-rate { padding: 6px var(--ct-space-3) 5px var(--ct-space-2); border: var(--gm-out) solid var(--gm-ink); border-bottom-width: 5px; border-radius: var(--ct-radius-md); background: var(--ct-white); color: var(--gm-ink); rotate: 3deg; }
+  .tu-rate b { color: inherit; }
+  .tu-new__rest { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .tu-wipe-key .gm-key__face { min-height: 44px; padding: 0 var(--ct-space-3); }
+  .tu-body { padding: var(--ct-space-4) var(--ct-space-3) var(--ct-space-6); }
+  .tu[data-phase="chat"] .tu-body { padding-top: var(--ct-space-5); }
+  .tu-hello { margin: 0 0 var(--ct-space-4); }
+  .tu-hello__title { font-size: var(--ct-size-32); }
+  .tu-hello__sub { display: none; }
+  .tu-h { margin-bottom: var(--ct-space-3); }
+  /* Five cards would bury the saved notes, so they ride one row that scrolls sideways. */
+  .tu-cards {
+    display: flex;
+    gap: var(--ct-space-3);
+    margin: 0 calc(-1 * var(--ct-space-3)) var(--ct-space-4);
+    padding: 16px var(--ct-space-3) 10px;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--ct-space-3);
+    scrollbar-width: none;
+    mask-image: linear-gradient(in oklab to right, black 0, black calc(100% - 40px), color-mix(in oklab, black 40%, transparent) calc(100% - 16px), transparent 100%);
+  }
+  .tu-cards li { flex: none; width: 140px; scroll-snap-align: start; }
+  .tu-card { min-height: 116px; }
+  .tu-notes { grid-template-columns: minmax(0, 1fr); gap: var(--ct-space-3); }
+  .tu-note { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "topic act" "when act"; align-items: center; padding: var(--ct-space-3) var(--ct-space-3) var(--ct-space-2) var(--ct-space-4); }
+  .tu-note::before { left: 22%; }
+  .tu-note__sum { display: none; }
+  .tu-note__topic { font-size: var(--ct-size-16); }
+  .tu-chalk, .tu-think, .tu-sticky { font-size: var(--ct-size-16); }
+  .tu-thread { gap: var(--ct-space-4); }
+  .tu-msg { gap: var(--ct-space-2); }
+  .tu-ava { width: 36px; height: 36px; border-width: 2.5px; }
+  .tu-think { padding-inline: calc(var(--ct-space-5) + 1px) var(--ct-space-3); }
+  .tu-think[data-nudge] { padding: var(--ct-space-3) var(--ct-space-3) var(--ct-space-2) calc(var(--ct-space-5) - 2px); }
+  .tu-think > svg { width: 18px; height: 18px; }
+  .tu-sticky { max-width: 78%; }
+  .tu-sticky__shots img { width: 72px; height: 72px; }
+  .tu-turn { margin-left: 44px; font-size: var(--ct-size-19); }
+  .tu-turn svg { width: 36px; height: 32px; }
+  .tu-tray { margin-top: 11px; padding: var(--ct-space-2) var(--ct-space-2) var(--ct-space-4); border-radius: 0 0 18px 18px; }
+  .tu-tray::before { inset: -13px -4px auto; height: 14px; }
+  .tu-chalks { right: 16px; bottom: calc(100% + 11px); }
+  .tu-chalks i { width: 34px; height: 11px; }
+  .tu-chalks i:nth-child(2) { width: 26px; }
+  .tu-chalks i:nth-child(3) { display: none; }
+  .tu-shot { width: 64px; height: 64px; }
+  .tu-dock__row { gap: var(--ct-space-2); }
+  .tu-clip .gm-key__face { width: 48px; min-height: 48px; }
+  .tu-grow { --tu-field-pad: 14px var(--ct-space-3); --tu-field-size: var(--ct-size-16); }
+  .tu-ask { --key-lift: 6px; font-size: var(--ct-size-19); }
+  .tu-ask .gm-key__face { min-height: 48px; padding: 0 var(--ct-space-4); }
+  /* The perch. She stands behind the frame, so only her top half shows over it. */
+  .tu-iris {
+    position: static;
+    z-index: var(--ct-z-base);
+    grid-row: perch;
+    align-self: end;
+    margin: 0 0 calc(var(--tu-iris) * -0.36) var(--ct-space-4);
+  }
+  .tu-iris__body { margin-bottom: 0; }
+  .tu-iris__pose { filter: none; }
+  /* Her bubble sits on the wall beside her, between her and NEW CHAT. It is placed against
+     the board, not against her, so its width is the room there really is. */
+  .tu-say {
+    bottom: calc(100% - var(--tu-perch) + var(--tu-iris) * 0.08);
+    left: calc(var(--ct-space-4) + var(--tu-iris) + 14px);
+    right: 104px;
+    width: fit-content;
+    max-width: none;
+    padding: 6px var(--ct-space-3) 5px;
+    border-bottom-width: 6px;
+    font-size: var(--ct-size-16);
+    translate: 0 0;
+  }
+  .tu-say::after { left: -3px; bottom: 9px; width: 13px; height: 13px; border-width: 0 0 var(--gm-out) var(--gm-out); border-radius: 0 0 0 4px; }
+  /* In a conversation the lesson gets the height: a lower perch, a smaller Iris. */
+  .tu[data-phase="chat"] { --tu-iris: 96px; --tu-perch: 56px; }
+}
+@media (max-width: 359px) {
+  .tu-rate { display: none; }
+}
+/* A tablet held upright: the same board with room to breathe. */
+@media (pointer: coarse) and (orientation: portrait) and (min-width: 600px) {
+  .gm[data-screen="tutor"] { --tu-frame: 14px; }
+  .tu { --tu-iris: 200px; --tu-perch: 132px; --tu-corner: 260px; --tu-corner-top: 22px; }
+  .tu[data-phase="chat"] { --tu-iris: 150px; --tu-perch: 92px; }
+  .tu-bunting { --sag: 30px; top: 70px; height: 84px; }
+  .tu-flag { width: 28px; height: 32px; margin-left: -14px; }
+  .tu-flag:nth-of-type(2n) { display: block; }
+  .tu-body { padding: var(--ct-space-5) var(--ct-space-5) var(--ct-space-6); }
+  .tu-hello { margin-bottom: var(--ct-space-5); }
+  .tu-hello__title { font-size: var(--ct-size-44); }
+  .tu-hello__sub { display: block; }
+  .tu-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--ct-space-5) var(--ct-space-4); margin-inline: 0; padding-inline: 0; overflow: visible; mask-image: none; }
+  .tu-cards li { width: auto; }
+  .tu-card { min-height: 132px; }
+  .tu-note { grid-template-areas: "topic act" "sum act" "when act"; }
+  .tu-note__sum { display: -webkit-box; margin: 0; }
+  .tu-note__topic, .tu-chalk, .tu-think, .tu-sticky { font-size: var(--ct-size-19); }
+  .tu-say { right: 150px; font-size: var(--ct-size-19); }
+  .tu-doodle--corner { display: block; }
+  .tu-rate { font-size: var(--ct-size-16); }
+  .tu-think { padding-inline: calc(var(--ct-space-5) + 3px) var(--ct-space-5); }
+  .tu-think[data-nudge] { padding: var(--ct-space-4) var(--ct-space-5) var(--ct-space-3); }
+  .tu-think > svg { width: 20px; height: 20px; }
+}
+
+/* ── Idle loops and one-shot shows. Only when motion is welcome: under either reduced-motion
+   signal every state still changes, and nothing moves. ── */
+@keyframes tu-breathe { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-6px) scale(1.012, 0.988); } }
+@keyframes tu-sway { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
+/* Ten swings to one iteration, not one. React listens for `animationiteration` at the root, so
+   the browser wakes the main thread at every loop boundary to deliver it, and each wake-up is
+   a few frames of style work. Seventeen pennants on a 3.6 s loop were five of those a second
+   (traced: 68 main-thread frames in 3 s of an idle board, 28 with this), spent on a
+   decoration while someone types. One 36 s iteration of the same swing looks the same. */
+@keyframes tu-flag {
+  0%, 10%, 20%, 30%, 40%, 50%, 60%, 70%, 80%, 90%, 100% { transform: rotate(-5deg); }
+  5%, 15%, 25%, 35%, 45%, 55%, 65%, 75%, 85%, 95% { transform: rotate(5deg); }
+}
+@keyframes tu-dot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.55; } 30% { transform: translateY(-6px); opacity: 1; } }
+@keyframes tu-slap { from { opacity: 0; transform: translateY(-18px) scale(1.28) rotate(7deg); } }
+@keyframes tu-write { from { opacity: 0; transform: translateY(8px); } }
+@keyframes tu-hop { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-14px) rotate(4deg); } }
+@keyframes tu-tap { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-16deg) translateY(-2px); } }
+@keyframes tu-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+@keyframes tu-jiggle { 0%, 86%, 100% { transform: rotate(0deg); } 89% { transform: rotate(-3.5deg); } 93% { transform: rotate(3deg); } 97% { transform: rotate(-1.5deg); } }
+@keyframes tu-draw { from { transform: scaleX(0); } }
+@keyframes tu-wipe { to { transform: translateX(330%) skewX(-12deg); } }
+@keyframes tu-fade { to { opacity: 0; } }
+@keyframes tu-dust { 0% { transform: translate(0, 0); opacity: 0; } 18% { opacity: 0.3; } 70% { opacity: 0.2; } 100% { transform: translate(18px, -90px); opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .tu-iris__body { animation: tu-breathe 3.4s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .tu-iris[data-mood="groove"] .tu-iris__body { animation: tu-hop 0.52s var(--ct-ease-in-out) 2; }
+  html:not([data-motion="reduce"]) .tu-dust i { animation: tu-dust var(--t) linear var(--d) infinite; }
+  html:not([data-motion="reduce"]) .tu-sign { animation: tu-sway 5.2s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .tu-flag { animation: tu-flag 36s var(--ct-ease-in-out) infinite; animation-delay: calc(var(--i, 0) * -0.43s); }
+  html:not([data-motion="reduce"]) .tu-typing i,
+  html:not([data-motion="reduce"]) .tu-say--think i { animation: tu-dot 1.2s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) :is(.tu-typing, .tu-say--think) i:nth-child(2) { animation-delay: 0.15s; }
+  html:not([data-motion="reduce"]) :is(.tu-typing, .tu-say--think) i:nth-child(3) { animation-delay: 0.3s; }
+  html:not([data-motion="reduce"]) .tu-msg--me[data-fresh] { animation: tu-slap 0.36s var(--ct-ease-spring) both; } /* impeccable-disable-line bounce-easing -- a sticky note is slapped onto the board: one overshoot, once, on a note the student just sent (Tutor lock, Motion) */
+  html:not([data-motion="reduce"]) .tu-msg[data-fresh]:not(.tu-msg--me),
+  html:not([data-motion="reduce"]) .tu-say { animation: tu-write 0.3s var(--ct-ease-out) both; }
+  html:not([data-motion="reduce"]) .tu-caret { animation: tu-tap 0.44s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .tu-turn { animation: tu-nudge 1.1s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .tu-cards li { animation: tu-jiggle 7s var(--ct-ease-in-out) infinite; animation-delay: calc(var(--i, 0) * 1.4s + 1.2s); } /* impeccable-disable-line bounce-easing -- a card under a magnet rattles for a third of a second every seven, one card at a time, to say "press me" (Tutor lock, Motion) */
+  html:not([data-motion="reduce"]) .tu-hello__title em svg { transform-origin: 0 50%; animation: tu-draw 0.6s 0.35s var(--ct-ease-out) both; }
+  html:not([data-motion="reduce"]) .tu.is-wiping .tu-wipe { display: block; }
+  html:not([data-motion="reduce"]) .tu.is-wiping .tu-wipe i { animation: tu-wipe 560ms var(--ct-ease-in-out) both; }
+  html:not([data-motion="reduce"]) .tu.is-wiping .tu-body { animation: tu-fade 420ms 120ms var(--ct-ease-out) both; }
+}
+/* …and a sign nobody can see has nothing to sway. */
+@media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
+  html:not([data-motion="reduce"]) .tu-slate > .tu-sign { animation: none; }
+}

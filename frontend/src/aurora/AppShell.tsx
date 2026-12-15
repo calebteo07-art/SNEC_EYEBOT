@@ -75,12 +75,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     return STUDY;
   }, [role]);
 
-  /* Immersive routes — on /chat and /flashcards the mesh falls away and the screen
-     fills the whole viewport. The Tutor is IG-DM full screen; Flashcards is "The
-     Aperture", a self-themed Twilight world. The rail stays a hover-reveal overlay
-     here too (handle + AtlasRail) so navigation is one gesture away on every page;
-     it never reflows the immersive canvas. ⌘K still works. */
-  const immersive = pathname === "/chat" || pathname === "/flashcards";
+  /* Immersive route — on /flashcards the mesh falls away and the screen fills the whole
+     viewport ("The Aperture", a self-themed world). The rail stays a hover-reveal overlay
+     here too (handle + AtlasRail) so navigation is one gesture away on every page; it
+     never reflows the immersive canvas. ⌘K still works. (/chat was the other one until
+     the Tutor joined the game shell, which GAME_SCREENS picks below.) */
+  const immersive = pathname === "/flashcards";
 
   /* The pin is a preference, suspended — not cleared — on immersive routes. These are
      rail-less surfaces (docs/design-locks.md): they run edge-to-edge and draw their own

@@ -10,6 +10,8 @@ export const CRAFT_SOURCES = [
   "src/components/home",
   "src/styles/game.css",
   "src/styles/home-lobby.css",
+  "src/components/tutor",
+  "src/styles/tutor.css",
   "src/aurora/rewards/RewardBanner.tsx",
   "src/lib/sound.ts",
   "src/lib/haptics.ts",

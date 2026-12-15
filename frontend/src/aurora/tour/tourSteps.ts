@@ -46,7 +46,7 @@ export const TOUR_STEPS: TourStep[] = [
   { id: "account", route: "/homepage", target: '[data-testid="hud-profile"]',
     title: "That's you, up top",
     body: "Your Eyecon will live here once you've built it — along with your account, password, and logout." },
-  { id: "tutor", route: "/chat", target: ".aurora-composer", fallback: '[data-testid="tutor-landing"]',
+  { id: "tutor", route: "/chat", target: ".tu-tray", fallback: '[data-testid="tutor-landing"]',
     title: "Meet your tutor \u{1F9E0}",
     body: "Ask any clinical question — answers stream in live and earn you Lumens. It coaches Socratically, never just hands over the answer." },
   { id: "cases", route: "/cases", target: ".aurora-cases-map", fallback: '[data-testid="case-list"]',
