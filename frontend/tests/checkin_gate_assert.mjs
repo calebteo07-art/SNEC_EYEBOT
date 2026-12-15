@@ -246,6 +246,45 @@ for (const vp of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { wi
   await s.ctx.close();
 }
 
+/* ── 1 + 5: answers as long as the bank writes them (72 characters, the lock's worst case)
+   wrap inside their lanes: nothing clipped, nothing sideways. ── */
+const LONG = [
+  "Refer the patient urgently to the on-call doctor before doing any tests",
+  "Instil a drop of fluorescein and check the cornea under the blue light",
+  "Measure the visual acuity of each eye first, then check the pupils too",
+  "Ask about pain, discharge and any recent injury before anything else",
+];
+for (const [tag, vp, touch] of [["laptop", { width: 1440, height: 900 }, false], ["tablet", { width: 820, height: 1180 }, true]]) {
+  const s = await station(b, { viewport: vp, touch });
+  await s.ctx.route("**/api/checkin/question", (r) => r.fulfill(J({
+    question_id: "OA-LONG", topic: "Triage", options: LONG,
+    question: "A patient walks in with a red, painful eye after gardening this morning. What should you do first?",
+  })));
+  await open(s);
+  const lanes = await s.page.$$eval(".ci-lanes .ci-lane", (els) => els.map((el) => {
+    const text = el.querySelector("[data-ct-answer]");
+    const box = el.querySelector(".ci-lane__screen").getBoundingClientRect();
+    const r = text.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const lines = new Set([...range.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size;
+    const one = text.cloneNode(true);
+    one.style.cssText = "position: absolute; white-space: nowrap; visibility: hidden";
+    text.parentElement.append(one);
+    const need = one.getBoundingClientRect().width;
+    one.remove();
+    return { lines, wider: need > r.width + 1, inside: r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5,
+      whole: text.scrollWidth <= text.clientWidth + 1 && text.scrollHeight <= text.clientHeight + 1 };
+  }));
+  // Side by side on a laptop every long answer is wider than its lane; stacked on a tablet it
+  // may fit one line. Either way it wraps exactly when it is wider than its lane.
+  check(lanes.length === 4 && lanes.every((l) => (l.lines > 1) === l.wider) && (tag !== "laptop" || lanes.every((l) => l.wider)),
+    `${tag}: a long answer wraps inside its lane when it is wider than it (${lanes.map((l) => l.lines).join("/")} lines)`);
+  check(lanes.every((l) => l.inside && l.whole), `${tag}: no long answer is clipped or spills out of its lane`);
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0, `${tag}: long answers push nothing sideways`);
+  await s.ctx.close();
+}
+
 await b.close();
 if (fails.length) {
   console.error(`\ncheckin_gate_assert: ${fails.length} failed`);

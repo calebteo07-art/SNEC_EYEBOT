@@ -16,6 +16,9 @@
   --ci-steel: linear-gradient(in oklch to right, var(--ct-ink-300), var(--ct-ink-50), var(--ct-ink-400));
   position: relative;
   isolation: isolate;
+  /* On a laptop the station is exactly one screen tall, so the gate row gives before ALL ABOARD
+     leaves it. Content longer still runs past the fold; the world is fixed, so the sky covers it. */
+  height: 100dvh;
   min-height: 100dvh;
   display: grid;
   grid-template-rows: auto auto 1fr;
@@ -34,7 +37,7 @@
 
 /* ── The world: sky, clouds, the town, the viaduct and its passing train. One viewBox
    (1440×900, anchored to the floor) shared by every layer, so they always line up. ── */
-.ci-world { position: absolute; inset: 0; z-index: var(--ct-z-base); overflow: hidden; pointer-events: none; }
+.ci-world { position: fixed; inset: 0; z-index: var(--ct-z-base); overflow: hidden; pointer-events: none; }
 .ci-world > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .ci-sky-0 { stop-color: color-mix(in oklab, var(--ct-brand-400) 70%, var(--ct-success-500) 12%); }
 .ci-sky-1 { stop-color: var(--ct-brand-200); }
@@ -242,9 +245,12 @@
 
 /* ── The gate: the question board hung over four lanes; cabinets and flap paddles below. ── */
 .ci-gate {
-  min-width: 0; display: grid;
+  min-width: 0; min-height: 0; display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
   grid-template-areas: "iris gantry" "iris lanes" "iris row" ". foot";
+  /* The gate row is the one part that gives: it stands 150px tall when the screen has room
+     and down to 96px when the longest question and answers need it, so ALL ABOARD stays on it. */
+  grid-template-rows: auto auto minmax(96px, 150px) auto;
   align-content: end; column-gap: var(--ct-space-4); padding: 0 var(--ct-space-6);
 }
 .ci-gantry { grid-area: gantry; position: relative; justify-self: center; width: min(840px, 100%); padding: 30px 0 var(--ct-space-4); }
@@ -284,14 +290,14 @@
 .ci-board__err p { flex: 1 1 260px; font: 500 var(--ct-size-16) / 1.45 var(--ct-font-text); color: var(--ct-ink-100); }
 
 /* Each lane's screen stands on a stalk over its own lane. Lane = 1fr, cabinet = --cab. */
-.ci-lanes, .ci-gate__row { --cab: 46px; }
+.ci-lanes, .ci-gate__row { --cab: 36px; }
 .ci-lanes { grid-area: lanes; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--cab); padding: 0 var(--cab); }
 .ci-lane { position: relative; display: block; min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 button.ci-lane { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; border-radius: var(--ct-radius-md); }
 .ci-lane::before { content: ""; position: absolute; left: 50%; bottom: -30px; width: 12px; height: 34px; translate: -50% 0; background: var(--ci-steel); box-shadow: 0 0 0 2px var(--gm-ink); }
 .ci-lane__screen {
-  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
-  min-height: 92px; height: 100%; padding: 12px; border-radius: var(--ct-radius-md);
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  min-height: 92px; height: 100%; padding: 12px 10px 12px 12px; border-radius: var(--ct-radius-md);
   background: linear-gradient(in oklch to bottom, var(--ct-white), var(--ct-paper));
   box-shadow: 0 0 0 var(--ci-out) var(--gm-ink), 0 6px 0 var(--ci-out) var(--gm-ink);
   transition: transform var(--ct-dur-tap) var(--ct-ease-out);
@@ -326,7 +332,7 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
 .ci-gate__row {
   grid-area: row; position: relative; display: grid;
   grid-template-columns: var(--cab) minmax(0, 1fr) var(--cab) minmax(0, 1fr) var(--cab) minmax(0, 1fr) var(--cab) minmax(0, 1fr) var(--cab);
-  height: 150px; margin-top: 30px;
+  align-self: end; height: min(120px, 100%);
 }
 .ci-gate__row::before { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 22px; border-radius: 50%; background: color-mix(in oklab, var(--ct-ink-400) 45%, transparent); }
 .ci-gate__post { position: relative; border-radius: 14px 14px 4px 4px; background: linear-gradient(in oklch to right, var(--ct-ink-300), var(--ct-ink-50) 40%, var(--ct-ink-200) 70%, var(--ct-ink-400)); box-shadow: 0 0 0 var(--ci-out) var(--gm-ink); }
@@ -358,7 +364,7 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
 }
 .ci-iris__say::after { content: ""; position: absolute; left: 50%; bottom: -11px; width: 16px; height: 16px; translate: -50% 0; rotate: 45deg; background: var(--ct-white); box-shadow: 3px 3px 0 0 var(--gm-ink); }
 
-.ci-foot { grid-area: foot; display: flex; align-items: center; justify-content: center; gap: var(--ct-space-3); min-height: 44px; padding: var(--ct-space-3) 0 var(--ct-space-5); }
+.ci-foot { grid-area: foot; display: flex; align-items: center; justify-content: center; gap: var(--ct-space-3); padding: var(--ct-space-3) 0 var(--ct-space-5); }
 .ci-skip {
   flex: none; min-height: 44px; padding: 0 20px; border: 0; border-radius: var(--ct-radius-full);
   background: var(--ct-white); box-shadow: 0 0 0 2px var(--ct-ink-700), 0 3px 0 2px var(--ct-ink-700);
@@ -378,6 +384,8 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
 /* ── Phone, upright (and narrow windows): one column; the four screens stack above the gate line. ── */
 @media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
   .ci-top { padding: 8px 12px 0; }
+  .ci { height: auto; }
+  .ci-world { position: absolute; }
   .ci-logo { font-size: var(--ct-size-14); padding: 3px 12px 3px 6px; }
   .ci-map { margin: 4px 10px 0; padding-top: 4px; }
   .ci-map__rod, .ci-map__sub { display: none; }
@@ -392,7 +400,7 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-line { --dot-y: 44px; }
   .ci-st { flex: 0 0 72px; height: 98px; }
   .ci-st--rest, .ci-st--rest-next { flex-basis: 50px; }
-  .ci-gate { grid-template-columns: minmax(0, 1fr); grid-template-areas: "gantry" "lanes" "row" "foot"; padding: 0 10px; align-content: start; container-type: inline-size; }
+  .ci-gate { grid-template-columns: minmax(0, 1fr); grid-template-areas: "gantry" "lanes" "row" "foot"; grid-template-rows: none; padding: 0 10px; align-content: start; container-type: inline-size; }
   .ci-gantry { width: 100%; padding: 18px 0 10px; }
   .ci-gantry__rod { top: 0; height: 24px; }
   .ci-gantry__sign { font-size: var(--ct-size-24); padding: 6px 18px 8px; -webkit-text-stroke-width: 4px; margin-bottom: -12px; }
@@ -428,7 +436,8 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
 
 /* ── Phone on its side: the line across the top, the board left, the four screens right. ── */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
-  .ci { grid-template-rows: auto 1fr; }
+  .ci { grid-template-rows: auto 1fr; height: auto; }
+  .ci-world { position: absolute; }
   .ci-top { position: absolute; left: 12px; bottom: 10px; padding: 0; }
   .ci-logo { display: none; }
   .ci-map { margin: 4px 12px 0; padding-top: 0; }

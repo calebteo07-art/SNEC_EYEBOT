@@ -242,7 +242,7 @@ export function CheckInGate() {
               const face = (
                 <span className="ci-lane__screen">
                   <span className="ci-lane__key" aria-hidden={!q}>{letter(i)}</span>
-                  <span className="ci-lane__text">{opt}</span>
+                  <span className="ci-lane__text" data-ct-answer="">{opt}</span>
                   <span className="ci-lane__tap">
                     {answered && i === right ? <Tick /> : answered && i === picked ? <Cross /> : <TapGlyph />}
                   </span>

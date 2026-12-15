@@ -208,10 +208,13 @@ for (const { route, state, enter, init, setup } of SCREENS) {
     // element would count the press-down face, which sits 5px above the button box.)
     const wrapped = await page.evaluate(() => [...document.querySelectorAll("button, [role=button], [role=tab], a.ct-btn, .ct-chip, .ct-badge")]
       .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden")
+      // Answer text comes from the question bank and may wrap; data-ct-answer marks that content.
+      .filter((el) => !el.closest("[data-ct-answer]"))
       .filter((el) => {
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
           if (!n.textContent.trim()) continue;
+          if (n.parentElement.closest("[data-ct-answer]")) continue;
           const range = document.createRange();
           range.selectNodeContents(n);
           const tops = [...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.top);

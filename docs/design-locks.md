@@ -1302,7 +1302,7 @@ still outlines, no shimmer); load failed (the board says so, with reload and ski
 question; an answer in flight (lanes locked, the picked one busy); right; wrong; answer
 failed; already done today; a first ever check-in (today is `IR 1`, First Light ahead); the
 line broke; a bus waiting; a bus in hand; a tier reached today; today a weekend; a tier far
-ahead; the longest answer (72 characters, three lines in a laptop lane), question (140) and
+ahead; the longest answer (72 characters, up to six lines in a laptop lane), question (140) and
 explanation (230); progress unavailable; reduced motion; sound off; keyboard order (sound →
 lanes A to D → skip; after an answer, ALL ABOARD).
 
@@ -1350,6 +1350,14 @@ lanes A to D → skip; after an answer, ALL ABOARD).
   question (47 characters, answers up to 14). At the longest content listed under States
   (72-character answers, a 140-character question) the side view scrolls a little, up to
   65 px at 667×375, rather than cut anything off.
+- *Laptop, the longest content:* the screen is one viewport tall and the gate row is the part
+  that gives (150 px down to 96 px), so ALL ABOARD stays on screen with the longest question,
+  answers and explanation; the world layer is fixed, so a window shorter still scrolls under
+  the sky.
+- *Answer text may wrap.* Answers come from the question bank, so the craft gate's "no label
+  wraps" rule skips the text marked `data-ct-answer` (only the answer inside each lane; its
+  letter and every other control are still checked), and the check-in harness asserts that a
+  long answer wraps inside its lane with nothing clipped or pushed sideways.
 
 **Out of scope.** Every backend route and the question source; the streak engine and its
 tiers; `CheckInGuard`, `onboardingStage` and the first-login order; Home's HUD streak and
