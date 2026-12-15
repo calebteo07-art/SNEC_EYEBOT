@@ -59,7 +59,8 @@ Line counts as of 2026-12-14 (frontend/src).
       taunts moved untouched to `components/flashcards/rules.ts` and `taunts.ts`. Flashcards is
       `components/flashcards/` and `styles/flashcards.css` now.
 - [x] The patient list and the typed OSCE station, Patients (2026-12-15). Out went
-      `aurora/screens/Cases.tsx`, `CaseCard`, `AtlasMap` and the atlas plate image; the typed
+      `aurora/screens/Cases.tsx`, `CaseCard` and `AtlasMap` (its plate image stays: the waiting
+      room's eye chart is that plate); the typed
       station (`aurora/screens/CaseSession.tsx`, `PatientChat`, `StationBriefing`,
       `StationChecklist`, `EyeBotPanel`, `ActionPalette`, `SkipStepButton`, `RotateGate`,
       `HelpButton`, `lib/stationHelp.ts` and its test, `app/(shell)/cases/[caseId]/page.tsx` and
@@ -97,7 +98,6 @@ Line counts as of 2026-12-14 (frontend/src).
       game shell now, whose lockup is in the profile sheet.
 
 ## Freed by Patients, not deleted yet
-- [ ] `tools/media/generate_eye_atlas.py`: made the atlas plate, which nothing draws now
 - [ ] `aurora/media.ts` `PLATE.flashScene` (`flashcards-scene.png`) has no consumer; it was an
       orphan before Patients, so it goes with the Flashcards lane's own sweep
 

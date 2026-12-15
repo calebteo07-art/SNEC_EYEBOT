@@ -949,6 +949,15 @@ calls in both modes. What the build settled:
 - `voice_consult_assert` section 10 is type mode (criteria 1 to 7, with the hands key on show
   at every size); the craft gate audits `?mode=type` twice, on its card and in a typed consult
   with Iris's grade card in the script and the next hands key up.
+- **Refined after the first full gate run (2026-12-16).** The skip valve's warning ("looked
+  for in your work first, then recorded as not completed") is the stuck strip's own line, not a
+  second note over the field; beside a step's key the skip key's words stand alone, as they do
+  out loud. On a phone on its side that line is hidden and the key says it. SEND waits for
+  words. The typed field is 44px tall on a coarse pointer, with its own focus ring. The grade
+  card's lip is a heavier foot to its outline, not a shadow. On a phone on its side the script
+  keeps its room: the plate's head is one line, the field's "To" line is for a screen reader,
+  and the hands strip is one row. At 667×375 and 740×360 with the skip strip up, that leaves
+  about 34px of script, enough for the newest line to start in view; it scrolls.
 
 ## Patients, the waiting room (`/cases`), "The clinic waiting room" — LOCKED 2026-12-15
 Approved by me on 2026-12-15 from the mocks, with the eye drawn in code. Replaces the patient list on `competition`; when
@@ -1072,15 +1081,21 @@ keyboard only (signs, the chart's labels, search, seats, the counter, in that or
 5. At 1440×900, 1366×768, 390×844, 360×800, 844×390, 740×360, 667×375 and a tablet, the
    counter with CALL IN is on screen without scrolling; no sideways overflow down to 320 px;
    every target 44 px or more on a coarse pointer.
-6. Its own place: it requests none of Home's room art and not the old atlas plate. Every
-   leader line ends on its part at each viewport in 5.
+6. Its own place: it requests none of Home's room art. The chart is the old atlas plate with
+   each pin where the old atlas put it, and every leader line ends on its pin, at each
+   viewport in 5. *(Amended 2026-12-16, see Decided: it read "and not the old atlas plate".)*
 7. The craft gate is green at four viewports with every loop running, at 24 fps under 4× CPU
    throttle; a `waiting_room_assert` harness holds criteria 1 to 5 against a mocked `/api`.
 
 **Decided.**
-- The eye in the chart is drawn in code: the lit part itself turns blue and it stays legible
-  on a phone. Framing the old atlas artwork instead (mock views `plate`, `platelens`) was the
-  alternative; a lit part could only be ringed there, and it was small on a phone.
+- **The eye in the chart is the old atlas plate (my call, 2026-12-16), replacing the eye drawn
+  in code that I first approved.** The Virtual Patients eye stays the one students know: the
+  same picture (`eye-atlas-plate-00.png`, the sagittal section fused with a fundus view) and its
+  six pins at the old calibrated spots. The names sit beside the plate as the chart's labels,
+  each with a leader line to its pin, rather than as chips on the picture: on a phone the
+  Cornea, Iris and Lens chips crowded one fifth of the plate's width and overlapped. Pressing a
+  label lights its pin in brand blue and the others step back; the picture itself never
+  changes. The code-drawn eye is gone.
 - The combo counter, which the roadmap gave to the station, is left out for now. If it comes
   back, it is a display-only "N in a row" on the clipboard with no Lumens, as its own
   refinement.
@@ -1101,6 +1116,13 @@ What the build settled:
 - `waiting_room_assert` holds criteria 1 to 6, with `caseFilter` and `queue.ts` imported as the
   oracle; the old list's checks in `aurora_assert` and `voice_consult_assert` moved there, and
   the rail checks that used `/cases` moved to `/leaderboard`.
+- **Lit and edged without tells.** The counter is one flat teal lit by inset shadows (the
+  worktop, its ink lip, light from above, shade at the foot), and the hall's ink edge is its
+  first background layer: no one-sided border, no cyan gradient, and nothing that makes the
+  hall a card round every sign in it. The room does not clip its scrolling hall.
+- **A chart label's name is its words** ("Lens 1 patient", the noun for a screen reader only),
+  so what a screen reader says is what the label shows. On a short phone on its side the eye
+  gives way before a label drops under 44px.
 
 ## Daily check-in (`/checkin`), "Tap in at the Iris Line" Phase 5 — LOCKED 2026-12-15
 Approved from the mock on 2026-12-15. Supersedes the **Forge** check-in (shipped to
