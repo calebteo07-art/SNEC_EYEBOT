@@ -10,6 +10,7 @@ export interface GameScreen { scene: SceneName; screen: string }
 export const GAME_SCREENS: Record<string, GameScreen> = {
   "/homepage": { scene: "lobby", screen: "home" },
   "/chat": { scene: "classroom", screen: "tutor" },
+  "/flashcards": { scene: "theatre", screen: "flashcards" },
 };
 
 /* The voice consult is the first screen with a case in its address, so it is matched by

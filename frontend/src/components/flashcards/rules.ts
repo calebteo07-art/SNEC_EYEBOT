@@ -1,5 +1,6 @@
-/* Shared flashcard primitives — one source for the orchestrator and the
-   presentational pieces. MCQ model with instant deterministic grading. */
+/* The flashcards rules: what a card is, what it pays and when a pick is right. Moved from the
+   old screen (aurora/components/flashcards/types.ts) with every number untouched; the stage
+   reads them and decides nothing. Dependency-free, so the logic harness runs it in Node. */
 export type Difficulty = "easy" | "medium" | "hard";
 export type QType = "single" | "multi";
 
@@ -163,7 +164,7 @@ export function loadSessionCards(): Flashcard[] {
   return [];
 }
 
-/** Score tiers drive both the reveal color and the coach copy. */
+/** Score tiers drive the coach copy. */
 export type ScoreTier = "high" | "good" | "fair" | "low";
 
 export function scoreTier(score: number): ScoreTier {
@@ -174,52 +175,102 @@ export function scoreTier(score: number): ScoreTier {
   return "low";
 }
 
-/** Score → HSL hue (unitless degrees) for the reveal's --flash-score-hue:
- *  high = green, good = blue, fair = amber, low = cool indigo. */
-export function scoreHue(score: number): number {
-  switch (scoreTier(score)) {
-    case "high": return 145;
-    case "good": return 212;
-    case "fair": return 38;
-    default: return 255;
+/* ── The game-show stage (docs/design-locks.md, Flashcards lock 2026-12-15). Everything above
+      is the old screen's economy, moved here untouched. What follows only reads it. ── */
+
+/** The sign's heat: one a multiplier that exists (cold, gold, blazing). */
+export type Heat = 0 | 1 | 2;
+export function heatFor(combo: number): Heat {
+  return (comboMultiplier(combo) - 1) as Heat;
+}
+
+/** What a right answer to this card pays now, combo included: the number on the board
+ *  before I answer. A tutor hand-off card is marked by me, so it never multiplies. */
+export function stakeFor(card: Flashcard, combo: number): number {
+  return card.freeText ? cardBase(card.difficulty) : cardPoints(card.difficulty, true, combo + 1);
+}
+
+/** What flies to the HUD at the curtain call. The server decides what a deck pays (it adds
+ *  the streak bonus and my division's boost, and pays nothing for a cleared topic), and its
+ *  reply carries only my new balance, so the payout is the difference from the balance I had.
+ *  Without two balances that can be compared it is what the round sent. */
+export function lumensPaid(o: { sent: number; before: number | null; after: number | null; practice: boolean }): number {
+  if (o.practice) return 0;
+  const { sent, before, after } = o;
+  if (before === null || after === null || !Number.isFinite(before) || !Number.isFinite(after) || after <= 0) return sent;
+  if (after === before) return 0;
+  const paid = after - before;
+  // A balance that fell, or jumped by more than any boost allows, was read before something
+  // else moved it: it proves nothing about this round.
+  return paid < 0 || paid > sent * 4 + 50 ? sent : paid;
+}
+
+export interface DeckSet { topic_key: string; label: string; decks_completed: number; deck_count: number }
+
+const norm = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
+
+/** My weak spots that are decks I can play. `weak_topics` is not scoped to my role and
+ *  arrives as keys or as labels; a name that matches neither is left alone, never guessed. */
+export function weakKeys(sets: DeckSet[], weak: string[]): Set<string> {
+  const out = new Set<string>();
+  for (const w of weak) {
+    const hit = sets.find((s) => s.topic_key === norm(w) || norm(s.label) === norm(w));
+    if (hit) out.add(hit.topic_key);
   }
+  return out;
 }
 
-/** Per-topic hue for the STUDY activity — deliberately confined to a COOL arc
- *  (cyan → blue → indigo, ~188–256°). The study flow is the "Gemini graphite"
- *  world, so every deck must stay cool: warm hues (the old pink/rose/coral end of
- *  the wheel) read as flashy against the graphite canvas. 12 evenly-spaced cool
- *  hues keep topics distinguishable while never straying warm. White text/chip
- *  contrast holds across this whole band at the lightnesses the card uses. */
-const TOPIC_HUES = [188, 194, 200, 206, 212, 218, 224, 230, 236, 242, 248, 256];
+export type TonightWhy = "asked" | "weak" | "started" | "fresh" | "review" | "picked";
 
-/** Stable, non-negative string hash (djb2). */
-function hashKey(s: string): number {
-  let h = 5381;
-  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
-  return Math.abs(h);
+/** The deck START plays before I choose one: the deck named in the address, my first weak
+ *  spot that is not cleared, the first deck I have started, the first I have not, then the
+ *  review deck (key null). */
+export function tonightsDeck(sets: DeckSet[], weak: string[], asked: string | null): { key: string | null; why: TonightWhy } {
+  if (asked && sets.some((s) => s.topic_key === asked)) return { key: asked, why: "asked" };
+  const open = sets.filter((s) => s.decks_completed < s.deck_count);
+  const weakSet = weakKeys(open, weak);
+  for (const key of weakSet) return { key, why: "weak" };
+  const started = open.find((s) => s.decks_completed > 0);
+  if (started) return { key: started.topic_key, why: "started" };
+  if (open[0]) return { key: open[0].topic_key, why: "fresh" };
+  return { key: null, why: "review" };
 }
 
-/** topic_key → HSL hue (unitless degrees) for --flash-topic-hue. Deterministic
- *  (a topic is always the same color) and visually distinct: the hash selects a
- *  base hue from the curated arc, and a small deterministic jitter separates keys
- *  that land on the same base. `__mixed`/empty → brand blue (used pre-card only). */
-export function topicHue(topicKey: string): number {
-  if (!topicKey || topicKey === "__mixed") return 212;
-  const h = hashKey(topicKey);
-  const base = TOPIC_HUES[h % TOPIC_HUES.length];
-  const jitter = ((h >> 4) % 9) - 4; // -4..+4°, stays clear of the muddy band
-  return base + jitter;
+export const TONIGHT_WHY: Record<TonightWhy, string> = {
+  asked: "You asked for this one",
+  weak: "Your weak spot",
+  started: "Pick up where you left off",
+  fresh: "New to you",
+  review: "Keep it warm",
+  picked: "Your pick",
+};
+
+/** Iris's one live line: what just happened, in words. The burst words are the old screen's,
+ *  at the same counts. */
+export function hostLine(s: { phase: string; correct: boolean | null; combo: number; idx: number; total: number }): string {
+  if (s.phase === "ask") {
+    if (s.idx === 0) return "First question. Take your time.";
+    if (s.idx === s.total - 1) return "Last one. Finish strong!";
+    return s.combo >= 2 ? `${s.combo} in a row. Keep it going!` : "Next one. You have this.";
+  }
+  if (s.phase === "reason") return "Tell me why, then turn the board.";
+  if (s.phase === "roll") return "Drum roll…";
+  if (s.correct === null) return "Did you have it? Be honest.";
+  if (!s.correct) return "Not that one. Read the why, then go again.";
+  const burst = comboCallout(s.combo);
+  if (burst) return `${burst.word}! ${burst.sub}.`;
+  return "Right! One in a row.";
 }
 
-/** Full-wheel palette for the DARK topic tiles in the step-2 gallery, ordered so any two
- *  consecutive tiles differ by ≥120° — maximally distinct, not harmonious (the tiles are
- *  dark enough for white text at every hue, so the contrast-safe arc above doesn't apply).
- *  Assigned by tile index so a set's colours are always spread, never clustered. */
-const GALLERY_HUES = [210, 30, 270, 90, 330, 150, 0, 240, 120, 300, 60, 180];
+/** The coach's line at the curtain call. */
+export const COACH: Record<ScoreTier, string> = {
+  high: "What a round. You really know this.",
+  good: "Strong round. A little drilling and it is yours.",
+  fair: "Getting there. Go again on the ones that slipped.",
+  low: "Every round counts. Drill these while they are fresh.",
+};
 
-/** Tile index → a vivid, maximally-distinct hue for the gallery (and the setup accent it
- *  adopts on selection). Starts on brand blue; cycles past 12 topics (rare). */
-export function galleryHue(index: number): number {
-  return GALLERY_HUES[((index % GALLERY_HUES.length) + GALLERY_HUES.length) % GALLERY_HUES.length];
+/** topic_key → its photo. The review deck has one of its own. */
+export function topicArt(topicKey: string | null): string {
+  return `/media/flashcards/topics/${topicKey || "mixed"}.png`;
 }

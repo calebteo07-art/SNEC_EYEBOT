@@ -6,7 +6,7 @@ import { playSound, type Cue } from "./sound.ts";
 
 export type { Cue };
 
-export function cue(name: Cue): void {
-  playSound(name);
+export function cue(name: Cue, step = 0): void {
+  playSound(name, step);
   haptic(name);
 }

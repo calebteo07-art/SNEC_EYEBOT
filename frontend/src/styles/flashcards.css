@@ -1,0 +1,1226 @@
+/* Flashcards, "the game-show stage" (docs/design-locks.md, Flashcards lock 2026-12-15).
+ *
+ * The place: Iris's toy theatre on show night. Crimson velvet curtains, a valance with a
+ * scalloped hem and a festoon of bulbs, a violet-to-magenta backdrop crossed by four stage
+ * lights, a boarded stage and an audience in the pit. Before a round the curtains are shut
+ * and the decks are pinned up as posters; START pulls the curtains and the question board
+ * drops in. The answers are four bright blue toy keys, the combo a marquee sign whose bulbs
+ * light one by one.
+ *
+ * Every colour is a --ct- token or a mix of two, nothing here is a generated image, motion
+ * animates transform and opacity only, and every animation is declared once at the end behind
+ * both reduced-motion signals. Text always sits on a solid plate, never on the velvet. */
+
+.gm[data-screen="flashcards"] {
+  /* The theatre's colours, each mixed from the foundation's tokens (oklab: no hue drift). */
+  --fc-house: color-mix(in oklab, var(--ct-danger-900) 24%, var(--ct-brand-1000));
+  /* Stage-light hues the token set has no name for, each a mix of two tokens that do.
+     oklch on purpose: the mix travels round the hue wheel and keeps its chroma. */
+  --fc-night: color-mix(in oklch, var(--ct-brand-1000) 62%, var(--ct-danger-900));
+  --fc-violet-lo: color-mix(in oklch, var(--ct-brand-800) 64%, var(--ct-danger-700));
+  --fc-violet: color-mix(in oklch, var(--ct-brand-500) 64%, var(--ct-danger-500));
+  --fc-dusk: color-mix(in oklch, var(--ct-brand-700) 44%, var(--ct-danger-600));
+  --fc-pink: color-mix(in oklch, var(--ct-brand-400) 32%, var(--ct-danger-500));
+  --fc-teal: color-mix(in oklch, var(--ct-brand-400) 45%, var(--ct-success-500));
+  --fc-sky: var(--ct-brand-300);
+  --fc-velvet: color-mix(in oklab, var(--ct-danger-700) 66%, var(--ct-brand-1000));
+  --fc-velvet-hi: color-mix(in oklab, var(--ct-danger-600) 74%, var(--ct-brand-950));
+  --fc-velvet-lo: color-mix(in oklab, var(--ct-danger-900) 62%, var(--ct-brand-1000));
+  --fc-gold: var(--ct-lumen-500);
+  --fc-gold-lo: var(--ct-lumen-700);
+  --fc-wood: color-mix(in oklab, var(--ct-warning-700) 78%, var(--ct-warning-500));
+  --fc-wood-hi: color-mix(in oklab, var(--ct-warning-600) 60%, var(--ct-lumen-500));
+  --fc-wood-lo: color-mix(in oklab, var(--ct-warning-900) 58%, var(--ct-brand-1000));
+  --fc-plate: var(--fc-night);
+  --fc-plate-hi: var(--fc-violet-lo);
+  --fc-bulb-off: color-mix(in oklab, var(--ct-lumen-900) 46%, var(--ct-brand-1000));
+  --fc-rail: var(--gm-rail);
+  --gm-ring: var(--ct-white);
+  --fc-valance: 112px;
+  --fc-floor: 168px;
+  --fc-pit: 46px;
+  --fc-scallop: 64px;
+  --fc-drape: 118px;
+  /* The screen never scrolls as a whole: the poster wall scrolls inside the stage. */
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--fc-house);
+}
+.gm[data-screen="flashcards"] .gm-main { display: grid; min-height: 0; padding: 0; }
+
+/* ── The theatre: backdrop, stage lights, hanging stars, boards, the pit and its audience,
+      curtains, valance, festoon. Decoration only. ── */
+.gm-scene[data-scene="theatre"] .gm-scene__art { background: var(--fc-house); }
+.fc-th {
+  position: absolute;
+  inset: 0 0 0 var(--fc-rail);
+  overflow: hidden;
+  background: linear-gradient(in oklch to bottom, var(--fc-night) 10%, var(--fc-violet-lo) 48%, var(--fc-dusk) 86%);
+}
+/* A painted sunburst on the backdrop, behind where the board hangs. */
+.fc-th__rays {
+  position: absolute;
+  inset: -30% -20% 0;
+  background: repeating-conic-gradient(in oklch from 0deg at 50% 44%,
+      color-mix(in oklch, var(--fc-pink) 30%, transparent) 0deg 8deg,
+      color-mix(in oklch, var(--fc-pink) 0%, transparent) 8deg 18deg);
+  mask-image: radial-gradient(closest-side at 50% 44%, black 10%, transparent 84%);
+}
+/* Sparkles painted on the backdrop. */
+.fc-th__twinkle i {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: var(--ct-white);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+}
+.fc-th__twinkle i:nth-child(3n + 2) { background: var(--fc-gold); }
+.fc-th__twinkle i:nth-child(3n) { background: var(--fc-teal); }
+.fc-th__twinkle i:nth-child(1) { left: 12%; top: 20%; }
+.fc-th__twinkle i:nth-child(2) { left: 20%; top: 34%; scale: 0.7; }
+.fc-th__twinkle i:nth-child(3) { left: 15%; top: 52%; scale: 1.2; }
+.fc-th__twinkle i:nth-child(4) { left: 24%; top: 16%; scale: 0.6; }
+.fc-th__twinkle i:nth-child(5) { left: 78%; top: 56%; }
+.fc-th__twinkle i:nth-child(6) { left: 86%; top: 66%; scale: 0.7; }
+.fc-th__twinkle i:nth-child(7) { left: 74%; top: 72%; scale: 1.2; }
+.fc-th__twinkle i:nth-child(8) { left: 82%; top: 18%; scale: 0.6; }
+.fc-th__twinkle i:nth-child(9) { left: 50%; top: 68%; scale: 0.8; }
+.fc-th__twinkle i:nth-child(10) { left: 34%; top: 74%; }
+/* Stage lights: four coloured beams from the rig. A beam is a hard-edged cone, as a stage
+   draws one: no blur, no glow. */
+.fc-th__spot {
+  position: absolute;
+  top: -8%;
+  width: 36%;
+  height: 126%;
+  background: linear-gradient(in oklch to bottom,
+      color-mix(in oklch, var(--beam) 50%, transparent),
+      color-mix(in oklch, var(--beam) 16%, transparent) 70%,
+      color-mix(in oklch, var(--beam) 0%, transparent));
+  clip-path: polygon(47% 0, 53% 0, 100% 100%, 0 100%);
+  transform-origin: 50% 0;
+  opacity: 0;
+}
+.fc-th__spot { transform: rotate(var(--a)); }
+.fc-th__spot--1 { --beam: var(--fc-pink); --a: -25deg; left: -8%; }
+.fc-th__spot--2 { --beam: var(--fc-gold); --a: -9deg; left: 16%; }
+.fc-th__spot--3 { --beam: var(--fc-teal); --a: 9deg; right: 16%; }
+.fc-th__spot--4 { --beam: var(--fc-sky); --a: 25deg; right: -8%; }
+/* Cut-out stars on strings, hung from the flies in front of the backdrop. */
+.fc-th__prop {
+  position: absolute;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  width: var(--w);
+  transform-origin: 50% 0;
+}
+.fc-th__prop::before { content: ""; width: 4px; height: var(--drop); border-inline: 1px solid var(--gm-ink); background: var(--ct-lumen-100); }
+.fc-th__prop svg { width: 100%; height: auto; margin-top: -4px; fill: var(--tint); stroke: var(--gm-ink); stroke-width: 1.6; stroke-linejoin: round; }
+.fc-th__prop:nth-child(1) { --w: 66px; --drop: 168px; --tint: var(--fc-gold); left: calc(var(--fc-drape) + 3%); rotate: -4deg; }
+.fc-th__prop:nth-child(2) { --w: 44px; --drop: 268px; --tint: var(--fc-pink); left: calc(var(--fc-drape) + 10%); rotate: 3deg; }
+.fc-th__prop:nth-child(3) { --w: 36px; --drop: 356px; --tint: var(--fc-teal); left: calc(var(--fc-drape) + 1%); rotate: 2deg; }
+.fc-th__prop:nth-child(4) { --w: 58px; --drop: 470px; --tint: var(--fc-teal); right: calc(var(--fc-drape) + 7%); rotate: 3deg; }
+.fc-th__prop:nth-child(5) { --w: 40px; --drop: 560px; --tint: var(--fc-gold); right: calc(var(--fc-drape) + 1.5%); rotate: -3deg; }
+.fc-th__prop:nth-child(6) { --w: 34px; --drop: 610px; --tint: var(--fc-pink); right: calc(var(--fc-drape) + 12%); rotate: -2deg; }
+/* The ropes the board hangs from: behind the valance, and behind the curtains when closed. */
+.fc-th__rope {
+  position: absolute;
+  top: 0;
+  width: 6px;
+  height: 236px;
+  margin-left: -3px;
+  border: 1.5px solid var(--gm-ink);
+  border-top: 0;
+  background: linear-gradient(in oklab 90deg, var(--fc-gold-lo), var(--fc-gold) 50%, var(--fc-gold-lo));
+}
+.fc-th__rope--l { left: calc(50% - 200px); }
+.fc-th__rope--r { left: calc(50% + 200px); }
+/* The stage: boards running away from you, footlights on the lip, the pit in front. */
+.fc-th__floor {
+  position: absolute;
+  inset: auto 0 var(--fc-pit) 0;
+  height: calc(var(--fc-floor) - var(--fc-pit));
+  border-top: var(--gm-out) solid var(--gm-ink);
+  background-color: var(--fc-wood);
+  background-image:
+    linear-gradient(in oklch to bottom, color-mix(in oklch, var(--fc-pink) 34%, transparent), color-mix(in oklch, var(--fc-wood-hi) 0%, transparent) 40%, color-mix(in oklab, var(--fc-wood-lo) 60%, transparent)),
+    repeating-linear-gradient(90deg,
+      color-mix(in oklab, var(--gm-ink) 0%, transparent) 0 94px,
+      color-mix(in oklab, var(--gm-ink) 44%, transparent) 94px 96px);
+}
+.fc-th__pit {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: var(--fc-pit);
+  border-top: var(--gm-out) solid var(--gm-ink);
+  background: var(--fc-house);
+}
+/* The audience: a row of little eyes in the pit, looking up at the board. */
+.fc-th__crowd {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  height: calc(var(--fc-pit) + 30px);
+  padding-inline: var(--ct-space-4);
+}
+.fc-th__crowd i {
+  position: relative;
+  flex: none;
+  width: 62px;
+  height: 50px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-bottom: 0;
+  border-radius: 50% 50% 0 0 / 74% 74% 0 0;
+  background: var(--fc-violet);
+}
+.fc-th__crowd i::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: calc(50% - 13px);
+  width: 26px;
+  height: 26px;
+  border: 2.5px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: radial-gradient(circle at 50% 34%, var(--gm-ink) 0 4.5px, var(--ct-brand-400) 5px 8px, var(--ct-white) 8.5px);
+}
+.fc-th__crowd i:nth-child(4n + 2) { width: 54px; height: 42px; background: var(--fc-teal); }
+.fc-th__crowd i:nth-child(4n + 3) { width: 70px; height: 60px; background: var(--fc-pink); }
+.fc-th__crowd i:nth-child(4n) { width: 58px; height: 46px; background: var(--ct-brand-500); }
+.fc-th__crowd i:nth-child(5n + 1) { height: 64px; background: var(--fc-gold); }
+/* Curtains: two travellers that meet in the middle, and slide off to the wings on START. */
+.fc-th__drape {
+  --fold: 58px;
+  position: absolute;
+  top: 0;
+  bottom: calc(var(--fc-floor) - 26px);
+  width: 51%;
+  background-color: var(--fc-velvet);
+  background-image:
+    linear-gradient(in oklab to bottom,
+      color-mix(in oklab, var(--fc-house) 0%, transparent) 30%,
+      color-mix(in oklab, var(--fc-house) 50%, transparent)),
+    repeating-linear-gradient(in oklab 90deg,
+      var(--fc-velvet-lo) 0,
+      var(--fc-velvet) calc(var(--fold) * 0.26),
+      var(--fc-velvet-hi) calc(var(--fold) * 0.5),
+      var(--fc-velvet) calc(var(--fold) * 0.74),
+      var(--fc-velvet-lo) var(--fold));
+}
+.fc-th__drape::after { /* the hem: a gold band the boards catch */
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 16px;
+  border-top: var(--gm-out) solid var(--gm-ink);
+  border-bottom: var(--gm-out) solid var(--gm-ink);
+  background: linear-gradient(in oklab to bottom, var(--ct-lumen-100), var(--fc-gold) 60%, var(--fc-gold-lo));
+}
+.fc-th__drape--l { left: 0; border-right: var(--gm-out) solid var(--gm-ink); transform-origin: 0 0; }
+.fc-th__drape--r { right: 0; border-left: var(--gm-out) solid var(--gm-ink); transform-origin: 100% 0; }
+.gm:has(.fc[data-curtain="open"]) .fc-th__drape--l { transform: translateX(calc(-100% + var(--fc-drape))); }
+.gm:has(.fc[data-curtain="open"]) .fc-th__drape--r { transform: translateX(calc(100% - var(--fc-drape))); }
+.gm:has(.fc[data-curtain="open"]) .fc-th__spot { opacity: 1; }
+/* The valance: a short drape across the top with a scalloped hem and a gold fringe. */
+.fc-th__valance {
+  --fold: 44px;
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--fc-valance);
+  filter: drop-shadow(0 5px 0 var(--fc-gold)) drop-shadow(0 3px 0 var(--gm-ink));
+}
+.fc-th__valance::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--fc-velvet);
+  background-image:
+    linear-gradient(in oklab to bottom,
+      color-mix(in oklab, var(--fc-house) 58%, transparent),
+      color-mix(in oklab, var(--fc-house) 0%, transparent) 72%),
+    repeating-linear-gradient(in oklab 90deg,
+      var(--fc-velvet-lo) 0,
+      var(--fc-velvet-hi) calc(var(--fold) * 0.5),
+      var(--fc-velvet-lo) var(--fold));
+  mask-image:
+    linear-gradient(black, black),
+    radial-gradient(circle at 50% 0, black calc(var(--fc-scallop) / 2 - 0.5px), transparent calc(var(--fc-scallop) / 2));
+  mask-size: 100% calc(100% - var(--fc-scallop) / 2), var(--fc-scallop) calc(var(--fc-scallop) / 2);
+  mask-position: top, bottom left;
+  mask-repeat: no-repeat, repeat-x;
+}
+/* Festoon: a coloured bulb where each pair of scallops meets. */
+.fc-th__festoon {
+  --d: 18px;
+  position: absolute;
+  inset: calc(var(--fc-valance) - var(--fc-scallop) / 2 - 5px) 0 auto;
+  height: var(--d);
+  background:
+    radial-gradient(circle at 50% 50%, var(--fc-gold) 0 5.5px, var(--gm-ink) 6px 8.5px, transparent 9px) calc(var(--d) / -2) 0 / calc(var(--fc-scallop) * 3) var(--d) repeat-x,
+    radial-gradient(circle at 50% 50%, var(--fc-pink) 0 5.5px, var(--gm-ink) 6px 8.5px, transparent 9px) calc(var(--fc-scallop) - var(--d) / 2) 0 / calc(var(--fc-scallop) * 3) var(--d) repeat-x,
+    radial-gradient(circle at 50% 50%, var(--fc-teal) 0 5.5px, var(--gm-ink) 6px 8.5px, transparent 9px) calc(var(--fc-scallop) * 2 - var(--d) / 2) 0 / calc(var(--fc-scallop) * 3) var(--d) repeat-x;
+}
+
+/* ── The screen. ── */
+.fc {
+  --fc-side: calc(var(--fc-drape) + var(--ct-space-4));
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--ct-space-6) var(--fc-side) 0;
+  color: var(--ct-white);
+}
+/* Resets at zero specificity, so a list's own padding wins. */
+:where(.fc) :where(h2, p, ul) { margin: 0; }
+:where(.fc) ul { padding: 0; list-style: none; }
+
+/* A lamp bulb: off, lit, and the two verdicts. The glyph inside says which, not the colour. */
+.fc-bulb {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--fc-bulb-off);
+  color: var(--gm-ink);
+}
+.fc-bulb svg { width: 10px; height: 10px; }
+.fc-bulb[data-lit="true"] { background: linear-gradient(in oklab to bottom, var(--ct-lumen-100), var(--fc-gold)); }
+.fc-bulb[data-state="right"] { background: linear-gradient(in oklab to bottom, var(--ct-success-100), var(--ct-success-500)); }
+.fc-bulb[data-state="wrong"] { background: linear-gradient(in oklab to bottom, var(--ct-danger-100), var(--ct-danger-500)); }
+.fc-bulb[data-state="now"] { background: var(--ct-white); box-shadow: 0 0 0 3px var(--fc-gold); }
+
+.fc-marquee__bulbs .fc-bulb:nth-child(3n + 2) { background: linear-gradient(in oklab to bottom, var(--ct-danger-100), var(--fc-pink)); }
+.fc-marquee__bulbs .fc-bulb:nth-child(3n) { background: linear-gradient(in oklab to bottom, var(--ct-success-100), var(--fc-teal)); }
+.fc-sign__bulbs .fc-bulb[data-lit="true"]:nth-child(1) { background: linear-gradient(in oklab to bottom, var(--ct-success-100), var(--fc-teal)); }
+.fc-sign__bulbs .fc-bulb[data-lit="true"]:nth-child(2) { background: linear-gradient(in oklab to bottom, var(--ct-brand-100), var(--ct-brand-400)); }
+.fc-sign__bulbs .fc-bulb[data-lit="true"]:nth-child(4) { background: linear-gradient(in oklab to bottom, var(--ct-warning-100), var(--ct-warning-500)); }
+.fc-sign__bulbs .fc-bulb[data-lit="true"]:nth-child(5) { background: linear-gradient(in oklab to bottom, var(--ct-danger-100), var(--fc-pink)); }
+
+/* Confetti: thrown on a right answer and at the curtain call. */
+.fc-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fc-confetti i { position: absolute; left: var(--x); top: var(--y); width: 12px; height: 18px; border-radius: 3px; background: var(--fc-gold); rotate: var(--r); }
+.fc-confetti i:nth-child(5n + 1) { background: var(--fc-pink); }
+.fc-confetti i:nth-child(5n + 2) { background: var(--fc-teal); border-radius: var(--ct-radius-full); height: 12px; }
+.fc-confetti i:nth-child(5n + 3) { background: var(--ct-brand-400); width: 9px; }
+.fc-confetti i:nth-child(5n + 4) { background: var(--ct-white); width: 8px; height: 14px; }
+
+/* ══ The round: bar, Iris, board, answers, the combo sign, the way forward. ══ */
+.fc-round {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(0, 780px) minmax(170px, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: var(--ct-space-4) var(--ct-space-5);
+  min-height: 0;
+  padding-bottom: calc(var(--fc-floor) - var(--ct-space-7));
+}
+.fc-bar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-3);
+  min-width: 0;
+}
+.fc-bar__deck {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--ct-space-4);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--fc-plate);
+  box-shadow: 0 3px 0 var(--gm-ink);
+  font: 600 var(--ct-size-14) / 1.2 var(--ct-font-display);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.fc-bar__deck b { overflow: hidden; font-weight: 700; text-overflow: ellipsis; }
+.fc-bar__deck span { color: var(--ct-brand-200); }
+.fc-pause svg { width: 14px; height: 14px; }
+
+/* The board: a show card hanging from the flies, its top edge a row of bulbs (one a question). */
+.fc-board {
+  grid-column: 2;
+  grid-row: 2;
+  position: relative;
+  align-self: start;
+  display: grid;
+  gap: var(--ct-space-3);
+  min-width: 0;
+  margin-top: var(--ct-space-3);
+  padding: var(--ct-space-6) var(--ct-space-5) var(--ct-space-5);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-lg);
+  --gm-ring: var(--ct-brand-700);
+  background: var(--ct-paper);
+  box-shadow: 0 0 0 5px var(--fc-gold), 0 0 0 8px var(--gm-ink), 0 15px 0 var(--gm-ink);
+  color: var(--ct-ink-900);
+}
+.fc-pips {
+  position: absolute;
+  inset: -19px var(--ct-space-5) auto;
+  display: flex;
+  justify-content: center;
+  gap: clamp(4px, 1.4vw, 12px);
+}
+.fc-pips .fc-bulb { width: 22px; height: 22px; }
+.fc-pips .fc-bulb svg { width: 12px; height: 12px; }
+.fc-board__top { display: flex; align-items: center; gap: var(--ct-space-2); min-width: 0; }
+.fc-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 var(--ct-space-3);
+  border: 2px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-brand-100);
+  color: var(--ct-brand-900);
+  font: 700 var(--ct-size-14) / 1 var(--ct-font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.fc-tag--topic { display: block; min-width: 0; overflow: hidden; line-height: 24px; text-overflow: ellipsis; }
+.fc-tag--multi { background: var(--ct-lumen-100); color: var(--ct-lumen-900); }
+.fc-tag--count { flex: none; background: var(--ct-white); color: var(--ct-ink-900); font-family: var(--ct-font-code); letter-spacing: 0; font-variant-numeric: tabular-nums slashed-zero; }
+.fc-stake {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ct-lumen-900);
+  font: 700 var(--ct-size-16) / 1 var(--ct-font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.fc-stake img { width: 26px; height: 26px; object-fit: contain; }
+.fc-stem {
+  max-width: 34em;
+  font: 600 var(--ct-size-24) / 1.3 var(--ct-font-text);
+  text-wrap: pretty;
+}
+
+/* Answers: four big toy keys in one colour, the shell's blue at its brightest, with ink type
+   as the gold key has. A choice, not a command, so a sentence may wrap. */
+.fc-answers {
+  grid-column: 2;
+  grid-row: 3;
+  align-self: start;
+  display: grid;
+  gap: var(--ct-space-3);
+  min-width: 0;
+}
+.fc-opt {
+  --opt-hi: var(--ct-brand-400);
+  --opt-lo: var(--ct-brand-500);
+  --opt-lip: var(--ct-brand-700);
+  --opt-ink: var(--gm-ink);
+  --opt-lift: 5px;
+  position: relative;
+  display: block;
+  padding-bottom: var(--opt-lift);
+  border-radius: var(--ct-radius-md);
+  background: var(--opt-lip);
+  box-shadow: 0 0 0 var(--gm-out) var(--gm-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.fc-opt__face {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--ct-space-3);
+  min-height: 76px;
+  padding: var(--ct-space-2) var(--ct-space-5) var(--ct-space-2) var(--ct-space-3);
+  border-radius: inherit;
+  background: linear-gradient(in oklab to bottom, var(--opt-hi), var(--opt-lo));
+  color: var(--opt-ink);
+  font: 700 var(--ct-size-19) / 1.3 var(--ct-font-text);
+  transition: transform var(--ct-dur-tap) var(--ct-ease-spring);
+}
+.fc-opt__face::before { /* the gloss on the top half */
+  content: "";
+  position: absolute;
+  inset: 3px 4px 54% 4px;
+  border-radius: 9px 9px 14px 14px;
+  background: linear-gradient(in oklab to bottom,
+      color-mix(in oklab, var(--ct-white) 30%, transparent),
+      color-mix(in oklab, var(--ct-white) 6%, transparent));
+  pointer-events: none;
+}
+.fc-opt__face > * { position: relative; }
+.fc-lamp {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-paper);
+  color: var(--gm-ink);
+  font: 700 var(--ct-size-16) / 1 var(--ct-font-display);
+  text-transform: uppercase;
+}
+.fc-lamp svg { width: 18px; height: 18px; }
+.fc-opt:active .fc-opt__face { transform: translateY(var(--opt-lift)); }
+@media (hover: hover) and (pointer: fine) {
+  .fc-opt:hover:not([aria-disabled="true"], [aria-checked="true"]) .fc-opt__face { transform: translateY(-2px); }
+}
+/* Picked, before the lock: the lamp fills with a tick and the key sits pressed in a gold ring.
+   The lamp is the signal; a hover never reaches a picked key and never touches a lamp. */
+.fc-opt[aria-checked="true"] { box-shadow: 0 0 0 var(--gm-out) var(--gm-ink), 0 0 0 7px var(--fc-gold); }
+.fc-opt[aria-checked="true"] .fc-opt__face { transform: translateY(2px); }
+.fc-opt[aria-checked="true"] .fc-lamp { background: linear-gradient(in oklab to bottom, var(--ct-lumen-100), var(--fc-gold)); }
+/* Locked: green for what was right, red for a wrong pick, and the rest step back. */
+.fc-opt[aria-disabled="true"] { cursor: default; }
+.fc-opt[data-verdict="right"] { --opt-hi: var(--ct-success-700); --opt-lo: var(--ct-success-900); --opt-lip: var(--ct-success-900); --opt-ink: var(--ct-white); box-shadow: 0 0 0 var(--gm-out) var(--gm-ink); }
+.fc-opt[data-verdict="right"] .fc-lamp { background: linear-gradient(in oklab to bottom, var(--ct-success-50), var(--ct-success-100)); color: var(--ct-success-900); }
+.fc-opt[data-verdict="wrong"] { --opt-hi: var(--ct-danger-600); --opt-lo: var(--ct-danger-700); --opt-lip: var(--ct-danger-900); --opt-ink: var(--ct-white); box-shadow: 0 0 0 var(--gm-out) var(--gm-ink); }
+.fc-opt[data-verdict="wrong"] .fc-lamp { background: linear-gradient(in oklab to bottom, var(--ct-danger-50), var(--ct-danger-100)); color: var(--ct-danger-900); }
+.fc-opt[data-verdict="other"] { --opt-hi: var(--fc-plate-hi); --opt-lo: var(--fc-plate); --opt-lip: var(--gm-ink); }
+.fc-opt[data-verdict="other"] .fc-opt__face { min-height: 46px; color: var(--ct-brand-200); transform: translateY(var(--opt-lift)); }
+.fc-opt[data-verdict="other"] .fc-lamp { width: 32px; height: 32px; }
+.fc-opt[data-verdict="other"] .fc-opt__face::before { opacity: 0; }
+.fc-opt__say { display: block; color: inherit; font: 700 var(--ct-size-12) / 1.2 var(--ct-font-display); letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* The way forward: the one gold key (LOCK IN, REVEAL, NEXT). */
+.fc-foot {
+  grid-column: 2;
+  grid-row: 4;
+  display: flex;
+  justify-content: center;
+  gap: var(--ct-space-3);
+  min-height: 59px;
+}
+.fc-foot .gm-key { min-width: 220px; }
+
+/* Iris, the host: on her mark at stage left, with the one line that says what is happening. */
+.fc-iris {
+  grid-column: 1;
+  grid-row: 2 / 5;
+  align-self: end;
+  justify-self: center;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: min(100%, 230px);
+  margin-bottom: -6px;
+}
+.fc-iris__pose { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+.fc-iris__mark { /* her mark on the boards */
+  width: 78%;
+  height: 20px;
+  margin-top: -16px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--gm-ink) 62%, var(--fc-wood));
+}
+.fc-say {
+  position: relative;
+  max-width: 100%;
+  margin-bottom: var(--ct-space-2);
+  padding: var(--ct-space-2) var(--ct-space-3);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-white);
+  box-shadow: 0 4px 0 var(--gm-ink);
+  color: var(--ct-ink-900);
+  font: 600 var(--ct-size-16) / 1.25 var(--ct-font-display);
+  text-align: center;
+  text-wrap: balance;
+}
+.fc-say::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-right: var(--gm-out) solid var(--gm-ink);
+  border-bottom: var(--gm-out) solid var(--gm-ink);
+  background: var(--ct-white);
+  transform: rotate(45deg);
+}
+
+/* The combo sign: a marquee. Five bulbs, the multiplier in lights, the round's pot under it. */
+.fc-sign {
+  grid-column: 3;
+  grid-row: 2 / 4;
+  align-self: start;
+  justify-self: center;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--ct-space-2);
+  width: min(100%, 196px);
+  margin-top: var(--ct-space-3);
+  padding: var(--ct-space-4) var(--ct-space-3) var(--ct-space-3);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-lg);
+  background: linear-gradient(in oklab to bottom, var(--fc-plate-hi), var(--fc-plate));
+  box-shadow: 0 7px 0 var(--gm-ink);
+}
+.fc-sign__name {
+  color: var(--ct-brand-200);
+  font: 700 var(--ct-size-14) / 1 var(--ct-font-display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.fc-sign__x {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 78px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: var(--gm-ink);
+  color: var(--ct-brand-300);
+  font: 700 var(--ct-size-64) / 1 var(--ct-font-display);
+  font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 4px var(--gm-ink);
+  paint-order: stroke fill;
+}
+.fc-sign__bulbs { display: flex; gap: 7px; }
+.fc-sign__run {
+  color: var(--ct-white);
+  font: 600 var(--ct-size-14) / 1.2 var(--ct-font-display);
+  text-align: center;
+}
+.fc-sign__pot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ct-space-1);
+  width: 100%;
+  margin-top: var(--ct-space-1);
+  padding-top: var(--ct-space-2);
+  border-top: 2px dashed color-mix(in oklab, var(--ct-brand-300) 50%, transparent);
+  color: var(--ct-white);
+  font: 700 var(--ct-size-24) / 1 var(--ct-font-display);
+  font-variant-numeric: tabular-nums;
+}
+.fc-sign__pot img { width: 32px; height: 32px; object-fit: contain; }
+.fc-sign__pot small { color: var(--ct-brand-200); font: 700 var(--ct-size-12) / 1 var(--ct-font-display); letter-spacing: 0.12em; text-transform: uppercase; }
+/* Heat: cold, lit (x2), blazing (x3). */
+.fc[data-heat="1"] .fc-sign__x { color: var(--fc-gold); }
+.fc[data-heat="2"] .fc-sign__x { color: var(--ct-warning-500); }
+.fc[data-heat="2"] .fc-sign { background: linear-gradient(in oklab to bottom, color-mix(in oklab, var(--ct-warning-700) 46%, var(--fc-plate-hi)), var(--fc-plate)); }
+.fc[data-heat="2"] .fc-sign__bulbs .fc-bulb[data-lit="true"] { background: linear-gradient(in oklab to bottom, var(--ct-lumen-100), var(--ct-warning-500)); }
+
+/* The other side of the board: the verdict, what it paid, the answer and why. */
+.fc-board[data-face="back"] { justify-items: center; text-align: center; }
+.fc-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  min-height: 44px;
+  margin-top: calc(var(--ct-space-2) * -1);
+  padding: 0 var(--ct-space-5);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  filter: drop-shadow(0 4px 0 var(--gm-ink));
+  color: var(--ct-white);
+  font: 700 var(--ct-size-24) / 1 var(--ct-font-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  -webkit-text-stroke: 3.5px var(--gm-ink);
+  paint-order: stroke fill;
+  white-space: nowrap;
+}
+.fc-verdict svg { width: 22px; height: 22px; }
+.fc-verdict[data-verdict="right"] { background: linear-gradient(in oklab to bottom, var(--ct-success-500), var(--ct-success-700)); }
+.fc-verdict[data-verdict="wrong"] { background: linear-gradient(in oklab to bottom, var(--ct-danger-500), var(--ct-danger-700)); }
+.fc-paid {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ct-space-1) var(--ct-space-3);
+  color: var(--ct-lumen-900);
+  font: 700 var(--ct-size-32) / 1 var(--ct-font-display);
+  font-variant-numeric: tabular-nums;
+}
+.fc-paid img { width: 40px; height: 40px; object-fit: contain; }
+.fc-paid span { display: inline-flex; align-items: center; gap: 4px; }
+.fc-paid small { color: var(--ct-ink-700); font: 600 var(--ct-size-16) / 1.2 var(--ct-font-display); }
+.fc-why__label { color: var(--ct-brand-700); font: 700 var(--ct-size-14) / 1 var(--ct-font-display); letter-spacing: 0.1em; text-transform: uppercase; }
+.fc-why { max-width: 38em; font: 400 var(--ct-size-19) / 1.45 var(--ct-font-text); text-wrap: pretty; }
+.fc-note { max-width: 38em; padding: var(--ct-space-2) var(--ct-space-3); border: 2px dashed var(--ct-brand-300); border-radius: var(--ct-radius-md); background: var(--ct-brand-50); color: var(--ct-ink-900); font-size: var(--ct-size-16); }
+
+/* ══ Before the round: the marquee, tonight's deck, the poster wall. ══ */
+.fc-rack {
+  display: grid;
+  grid-template-columns: minmax(340px, 430px) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: var(--ct-space-6) var(--ct-space-6);
+  min-height: 0;
+  padding-bottom: calc(var(--fc-floor) - var(--ct-space-5));
+}
+.fc[data-view="rack"] { --fc-side: var(--ct-space-6); scrollbar-width: thin; scrollbar-color: var(--fc-gold-lo) transparent; }
+/* The host, on the apron in front of the closed curtains. */
+.fc-host {
+  grid-column: 1;
+  grid-row: 3;
+  align-self: end;
+  justify-self: start;
+  display: grid;
+  justify-items: center;
+  width: 148px;
+  margin: 0 0 -52px var(--ct-space-7);
+  pointer-events: none;
+}
+.fc-host img { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+/* The marquee: tonight's dare in lights. */
+.fc-marquee {
+  grid-column: 1;
+  position: relative;
+  display: grid;
+  gap: var(--ct-space-1);
+  padding: var(--ct-space-5) var(--ct-space-5) var(--ct-space-4);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-lg);
+  background: linear-gradient(in oklab to bottom, var(--fc-plate-hi), var(--fc-plate));
+  box-shadow: 0 7px 0 var(--gm-ink);
+  text-align: center;
+}
+.fc-marquee__bulbs { position: absolute; inset: -11px var(--ct-space-5) auto; display: flex; justify-content: space-between; }
+.fc-marquee__bulbs--foot { inset: auto var(--ct-space-5) -11px; }
+.fc-marquee h2 {
+  color: var(--fc-gold);
+  font: 700 var(--ct-size-44) / 1.02 var(--ct-font-display);
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+  -webkit-text-stroke: 5px var(--gm-ink);
+  paint-order: stroke fill;
+}
+.fc-marquee p { color: var(--ct-brand-100); font: 400 var(--ct-size-16) / 1.4 var(--ct-font-text); text-wrap: pretty; }
+/* Tonight's deck: the one the START key plays. */
+.fc-tonight {
+  grid-column: 1;
+  align-self: start;
+  position: relative;
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: var(--ct-space-3) var(--ct-space-4);
+  padding: var(--ct-space-5) var(--ct-space-4) var(--ct-space-4);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-lg);
+  --gm-ring: var(--ct-brand-700);
+  background: var(--ct-paper);
+  box-shadow: 0 7px 0 var(--gm-ink);
+  color: var(--ct-ink-900);
+}
+.fc-tonight__kicker { position: absolute; top: -18px; left: var(--ct-space-4); }
+.fc-tonight__art {
+  align-self: start;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  object-fit: cover;
+}
+.fc-tonight__body { display: grid; align-content: start; gap: var(--ct-space-2); min-width: 0; }
+.fc-tonight__why { justify-self: start; }
+.fc-tonight h2 { font: 700 var(--ct-size-24) / 1.12 var(--ct-font-display); text-wrap: balance; }
+.fc-tonight__rung { color: var(--ct-brand-700); font: 700 var(--ct-size-14) / 1.2 var(--ct-font-display); letter-spacing: 0.06em; text-transform: uppercase; }
+.fc-tonight__blurb { color: var(--ct-ink-800); font: 400 var(--ct-size-16) / 1.4 var(--ct-font-text); text-wrap: pretty; }
+.fc-tonight__meta { color: var(--ct-ink-700); font: 400 var(--ct-size-14) / 1.3 var(--ct-font-text); }
+.fc-tonight__go { grid-column: 1 / -1; }
+.fc-tag--weak { background: var(--ct-warning-500); color: var(--ct-ink-950); }
+.fc-tag--gold { background: linear-gradient(in oklab to bottom, var(--ct-lumen-100), var(--fc-gold)); color: var(--gm-ink); }
+/* Stars: one a deck cleared, five to a topic. */
+.fc-stars { display: inline-flex; gap: 2px; color: var(--ct-ink-300); }
+.fc-stars svg { width: 20px; height: 20px; stroke: var(--gm-ink); stroke-width: 2; stroke-linejoin: round; fill: currentColor; }
+.fc-stars svg[data-won="true"] { color: var(--fc-gold); }
+/* The wall of posters. */
+.fc-wall { grid-column: 2; grid-row: 1 / 4; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--ct-space-2); min-width: 0; min-height: 0; }
+.fc-wall__head {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-3);
+  min-height: 36px;
+  padding: 0 var(--ct-space-4);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--fc-plate);
+  font: 700 var(--ct-size-16) / 1 var(--ct-font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.fc-wall__head small { color: var(--ct-brand-200); font: 600 var(--ct-size-14) / 1 var(--ct-font-display); letter-spacing: 0.02em; text-transform: none; }
+.fc-posters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  align-content: start;
+  gap: var(--ct-space-5) var(--ct-space-4);
+  min-height: 0;
+  padding: var(--ct-space-5) var(--ct-space-3) var(--ct-space-7);
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fc-gold-lo) transparent;
+  mask-image: linear-gradient(to bottom, black calc(100% - 56px), transparent);
+}
+.fc-poster {
+  position: relative;
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-paper);
+  box-shadow: 0 6px 0 var(--gm-ink);
+  color: var(--ct-ink-900);
+  cursor: pointer;
+  transition: transform var(--ct-dur-quick) var(--ct-ease-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+.fc-poster { background: var(--tint, var(--ct-paper)); rotate: var(--tilt, 0deg); }
+.fc-poster:nth-child(4n + 1) { --tint: var(--ct-brand-100); --tilt: -1.4deg; --pin: var(--fc-pink); }
+.fc-poster:nth-child(4n + 2) { --tint: var(--ct-lumen-100); --tilt: 1deg; --pin: var(--fc-teal); }
+.fc-poster:nth-child(4n + 3) { --tint: var(--ct-danger-100); --tilt: -0.7deg; --pin: var(--fc-gold); }
+.fc-poster:nth-child(4n + 4) { --tint: var(--ct-success-100); --tilt: 1.5deg; --pin: var(--fc-violet); }
+.fc-poster::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: calc(50% - 9px);
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--pin, var(--fc-gold));
+}
+.fc-poster__art { width: 100%; aspect-ratio: 4 / 5; border-bottom: var(--gm-out) solid var(--gm-ink); border-radius: 11px 11px 0 0; object-fit: cover; }
+.fc-poster__name { display: block; padding: var(--ct-space-2) var(--ct-space-2) 2px; font: 700 var(--ct-size-14) / 1.2 var(--ct-font-display); text-wrap: balance; }
+.fc-poster__foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 2px var(--ct-space-2) var(--ct-space-2); color: var(--ct-ink-700); font: 400 var(--ct-size-12) / 1 var(--ct-font-code); font-variant-numeric: tabular-nums slashed-zero; }
+.fc-poster .fc-stars svg { width: 15px; height: 15px; }
+.fc-poster__flag { position: absolute; top: -12px; left: -8px; transform: rotate(-5deg); }
+.fc-poster[aria-checked="true"] { box-shadow: 0 6px 0 var(--gm-ink), 0 0 0 6px var(--fc-gold), 0 6px 0 6px var(--fc-gold-lo); transform: translateY(-4px); }
+@media (hover: hover) and (pointer: fine) {
+  .fc-poster:hover { transform: translateY(-4px) rotate(-1deg); }
+}
+.fc-poster:active { transform: translateY(3px); }
+
+/* ══ The curtain call. ══ */
+.fc-call {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(0, 720px) minmax(170px, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--ct-space-4) var(--ct-space-5);
+  min-height: 0;
+  padding-bottom: calc(var(--fc-floor) - var(--ct-space-7));
+}
+.fc-call .fc-board { grid-row: 1; justify-items: center; align-self: start; gap: var(--ct-space-3); margin-top: var(--ct-space-8); text-align: center; }
+.fc-call .fc-iris { grid-row: 1 / 3; }
+.fc-call .fc-foot { grid-row: 2; align-items: center; }
+.fc-call .fc-foot .gm-key { min-width: 0; }
+.fc-tally li[data-total="true"] { border-color: var(--gm-ink); background: linear-gradient(in oklab to bottom, var(--ct-lumen-50), var(--ct-lumen-100)); }
+.fc-score { font: 700 var(--ct-size-64) / 1 var(--ct-font-display); font-variant-numeric: tabular-nums; }
+.fc-score small { color: var(--ct-ink-700); font-size: var(--ct-size-24); font-weight: 600; }
+.fc-coach { max-width: 30em; font: 400 var(--ct-size-19) / 1.4 var(--ct-font-text); text-wrap: balance; }
+.fc-tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ct-space-3); width: 100%; max-width: 520px; }
+.fc-tally li { display: grid; gap: 4px; padding: var(--ct-space-3) var(--ct-space-2); border: 2px solid var(--ct-paper-line); border-radius: var(--ct-radius-md); background: var(--ct-white); }
+.fc-tally b { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font: 700 var(--ct-size-24) / 1 var(--ct-font-display); font-variant-numeric: tabular-nums; }
+.fc-tally b img { width: 26px; height: 26px; object-fit: contain; }
+.fc-tally span { color: var(--ct-ink-700); font: 600 var(--ct-size-12) / 1.2 var(--ct-font-display); letter-spacing: 0.06em; text-transform: uppercase; }
+.fc-call__line { max-width: 34em; color: var(--ct-ink-800); font-size: var(--ct-size-16); }
+
+/* ── Tablets and upright phones: one column; Iris and the sign share a row above the board. ── */
+@media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
+  .gm[data-screen="flashcards"] { --fc-rail: 0px; --fc-valance: 92px; --fc-floor: 0px; --fc-pit: 0px; --fc-drape: 12px; --fc-scallop: 52px; }
+  .fc-th__floor,
+  .fc-th__pit,
+  .fc-th__crowd,
+  .fc-th__prop,
+  .fc-th__rope { display: none; }
+  .fc-th__spot { width: 70%; }
+  .fc-th__spot--2,
+  .fc-th__spot--3 { top: 6%; }
+  .fc-th__drape { bottom: 0; }
+  .fc,
+  .fc[data-view="rack"] { --fc-side: var(--ct-space-4); padding-top: var(--ct-space-4); }
+  .fc[data-view="rack"] { overflow: hidden auto; }
+  .fc-round {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: var(--ct-space-3);
+    padding-bottom: var(--ct-space-3);
+  }
+  .fc-host { display: none; }
+  .fc-bar { grid-column: 1; grid-row: 1; }
+  .fc-bar__deck { display: none; }
+  .fc-iris { grid-column: 2; grid-row: 1; align-self: center; display: block; width: 52px; margin: 0; }
+  .fc-iris__mark { display: none; }
+  .fc-say,
+  .fc-sign__name { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .fc-sign {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    justify-self: stretch;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    justify-items: start;
+    gap: 2px var(--ct-space-3);
+    width: auto;
+    margin: 0;
+    padding: 6px var(--ct-space-3) 6px 6px;
+    border-radius: var(--ct-radius-md);
+    box-shadow: 0 4px 0 var(--gm-ink);
+  }
+  .fc-sign__x { grid-column: 1; grid-row: 1 / 3; width: 56px; min-height: 48px; font-size: var(--ct-size-32); -webkit-text-stroke-width: 3px; }
+  .fc-sign__bulbs { grid-column: 2; grid-row: 1; align-self: end; gap: 3px; }
+  .fc-sign__bulbs .fc-bulb { width: 13px; height: 13px; }
+  .fc-sign__run { grid-column: 2; grid-row: 2; align-self: start; font-size: var(--ct-size-12); white-space: nowrap; }
+  .fc-sign__pot { grid-column: 3; grid-row: 1 / 3; width: auto; margin: 0; padding: 0; border: 0; font-size: var(--ct-size-19); }
+  .fc-sign__pot img { width: 26px; height: 26px; }
+  .fc-sign__pot small { display: none; }
+  .fc-board { grid-column: 1 / -1; grid-row: 2; margin-top: var(--ct-space-3); padding: var(--ct-space-5) var(--ct-space-4) var(--ct-space-4); }
+  .fc-pips { inset-inline: var(--ct-space-3); gap: clamp(3px, 1.6vw, 12px); }
+  .fc-pips .fc-bulb { width: 20px; height: 20px; }
+  .fc-stem { font-size: var(--ct-size-19); }
+  .fc-answers { grid-column: 1 / -1; gap: 10px; overflow: hidden auto; padding: var(--gm-out); margin: calc(var(--gm-out) * -1); }
+  .fc-opt__face { min-height: 64px; padding-right: var(--ct-space-4); font-size: var(--ct-size-16); }
+  .fc-lamp { width: 44px; height: 44px; }
+  .fc-call .fc-iris { display: none; }
+  .fc-foot { grid-column: 1 / -1; }
+  .fc-foot .gm-key { flex: 1 1 auto; min-width: 0; }
+  .fc-why { font-size: var(--ct-size-16); }
+
+  .fc-rack { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: var(--ct-space-6) 0; padding-bottom: var(--ct-space-5); }
+  .fc-wall { display: block; }
+  .fc-posters { padding: var(--ct-space-4) var(--ct-space-2) var(--ct-space-4); overflow: visible; mask-image: none; }
+  .fc-marquee { padding: var(--ct-space-4) var(--ct-space-3) var(--ct-space-3); }
+  .fc-marquee h2 { font-size: var(--ct-size-32); -webkit-text-stroke-width: 4px; }
+  .fc-marquee p { font-size: var(--ct-size-14); }
+  .fc-tonight { grid-template-columns: 96px minmax(0, 1fr); }
+  .fc-wall { grid-column: 1; grid-row: auto; }
+  .fc-posters { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--ct-space-4) var(--ct-space-3); }
+
+  .fc-call { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; padding-bottom: var(--ct-space-3); overflow: hidden auto; }
+  .fc-call .fc-board { grid-column: 1; grid-row: 2; align-self: start; margin-top: var(--ct-space-3); }
+  .fc-call .fc-foot { grid-column: 1; grid-row: 3; flex-direction: column; align-items: stretch; }
+  .fc-score { font-size: var(--ct-size-44); }
+}
+/* A tablet has the room for the laptop's type. */
+@media (pointer: coarse) and (orientation: portrait) and (min-width: 700px) {
+  .fc,
+  .fc[data-view="rack"] { --fc-side: var(--ct-space-6); }
+  .fc-iris { width: 76px; }
+  .fc-sign__x { width: 76px; min-height: 60px; font-size: var(--ct-size-44); }
+  .fc-sign__bulbs .fc-bulb { width: 18px; height: 18px; }
+  .fc-sign__run { font-size: var(--ct-size-16); }
+  .fc-sign__pot { font-size: var(--ct-size-24); }
+  .fc-stem { font-size: var(--ct-size-24); }
+  .fc-opt__face { min-height: 76px; font-size: var(--ct-size-19); }
+  .fc-lamp { width: 48px; height: 48px; }
+  .fc-round,
+  .fc-call { align-content: center; grid-template-rows: auto auto auto auto; }
+  .fc-posters { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .fc-tonight { grid-template-columns: 150px minmax(0, 1fr); }
+}
+/* ── A phone on its side: the board on the left, the answers on the right. ── */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .gm[data-screen="flashcards"] { --fc-valance: 70px; --fc-floor: 0px; --fc-pit: 0px; --fc-drape: 10px; --fc-scallop: 52px; }
+  .fc-th__floor,
+  .fc-th__pit,
+  .fc-th__crowd,
+  .fc-th__prop,
+  .fc-th__rope,
+  .fc-iris__mark { display: none; }
+  .fc-th__drape { bottom: 0; }
+  .fc,
+  .fc[data-view="rack"] { --fc-side: var(--ct-space-3); padding-top: var(--ct-space-2); }
+  .fc-round {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: var(--ct-space-2) var(--ct-space-4);
+    padding-bottom: var(--ct-space-2);
+  }
+  .fc-bar { grid-column: 1; grid-row: 1; }
+  .fc-bar__deck,
+  .fc-host,
+  .fc-iris { display: none; }
+  .fc-sign {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: end;
+    grid-template-columns: auto auto auto;
+    align-items: center;
+    gap: var(--ct-space-2);
+    width: auto;
+    margin: 0;
+    padding: 4px var(--ct-space-2) 4px 4px;
+    border-radius: var(--ct-radius-md);
+    box-shadow: 0 3px 0 var(--gm-ink);
+  }
+  .fc-sign__name,
+  .fc-sign__run,
+  .fc-sign__pot small { display: none; }
+  .fc-sign__x { width: 46px; min-height: 36px; font-size: var(--ct-size-24); -webkit-text-stroke-width: 3px; }
+  .fc-sign__bulbs { gap: 3px; }
+  .fc-sign__bulbs .fc-bulb { width: 13px; height: 13px; }
+  .fc-sign__pot { width: auto; margin: 0; padding: 0; border: 0; font-size: var(--ct-size-16); }
+  .fc-sign__pot img { width: 22px; height: 22px; }
+  .fc-board { grid-column: 1; grid-row: 2 / 4; margin-top: var(--ct-space-3); padding: var(--ct-space-5) var(--ct-space-3) var(--ct-space-3); overflow: hidden auto; }
+  .fc-pips { inset-inline: var(--ct-space-2); gap: 3px; }
+  .fc-pips .fc-bulb { width: 18px; height: 18px; }
+  .fc-stem { font-size: var(--ct-size-19); }
+  .fc-why { font-size: var(--ct-size-16); }
+  .fc-answers { grid-column: 2; grid-row: 1 / 3; gap: var(--ct-space-2); overflow: hidden auto; padding: var(--gm-out) var(--gm-out) var(--ct-space-2); }
+  .fc-opt__face { min-height: 52px; padding-block: 4px; font-size: var(--ct-size-16); line-height: 1.2; }
+  .fc-lamp { width: 36px; height: 36px; }
+  .fc-foot { grid-column: 2; grid-row: 3; min-height: 51px; }
+  .fc-foot .gm-key { flex: 1 1 auto; min-width: 0; }
+
+  .fc-rack { grid-template-columns: minmax(250px, 0.8fr) minmax(0, 1.2fr); grid-template-rows: minmax(0, 1fr); gap: var(--ct-space-3) var(--ct-space-4); padding-bottom: var(--ct-space-2); }
+  .fc-tonight { margin-top: var(--ct-space-4); }
+  .fc-posters { padding-bottom: var(--ct-space-5); mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent); }
+  .fc-marquee { display: none; }
+  .fc-tonight { grid-template-columns: 76px minmax(0, 1fr); padding: var(--ct-space-4) var(--ct-space-3) var(--ct-space-3); }
+  .fc-tonight__blurb { display: none; }
+  .fc-wall { grid-row: 1; }
+  .fc-posters { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: var(--ct-space-4) var(--ct-space-3); }
+
+  .fc-call { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); grid-template-rows: minmax(0, 1fr); padding-bottom: var(--ct-space-2); }
+  .fc-call .fc-board { grid-column: 1; grid-row: 1; align-self: stretch; margin-top: var(--ct-space-3); overflow: hidden auto; }
+  .fc-call .fc-foot { grid-column: 2; grid-row: 1; flex-direction: column; justify-content: center; }
+  .fc-score { font-size: var(--ct-size-44); }
+}
+
+/* ── States the round needs beyond the mock. ── */
+.fc-opt__text { min-width: 0; overflow-wrap: anywhere; }
+.fc .gm-key:disabled { opacity: 0.55; }
+.fc-reason { display: grid; gap: var(--ct-space-2); }
+.fc-reason textarea {
+  width: 100%;
+  min-height: 68px;
+  padding: var(--ct-space-2) var(--ct-space-3);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-white);
+  color: var(--ct-ink-900);
+  font: 400 var(--ct-size-16) / 1.4 var(--ct-font-text);
+  resize: none;
+}
+.fc-reason textarea::placeholder { color: var(--ct-ink-700); opacity: 1; }
+/* The burst word, slammed on the sign's top edge: it never covers the multiplier. */
+.fc-sign__burst {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  padding: 4px var(--ct-space-3);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-sm);
+  background: linear-gradient(in oklab to bottom, var(--ct-lumen-100), var(--fc-gold));
+  box-shadow: 0 3px 0 var(--gm-ink);
+  color: var(--gm-ink);
+  font: 700 var(--ct-size-14) / 1 var(--ct-font-display);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-4deg);
+}
+/* What a card paid, on its way from the board to the pot. */
+.fc-flychip {
+  position: fixed;
+  z-index: var(--ct-z-toast);
+  padding: 4px var(--ct-space-3);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: linear-gradient(in oklab to bottom, var(--ct-lumen-100), var(--fc-gold));
+  color: var(--gm-ink);
+  font: 700 var(--ct-size-19) / 1 var(--ct-font-display);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.fc-confetti i { opacity: 0; }
+/* Deck pick: the rung picker on a cleared topic, and the two things that can go wrong. */
+.fc-tonight__stars { display: inline-flex; }
+.fc-rungs { grid-column: 1 / -1; display: flex; gap: var(--ct-space-2); }
+.fc-rung {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-white);
+  box-shadow: 0 3px 0 var(--gm-ink);
+  color: var(--ct-ink-900);
+  font: 700 var(--ct-size-16) / 1 var(--ct-font-display);
+  cursor: pointer;
+}
+.fc-rung[aria-checked="true"] { background: linear-gradient(in oklab to bottom, var(--ct-lumen-100), var(--fc-gold)); box-shadow: none; transform: translateY(3px); }
+.fc-tonight__note,
+.fc-wall__note {
+  grid-column: 1 / -1;
+  padding: var(--ct-space-2) var(--ct-space-3);
+  border: 2px solid var(--ct-danger-700);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-danger-50);
+  color: var(--ct-danger-900);
+  font: 600 var(--ct-size-14) / 1.35 var(--ct-font-text);
+}
+.fc-wall__note { justify-self: start; }
+.fc-call__line--bad { color: var(--ct-danger-900); font-weight: 600; }
+.fc-call__line .fc-stars { vertical-align: -3px; }
+/* The pause and leave dialogs stack their keys. */
+.gm[data-screen="flashcards"] .ct-sheet__actions { display: grid; gap: var(--ct-space-3); }
+
+/* ── A laptop too narrow for three columns: Iris and the sign share the right-hand one. ── */
+@media (max-width: 1180px) and (pointer: fine) and (min-width: 701px) {
+  .gm[data-screen="flashcards"] { --fc-drape: 56px; }
+  .fc-round { grid-template-columns: minmax(0, 1fr) 176px; }
+  .fc-round .fc-board,
+  .fc-round .fc-answers,
+  .fc-round .fc-foot { grid-column: 1; }
+  .fc-round .fc-sign { grid-column: 2; grid-row: 2; }
+  .fc-round .fc-iris { grid-column: 2; grid-row: 3 / 5; width: 150px; }
+  .fc-round .fc-say { font-size: var(--ct-size-14); }
+  .fc-th__rope,
+  .fc-th__prop { display: none; }
+  .fc-call { grid-template-columns: 150px minmax(0, 1fr); }
+  .fc-call .fc-board,
+  .fc-call .fc-foot { grid-column: 2; }
+  .fc-rack { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); gap: var(--ct-space-5) var(--ct-space-4); }
+  .fc-marquee h2 { font-size: var(--ct-size-32); -webkit-text-stroke-width: 4px; }
+}
+/* ── A short laptop: a lower valance and floor, tighter board, no host on the apron. ── */
+@media (max-height: 800px) and (pointer: fine) and (min-width: 701px) {
+  .gm[data-screen="flashcards"] { --fc-valance: 86px; --fc-floor: 118px; --fc-pit: 34px; --fc-scallop: 52px; }
+  .fc { padding-top: var(--ct-space-4); }
+  .fc-round { gap: var(--ct-space-3) var(--ct-space-5); padding-bottom: calc(var(--fc-floor) - var(--ct-space-6)); }
+  .fc-board { gap: var(--ct-space-2); padding: var(--ct-space-5) var(--ct-space-5) var(--ct-space-4); }
+  .fc-stem { font-size: var(--ct-size-19); }
+  .fc-answers { gap: var(--ct-space-2); overflow: hidden auto; padding: var(--gm-out); margin: calc(var(--gm-out) * -1); }
+  .fc-opt__face { min-height: 60px; font-size: var(--ct-size-16); }
+  .fc-lamp { width: 40px; height: 40px; }
+  .fc-th__crowd { height: calc(var(--fc-pit) + 22px); }
+  .fc-th__crowd i { scale: 0.8; transform-origin: 50% 100%; }
+  .fc-iris { width: min(100%, 170px); }
+  .fc-host { display: none; }
+  .fc-rack { gap: var(--ct-space-5) var(--ct-space-6); padding-bottom: calc(var(--fc-floor) - var(--ct-space-6)); }
+  .fc-marquee { padding: var(--ct-space-4) var(--ct-space-4) var(--ct-space-3); }
+  .fc-marquee h2 { font-size: var(--ct-size-32); -webkit-text-stroke-width: 4px; }
+  .fc-tonight__blurb { display: none; }
+  .fc-call .fc-board { margin-top: var(--ct-space-4); gap: var(--ct-space-2); }
+  .fc-score { font-size: var(--ct-size-44); }
+  .fc-coach { font-size: var(--ct-size-16); }
+}
+/* ── The narrowest phones: the sign keeps its number, bulbs and pot. ── */
+@media (max-width: 359px) {
+  .fc-sign__run { display: none; }
+  .fc-sign__bulbs { grid-row: 1 / 3; align-self: center; }
+  .fc-tag--topic { display: none; }
+  .fc-tally { gap: var(--ct-space-1); }
+  .fc-tally b { font-size: var(--ct-size-19); }
+}
+
+/* ══ Motion. Transform and opacity only. Every animation and the curtain's travel are
+      declared here, behind both reduced-motion signals: without them the curtains are open
+      or shut, the board is on one side or the other, and nothing loops. The stage lights,
+      stars and sparkles are several swings inside one long iteration. ══ */
+@keyframes fc-sweep {
+  0%, 100% { transform: rotate(calc(var(--a) - 2.5deg)); }
+  21% { transform: rotate(calc(var(--a) + 2deg)); }
+  46% { transform: rotate(calc(var(--a) - 1.5deg)); }
+  72% { transform: rotate(calc(var(--a) + 3deg)); }
+}
+@keyframes fc-sway {
+  0%, 100% { transform: rotate(-2deg); }
+  17% { transform: rotate(2.4deg); }
+  34% { transform: rotate(-1.6deg); }
+  52% { transform: rotate(2deg); }
+  68% { transform: rotate(-2.4deg); }
+  85% { transform: rotate(1.4deg); }
+}
+@keyframes fc-twinkle {
+  0%, 16%, 48%, 64%, 100% { opacity: 1; transform: scale(1); }
+  8% { opacity: 0.25; transform: scale(0.6); }
+  56% { opacity: 0.3; transform: scale(0.7); }
+}
+@keyframes fc-hop { 0%, 55%, 100% { transform: translateY(0); } 28% { transform: translateY(-16px); } 76% { transform: translateY(-7px); } }
+@keyframes fc-duck { 0%, 100% { transform: translateY(0); } 30%, 72% { transform: translateY(16px); } }
+@keyframes fc-board-in { from { opacity: 0; transform: translateY(-26px) rotate(-1.2deg); } }
+@keyframes fc-flip-out { to { transform: perspective(1100px) rotateY(88deg); } }
+@keyframes fc-flip-in { from { transform: perspective(1100px) rotateY(-88deg); } }
+@keyframes fc-roll { 0%, 49% { opacity: 1; transform: scale(1.14); } 50%, 100% { opacity: 0.5; transform: scale(0.92); } }
+@keyframes fc-pop { from { transform: scale(0.4); } 60% { transform: scale(1.3); } }
+@keyframes fc-chase { 0%, 30%, 100% { opacity: 1; transform: scale(1); } 15% { opacity: 0.55; transform: scale(0.82); } }
+@keyframes fc-slam { from { opacity: 0; transform: translateX(-50%) rotate(-12deg) scale(2.4); } }
+@keyframes fc-confetti {
+  from { opacity: 1; transform: translateY(-46vh) rotate(0deg); }
+  72% { opacity: 1; }
+  to { opacity: 0; transform: translateY(14vh) rotate(240deg); }
+}
+@keyframes fc-groove { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-12px) rotate(4deg); } }
+@keyframes fc-cheer { 0%, 100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-20px) scale(1.05); } }
+@keyframes fc-glimmer { 0%, 40%, 100% { opacity: 1; } 20% { opacity: 0.5; } }
+@keyframes fc-rise { from { opacity: 0; transform: translateY(14px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .fc-th__drape { transition: transform 0.9s var(--ct-ease-in-out); }
+  html:not([data-motion="reduce"]) .fc-th__spot { transition: opacity 0.5s 0.5s var(--ct-ease-out); }
+  html:not([data-motion="reduce"]) .gm:has(.fc[data-curtain="open"]) .fc-th__spot { animation: fc-sweep 31s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .fc-th__spot--2 { animation-delay: -9s; }
+  html:not([data-motion="reduce"]) .fc-th__spot--3 { animation-delay: -17s; }
+  html:not([data-motion="reduce"]) .fc-th__spot--4 { animation-delay: -24s; }
+  html:not([data-motion="reduce"]) .fc-th__prop { animation: fc-sway 34s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .fc-th__prop:nth-child(even) { animation-delay: -13s; }
+  html:not([data-motion="reduce"]) .fc-th__twinkle i { animation: fc-twinkle 26s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .fc-th__twinkle i:nth-child(3n + 2) { animation-delay: -7s; }
+  html:not([data-motion="reduce"]) .fc-th__twinkle i:nth-child(3n) { animation-delay: -15s; }
+  /* The audience reacts once a verdict, never in a loop. */
+  html:not([data-motion="reduce"]) .gm:has(.fc[data-crowd="hop"]) .fc-th__crowd i { animation: fc-hop 0.7s var(--ct-ease-in-out) 1; }
+  html:not([data-motion="reduce"]) .gm:has(.fc[data-crowd="duck"]) .fc-th__crowd i { animation: fc-duck 0.9s var(--ct-ease-in-out) 1; }
+  html:not([data-motion="reduce"]) .gm:has(.fc[data-crowd]) .fc-th__crowd i:nth-child(3n + 2) { animation-delay: 70ms; }
+  html:not([data-motion="reduce"]) .gm:has(.fc[data-crowd]) .fc-th__crowd i:nth-child(3n) { animation-delay: 140ms; }
+  /* The board drops in, and turns over on a verdict. */
+  html:not([data-motion="reduce"]) .fc-board { animation: fc-board-in 0.34s var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .fc-board[data-flip="out"] { animation: fc-flip-out 0.22s cubic-bezier(0.5, 0, 1, 1) forwards; }
+  html:not([data-motion="reduce"]) .fc-board[data-flip="back"] { animation: fc-flip-in 0.3s var(--ct-ease-out) backwards; }
+  /* The drum roll chases the board's bulbs, under three flashes a second. */
+  html:not([data-motion="reduce"]) .fc-board[data-roll="true"] .fc-pips .fc-bulb { animation: fc-roll 0.4s linear infinite; }
+  html:not([data-motion="reduce"]) .fc-board[data-roll="true"] .fc-pips .fc-bulb:nth-child(even) { animation-delay: -0.2s; }
+  html:not([data-motion="reduce"]) .fc-sign__bulbs .fc-bulb[data-lit="true"] { animation: fc-pop 0.3s var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .fc[data-heat="2"] .fc-sign__bulbs .fc-bulb[data-lit="true"] { animation: fc-chase 1.5s linear infinite; }
+  html:not([data-motion="reduce"]) .fc[data-heat="2"] .fc-sign__bulbs .fc-bulb:nth-child(2) { animation-delay: 0.3s; }
+  html:not([data-motion="reduce"]) .fc[data-heat="2"] .fc-sign__bulbs .fc-bulb:nth-child(3) { animation-delay: 0.6s; }
+  html:not([data-motion="reduce"]) .fc[data-heat="2"] .fc-sign__bulbs .fc-bulb:nth-child(4) { animation-delay: 0.9s; }
+  html:not([data-motion="reduce"]) .fc[data-heat="2"] .fc-sign__bulbs .fc-bulb:nth-child(5) { animation-delay: 1.2s; }
+  html:not([data-motion="reduce"]) .fc-sign__burst { animation: fc-slam 0.3s var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .fc-confetti i { animation: fc-confetti 1.1s cubic-bezier(0.3, 0.6, 0.6, 1) var(--d, 0ms) both; }
+  html:not([data-motion="reduce"]) .fc-iris[data-pose="groove"] .fc-iris__pose { animation: fc-groove 0.52s var(--ct-ease-in-out) 2; }
+  html:not([data-motion="reduce"]) .fc-iris[data-pose="cheer"] .fc-iris__pose { animation: fc-cheer 0.5s var(--ct-ease-in-out) 2; }
+  html:not([data-motion="reduce"]) .fc-marquee__bulbs .fc-bulb { animation: fc-glimmer 3.6s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .fc-marquee__bulbs .fc-bulb:nth-child(3n + 2) { animation-delay: -1.2s; }
+  html:not([data-motion="reduce"]) .fc-marquee__bulbs .fc-bulb:nth-child(3n) { animation-delay: -2.4s; }
+  html:not([data-motion="reduce"]) .fc-opt { animation: fc-rise 0.3s var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .fc-opt:nth-child(2) { animation-delay: 50ms; }
+  html:not([data-motion="reduce"]) .fc-opt:nth-child(3) { animation-delay: 100ms; }
+  html:not([data-motion="reduce"]) .fc-opt:nth-child(4) { animation-delay: 150ms; }
+  html:not([data-motion="reduce"]) :is(.fc-marquee, .fc-tonight, .fc-wall) { animation: fc-rise 0.36s var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .fc-tonight { animation-delay: 70ms; }
+  html:not([data-motion="reduce"]) .fc-wall { animation-delay: 140ms; }
+}

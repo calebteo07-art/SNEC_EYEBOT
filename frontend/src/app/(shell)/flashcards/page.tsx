@@ -7,7 +7,7 @@ const CheckInGuard = dynamic(
   { ssr: false },
 );
 const Flashcards = dynamic(
-  () => import("@/aurora/screens/Flashcards").then((m) => m.Flashcards),
+  () => import("@/components/flashcards/FlashcardsScreen.tsx").then((m) => m.FlashcardsScreen),
   { ssr: false },
 );
 

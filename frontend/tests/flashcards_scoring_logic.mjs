@@ -9,7 +9,7 @@
 import assert from "node:assert";
 import {
   cardBase, comboMultiplier, cardPoints, sessionBonus, XP_ATTEMPT,
-} from "../src/aurora/components/flashcards/types.ts";
+} from "../src/components/flashcards/rules.ts";
 
 // 1) Difficulty scales the per-card base — harder is worth more; blank/unknown → medium.
 assert.strictEqual(cardBase("easy"), 4);

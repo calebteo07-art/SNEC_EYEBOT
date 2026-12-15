@@ -75,19 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return STUDY;
   }, [role]);
 
-  /* Immersive route — on /flashcards the mesh falls away and the screen fills the whole
-     viewport ("The Aperture", a self-themed world). The rail stays a hover-reveal overlay
-     here too (handle + AtlasRail) so navigation is one gesture away on every page; it
-     never reflows the immersive canvas. ⌘K still works. (/chat was the other one until
-     the Tutor joined the game shell, which gameScreen picks below.) */
-  const immersive = pathname === "/flashcards";
-
-  /* The pin is a preference, suspended — not cleared — on immersive routes. These are
-     rail-less surfaces (docs/design-locks.md): they run edge-to-edge and draw their own
-     top-left exit control, which a parked 248px rail would sit on top of and swallow the
-     clicks for. Suspending only the pin keeps the rail one hover away, and the student's
-     choice is honoured again on the next rail route. */
-  const railPinned = pinned && !immersive;
+  const railPinned = pinned;
   const railState = railPinned ? "pinned" : "hidden";
 
   const game = gameScreen(pathname);
@@ -102,12 +90,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className={`aurora-shell${immersive ? " aurora-shell-immersive" : ""}`} data-rail={railState}>
+    <div className="aurora-shell" data-rail={railState}>
       {!railPinned && <RailHandle onReveal={() => setPin(true)} />}
-      <AtlasRail pinned={railPinned} onTogglePin={immersive ? undefined : () => setPin(!railPinned)} />
+      <AtlasRail pinned={railPinned} onTogglePin={() => setPin(!railPinned)} />
       <main id="main" className="aurora-main">
-        {!immersive && <div className="aurora-mesh" aria-hidden><span /><span /><span /></div>}
-        <div className="aurora-main-scroll">{immersive ? children : <RouteReveal>{children}</RouteReveal>}</div>
+        <div className="aurora-mesh" aria-hidden><span /><span /><span /></div>
+        <div className="aurora-main-scroll"><RouteReveal>{children}</RouteReveal></div>
       </main>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} destinations={destinations} />
       <LeagueResult enabled={!!user && CEREMONY_ROUTES.includes(pathname)} />

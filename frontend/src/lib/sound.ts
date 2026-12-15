@@ -9,7 +9,7 @@
  *
  * Kept free of React and the DOM at import time so the logic harness can drive it in Node. */
 
-export type Cue = "tap" | "correct" | "reward" | "coin";
+export type Cue = "tap" | "correct" | "miss" | "reward" | "coin";
 
 export const SOUND_KEY = "eyebot_sound";
 const EVENT = "eyebot:sound";
@@ -19,10 +19,11 @@ const EVENT = "eyebot:sound";
 const NOTES: Record<Cue, ReadonlyArray<readonly [number, number, number]>> = {
   tap: [[880, 0, 0.05]],
   correct: [[784, 0, 0.09], [1175, 0.08, 0.14]],
+  miss: [[392, 0, 0.1], [330, 0.09, 0.16]], // two soft notes falling: a miss, never a buzzer
   reward: [[784, 0, 0.1], [988, 0.09, 0.1], [1175, 0.18, 0.1], [1568, 0.27, 0.22]],
   coin: [[1319, 0, 0.05], [1760, 0.06, 0.05], [2093, 0.12, 0.09]], // Lumens landing in the HUD
 };
-const PEAK: Record<Cue, number> = { tap: 0.035, correct: 0.06, reward: 0.07, coin: 0.045 };
+const PEAK: Record<Cue, number> = { tap: 0.035, correct: 0.06, miss: 0.05, reward: 0.07, coin: 0.045 };
 
 function storage(): Storage | null {
   try {
@@ -72,12 +73,14 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
-/** Play a cue's sound unless the student switched sounds off. Call it from a tap handler. */
-export function playSound(name: Cue): void {
-  if (isSoundOn()) playTone(name);
+/** Play a cue's sound unless the student switched sounds off. Call it from a tap handler.
+ *  `step` raises it by that many semitones: the flashcards combo climbs a scale. */
+export function playSound(name: Cue, step = 0): void {
+  if (isSoundOn()) playTone(name, step);
 }
 
-function playTone(name: Cue): void {
+function playTone(name: Cue, step: number): void {
+  const pitch = Math.pow(2, Math.max(0, Math.min(12, step)) / 12);
   const ac = audio();
   if (!ac) return;
   const t0 = ac.currentTime + 0.005;
@@ -85,7 +88,7 @@ function playTone(name: Cue): void {
     const osc = ac.createOscillator();
     const gain = ac.createGain();
     osc.type = "sine";
-    osc.frequency.value = freq;
+    osc.frequency.value = freq * pitch;
     // 8 ms attack then an exponential tail: soft, with no click at either end.
     gain.gain.setValueAtTime(0.0001, t0 + start);
     gain.gain.exponentialRampToValueAtTime(PEAK[name], t0 + start + 0.008);

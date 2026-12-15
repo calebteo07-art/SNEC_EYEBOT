@@ -81,10 +81,10 @@ export function useFlashcardTopics() {
  *  across the whole role pool. `n` is the fixed deck length (default 10).
  *  `level` picks an explicit rung (the replay picker); omit it and the server serves
  *  the next uncleared one. */
-export function useFlashcards(setKey: string | null, enabled = true, n = 10, level: number | null = null) {
-  return useQuery<FlashcardItem[]>({
+export function flashcardsQuery(setKey: string | null, n = 10, level: number | null = null) {
+  return {
     queryKey: ["flashcards", setKey ?? "mixed", n, level ?? "next"],
-    queryFn: async () => {
+    queryFn: async (): Promise<FlashcardItem[]> => {
       const params = new URLSearchParams({ n: String(n) });
       if (setKey) params.set("set_key", setKey);
       if (level) params.set("level", String(level));
@@ -92,10 +92,8 @@ export function useFlashcards(setKey: string | null, enabled = true, n = 10, lev
       if (!res.ok) throw new Error("Failed to load flashcards");
       return res.json();
     },
-    enabled,
     staleTime: 10 * 60_000,
-    placeholderData: (prev) => prev,
-  });
+  };
 }
 
 /** Grade ONE typed reasoning answer. Called in the background (not awaited on reveal). */

@@ -16,6 +16,8 @@ export const CRAFT_SOURCES = [
   "src/styles/patients.css",
   "src/components/checkin",
   "src/styles/checkin.css",
+  "src/components/flashcards",
+  "src/styles/flashcards.css",
   "src/lib/speech.ts",
   "src/aurora/rewards/RewardBanner.tsx",
   "src/lib/sound.ts",

@@ -7,6 +7,7 @@ import { isSoundOn, type Cue } from "./sound.ts";
 export const VIBRATION: Record<Cue, number | number[]> = {
   tap: 8,
   correct: [12, 40, 12],
+  miss: [30],
   reward: [20, 60, 20, 60, 40],
   coin: [10, 30, 10],
 };

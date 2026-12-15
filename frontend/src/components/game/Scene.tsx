@@ -6,10 +6,14 @@
  * classroom: a painted wall and a string of pennants, all drawn in code (tutor.css), so the
  * Tutor loads none of the lobby's art.
  * consult: the consult room's panelled wall, one gradient (patients.css). Its lamp, chart and
- * patient belong to the screen, which knows who has the floor. */
+ * patient belong to the screen, which knows who has the floor.
+ * theatre: a toy theatre on show night, all drawn in code (flashcards.css): a painted backdrop,
+ * four stage lights, hanging stars, the boards, an audience in the pit, two curtains and a
+ * valance. The curtains open and the audience reacts by reading the Flashcards screen's state
+ * off its root (:has), so the scene takes no props and holds no state. */
 import type { CSSProperties } from "react";
 
-export type SceneName = "lobby" | "classroom" | "consult";
+export type SceneName = "lobby" | "classroom" | "consult" | "theatre";
 
 const FLAGS = 17;
 
@@ -30,12 +34,41 @@ function Pennants() {
   );
 }
 
+const STAR = "M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z";
+const many = (n: number) => Array.from({ length: n }, (_, i) => <i key={i} />);
+
+function Theatre() {
+  return (
+    <div className="fc-th">
+      <div className="fc-th__rays" />
+      <div className="fc-th__twinkle">{many(10)}</div>
+      {[1, 2, 3, 4].map((n) => <div key={n} className={`fc-th__spot fc-th__spot--${n}`} />)}
+      <div className="fc-th__hang">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="fc-th__prop"><svg viewBox="0 0 24 24"><path d={STAR} /></svg></div>
+        ))}
+      </div>
+      <i className="fc-th__rope fc-th__rope--l" />
+      <i className="fc-th__rope fc-th__rope--r" />
+      <div className="fc-th__floor" />
+      <div className="fc-th__drape fc-th__drape--l" />
+      <div className="fc-th__drape fc-th__drape--r" />
+      <div className="fc-th__pit" />
+      <div className="fc-th__crowd">{many(17)}</div>
+      <div className="fc-th__valance" />
+      <div className="fc-th__festoon" />
+    </div>
+  );
+}
+
 export function Scene({ name }: { name: SceneName }) {
   return (
     <div className="gm-scene" data-scene={name} aria-hidden="true">
       <div className="gm-scene__art" />
       {name === "classroom" ? (
         <Pennants />
+      ) : name === "theatre" ? (
+        <Theatre />
       ) : name === "consult" ? null : (
         <>
           <div className="gm-scene__ray" />
