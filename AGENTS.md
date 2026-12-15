@@ -104,6 +104,11 @@ redesigned screen.
   acceptance criterion you are changing in the pull request. To redesign a screen that has
   not migrated yet, write its new lock first (job, one primary action, what is kept, what
   changes, acceptance criteria) and get my yes on the lock before code.
+- Which screens are open is in `docs/competition/roadmap.md`. The wave 1 screens
+  (Flashcards, Patients, Check-in) are mine right now: do not code them. A wave 2 or 3
+  screen starts as a pull request with a mock and its lock marked PROPOSED, no product code.
+  The new screen must look unlike its old version on `main` and unlike every other new
+  screen, and the mock shows both.
 - A migrated screen must pass the craft gate: add its route to `CRAFT_ROUTES` in
   `frontend/tests/craft_gate_assert.mjs` and its files to `frontend/tests/_craft_sources.mjs`.
   The gate checks contrast, text size, wrapped labels, overflow, focus rings, tap targets,

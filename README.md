@@ -23,6 +23,33 @@ data, security, CI and production.
 **Live:** https://snec-ai-chatbot.onrender.com &nbsp;·&nbsp; SNEC issues the
 accounts, so the app itself sits behind a login.
 
+## Two versions
+
+This repository holds two versions of EyeBot.
+
+| Branch | What it is | Live for students? |
+|---|---|---|
+| [`main`](https://github.com/calebteo07-art/SNEC_EYEBOT/tree/main) | The app SNEC students use today. The screenshots and feature list below are of this version. | **Yes.** Every push to `main` deploys to production. |
+| [`competition`](https://github.com/calebteo07-art/SNEC_EYEBOT/tree/competition) | A complete redesign I'm building for a competition. Every screen is being rebuilt as its own place in the world of Iris, EyeBot's one-eyed mascot. | **No.** Its new screens are drafts. |
+
+Where `competition` stands:
+
+- **Built, as drafts:** Home is Iris's room, with a quest board; the Tutor is Iris's
+  classroom, where the chalkboard holds the conversation; and the voice consult, where the
+  student takes a history out loud from a drawn patient who answers in a voice (so far
+  tested against scripted speech, not yet on a real microphone).
+- **In design (wave 1):** Flashcards as a game-show stage, the patient list as a clinic
+  waiting room (the typed OSCE station is to retire, with typing becoming a mode of the
+  consult),
+  and the daily check-in as an MRT gate.
+- **Planned:** the League as a sports-day track, sign-in as Iris's front door and the
+  avatar studio as Iris's wardrobe (wave 2); then the staff console as a staff room and the
+  error pages as Iris lost in the corridors (wave 3).
+
+Each new screen has to look unlike its old version on `main` and unlike every other new
+screen. The plan, its waves and the lanes teammates can take:
+[`docs/competition/roadmap.md`](docs/competition/roadmap.md).
+
 <p align="center">
   <img src="docs/media/readme/osce-station.webp" alt="OSCE station: the student talks to an AI patient on the left, the checklist ticks itself as steps are completed, and an examiner panel grades a hands-on procedure against a model answer" width="100%">
 </p>
