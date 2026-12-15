@@ -190,6 +190,10 @@ mark** (refreshed with the rest of the app) — still mono ink on the light card
 or brand chrome added, so "verbatim/minimal" holds. The photoreal Living-Eye hero is unchanged.
 
 ## Flashcards — LOCKED 2026-06-30 · re-themed "Light Arcade" 2026-08-11 (supersedes "Dark Arcade" 2026-07-12, which superseded "Grand Prix") · topic-picker → 3D depth-banked COVERFLOW 2026-07-12 (readable at the full role syllabus, OA 26 / OT 31 topics)
+> **A new brief is PROPOSED for `competition`** (2026-12-15): *Flashcards, "The game-show
+> stage" Phase 3*, further down this file. It is not approved and nothing is built. Until I
+> approve it this lock stands; on `main` it stands regardless.
+
 **Theme (2026-08-11 — user-directed, supersedes "Dark Arcade")**: the flashcards world
 is **one light ARCADE world** — clinical active-recall as an addictive game, in **classic/arcade
 language** (no Mario/Grand-Prix/racing terms anywhere — copy, class names, or `--fc-*` tokens).
@@ -1363,6 +1367,240 @@ lanes A to D → skip; after an answer, ALL ABOARD).
 tiers; `CheckInGuard`, `onboardingStage` and the first-login order; Home's HUD streak and
 streak sheet; the login screen's exit veil (Phase 7); station announcements or any voice; new
 Iris poses; generated art (a rendered 3D station would be its own listed, approved batch).
+
+## Flashcards (`/flashcards`), "The game-show stage" Phase 3 — PROPOSED 2026-12-15 (not approved, nothing built)
+**Status: a brief waiting for my yes.** No product code exists for it. Until I approve it the
+Flashcards lock near the top of this file ("Light Arcade", 2026-08-11) stands on
+`competition`, and on `main` it stands whatever happens here. When I approve it this heading
+becomes LOCKED, the old section is deleted from this branch (it stays in git history) and the
+build starts. Built on the Phase 0 foundation as amended by **Full arcade (2026-12-14)**,
+which names this screen's hook: the combo counter. My brief for it: a dark showpiece, "more
+addicting like a game".
+
+**Job.** Drill ten questions and want another ten. One glance says what the next answer is
+worth and how long the run has lasted.
+
+**The one primary action.** One gold key per view, never two: START before a round, LOCK IN
+on a select-all card, REVEAL on a card that asks for a reason, NEXT after a verdict (FINISH
+on the last card), NEW DECK at the curtain call. A single-answer card has no gold key until
+it is answered: pressing an answer is the action.
+
+**Direction: Iris's game-show stage.** A toy theatre with the house lights down. Crimson
+velvet curtains, a valance with a scalloped hem and a gold fringe, a boarded stage with
+footlights along its lip, two spotlights. Iris is the host.
+- **Curtains closed: pick tonight's deck.** A marquee sign in bulbs carries the dare (the
+  rotating taunts I already wrote, never the same one twice running). Under it, **Tonight's
+  deck**: one deck already chosen for me, with its photo, why it was chosen, its rung on the
+  ladder ("Deck 2 of 5 · Steady"), five stars for the decks cleared, a one-line blurb, what
+  the round pays, and START. Beside it, the **poster wall**: every deck in my syllabus pinned
+  up as a poster (photo, name, stars, `n/5`), weak spots flagged in words. Pressing a poster
+  makes it tonight's deck; it starts nothing. Iris stands on the apron and waves.
+- **START pulls the curtains.** They travel to the wings, the spotlights come on and the
+  question board drops in on two ropes. This is the only time the scene changes.
+- **The board.** A cream show card. Its top edge is a row of ten bulbs, one a question: lit
+  green with a tick, red with a cross, a white ring for the one in play. It carries the
+  question number, the topic, "Select all" when it applies, and the **stake**: what a right
+  answer pays now, combo included, before I answer.
+- **The answers.** Four blue toy keys, each with a lettered lamp. Pressing one locks it: a
+  gold ring, a short drum roll on the board's bulbs (0.9 s, a tap skips it), then the verdict.
+  The right key turns green with a tick, a wrong pick red with a cross, the rest step back.
+- **The board flips.** A real 3D flip to its other side: PERFECT! or MISS on a ribbon, what
+  the card paid and how ("6 for the card × 2 combo"), the explanation, and the tutor's note
+  on my typed reason when the card asked for one. The explanation is not in the page until
+  the answer is locked.
+- **The combo sign.** A marquee beside the board (across the top on a phone): the multiplier
+  in lights, five bulbs that light one per right answer in a row (×2 at two, ×3 at five),
+  "3 in a row" in words, and the **pot**: the Lumens this round has earned so far. It has
+  three heats, cold, gold and blazing, one per multiplier that exists. A miss puts the bulbs
+  out. The burst words stay (DOUBLE UP, ON FIRE, UNSTOPPABLE, GODLIKE at the same counts) and
+  are slammed on the sign and said by Iris, never laid over the question.
+- **Iris hosts.** On her mark at stage left with one speech bubble: the single live line that
+  says what just happened ("Three in a row. Keep it going!"). She grooves on a streak, cheers
+  on a tier, and takes a bow at the end. On an upright phone there is room for her face only;
+  her line is still announced.
+- **Curtain call.** The board comes back with the score out of ten, the coach's line, the
+  tally (from cards, accuracy bonus, paid to you), the best combo and the deck's new star.
+  Only now do coins fly to the HUD. Keys: NEW DECK (gold), DRILL THE n YOU MISSED, DONE.
+- **Material and colour.** The foundation's toy material: 3px ink outline, a solid lip, no
+  blur, no glow (a spotlight is a hard-edged cone). Crimson velvet and gold on a dark
+  plum-blue house, every colour a mix of `--ct-` tokens. Blue is every key that is not the
+  primary; gold is the primary and the reward; green and red are verdicts only and always
+  carry an icon and a word. Text sits on a plate (the cream board, a dark sign), never on
+  velvet.
+
+**Why it is not another screen (the distinctness rule).** Old Flashcards on `main` is a light
+cream arcade with a spinning coverflow and a card in the middle of an empty page. Home is
+Iris's sunlit room in cream and gold with a quest board; the Tutor is her slate-green
+classroom where the chalkboard is the conversation; the consult is a deep-blue exam room.
+This is the only dark, crimson stage, the only screen whose scene moves when I start, and its
+layout (board, answer keys, host, sign) is shared with none of them. Mock, old beside new:
+`.tmp/flashcards/flashcards-game-show-mock.png` (scratch, not committed).
+
+**Layout.** The screen never scrolls as a whole.
+- **Laptop** (fine pointer): tab rail | stage. Round: Iris at stage left, board over answers
+  in the middle, sign at stage right, the gold key on the apron, always in the same place.
+  Deck pick: marquee and Tonight's deck on the left, the poster wall on the right, scrolling
+  inside itself and fading out above the footlights.
+- **Phone upright:** HUD; one row with pause, Iris's face and the sign; the board; the
+  answers; the gold key. Deck pick is one column that scrolls inside the stage: marquee,
+  Tonight's deck with START above the fold, then the wall three posters across.
+- **Phone on its side:** board on the left, answers and the gold key on the right, the sign
+  as a strip above the board. No Iris, no floor.
+- **Tablet:** the phone layout at the laptop's type sizes.
+- Long questions and answers scroll inside the board or the answer column, never the page.
+
+**Motion** (compositor-only, 24 fps or better at 4× throttle on a phone, every loop stopped
+under both reduced-motion signals, entrances fill backwards):
+- curtains travel on START and close again on a new deck; under reduced motion they are
+  simply open or shut;
+- the board drops in, and flips on a verdict (instant under reduced motion);
+- a pressed key sinks onto its lip; the drum roll chases the board's bulbs;
+- points fly from the board to the pot; at the curtain call the pot flies to the HUD coin;
+- the sign's bulbs light one at a time, and chase at ×3 no faster than three flashes a second.
+
+**Sound.** The shell's Game sounds switch governs all of it (the old screen's own mute button
+goes). Tap, coin and reward as elsewhere; the right-answer cue steps up in pitch with the
+combo; one new cue for a miss.
+
+**Kept: mechanics and contracts, exactly.**
+- Ten cards a deck. Five decks a topic, served by rung (warm-up, steady, stretch, tough,
+  hardest) with the server's ten-per-level quota. A cleared topic can be replayed by rung.
+- Scoring is instant and deterministic: a card is worth 4, 6 or 8 by difficulty, times the
+  combo (×1, ×2 from two in a row, ×3 from five), on the card that reaches the streak; a miss
+  pays 2 and resets the combo; select-all is all or nothing; up to 40 more for accuracy at
+  the end. The numbers are `components/flashcards` rules moved from the old screen untouched,
+  with their logic harness.
+- The typed reason stays optional and is still graded in the background by
+  `/api/flashcards/check`. Nothing on this screen says no AI is involved.
+- Lumens are paid by `/api/flashcards/complete`, once per deck, and not at all for a topic
+  whose five decks were already cleared: the curtain call says "practice round" and nothing
+  flies. Spaced repetition gets the same results payload as today.
+- Leaving a round in play forfeits it, exactly once, on every way out: Switch deck, Quit, a
+  tab, Back, a refresh or a closed tab. Before START and after FINISH leaving is free.
+  **The forfeit is 30 Lumens: that is what the code charges. The old lock text said 20; the
+  code is the mechanic, so the new copy says 30 unless I overrule it.**
+- Drill of the missed cards restarts the pot and the combo and clears no rung. Achievements
+  are unchanged and are held until the curtain call. Tutor hand-off cards (show the answer,
+  then mark yourself) and `?mode=review` still work. Enter and → still advance.
+- The topic photos are unchanged. No regeneration.
+- No backend change. Weak spots come from `/api/progress` (`weak_topics`, matched against my
+  own role's decks); stars come from `/api/flashcards/topics`. There is no count of cards due
+  today in any endpoint, so the review deck says "cards due for review come first" and shows
+  no number. `/api/study-suggestion` is not called: it is a paid model call per visit.
+
+**Changes: every criterion of the old lock, kept or changed.**
+- *One ground across pick, intro, play and results, no jump:* **kept**, as one stage. Its
+  value changes from light cream to the dark theatre.
+- *Glow → strike (ink outline, zero-blur lip):* **kept.**
+- *Bright colour is a fill, never ink:* **kept on the cream board** (type there is the 900
+  tones). **Changed on the dark signs**, where gold type on a near-black plate is legible and
+  is the marquee.
+- *Ground and ink from Home's palette:* **changed** to `--ct-` tokens and mixes of them.
+- *The 3D coverflow: depth, windowing, stage-resolved pick, drift, flick, arrows, hover
+  pause, parked under reduced motion:* **retired**, with `CardFanCarousel`, `hoverPause` and
+  their two harnesses for this screen. Its rules existed because the targets moved. Posters
+  do not move, so each poster is its own target.
+- *Every role topic reachable, verified at the real 26 to 31 topic syllabus:* **kept.** The
+  harness keeps the 27-card mock.
+- *Carousel motion and a real 3D flip are mandatory:* carousel motion **changed** (retired);
+  the flip **kept**, now the board.
+- *The rotating dare in gold:* **kept**, as the marquee.
+- *The `n/5` sticker, one statement of progress per card, none on Mixed:* **changed** to five
+  stars with `n/5`; still one statement, still none on the review deck.
+- *The separate topic intro beat and its "Topics" back control:* **changed**: its content
+  (name, blurb, meta, start) is Tonight's deck. One view fewer, so no back control.
+- *HUD above the card: Q n/N, pips, SCORE, STREAK flame with five tiers:* **changed.** Pips
+  are the board's bulbs, the score is the pot, the streak is the combo sign with three heats.
+  The flame goes: the shell's HUD flame is the daily streak, and one glyph should mean one
+  thing.
+- *Options neutral before the lock, green tick or red cross only after it:* **kept.** They
+  are blue toy keys now.
+- *The power meter and its 1.7 s charge, tap to skip:* **changed** to the 0.9 s drum roll,
+  tap to skip. The pause before the verdict stays; the meter goes.
+- *Verdict centred, PERFECT! / MISS, Next at the bottom:* **kept**; Next keeps one place.
+- *Next is held for 850 ms after the flip:* **kept** (a double tap must not skip a card).
+- *No "tap to lock" hint; select-all keeps one lock control:* **kept.**
+- *A picked option is legible on its own, hover is never a selection signal, hover only
+  under `(hover: hover)`:* **kept word for word**, with its two tests.
+- *Entrances have real keyframes and the harness enters in full motion:* **kept.**
+- *Red PAUSE top-left, menu with Resume, Switch deck, Quit:* **kept**, as a blue key (red is
+  verdict-only now) and a dialog in the shell's material.
+- *Forfeit once per active round on every exit:* **kept word for word.**
+- *One coin glyph app-wide:* **kept**, as the shell's coin (`lumen-coin.webp`).
+- *Combo burst words and counts:* **kept**; shown on the sign, not over the question.
+- *Ring spinner while a deck loads:* **changed**: START goes busy and the curtains open when
+  the deck is in. A failed load says so on the marquee and START works again.
+- *Background engraving layers and `FlashShell`:* **retired**; the scene belongs to the shell.
+- *Topic-art contract; scoring, role content model and 50 cards a topic out of scope:* **kept.**
+- **New:** Tonight's deck is chosen for me, in this order: a deck named in the address
+  (`?topic=`, which a Home quest for a topic will use), my first weak spot that is not
+  cleared, the first deck I have started, the first I have not, then the review deck.
+- **New:** `/flashcards` joins the game shell (tab rail or tab bar, HUD, scene `theatre`);
+  the way out is a tab, and a tab pressed mid-round asks first.
+- **New:** keys 1 to 4 and A to D pick an answer on a keyboard.
+- **Deleted when built:** `aurora/screens/Flashcards.tsx`, `aurora/components/flashcards/`,
+  the flashcards rules in `aurora.css`, the `immersive` branch in `AppShell`.
+
+**Art.** Everything new is drawn in code: curtains, valance, boards, footlights, spotlights,
+ropes, bulbs, the sign. Reused as they are: the 46 topic photos, Iris (`iris.png` and the
+wave, groove and cheer poses), the Lumen coin. **No generated image is needed to build this.**
+Proposed and optional, for a separate yes, never called without one: two more Iris poses in
+the format of `public/brand/poses/*.webp`, anchored to `iris.png` on the flash image model
+(`tools/brand/generate_poses.py`), at most three attempts each, six calls in all, cost to be
+confirmed before any call.
+1. *Wince (a miss):* "The same character as the reference, unchanged in body, eye, colours
+   and soft 3D render: wincing in sympathy, eye half shut, shoulders up, one hand to her
+   cheek. Full body, centred, transparent background, no text, no props."
+2. *Bow (the curtain call):* "The same character as the reference, unchanged: taking a bow,
+   bent forward at the waist, one arm across her front and the other held out, eye smiling.
+   Full body, centred, transparent background, no text, no props."
+Without them a miss uses her resting pose and the bow uses the cheer.
+
+**States covered.** Deck pick with weak spots, with none, with every deck cleared, and with
+the topics read failed; a deep-linked deck; START loading and START failed; a single-answer
+card, a select-all card, a reason card, a tutor hand-off card; right, wrong, and wrong with
+the answer shown; each combo heat and the break; pause, switch and quit with their confirms;
+the leave prompt from a tab; the curtain call paid, practice, save failed, and with nothing
+missed; drill; reduced motion throughout.
+
+**Acceptance criteria.**
+1. Every state above happens on one stage; the curtains are the only scene change, shut
+   before a round and open during and after it.
+2. One gold key per view, and it is the next step.
+3. Tonight's deck follows the order above and says why in words. Pressing a poster fetches
+   no deck; START fetches exactly one.
+4. All 27 posters of the harness syllabus are reachable by pointer and by keyboard, each a
+   target of 44 px or more, with no poster moving on its own.
+5. A card is scored once: two presses in one task move the pot, the combo and the bulbs once.
+6. The stake shown before an answer is what a right answer then pays.
+7. Combo: ×2 at two in a row, ×3 at five; a miss takes it to zero; it survives the next card
+   and a pause; it restarts on a drill and on a new deck. The sign says it in a number, in
+   bulbs and in words.
+8. The HUD's Lumens do not move during a round. Coins fly to it only after the save
+   succeeds, by what the server pays; a practice round flies nothing; a failed save says so.
+9. A deck is completed once: FINISH saves once, under a double press too.
+10. Leaving a round in play forfeits once, by every way out; before START and after FINISH
+    it is free. The copy says 30 Lumens.
+11. A verdict is an icon, a word and a colour; the explanation is not in the page before the
+    lock; a picked key is legible without hover and no hover rule reaches it.
+12. No page scroll and no sideways overflow at 1440×900, 1280×720, 1024×768, 820×1180,
+    390×844, 360×800, 320×568, 844×390, 740×360 and 667×375, with the longest question and
+    answers the harness can seed; the gold key is always on screen.
+13. Every text element passes WCAG AA against its own plate; nothing reads off the velvet.
+14. Motion is compositor-only, 24 fps or better at 4× throttle on the phone, and every loop
+    stops under both reduced-motion signals.
+15. The craft gate passes on `/flashcards` at its four viewports for the deck pick, a deck
+    in play, a verdict and the curtain call, and its canary still catches every planted fault.
+16. No copy claims that no AI is involved.
+
+**Carried lessons.** Home's and the Tutor's, plus the old screen's: never a moving target;
+test the pick and the first card in full motion, not only frozen; a latch is a ref, not a
+pending flag; pin anything random before asserting layout; a selection signal that a hover
+can imitate will be reported as a lost answer.
+
+**Out of scope.** Scoring numbers, the ladder, spaced repetition, the forfeit rule and every
+backend route; the adaptive layer (lane T); new topic photos; a timer or lives (they would
+change what a card pays); the leaderboard.
 
 ## Virtual Patients / OSCE Station — LOCKED 2026-06-25
 Living Eye selection plate (photoreal cross-section + fundus inset, calibrated pins).
