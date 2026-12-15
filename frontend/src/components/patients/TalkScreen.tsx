@@ -227,6 +227,8 @@ export function TalkScreen() {
     }),
   }));
 
+  // The skip valve's warning, in the typed station's own words.
+  const skipNote = "Iris looks for this step in your work first. If it still isn't there, it is recorded as not completed and you move on.";
   const hands = c.procedure
     ? {
         say: c.procedure.label,
@@ -242,15 +244,15 @@ export function TalkScreen() {
           skip: c.canSkip,
         }
       : c.canSkip
-        ? { say: "Stuck on this step?", sub: typed ? "" : "Iris will check what you have said once more before moving on.", keys: [], skip: true }
+        ? { say: "Stuck on this step?", sub: typed ? skipNote : "Iris will check what you have said once more before moving on.", keys: [], skip: true }
         : null;
 
   const timeUp = c.clock.tone === "over" ? "Time is up. Finish and hand over when you are ready: nothing is lost." : "";
-  // Typed, the notes stay above the field: a prompt no message carries, the skip valve's
-  // warning (the typed station's own words), the two-part hint, time up.
+  // Typed, the notes stay above the field: a prompt no message carries, the two-part hint,
+  // time up. The skip valve's warning is the stuck strip's own line; beside a step's key the
+  // skip key's words stand alone, as they do out loud.
   const note = typed
     ? (c.card?.note ? c.card.line : "")
-      || (hands?.skip ? "Iris looks for this step in your work first. If it still isn't there, it is recorded as not completed and you move on." : "")
       || (c.dualHint && !hands?.sub ? c.dualHint : "")
       || timeUp
     : c.dualHint && !hands?.sub ? c.dualHint : timeUp;

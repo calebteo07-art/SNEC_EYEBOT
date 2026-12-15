@@ -27,7 +27,9 @@
   --wr-metal-lo: color-mix(in oklab, var(--ct-ink-500) 80%, var(--ct-brand-700));
   height: 100dvh;
   min-height: 0;
-  overflow: hidden;
+  /* Not clipped: the hall scrolls inside the room, so nothing reaches past it; a clip here
+     would read every seat below the fold as cut off. */
+  overflow: visible;
   background: var(--wr-wall);
 }
 .gm[data-screen="cases"] .gm-main { display: grid; min-height: 0; padding-bottom: 0; }
@@ -423,14 +425,17 @@
   margin: 0 calc(-1 * var(--gm-pad));
   padding: var(--ct-space-3) var(--gm-pad) var(--ct-space-4);
   overflow-y: auto;
-  border-top: var(--gm-out) solid var(--gm-ink);
+  /* The ink edge where the wall meets the floor is the first background layer: a one-sided
+     border reads as a tab, and a shadow would make the hall a card round every sign in it. */
   background-color: var(--wr-floor);
   background-image:
+    linear-gradient(var(--gm-ink), var(--gm-ink)),
     radial-gradient(circle at 20% 30%, color-mix(in oklab, var(--wr-seat) 55%, transparent) 0 1.6px, transparent 2.2px),
-    radial-gradient(circle at 70% 60%, color-mix(in oklab, var(--wr-teal) 45%, transparent) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 70% 60%, color-mix(in oklab, var(--ct-brand-400) 45%, transparent) 0 1.4px, transparent 2px),
     radial-gradient(circle at 40% 80%, color-mix(in oklab, var(--ct-ink-500) 45%, transparent) 0 1.2px, transparent 1.8px),
     radial-gradient(circle at 85% 15%, color-mix(in oklab, var(--ct-white) 90%, transparent) 0 1.8px, transparent 2.4px);
-  background-size: 23px 19px, 31px 27px, 17px 29px, 37px 23px;
+  background-size: 100% var(--gm-out), 23px 19px, 31px 27px, 17px 29px, 37px 23px;
+  background-repeat: no-repeat, repeat, repeat, repeat, repeat;
   scrollbar-width: thin;
 }
 /* Loading, an empty pool, a lens with nobody in it, a search with no match: words on a plate. */
@@ -725,10 +730,16 @@
   gap: var(--ct-space-4);
   margin: 0 calc(-1 * var(--gm-pad)) 0 calc(-1 * var(--gm-pad) - var(--gm-rail));
   padding: var(--ct-space-3) var(--gm-pad) var(--ct-space-4) calc(var(--gm-pad) + var(--gm-rail));
-  border-top: var(--gm-out) solid var(--gm-ink);
-  background:
-    linear-gradient(in oklab to bottom, var(--ct-white) 0 12px, var(--gm-ink) 12px 15px, transparent 15px),
-    linear-gradient(in oklab to bottom, var(--wr-teal-hi), var(--wr-teal) 30%, var(--wr-teal-lo));
+  /* The counter: an ink edge, a white worktop with its ink lip, then the teal front, lit from
+     above and shaded at the foot. Shadows, not gradients: one flat teal the contrast check can
+     read, and no one-sided border. */
+  background-color: var(--wr-teal);
+  box-shadow:
+    inset 0 var(--gm-out) 0 var(--gm-ink),
+    inset 0 calc(var(--gm-out) + 12px) 0 var(--ct-white),
+    inset 0 calc(var(--gm-out) + 15px) 0 var(--gm-ink),
+    inset 0 calc(var(--gm-out) + 36px) 24px -12px var(--wr-teal-hi),
+    inset 0 -28px 28px -14px var(--wr-teal-lo);
   color: var(--ct-white);
 }
 .wr-iris { position: relative; align-self: end; height: 96px; }
@@ -778,8 +789,10 @@
 }
 .wr-call__who { display: grid; gap: 2px; min-width: 0; }
 .wr-call__who b { font: 700 var(--ct-size-24) / 1.1 var(--ct-font-display); }
+/* One line each, clamped: the words wrap inside the box and the second line is hidden, so the
+   line never runs past its box. */
 .wr-call__who span,
-.wr-call__who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-call__who small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow-wrap: anywhere; }
 .wr-call__who span { color: var(--ct-brand-50); font: 400 var(--ct-size-16) / 1.3 var(--ct-font-text); }
 .wr-call__who small { color: var(--ct-brand-100); font: 600 var(--ct-size-14) / 1.2 var(--ct-font-display); }
 .wr-mode { display: grid; justify-items: center; gap: 6px; padding-top: 10px; }
@@ -888,7 +901,8 @@
   .wr-wall { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; align-content: start; gap: var(--ct-space-2); padding: 0; }
   .wr-wall > :is(.wr-chart, .wr-board, .wr-kiosk, .wr-door) { grid-area: auto; }
   .wr-hall > .wr-chart { margin: 0 0 var(--ct-space-3); }
-  .wr-chart__body { grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1fr); column-gap: var(--ct-space-3); }
+  /* The eye gives way before the labels do: in a narrow hall each label keeps 44px or more. */
+  .wr-chart__body { grid-template-columns: minmax(0, 1fr) clamp(64px, 30%, 120px) minmax(0, 1fr); column-gap: var(--ct-space-3); }
   .wr-part { min-height: 44px; font-size: var(--ct-size-14); }
   .wr-door { display: none; }
   .wr-board { order: -1; grid-template-columns: auto auto minmax(0, 1fr); padding: var(--ct-space-2) var(--ct-space-3); column-gap: var(--ct-space-2); }
@@ -901,7 +915,7 @@
   .wr-board__lens { grid-area: 2 / 3; align-self: center; padding-bottom: 0; font-size: var(--ct-size-12); }
   .wr-kiosk { padding: var(--ct-space-2); border-radius: 14px; }
   .wr-kiosk__words { display: none; }
-  .wr-hall { margin: 0 calc(-1 * var(--gm-pad)) 0 0; padding: var(--ct-space-2) var(--gm-pad) var(--ct-space-2) var(--ct-space-2); border-left: var(--gm-out) solid var(--gm-ink); }
+  .wr-hall { margin: 0 calc(-1 * var(--gm-pad)) 0 0; padding: var(--ct-space-2) var(--gm-pad) var(--ct-space-2) var(--ct-space-2); background-size: var(--gm-out) 100%, 23px 19px, 31px 27px, 17px 29px, 37px 23px; }
   .wr-row { grid-template-columns: minmax(0, 1fr); gap: var(--ct-space-2); }
   .wr-post__plate { grid-template-columns: auto auto 1fr auto; align-items: center; column-gap: var(--ct-space-2); padding: var(--ct-space-2) var(--ct-space-3); }
   .wr-post h2 { font-size: var(--ct-size-19); }
@@ -918,7 +932,14 @@
     gap: var(--ct-space-2);
     margin: 0 0 0 calc(-1 * var(--gm-pad) - var(--gm-rail));
     padding: 18px var(--ct-space-2) var(--ct-space-2) calc(var(--gm-pad) + var(--gm-rail));
-    border-right: var(--gm-out) solid var(--gm-ink);
+    /* Its ink edge on the hall's side, with the worktop and the light from above. */
+    box-shadow:
+      inset calc(-1 * var(--gm-out)) 0 0 var(--gm-ink),
+      inset 0 var(--gm-out) 0 var(--gm-ink),
+      inset 0 calc(var(--gm-out) + 12px) 0 var(--ct-white),
+      inset 0 calc(var(--gm-out) + 15px) 0 var(--gm-ink),
+      inset 0 calc(var(--gm-out) + 36px) 24px -12px var(--wr-teal-hi),
+      inset 0 -28px 28px -14px var(--wr-teal-lo);
   }
   .wr-iris { display: none; }
   .wr-call { grid-area: call; padding-top: 0; gap: var(--ct-space-2); }

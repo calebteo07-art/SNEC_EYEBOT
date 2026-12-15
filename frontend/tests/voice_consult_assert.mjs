@@ -598,6 +598,13 @@ try {
     await waitFor(async () => (await page.locator(`.pt-board ${T("clip-count")}`).innerText()) === "1 of 2");
     await press(page, "end-key");
     await page.waitForSelector(T("handover"));
+    // The compose box once shared the handover fields' class, and its grid-area stacked both
+    // fields in one cell: a typed fill still worked, a dictate key pressed the other field's.
+    const boxes = await page.locator(`${T("handover")} textarea`).evaluateAll((els) => els.map((el) => {
+      const r = el.closest("div").getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom };
+    }));
+    check(boxes.length === 2 && boxes[0].bottom <= boxes[1].top, "the handover's two fields stand one above the other", JSON.stringify(boxes));
     let s = await sp(page);
     check(!s.listening && !s.speaking, "END closes the mic and the voice");
     check(await page.locator(T("submit-key")).isDisabled(), "an empty handover cannot be submitted");

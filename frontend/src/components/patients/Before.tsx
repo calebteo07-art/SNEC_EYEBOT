@@ -39,7 +39,11 @@ export function Before(p: BeforeProps) {
         <p className="gm-ribbon pt-card__ribbon">{typed ? "Typed consult" : "Voice consult"}</p>
 
         <div className="pt-card__who">
-          <div className="pt-card__face"><Patient look={p.look} state={IDLE} name={p.name} /></div>
+          {/* The picture is named on its frame, and the drawing inside is decorative: the card's page
+              scrolls on a short screen, and the drawing's parts are positioned. */}
+          <div className="pt-card__face" role="img" aria-label={`${p.name}, the patient`}>
+            <Patient look={p.look} state={IDLE} name={p.name} decorative />
+          </div>
           <div className="pt-card__id">
             <h1 className="pt-card__name" id="pt-before-name">{p.name}, {p.age}</h1>
             <p className="pt-card__says">&ldquo;{p.complaint}&rdquo;</p>

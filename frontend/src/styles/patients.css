@@ -1057,7 +1057,7 @@
 /* A reading is a slip of the chart: the result, in the code face. */
 .pt-log__lines li[data-who="chart"] > div {
   justify-self: start;
-  padding: var(--ct-space-1) var(--ct-space-3);
+  padding: 6px var(--ct-space-3);
   border-radius: var(--ct-radius-sm);
   background: color-mix(in oklab, var(--ct-success-700) 55%, var(--ct-success-900));
   color: var(--ct-success-50);
@@ -1083,12 +1083,14 @@
   font: 400 var(--ct-size-16) / 1.4 var(--ct-font-text);
   white-space: normal;
 }
+/* Its lip is a heavier foot to the outline, not a shadow: a shadowed card inside the shadowed
+   script reads as a card in a card. */
 .pt-log__lines li[data-grade] .pt-grade {
   padding: var(--ct-space-3);
   border: var(--gm-out) solid var(--gm-ink);
+  border-bottom-width: 5px;
   border-radius: var(--ct-radius-md);
   background: var(--ct-paper);
-  box-shadow: 0 4px 0 var(--gm-ink);
 }
 .pt-grade__verdict { color: var(--ct-success-700); font: 700 var(--ct-size-19) / 1.15 var(--ct-font-display); }
 .pt-grade[data-verdict="partial"] .pt-grade__verdict { color: color-mix(in oklab, var(--ct-warning-700) 50%, var(--ct-warning-900)); }
@@ -1125,7 +1127,7 @@
 .pt-compose__talk { grid-area: talk; --gm-ring: var(--ct-white); }
 .pt-compose__send { grid-area: send; --gm-ring: var(--ct-white); }
 .pt-compose__end { grid-area: end; }
-.pt-field {
+.pt-typebox {
   grid-area: field;
   display: grid;
   gap: 2px;
@@ -1137,10 +1139,11 @@
   box-shadow: inset 0 3px 0 var(--ct-paper-line);
   cursor: text;
 }
-.pt-field:focus-within { outline: 3px solid var(--ct-white); outline-offset: 2px; }
-.pt-field__to { color: var(--ct-accent-text); font: 700 var(--ct-size-12) / 1.4 var(--ct-font-display); letter-spacing: 0.04em; }
-.pt[data-floor="examiner"] .pt-field__to { color: var(--ct-success-700); }
-.pt-field textarea {
+/* The ring is the field's own, traced on the inside of the box. */
+.pt-typebox textarea:focus-visible { outline: 2px solid var(--ct-brand-600); outline-offset: 2px; border-radius: var(--ct-radius-sm); }
+.pt-typebox__to { color: var(--ct-accent-text); font: 700 var(--ct-size-12) / 1.4 var(--ct-font-display); letter-spacing: 0.04em; }
+.pt[data-floor="examiner"] .pt-typebox__to { color: var(--ct-success-700); }
+.pt-typebox textarea {
   display: block;
   width: 100%;
   min-height: 26px;
@@ -1152,8 +1155,12 @@
   font: 400 var(--ct-size-16) / 1.45 var(--ct-font-text);
   resize: none;
 }
-.pt-field textarea:focus { outline: none; }
-.pt-field textarea::placeholder { color: var(--ct-text-quiet); }
+.pt-typebox textarea::placeholder { color: var(--ct-text-quiet); }
+/* A finger's target: the field itself is 44px tall, its padding taking the box's own. */
+@media (pointer: coarse) {
+  .pt-typebox { padding-bottom: 0; }
+  .pt-typebox textarea { min-height: 44px; padding: 10px 0; }
+}
 
 /* The card before: the way to talk instead. */
 .pt-switch {
@@ -1192,6 +1199,21 @@
   .pt-log__lines li { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .pt-log__lines li > b { text-align: left; }
   .pt-log__lines li > div { font-size: var(--ct-size-16); }
+  /* The skip valve's warning would take the script's last lines: the key says it here. */
+  .pt[data-mode="type"] .pt-hands__say small { display: none; }
+  /* Every line of height goes to the script: the plate's head stays one line, and the field's
+     "To" line, which the floor line above already says, is for a screen reader only. */
+  .pt[data-mode="type"] .pt-plate__head { flex-wrap: nowrap; }
+  .pt[data-mode="type"] .pt-plate__floor { flex: 1 1 0; }
+  .pt[data-mode="type"] .pt-plate__floor > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .pt-typebox__to { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* The hands strip is one row: its words and its keys side by side, each wrapping in place. */
+  .pt[data-mode="type"] .pt-hands { flex-wrap: nowrap; }
+  .pt[data-mode="type"] .pt-hands__say { flex: 1 1 0; }
+  .pt[data-mode="type"] .pt-hands__keys { flex: 0 1 auto; min-width: 0; }
+  .pt[data-mode="type"] .pt-skip { line-height: 1.15; text-align: start; }
+  /* A hint one line long, so an empty field never grows to fit it. */
+  .pt-typebox textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* Upright: names above their lines; TALK and END drop under the field. */
@@ -1202,6 +1224,9 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: "note note note" "field field send" "talk . end";
   }
+  /* Any strip on show takes a row of the desk (the skip valve with its warning, say): the
+     patient steps back so the script and the field keep their room. */
+  .pt[data-mode="type"]:has(> .pt-hands) { grid-template-rows: auto minmax(96px, 0.45fr) auto minmax(0, 1fr) auto; }
   /* A hands step takes a row of the desk: the patient steps back so Iris's word still reads. */
   .pt[data-mode="type"][data-floor="hands"] { grid-template-rows: auto minmax(112px, 0.45fr) auto minmax(220px, 1fr) auto; }
   .pt[data-mode="type"][data-floor="hands"] .pt-hands__say small { display: none; }

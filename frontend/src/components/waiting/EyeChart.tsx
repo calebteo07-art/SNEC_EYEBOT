@@ -122,15 +122,15 @@ export function EyeChart({ lit, counts, onPress }: {
             data-part={r.id}
             data-side={SIDE[r.id]}
             aria-pressed={lit === r.id}
-            aria-label={`${r.label}, ${counts[r.id]} ${counts[r.id] === 1 ? "patient" : "patients"}`}
             onClick={() => onPress(r.id)}
           >
             {/* Word by word: on a phone "Peripheral retina" stacks into two lines on purpose
-                (the chart's label boxes are narrow there), and a word is never split. */}
+                (the chart's label boxes are narrow there), and a word is never split. The
+                spaces are real text, so the button's name is its words: "Lens 1 patient". */}
             <span className="wr-part__name">
-              {r.label.split(" ").map((w, i) => <span key={i}>{w}</span>)}
-            </span>
-            <b>{counts[r.id]}</b>
+              {r.label.split(" ").map((w, i) => <span key={i}>{i ? " " : null}{w}</span>)}
+            </span>{" "}
+            <b>{counts[r.id]}<span className="gm-sr"> {counts[r.id] === 1 ? "patient" : "patients"}</span></b>
           </button>
         ))}
       </div>

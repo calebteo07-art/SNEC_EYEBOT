@@ -129,7 +129,7 @@ try {
       const lens = { region: r.id, topic: null };
       const want = expect(lens);
       const label = page.locator(`.wr-part[data-part="${r.id}"]`);
-      const name = await label.getAttribute("aria-label");
+      const name = (await label.textContent()).replace(/\s+/g, " ").trim(); // its name is its words
       check(name.includes(`${filterCases(CASES, lens).length} patient`), `chart label ${r.label}: its count is the lens's`, name);
       await label.click();
       await settle(page);
@@ -188,7 +188,7 @@ try {
     check(/type/i.test(await page.locator(T("consult-mode")).innerText()), "and says what Type does");
     await page.locator(`${T("seat")}[data-case="C001"] ${T("seat-key")}`).click({ force: true });
     let doc = page.waitForResponse((r) => r.url().endsWith("/cases/C001/talk?mode=type") && r.request().resourceType() === "document", { timeout: 20000 }).catch(() => null);
-    await page.locator(T("call-in")).click();
+    await page.locator(T("call-in")).click({ force: true }); // the gold key pulses, so it is never "stable"
     await page.waitForFunction(() => /now calling/i.test(document.querySelector('[data-testid="board"]')?.textContent ?? ""), null, { timeout: 3000 })
       .then(() => ok("CALL IN: the board reads NOW CALLING"), () => bad("CALL IN: the board never read NOW CALLING"));
     check((await page.locator(T("call-bubble")).innerText().catch(() => "")).includes("Mdm Tan"), "and Iris calls the patient by name");
@@ -207,7 +207,7 @@ try {
     // Back from a consult, the patient called last is still the one picked.
     check((await page.locator(`${T("seat")}[data-case="C001"] ${T("seat-key")}`).getAttribute("aria-pressed")) === "true", "the patient called last is still picked");
     doc = page.waitForResponse((r) => r.url().endsWith("/cases/C001/talk") && r.request().resourceType() === "document", { timeout: 20000 }).catch(() => null);
-    await page.locator(T("call-in")).click();
+    await page.locator(T("call-in")).click({ force: true }); // the gold key pulses, so it is never "stable"
     res = await doc;
     await page.waitForSelector(T("consult-before"), { timeout: 30000 }).catch(() => {});
     check(!!res && (res.headers()["permissions-policy"] ?? "").includes("microphone=(self)") && page.url().endsWith("/cases/C001/talk"),
@@ -262,7 +262,8 @@ try {
     check(m.small.length === 0, `${vp.tag}: every target is 44px or more`, m.small.join("; "));
     const far = m.leads.filter((l) => l.off > 2);
     check(m.leads.length === 6 && far.length === 0, `${vp.tag}: every leader line ends on its part`, JSON.stringify(m.leads.map((l) => [l.id, Math.round(l.off)])));
-    const art = urls.filter((u) => /\/brand\/home\/|lobby-wide|eye-atlas-plate/.test(u));
+    // Home's room is its lobby and chest; the rail's and the HUD's icons also live in brand/home.
+    const art = urls.filter((u) => /\/brand\/home\/(lobby|chest)|eye-atlas-plate/.test(u));
     check(art.length === 0, `${vp.tag}: none of Home's room art, and not the old atlas plate`, art.join(" "));
     check(errors.length === 0, `${vp.tag}: no page error`, errors.join(" | "));
     await ctx.close();

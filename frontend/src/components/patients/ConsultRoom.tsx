@@ -250,8 +250,8 @@ export function ConsultRoom(p: ConsultRoomProps) {
               <span className="pt-compose__rest">Talk</span>
             </GameKey>
           ) : null}
-          <label className="pt-field" htmlFor="pt-type-area">
-            <span className="pt-field__to" data-testid="type-to">{p.typeTo}</span>
+          <label className="pt-typebox" htmlFor="pt-type-area">
+            <span className="pt-typebox__to" data-testid="type-to">{p.typeTo}</span>
             <textarea
               id="pt-type-area"
               ref={area}
@@ -270,7 +270,7 @@ export function ConsultRoom(p: ConsultRoomProps) {
             className="pt-compose__send"
             tone={draft.trim() && p.sendable ? "gold" : "blue"}
             pulse={!!draft.trim() && p.sendable}
-            disabled={!p.sendable}
+            disabled={!p.sendable || !draft.trim()}
             data-testid="type-send"
             onClick={send}
           >
@@ -357,7 +357,7 @@ function Script({ rows, name, replying, marking, list }: {
   const writing = replying && !emptyReply && last?.who === "patient";
   const waiting = replying && !writing;
   return (
-    <ol className="pt-log__lines" role="log" aria-label="Script" ref={list} data-testid="log">
+    <ol className="pt-log__lines" aria-live="polite" aria-label="Script" ref={list} data-testid="log">
       {drawn.length === 0 && !waiting ? <li className="pt-log__empty">Nothing has been said yet.</li> : null}
       {drawn.map((r, i) => {
         const now = writing && i === drawn.length - 1;
