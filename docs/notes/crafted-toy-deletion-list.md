@@ -46,8 +46,8 @@ Line counts as of 2026-12-14 (frontend/src).
 - [x] The Forge check-in, Phase 5 (2026-12-15): `aurora/screens/CheckIn.tsx` and its 166 lines
       in `aurora.css` (the `.aurora-checkin*` rules, the fire palette, the `aurora-cf-*`
       keyframes and the co-brand placement). The check-in is `components/checkin/` and
-      `styles/checkin.css` now. `CoBrand`, `ApiErrorNotice` and `fx/confetti` stay: the Cases, the
-      Studio, the League and the reward banner still use them.
+      `styles/checkin.css` now. `ApiErrorNotice` and `fx/confetti` stay: the Cases, the Studio, the
+      League and the reward banner still use them.
 - [x] Flashcards' layer, Phase 3 (2026-12-16): out went `aurora/screens/Flashcards.tsx`
       (421 lines), the 17 files in `aurora/components/flashcards/` (the coverflow, the topic
       intro, the study stage, the payoff, the results and their hooks), `aurora/lib/hoverPause.ts`
@@ -79,6 +79,11 @@ Line counts as of 2026-12-14 (frontend/src).
 - [ ] `public/media/loops/tutor-mascot.mp4`: the old landing's mascot loop; nothing plays it now
 - [ ] `tools/media/generate_tutor_mascot.py`, `tools/media/tutor_mascot.py`: the scripts that made it
 - [x] `aurora/AppShell.tsx` `immersive` branch is down to `/flashcards`; it goes in Phase 3. Gone in Phase 3.
+
+## Freed by Phases 3 and 5 (Flashcards, the check-in), not deleted yet
+- [ ] `aurora/components/CoBrand.tsx` and the `.aurora-cobrand*` rules in `aurora.css`: the
+      rail-less lockup. Flashcards and the check-in were its last two screens; both are in the
+      game shell now, whose lockup is in the profile sheet.
 
 ## Already replaced in Phase 0
 - [x] `public/manifest.json`: "EyeQ" + gold `#8C6D3F` + forced portrait → EyeBot, paper canvas, PNG icons

@@ -176,8 +176,9 @@ html[data-motion="reduce"] .aurora-navitem[data-active="true"]::before { animati
 .aurora-snec-wrap { padding: 0 6px 8px; }
 .aurora-snec { width: 124px; height: auto; display: block; opacity: 0.82; mix-blend-mode: multiply; }
 
-/* EyeBot + SNEC co-brand lockup (CoBrand.tsx) — on pages that render without a rail
-   (the daily check-in) so both marks appear everywhere (ricoe E2). */
+/* EyeBot + SNEC co-brand lockup (CoBrand.tsx) — for pages that render without a rail, so
+   both marks appear everywhere (ricoe E2). No screen renders it since Flashcards (Phase 3)
+   and the check-in (Phase 5) moved to the game shell: see the deletion list. */
 .aurora-cobrand { display: inline-flex; align-items: center; gap: 12px; }
 .aurora-cobrand-eb { display: inline-flex; align-items: center; gap: 8px; }
 .aurora-cobrand-wm { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; color: var(--ink); }
