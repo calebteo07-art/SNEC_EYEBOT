@@ -840,6 +840,213 @@ languages other than English; the combo counter (the station's phase); generated
 art. **Proposed, not made:** one prerendered clip or sprite sheet per patient archetype for
 the avatar layer, listed with its prompts and cost for my approval before any call.
 
+### AMENDMENT 2026-12-15: type mode, and the typed station retires into the room — PROPOSED
+Not approved yet; nothing below is built. Mocks: `.tmp/patients/mock/room.html` (views `type`,
+`grade`, `card`), sheet `.tmp/patients/patients-old-vs-new.png`.
+
+**Why.** Two screens take the same station: the typed station (`/cases/[caseId]`) and this
+room. They already share the rules (`stationGate`, `stationMask`, `dualStep`, `stationTurn`,
+`stationTimer`), one snapshot, one forfeit ledger and one `/submit`. On `competition` the
+typed station retires and typing becomes a mode of the room. `main` keeps the typed station.
+
+**Entering.** `/cases/<id>/talk?mode=type`. The waiting room's Type goes there and Talk to
+`/cases/<id>/talk`, both by a full page load. `/cases/<id>` redirects to the type mode (a
+config redirect in `next.config.ts`, not permanent, so old links and bookmarks land in the
+room). `?mode` is the truth; switching in the room rewrites it with `replaceState` and stores
+`eyebot_consult_mode`, so the waiting room remembers. Type mode is on the talk route, so its
+microphone policy already lets TALK switch to voice in place, without a reload, keeping the
+transcript, the ticks and the clock.
+
+**What type mode is.**
+- **No microphone and no voice.** START asks for no permission. The patient's words appear as
+  they stream in and the mouth moves while they do; the lamp and `data-floor` rules are the
+  room's.
+- **The primary key** is SEND (gold) when the field holds words; the current hands step's key
+  when the step is hands only (HANDS FIRST, as now); SUBMIT in the handover.
+- **The caption plate becomes the transcript.** Every line, newest at the foot, each named:
+  You, the patient, "You, to Iris", Iris, Reading. A script on the room's plate, not chat
+  bubbles. A `role="log"` list that scrolls on its own, every older line reachable, a long
+  entry shown from its top. On a phone the names sit above their lines.
+- **The compose row**: TALK (hidden when the browser has no recogniser) | the field | SEND |
+  END CONSULT. The field says who it goes to ("To Mr Lim", or "To Iris" during an assessed
+  hands step). It grows to four lines; Enter sends, Shift+Enter is a new line, 600 characters
+  as now. Upright, TALK and END drop under the field.
+- **Iris's grade is a card in the transcript**: the verdict, what you covered, what you
+  missed, and her model answer behind a disclosure, with thinking dots while she marks. Talk
+  mode's grade card gains the same lines (it shows only the verdict and a tip today).
+- **The notes stay in view.** Time up, the two-part hint, a fault and the skip note show above
+  the field. The room hides them while the keyboard is open today.
+- **The words fit the mode**: "Iris is reading" for "Iris is listening"; a 429 says "typing
+  faster", not "speaking faster"; the technique prompt says "type how you do it".
+- **The skip valve keeps the typed station's words**: "Unable to complete this checklist
+  item", with its note that the step is looked for in your work first, then recorded as not
+  completed.
+- A **Typed** badge in the bar on a laptop says which mode you are in.
+- **The card before**: ribbon "Typed consult"; the facts say no microphone and nothing said
+  out loud; no "Where your voice goes" box; a "Talk instead" switch; START CONSULT.
+- **The handover and the debrief** are the room's; in type mode the handover fields keep their
+  keyboards and drop the dictate keys. The report export carries covered, missed and the model
+  answer again (the room's export drops them).
+
+**What the typed station did, and where it lives now.**
+- **The EyeBot hands-on panel** becomes the hands keys beside Iris, graded by `/action` with
+  the same twelve-character floor. **A change by name:** the panel listed every hands-on
+  procedure at once, so a student chose which comes next; the room shows only the current
+  step's key, as the voice lock already has it. If I want that choice back, it is a palette of
+  every hands key in both modes, as its own follow-up.
+- **Upcoming steps stay hidden**: the clipboard's mask, unchanged.
+- **The forfeit**: the room's confirm, one `/forfeit`, the same ledger. It arms at START in
+  both modes; the typed station armed it as the page loaded.
+- **Resume**: the shared `eyebot_station_v1_<id>` snapshot, shape unchanged, so a typed attempt
+  in flight when this ships resumes in the room as the same attempt.
+- **The 40/30/30 debrief**: the room's, the same server score.
+- **The rotate gate and the briefing tour** go, as the voice lock decided: one column, and the
+  card before.
+- **Home's "session complete" flag**: the debrief sets `eyebot_session_complete`, which
+  `HomeLobby` reads and nothing sets today.
+
+**Retired on `competition`**, each only once nothing else imports it:
+`aurora/screens/CaseSession.tsx`; `aurora/components/` `PatientChat`, `StationBriefing`,
+`StationChecklist`, `EyeBotPanel`, `ActionPalette` (its `EXAM_PREFIX` and `GRADE_PREFIX`,
+which `TalkScreen` imports, move to `components/patients/consult.ts`), `SkipStepButton`,
+`RotateGate`; `aurora/lib/stationHelp.ts` and its logic test;
+`app/(shell)/cases/[caseId]/page.tsx`; the station's CSS. Harnesses `station_assert`,
+`station_landscape_assert`, `station_forfeit_assert` and `rotate_gate_assert` give way to
+type-mode checks in `voice_consult_assert`. The shared station libraries and their logic tests
+stay.
+
+**Acceptance criteria (type mode).**
+1. Type mode never starts the recogniser or the voice (the scripted fakes record neither) and
+   asks for no permission.
+2. One reply per turn: two Enters in one task post one `/chat`; Shift+Enter posts nothing.
+3. Every line is in the transcript in order, named; a reload resumes it.
+4. An assessed hands step typed to Iris posts `/action` behind the twelve-character floor, and
+   her card shows verdict, covered, missed and the model answer.
+5. TALK switches to voice in place: no reload, the transcript, ticks and clock kept, `?mode`
+   updated. One attempt is one charge whichever mode it ends in.
+6. `/cases/C001` redirects to `/cases/C001/talk?mode=type`; no route on `competition` renders
+   the typed station.
+7. The newest line, the field, SEND and END are on screen at 390×844, 360×800, 844×390,
+   740×360, 667×375, a tablet and a laptop; no sideways overflow down to 320 px.
+8. The craft gate is green on the card and in a typed consult at the four viewports, at 24 fps
+   under 4× CPU throttle; `voice_consult_assert` (talk and type) and `voice_consult_logic`
+   stay green.
+
+## Patients, the waiting room (`/cases`), "The clinic waiting room" — PROPOSED 2026-12-15
+Not approved yet; nothing below is built. Replaces the patient list on `competition`; when
+built it supersedes the list half of **Virtual Patients / OSCE Station (2026-06-25)** there
+(the topic filter, the tier journey and the completed-case rules keep their behaviour in a
+new form). `main` keeps the old list. Mocks: `.tmp/patients/mock/waiting.html` (views `wait`,
+`lens`, `call`), sheet `.tmp/patients/patients-old-vs-new.png`.
+
+**Job.** Pick the next patient, and see at a glance how far through the clinic I am: which
+tiers are open, who is waiting, who I have seen.
+
+**The one primary action: CALL IN.** One gold key at the counter. It calls the picked
+patient; the first callable patient is picked on arrival. Type or Talk is a two-way switch
+beside it, not a second key.
+
+**Direction: the clinic waiting room.** Home is Iris's sunlit lobby seen from a corner with
+her at the centre; the Tutor is one green chalkboard; Flashcards is a red-curtained stage of
+posters; the consult room is one patient in a dark blue lane. The waiting room is a
+seafoam-and-tangerine daylight hall, seen face on, where rows of patients hold paper tickets
+under a red LED queue board and you call one in. It is light on purpose: you walk from the
+hall into the dark exam lane.
+- **Hanging signs are the one lens.** "Whole clinic", then the six parts of the eye (Cornea,
+  Iris & pupil, Lens, Optic disc, Macula, Peripheral retina), each with a code-drawn side view
+  of the eye with that part lit, then the clinics (the topic sets of my pool). One sign lit at
+  a time, each with its count. A set with no patients is not hung; a finished set carries a
+  tick. The rules are `caseFilter`'s: `toggleRegion` and `toggleTopic`, mutually exclusive.
+- **The ticket kiosk is search**, inside the lens, every word matched, as now.
+- **The LED queue board** shows NEXT UP and the picked number, "> Consult room", the waiting
+  and seen tallies for the lens, and the lens's name. It is the `role="status"` that announces
+  a pick. During a call it reads NOW CALLING.
+- **Rows of seats are the tiers**, in `journeySections` order: Foundational (1000s), Developing
+  (2000s), Advanced (3000s), "More patients" (4000s) for a tier the client does not know, then
+  Seen. Each row opens with a post sign: the series, the tier from `tiers.ts`, its line, its
+  count. A row scrolls sideways; the hall scrolls down.
+- **Each patient is drawn with the consult room's own `Patient`** from the `patient.face`
+  `/api/cases` already returns (`lookOf`), shoulders up, so the patient I call is the one in
+  the chair. Each holds a paper ticket: number, minutes, name and age, the complaint in their
+  words, the procedure.
+  - **Picked**: the ticket outlined in brand blue under an arrow; the patient turns to look.
+  - **Locked**: the patient dozes ("zz"), the ticket greys with a lock, "Not yet" and the
+    server's `unlock_hint` in its words. It can be focused to read the hint, never picked.
+  - **Seen**: a relieved face and a "Seen" stamp; it can be replayed, and the row says "Replay
+    any for practice · no Lumens".
+- **Queue numbers** are the tier's digit and the patient's place in that tier over the whole
+  unfiltered list, in the server's order. A number never changes when a sign is lit or a word
+  typed. A pure function with its own logic test; a label only, the case id stays the key.
+- **The counter** along the bottom: Iris at the desk; the picked ticket (number, name, age,
+  complaint, procedure, tier, minutes); the Type/Talk switch with one line under it ("You
+  type. The patient writes back." or "You talk. The patient answers out loud."), remembered in
+  `eyebot_consult_mode` as now; CALL IN.
+- **Colour.** Every colour is a mix of foundation tokens in `oklab`; no new token. Tiers:
+  success (Foundational), brand (Developing), danger (Advanced), ink (Seen). The board is
+  danger-500 and success-500 on ink-950. Gold is CALL IN and Lumens only.
+- **No generated art.** The room, the signs' eyes and the patients are drawn in code; Iris
+  uses `iris.png` and her existing poses.
+
+**Kept, exactly.** `/api/cases` and `/api/cases/topics`, unchanged: no backend change.
+`caseFilter` (the lens, search, the topic fallback when `/topics` fails, done ticks),
+`journeySections` order, the tier keys (never renamed), locks from the server's `tier_gate`,
+"seen" from `_row_passed`, a passed case paying 0, the mode memory, and Talk by a full load.
+
+**Changed, by name.**
+- The atlas plate (a raster with hotspots) becomes six signs; the same six regions and the
+  same keyword match (`caseInRegion` moves from `AtlasMap.tsx` into `caseFilter.ts`).
+- Topic chips become clinic signs on the same rod; case cards become tickets; the tier
+  journey becomes rows of seats.
+- Type opens the consult room in type mode (above), by a full load, instead of the typed
+  station by `router.push`; the `eyebot_case_handoff` stash goes with the station.
+- The `?` explainer's words move onto the screen: the counter's line, the board, the Seen row.
+- Retired with it: `aurora/screens/Cases.tsx`, `aurora/components/CaseCard.tsx`,
+  `AtlasMap.tsx`, the atlas plate image and the list's CSS, once nothing imports them.
+
+**Layout.**
+- **Laptop**: rail | the hall. Signs along the top; the wall under them: kiosk | board | the
+  consult-room door; the rows, each with its post at the left and a ">" key; the counter
+  fixed along the bottom.
+- **Phone upright**: HUD; signs (sideways); board; search; rows with one-line posts and 160 px
+  seats; the counter fixed above the tab bar (number, name, CALL IN; the switch under it). The
+  page scrolls, the counter stays. Up to 360 px Iris steps off the counter.
+- **Phone on its side**: slim rail; board, search and counter at the left; signs and the hall
+  at the right; the switch shows its two glyphs (the words stay for a screen reader).
+- **Tablet**: the phone layout, larger. Tiers by pointer, orientation and height, the shell's
+  own queries.
+
+**Motion and sound.** Picking lifts the ticket and turns the patient. Lighting a sign swings
+it once on its chains. CALL IN: a chime, the board flips to NOW CALLING and blinks twice
+(under three flashes a second), Iris calls the number in a bubble, the patient stands and
+walks to the door, then the page loads. Under reduced motion the board says it in words and
+the page loads at once. The dozing loop is compositor-only, long-iteration, stopped under
+reduced motion and in a hidden tab. Game sounds on, as the arcade amendment says.
+
+**States covered.** Loading; the list failing (the shell's error and reload); an empty pool;
+a lens with no one waiting (says so, with Whole clinic one press away); a search with no
+match; everyone seen; all but the first tier locked; back from a consult; reduced motion;
+keyboard only (signs, search, seats, the counter, in that order).
+
+**Acceptance criteria.**
+1. One primary key, CALL IN, always for the picked patient; a locked patient can never be
+   picked or called.
+2. For a fixture pool, the tickets shown equal `searchCases(filterCases(cases, lens), q)`
+   for the whole clinic, every region, every clinic and a search, and each sign's count
+   matches.
+3. Queue numbers are unique in the pool and unchanged by any lens or search.
+4. Type opens `/cases/<id>/talk?mode=type` and Talk `/cases/<id>/talk`, both by a full page
+   load, and the choice survives a reload.
+5. At 1440×900, 1366×768, 390×844, 360×800, 844×390, 740×360, 667×375 and a tablet, the
+   counter with CALL IN is on screen without scrolling; no sideways overflow down to 320 px;
+   every target 44 px or more on a coarse pointer.
+6. Its own place: it requests none of Home's room art and not the old atlas plate.
+7. The craft gate is green at four viewports with every loop running, at 24 fps under 4× CPU
+   throttle; a `waiting_room_assert` harness holds criteria 1 to 5 against a mocked `/api`.
+
+**Open, for my call.** The combo counter, which the roadmap gave to the station: (a) a
+display-only "N in a row" on the clipboard for steps ticked first time, with no skip and no
+failed technique, and no Lumens, because rewards are the server's; or (b) left out.
+
 ## Daily check-in (`/checkin`), "Tap in at the Iris Line" Phase 5 — LOCKED 2026-12-15
 Approved from the mock on 2026-12-15. Supersedes the **Forge** check-in (shipped to
 `main` 2026-07-13). The Forge never had a section in this file: its rules lived in my notes
