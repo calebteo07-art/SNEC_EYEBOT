@@ -332,10 +332,12 @@ require_alive() {
 run() { require_alive "$1"; echo "── $1"; node "$FE/tests/$1" "$BASE"; }
 case "$MODE" in
   aurora)  run aurora_assert.mjs ;;
-  station) run station_assert.mjs; run rotate_gate_assert.mjs ;;
-  # Leave-forfeit behavioural gate: every exit route from an active deck / station charges
-  # the flat forfeit exactly once (incl. the Atlas Rail + ⌘K palette, the reported loophole).
-  forfeit) run station_forfeit_assert.mjs; run flashcards_forfeit_assert.mjs ;;
+  # The OSCE station is the consult room now, talked or typed (the typed station retired into
+  # its type mode, 2026-12-15); its leave forfeit is checked in the same harness.
+  station) run voice_consult_assert.mjs ;;
+  # Leave-forfeit behavioural gate: every exit route from an active deck charges the flat
+  # forfeit exactly once (incl. the Atlas Rail + ⌘K palette, the reported loophole).
+  forfeit) run flashcards_forfeit_assert.mjs ;;
   # Everything that gates, discovered — see gated_harnesses() near the top for why this is
   # not a list. The named modes above stay as fast targeted subsets.
   all)     for h in $HARNESSES; do run "$h"; done ;;

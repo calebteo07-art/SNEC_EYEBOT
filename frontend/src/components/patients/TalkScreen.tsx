@@ -1,13 +1,13 @@
 "use client";
-/* The voice consult's screen (docs/design-locks.md, "Patients, the voice consult"): the card
- * before, the consult room, the handover and the debrief, one at a time, in the room.
+/* The consult's screen (docs/design-locks.md, "Patients, the voice consult" and its type-mode
+ * amendment): the card before, the consult room, the handover and the debrief, one at a time,
+ * in the room, talked or typed.
  *
  * It decides nothing. The engine (useConsult) owns what happened; the pure rules
  * (consult.ts, and the station's own aurora/lib modules) say what that means; this file only
  * turns the two into the props each view draws. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { EXAM_PREFIX, GRADE_PREFIX } from "@/aurora/components/ActionPalette";
 import { displayName } from "@/aurora/lib/displayName";
 import { FORFEIT_LUMENS } from "@/aurora/lib/forfeitGuard";
 import { scoreBuckets } from "@/aurora/lib/scoreBuckets";
@@ -22,12 +22,10 @@ import { useAuth } from "@/screens/AuthContext";
 import { Before } from "./Before.tsx";
 import type { PhaseRows } from "./Clipboard.tsx";
 import { ConsultRoom, type IrisMood } from "./ConsultRoom.tsx";
-import { avatarOf, faultLine, floorLine, floorOf, micKey, plateOf, saidRows } from "./consult.ts";
+import { avatarOf, exportText, faultLine, floorLine, floorOf, micKey, plateOf, saidRows, scriptRows } from "./consult.ts";
 import { Debrief } from "./Debrief.tsx";
 import { Handover } from "./Handover.tsx";
 import { useConsult } from "./useConsult.ts";
-
-const MARKS = { exam: EXAM_PREFIX, grade: GRADE_PREFIX };
 
 export function TalkScreen() {
   const caseId = useParams().caseId as string;
@@ -48,8 +46,10 @@ export function TalkScreen() {
 
   const station = c.station;
   const info = station?.case;
+  const typed = c.mode === "type";
   const steps = useMemo(() => (station?.checklist.phases ?? []).flatMap((p) => p.steps), [station]);
-  const said = useMemo(() => saidRows(c.messages, c.patientName, MARKS), [c.messages, c.patientName]);
+  const said = useMemo(() => saidRows(c.messages, c.patientName), [c.messages, c.patientName]);
+  const script = useMemo(() => (typed ? scriptRows(c.messages, c.patientName) : []), [typed, c.messages, c.patientName]);
   const done = performedOnly(c.ticked, c.skipped).length;
 
   const leave = (
@@ -92,7 +92,7 @@ export function TalkScreen() {
     return (
       <div className="pt-doc" data-testid="consult-loading" aria-busy="true">
         <section className="gm-panel pt-card">
-          <p className="gm-ribbon pt-card__ribbon">Voice consult</p>
+          <p className="gm-ribbon pt-card__ribbon">{typed ? "Typed consult" : "Voice consult"}</p>
           <p className="pt-card__lead" role="status">Getting the room ready…</p>
         </section>
       </div>
@@ -103,6 +103,7 @@ export function TalkScreen() {
     return (
       <>
         <Before
+          mode={c.mode}
           name={info.patient.name}
           age={info.patient.age}
           complaint={info.patient.presenting_complaint}
@@ -113,6 +114,7 @@ export function TalkScreen() {
           canListen={c.canListen}
           canSpeak={c.canSpeak}
           onStart={c.start}
+          onTalk={typed && c.canListen ? () => c.switchMode("talk") : undefined}
           onBack={() => c.requestLeave("/cases")}
         />
         {leave}
@@ -146,8 +148,8 @@ export function TalkScreen() {
         checklist,
         patientTranscript: c.messages.filter((m) => m.channel === "patient")
           .map((m) => ({ who: m.role === "user" ? "Student" : info.patient.name, text: m.content })),
-        actionTranscript: saidRows(c.messages.filter((m) => m.channel === "eyebot"), info.patient.name, MARKS)
-          .map((r) => ({ who: r.name, text: r.text })),
+        actionTranscript: saidRows(c.messages.filter((m) => m.channel === "eyebot"), info.patient.name)
+          .map((r) => ({ who: r.name, text: exportText(r) })),
       };
       const url = URL.createObjectURL(new Blob([buildSessionHtml(data)], { type: "text/html;charset=utf-8" }));
       const a = document.createElement("a");
@@ -183,10 +185,10 @@ export function TalkScreen() {
           onFindings={c.setFindings}
           onRecommendation={c.setRecommendation}
           dictating={c.dictating}
-          canDictate={c.canListen}
+          canDictate={c.canListen && !typed}
           onDictate={c.dictate}
           criticalLeft={criticalLeft}
-          micNote={c.fault && c.canListen ? faultLine(c.fault).replace("type to the patient", "type your handover") : ""}
+          micNote={c.fault && c.canListen && !typed ? faultLine(c.fault).replace("type to the patient", "type your handover") : ""}
           submitting={c.submitting}
           error={c.submitError}
           onSubmit={() => void c.submit()}
@@ -228,7 +230,7 @@ export function TalkScreen() {
   const hands = c.procedure
     ? {
         say: c.procedure.label,
-        sub: "Say how you do it, step by step. Iris is listening.",
+        sub: typed ? "Type how you do it, step by step. Iris is reading." : "Say how you do it, step by step. Iris is listening.",
         keys: [{ id: "__back", label: "Not now", primary: false }],
         skip: c.canSkip,
       }
@@ -240,18 +242,23 @@ export function TalkScreen() {
           skip: c.canSkip,
         }
       : c.canSkip
-        ? { say: "Stuck on this step?", sub: "Iris will check what you have said once more before moving on.", keys: [], skip: true }
+        ? { say: "Stuck on this step?", sub: typed ? "" : "Iris will check what you have said once more before moving on.", keys: [], skip: true }
         : null;
 
-  const note = c.dualHint && !hands?.sub
-    ? c.dualHint
-    : c.clock.tone === "over"
-      ? "Time is up. Finish and hand over when you are ready: nothing is lost."
-      : "";
+  const timeUp = c.clock.tone === "over" ? "Time is up. Finish and hand over when you are ready: nothing is lost." : "";
+  // Typed, the notes stay above the field: a prompt no message carries, the skip valve's
+  // warning (the typed station's own words), the two-part hint, time up.
+  const note = typed
+    ? (c.card?.note ? c.card.line : "")
+      || (hands?.skip ? "Iris looks for this step in your work first. If it still isn't there, it is recorded as not completed and you move on." : "")
+      || (c.dualHint && !hands?.sub ? c.dualHint : "")
+      || timeUp
+    : c.dualHint && !hands?.sub ? c.dualHint : timeUp;
 
   return (
     <>
       <ConsultRoom
+        mode={c.mode}
         patientName={name}
         title={`${name}, ${info.patient.age}`}
         procedure={station.checklist.procedure_name}
@@ -265,7 +272,7 @@ export function TalkScreen() {
         clockGuide={info.estimated_minutes > 0 ? `of ${info.estimated_minutes} min` : ""}
         over={c.clock.tone === "over"}
         plate={plateOf({ floor, name, spoken: c.spoken, interim: c.interim, lastYou, card: c.card, listening: c.listening, typing })}
-        floorText={floorLine(floor, name, c.listening)}
+        floorText={floorLine(floor, name, c.listening, c.mode)}
         mic={{
           label: key.label,
           glyph: c.listening || c.phase !== "yours" ? "mic" : "mic-off",
@@ -275,7 +282,7 @@ export function TalkScreen() {
         }}
         typing={typing}
         typeOnly={!c.canListen || faulted}
-        typeHint={toIris ? "Type how you do it" : c.dualHint || `Type to ${name}`}
+        typeHint={typed ? (toIris ? "Tell Iris how you do it" : "Type what you would say") : toIris ? "Type how you do it" : c.dualHint || `Type to ${name}`}
         sendable={c.phase === "yours" && !(c.handsOnly && !toIris)}
         sendPrimary={!c.canListen || faulted}
         note={note}
@@ -296,6 +303,15 @@ export function TalkScreen() {
           if (a) c.performAction(a);
         }}
         onSkip={() => void c.skipStep()}
+        skipLabel={typed ? (c.skipping ? "Checking your work…" : "Unable to complete this checklist item") : "I can’t do this step"}
+        skipBusy={c.skipping}
+        script={script}
+        replying={c.phase === "thinking" || c.phase === "speaking"}
+        marking={c.marking}
+        typeTo={toIris ? "To Iris" : `To ${name}`}
+        canTalk={c.canListen}
+        canSwitch={c.phase === "yours"}
+        onTalk={() => c.switchMode("talk")}
       />
       {leave}
     </>

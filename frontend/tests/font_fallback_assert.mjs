@@ -36,7 +36,7 @@ const b = await chromium.launch();
 
 const ROUTES = [
   ["/homepage", student], ["/chat", student], ["/cases", student],
-  ["/cases/C001", student], ["/flashcards", student], ["/leaderboard", student],
+  ["/cases/C001/talk?mode=type", student], ["/flashcards", student], ["/leaderboard", student],
   ["/admin", admin],
 ];
 

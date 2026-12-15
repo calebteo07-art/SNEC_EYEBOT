@@ -11,12 +11,13 @@
  * What it adds is the call: half-duplex turns (the recogniser is never open while the
  * patient's voice is), a reply spoken a sentence at a time as it streams, cutting in, and
  * technique said to Iris. Every "exactly once" rule here is a ref set in the same task as
- * the event, never a state flag that a second event in that task would still read as clear. */
+ * the event, never a state flag that a second event in that task would still read as clear.
+ *
+ * Type mode (locked 2026-12-15) is the same engine with the call taken out: the recogniser
+ * never opens, nothing is spoken, and a reply shows as it streams. `?mode=type` says which. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { type ActionGrade, type ExamAction, EXAM_PREFIX, GRADE_PREFIX } from "@/aurora/components/ActionPalette";
-import type { StationPhase } from "@/aurora/components/StationChecklist";
 import { admit, chipOutcome, dualHalf, panelOnlySteps, type DualKind } from "@/aurora/lib/dualStep";
 import { createRoundForfeit } from "@/aurora/lib/forfeitGuard";
 import { leaveGuard } from "@/aurora/lib/leaveGuard";
@@ -35,9 +36,9 @@ import { cue } from "@/lib/feedback.ts";
 import { getSpeech, type SpeechHandle } from "@/lib/speech.ts";
 import { useAuth } from "@/screens/AuthContext";
 import {
-  dualLine, emotionOf, faultLine, gradeLine, heardSoFar, isEcho, isServiceNotice, lookOf, pickVoice, silentSpeechMs,
-  speakable, takeSentences, ECHO_WINDOW_MS, LISTEN_LANGS, MAX_SILENT_WINDOWS, MIN_TECHNIQUE,
-  type Card, type Emotion, type ListenFault, type Phase, type Target,
+  dualLine, emotionOf, faultLine, gradeLine, heardSoFar, isEcho, isServiceNotice, lookOf, modeOf, pickVoice, silentSpeechMs,
+  speakable, takeSentences, ECHO_WINDOW_MS, EXAM_PREFIX, GRADE_PREFIX, LISTEN_LANGS, MAX_SILENT_WINDOWS, MIN_TECHNIQUE, MODE_KEY,
+  type ActionGrade, type Card, type Emotion, type ExamAction, type ListenFault, type Mode, type Phase, type StationPhase, type Target,
 } from "./consult.ts";
 
 export interface CaseInfo {
@@ -109,6 +110,10 @@ export function useConsult(caseId: string) {
   }, []);
   const setTicked = useCallback((next: Set<number>) => { tickedRef.current = next; setTickedState(next); }, []);
 
+  // ── Talk or type. The address says which; a switch rewrites it. ──
+  const [mode, setModeState] = useState<Mode>(() => (typeof window === "undefined" ? "talk" : modeOf(window.location.search)));
+  const modeRef = useRef<Mode>(mode);
+
   // ── The call. ──
   const [phase, setPhaseState] = useState<Phase>("before");
   const [target, setTargetState] = useState<Target>("patient");
@@ -123,6 +128,7 @@ export function useConsult(caseId: string) {
   const [emotion, setEmotion] = useState<Emotion>("calm");
   const [card, setCard] = useState<Card | null>(null);
   const [cheer, setCheer] = useState(0);
+  const [marking, setMarking] = useState(false); // Iris is grading a technique
 
   const phaseRef = useRef<Phase>("before");
   const targetRef = useRef<Target>("patient");
@@ -338,7 +344,7 @@ export function useConsult(caseId: string) {
             silent.current = 0;
             micOnRef.current = false;
             setMicOnState(false);
-            setCard({ who: "notice", name: "EyeBot", line: "The mic paused itself after a long silence. Tap the mic when you are ready to talk." });
+            setCard({ who: "notice", name: "EyeBot", line: "The mic paused itself after a long silence. Tap the mic when you are ready to talk.", note: true });
             return;
           }
           syncMic.current();
@@ -348,7 +354,7 @@ export function useConsult(caseId: string) {
         faultRef.current = why;
         setFaultState(why);
         setTyping(true);
-        setCard({ who: "notice", name: "EyeBot", line: faultLine(why) });
+        setCard({ who: "notice", name: "EyeBot", line: faultLine(why), note: true });
       },
     });
     if (win.current === slot) slot.handle = handle;
@@ -359,7 +365,7 @@ export function useConsult(caseId: string) {
      so a browser that only listens inside a tap is satisfied, straight from the taps. */
   syncMic.current = () => {
     const handsOnly = lockRef.current && targetRef.current === "patient";
-    const want = alive.current && phaseRef.current === "yours" && micOnRef.current && speech.canListen
+    const want = alive.current && modeRef.current === "talk" && phaseRef.current === "yours" && micOnRef.current && speech.canListen
       && !faultRef.current && !handsOnly && !holdRef.current && !turnLatch.current;
     if (!want) { closeWindow(); return; }
     if (win.current && win.current.target === targetRef.current) return;
@@ -401,6 +407,17 @@ export function useConsult(caseId: string) {
   const pump = useCallback(() => {
     const r = reply.current;
     if (!r || r.cut || !alive.current || voice.current || voiceTimer.current) return;
+    if (modeRef.current === "type") {
+      // Nothing is said out loud: the reply is read as it streams in, and the mouth moves
+      // while it does. The transcript draws the words straight from the message.
+      if (r.started < r.sentences.length) {
+        setEmotion(emotionOf(r.sentences[r.sentences.length - 1]));
+        r.started = r.sentences.length;
+      }
+      if (phaseRef.current === "thinking" && (r.sentences.length > 0 || r.buffer.trim() !== "")) setPhase("speaking");
+      if (r.done) finishTurn();
+      return;
+    }
     while (r.started < r.sentences.length) {
       const sentence = r.sentences[r.started];
       r.started += 1;
@@ -494,7 +511,7 @@ export function useConsult(caseId: string) {
     } catch (err) {
       if (r.cut || !alive.current) return true; // the student cut in, or left: that path owns the state
       const fb = (err as Error)?.message === "rate"
-        ? "(You're speaking faster than the patient can answer. Give it a moment, then carry on.)"
+        ? `(You're ${modeRef.current === "type" ? "typing" : "speaking"} faster than the patient can answer. Give it a moment, then carry on.)`
         : "(I'm having trouble reaching the service right now.)";
       setMessages((prev) => hasMessage(prev, r.id)
         ? patchMessage(prev, r.id, () => fb)
@@ -529,7 +546,7 @@ export function useConsult(caseId: string) {
   }, [setMessages, stopVoice]);
 
   const cutIn = useCallback(() => {
-    if (phaseRef.current !== "speaking") return;
+    if (phaseRef.current !== "speaking" || modeRef.current !== "talk") return;
     stopReply();
     if (speech.canListen && !faultRef.current) setMicOn(true);
     setPhase("yours");
@@ -539,6 +556,7 @@ export function useConsult(caseId: string) {
 
   // ── Hands: the steps done with a key. ──
   const runAction = useCallback(async (a: ExamAction, technique: string) => {
+    setMarking(true);
     try {
       const res = await fetch(`/api/cases/${caseId}/action`, {
         method: "POST",
@@ -564,6 +582,8 @@ export function useConsult(caseId: string) {
       }
     } catch {
       /* graceful: the result is already shown and the step already ticked */
+    } finally {
+      if (alive.current) setMarking(false);
     }
   }, [caseId, setMessages]);
 
@@ -573,7 +593,7 @@ export function useConsult(caseId: string) {
     const steps = text.trim();
     if (!a) return false;
     if (steps.length < MIN_TECHNIQUE) {
-      setCard({ who: "iris", name: "Iris", line: "Say a little more: how do you do it, step by step?" });
+      setCard({ who: "iris", name: "Iris", line: `${modeRef.current === "type" ? "Type" : "Say"} a little more: how do you do it, step by step?`, note: true });
       return false;
     }
     turnLatch.current = true;
@@ -651,16 +671,19 @@ export function useConsult(caseId: string) {
   // ── The keys. ──
   const start = useCallback(() => {
     if (phaseRef.current !== "before" || !station) return;
-    speech.prime(); // inside the tap: phones only let a page speak after one
+    const talk = modeRef.current === "talk";
+    if (talk) speech.prime(); // inside the tap: phones only let a page speak after one
     if (!clockRebased.current) { clockRebased.current = true; startedAt.current = Date.now(); }
     setNowMs(Date.now());
-    setMicOn(speech.canListen && !faultRef.current);
-    setCard({ who: "iris", name: "Iris", line: wasResumed ? "Welcome back. Carry on where you left off." : `Your patient is ready. ${speech.canListen ? "Say" : "Type"} hello and begin.` });
+    setMicOn(talk && speech.canListen && !faultRef.current);
+    const verb = talk && speech.canListen ? "Say" : "Type";
+    setCard({ who: "iris", name: "Iris", line: wasResumed ? "Welcome back. Carry on where you left off." : `Your patient is ready. ${verb} hello and begin.`, note: true });
     setPhase("yours");
     syncMic.current();
   }, [setMicOn, setPhase, speech, station, wasResumed]);
 
   const pressMic = useCallback(() => {
+    if (modeRef.current !== "talk") return;
     if (phaseRef.current === "speaking") { cutIn(); return; }
     if (phaseRef.current !== "yours" || !speech.canListen) return;
     if (faultRef.current) {
@@ -677,9 +700,38 @@ export function useConsult(caseId: string) {
   }, [cutIn, setFault, setMicOn, speech]);
 
   const toggleTyping = useCallback(() => {
-    if (!speech.canListen) return; // no microphone to go back to
+    if (!speech.canListen || modeRef.current !== "talk") return; // no microphone to go back to
     setTyping((t) => !t);
   }, [speech]);
+
+  /* Talk or type, in place: the transcript, the ticks and the clock are the same attempt.
+     Only on the card before or on the student's own turn, never mid-reply or in the handover. */
+  const switchMode = useCallback((next: Mode) => {
+    const p = phaseRef.current;
+    if (next === modeRef.current || (p !== "before" && p !== "yours")) return;
+    if (next === "talk") speech.prime(); // inside the tap, so the patient may speak
+    modeRef.current = next;
+    setModeState(next);
+    try { localStorage.setItem(MODE_KEY, next); } catch { /* no storage: the address still says it */ }
+    try {
+      const url = new URL(window.location.href);
+      if (next === "type") url.searchParams.set("mode", "type");
+      else url.searchParams.delete("mode");
+      window.history.replaceState(null, "", url);
+    } catch { /* the room has switched; only a reload would not remember it */ }
+    if (next === "talk") {
+      setTyping(!speech.canListen || !!faultRef.current);
+      if (p === "yours") {
+        silent.current = 0;
+        setMicOn(speech.canListen && !faultRef.current);
+        setCard({ who: "iris", name: "Iris", line: speech.canListen ? "Talking now. Carry on out loud." : "This browser cannot listen, so keep typing. The patient now answers out loud.", note: true });
+      }
+    } else {
+      setMicOn(false);
+      setInterim("");
+    }
+    syncMic.current();
+  }, [setMicOn, speech]);
 
   const end = useCallback(() => {
     if (phaseRef.current === "before" || phaseRef.current === "graded" || phaseRef.current === "handover") return;
@@ -705,7 +757,7 @@ export function useConsult(caseId: string) {
 
   /* Dictate one handover field: one utterance, appended to what is there. */
   const dictate = useCallback((field: "findings" | "recommendation") => {
-    if (phaseRef.current !== "handover" || !speech.canListen) return;
+    if (phaseRef.current !== "handover" || !speech.canListen || modeRef.current !== "talk") return;
     const same = dictating === field;
     stopDictation();
     if (same) return;
@@ -750,6 +802,8 @@ export function useConsult(caseId: string) {
       setLumens(data.lumens_awarded ?? 0);
       setPhase("graded");
       clearStation(caseId, store);
+      // Home greets a finished consult once (HomeLobby reads and clears this).
+      try { sessionStorage.setItem("eyebot_session_complete", "1"); } catch { /* no storage */ }
       qc.invalidateQueries({ queryKey: ["progress"] });
       try {
         const sc = data.result.score_100 ?? 0;
@@ -894,11 +948,11 @@ export function useConsult(caseId: string) {
   // The gate moved: the student is not stuck any more.
   useEffect(() => { setAttempts(0); }, [gateStep]);
   // A hands-only step closes the mic, and the step after it opens it again.
-  useEffect(() => { syncMic.current(); }, [handsOnly, phase, micOn, fault, target]);
+  useEffect(() => { syncMic.current(); }, [handsOnly, phase, micOn, fault, target, mode]);
 
   // Space cuts in while the patient speaks, from anywhere but a field.
   useEffect(() => {
-    if (phase !== "speaking") return;
+    if (phase !== "speaking" || mode !== "talk") return;
     const key = (e: KeyboardEvent) => {
       if (e.key !== " " || e.repeat) return;
       const t = e.target as HTMLElement | null;
@@ -908,13 +962,13 @@ export function useConsult(caseId: string) {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [phase, cutIn]);
+  }, [phase, mode, cutIn]);
 
   const clock = timerState(startedAt.current, nowMs, station?.case.estimated_minutes ?? 0);
 
   return {
     station, loadError, wasResumed, look, patientName,
-    phase, target, procedure, micOn, listening, hearing, interim, fault, typing, spoken, emotion, card, cheer,
+    mode, phase, target, procedure, micOn, listening, hearing, interim, fault, typing, spoken, emotion, card, cheer, marking,
     canListen: speech.canListen, canSpeak: speech.canSpeak,
     messages, ticked, skipped, grades, gateStep, turn, handsOnly, handKeys, dualHint,
     canSkip: canSkip(turn.turn, attempts, !!result), skipping,
@@ -922,7 +976,7 @@ export function useConsult(caseId: string) {
     findings, recommendation, setFindings, setRecommendation, dictating, submitting, submitError,
     result, coaching, lumens,
     leaveConfirm,
-    start, pressMic, toggleTyping, send, end, backToPatient, dictate, submit,
+    start, pressMic, toggleTyping, switchMode, send, end, backToPatient, dictate, submit,
     performAction, cancelProcedure, skipStep,
     requestLeave, cancelLeave, confirmLeave,
   };

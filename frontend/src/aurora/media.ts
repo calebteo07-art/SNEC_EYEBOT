@@ -3,7 +3,6 @@
    AtlasMap falls back to the CSS iris placeholder if a file is absent
    (generation never blocks a screen). */
 export const PLATE = {
-  caseSession: "/media/accents/case-session-photo-00.png",
   /* The flashcards hero SCENE — a single premium Studio-Ghibli illustration of four SNEC
      eye-care staff (close friends) relaxing in a warm staff lounge, in SingHealth blue scrubs
      with a solid-orange V-neck collar. One finished landscape image rendered directly as the

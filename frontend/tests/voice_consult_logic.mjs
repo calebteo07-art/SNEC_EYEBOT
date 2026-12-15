@@ -10,9 +10,9 @@
 import assert from "node:assert";
 import {
   AUDIO_LINES, LISTEN_LANGS, MAX_SILENT_WINDOWS, MIN_TECHNIQUE,
-  avatarOf, dualLine, emotionOf, faultLine, floorLine, floorOf, gradeLine, heardSoFar, isEcho,
-  isServiceNotice, lookOf, micKey, pickVoice, plateOf, saidRows, silentSpeechMs, speakable,
-  takeSentences, watchdogMs,
+  avatarOf, dualLine, emotionOf, exportText, faultLine, floorLine, floorOf, gradeLine, heardSoFar,
+  isEcho, isServiceNotice, lookOf, micKey, modeOf, pickVoice, plateOf, saidRows, scriptRows,
+  silentSpeechMs, speakable, takeSentences, verdictWords, watchdogMs,
 } from "../src/components/patients/consult.ts";
 import { gameScreen } from "../src/components/game/screens.ts";
 
@@ -225,6 +225,67 @@ import { gameScreen } from "../src/components/game/screens.ts";
   assert.strictEqual(new Set(rows.map((r) => r.id)).size, rows.length, "every row has its own key");
   assert.strictEqual(gradeLine("strong"), "Strong technique.");
   assert.strictEqual(gradeLine("something new", "Well done."), "Noted. Well done.");
+}
+
+// ── 11b. Type mode: the address says the mode, and the script reads in order. ──
+// (docs/design-locks.md, the type-mode amendment, 2026-12-15.)
+{
+  assert.strictEqual(modeOf("?mode=type"), "type");
+  assert.strictEqual(modeOf("?mode=talk"), "talk");
+  assert.strictEqual(modeOf(""), "talk", "no mode in the address is a talked consult");
+  assert.strictEqual(modeOf("?mode=TYPE"), "talk", "only the one spelling the room writes");
+  assert.strictEqual(modeOf("?x=1&mode=type"), "type");
+
+  // The floor in a typed consult never mentions a mic or listening.
+  for (const f of ["you", "thinking", "patient", "hands", "examiner"]) {
+    const line = floorLine(f, "Mdm Tan", false, "type");
+    assert.ok(line.length > 0, `${f} has words when typed`);
+    assert.doesNotMatch(line, /mic|listen|speaking|out loud/i, `${f}: nothing spoken in a typed consult`);
+  }
+  assert.strictEqual(floorLine("you", "Mdm Tan", false, "type"), "Your turn. Type to Mdm Tan.");
+  assert.strictEqual(floorLine("examiner", "Mdm Tan", true, "type"), "Type to Iris how you do it.");
+  assert.strictEqual(floorLine("you", "Mdm Tan", true), "Your turn. Listening…", "talk stays the default");
+
+  const grade = { verdict: "partial", coaching: "Say how you clean the chin rest.", covered: ["Aligns the patient", " "], missing: ["Cleans the chin rest"], model_answer: "Clean, align, three readings." };
+  const msgs = [
+    { role: "user", content: "Good morning, may I have your name?", channel: "patient" },
+    { role: "assistant", content: "Tan Mei Ling.", channel: "patient", id: "p1" },
+    { role: "user", content: "[Examination performed: Hand hygiene → performed]", channel: "eyebot", id: "e1" },
+    { role: "user", content: "[Examination performed: Measure IOP → I align the patient and take three readings · Result: R 18, L 19]", channel: "eyebot", id: "e2" },
+    { role: "assistant", content: `[[GRADE]]${JSON.stringify(grade)}`, channel: "eyebot", id: "g1" },
+    { role: "user", content: "[Examination performed: Check the referral → record checked]", channel: "eyebot", id: "e3" },
+    { role: "user", content: "[Examination performed: Explain the drops → I tell her to wait five minutes between drops]", channel: "eyebot", id: "e4" },
+  ];
+  const script = scriptRows(msgs, "Mdm Tan");
+  assert.deepStrictEqual(script.map((r) => [r.who, r.name]), [
+    ["you", "You"], ["patient", "Mdm Tan"],
+    ["chart", "You did"],
+    ["you", "You, to Iris"], ["chart", "Reading"],
+    ["iris", "Iris"],
+    ["chart", "You did"],
+    ["you", "You, to Iris"],
+  ], "a technique is the student's own line, and its reading is the next");
+  assert.strictEqual(script[2].text, "Hand hygiene");
+  assert.strictEqual(script[3].text, "I align the patient and take three readings");
+  assert.strictEqual(script[4].text, "Measure IOP: R 18, L 19");
+  assert.strictEqual(script[6].text, "Check the referral: record checked");
+  assert.strictEqual(script[7].text, "I tell her to wait five minutes between drops", "a technique with no reading is still the student's line");
+  assert.strictEqual(new Set(script.map((r) => r.id)).size, script.length, "every script line has its own key");
+
+  // Iris's grade travels whole, to the script's card and the clipboard alike.
+  const g = script[5].grade;
+  assert.ok(g, "the grade row carries the grade");
+  assert.deepStrictEqual(g, { verdict: "partial", covered: ["Aligns the patient"], missing: ["Cleans the chin rest"], model: "Clean, align, three readings.", coaching: "Say how you clean the chin rest." }, "blank items are dropped");
+  assert.deepStrictEqual(saidRows(msgs, "Mdm Tan")[4].grade, g, "the clipboard's row carries the same grade");
+  assert.strictEqual(saidRows(msgs, "Mdm Tan")[4].text, "Partly there. Say how you clean the chin rest.", "its text is unchanged");
+  assert.strictEqual(scriptRows([{ role: "assistant", content: "[[GRADE]]{nope", channel: "eyebot" }], "Mdm Tan")[0].grade, undefined, "an unreadable grade has no card");
+  assert.strictEqual(verdictWords("strong"), "Strong technique");
+  assert.strictEqual(verdictWords("whatever"), "Noted");
+
+  // The report keeps every part of a grade, as the typed station's did.
+  assert.strictEqual(exportText(script[5]),
+    "Grade: Partly there · Covered: Aligns the patient · Still to include: Cleans the chin rest · Model answer: Clean, align, three readings. · Tip: Say how you clean the chin rest.");
+  assert.strictEqual(exportText(script[0]), "Good morning, may I have your name?", "any other line is its text");
 }
 
 // ── 12. Copy that has to be true. ──

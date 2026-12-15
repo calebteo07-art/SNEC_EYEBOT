@@ -1015,6 +1015,232 @@
   .pt-mic.gm-key--lg .gm-key__face { padding: 0 var(--ct-space-3); }
 }
 
+/* ── Type mode (docs/design-locks.md, the type-mode amendment, 2026-12-15): the caption
+      plate grows into the whole script, and one compose row (TALK, the field, SEND, END)
+      takes the place of the keys. ── */
+.pt[data-mode="type"] {
+  grid-template-rows: auto minmax(150px, 0.8fr) auto minmax(180px, 1fr) auto;
+  grid-template-areas: "bar" "stage" "hands" "plate" "type";
+}
+.pt[data-mode="type"]::before { grid-area: hands / 1 / type / -1; }
+
+.pt-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 var(--ct-space-3);
+  border: 2px solid var(--ct-brand-400);
+  border-radius: var(--ct-radius-full);
+  color: var(--ct-brand-100);
+  font: 600 var(--ct-size-14) / 1 var(--ct-font-display);
+}
+.pt-badge svg { width: 18px; height: 18px; }
+
+/* The script: names, then lines. Not chat bubbles. */
+.pt-log { min-height: 0; }
+.pt-log__lines {
+  /* A column whose first line takes the slack: newest at the foot, and every older line still
+     reachable by scrolling (an end-aligned grid would push the overflow out of reach). */
+  display: flex;
+  flex-direction: column;
+  gap: var(--ct-space-3);
+  min-height: 0;
+  margin: 0;
+  padding: var(--ct-space-2) var(--ct-space-1) 0 0;
+  list-style: none;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ct-brand-600) transparent;
+  mask-image: linear-gradient(to bottom, transparent, black 36px);
+}
+.pt-log__lines > :first-child { margin-top: auto; }
+.pt-log__lines li {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: var(--ct-space-3);
+  align-items: baseline;
+  min-width: 0;
+}
+.pt-log__lines li > b {
+  color: var(--ct-brand-200);
+  font: 700 var(--ct-size-14) / 1.3 var(--ct-font-display);
+  letter-spacing: 0.02em;
+  text-align: right;
+}
+.pt-log__lines li > div {
+  margin: 0;
+  color: var(--ct-white);
+  font: 400 var(--ct-size-16) / 1.45 var(--ct-font-text);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.pt-log__lines li[data-who="you"] > b { color: var(--ct-brand-300); }
+.pt-log__lines li[data-who="you"] > div { color: var(--ct-brand-100); }
+.pt-log__lines li[data-who="patient"] > b { color: color-mix(in oklab, var(--ct-warning-100) 60%, var(--ct-warning-500)); }
+.pt-log__lines li[data-who="iris"] > b,
+.pt-log__lines li[data-who="chart"] > b { color: color-mix(in oklab, var(--ct-success-100) 50%, var(--ct-success-500)); }
+.pt-log__lines li[data-who="notice"] > b { color: var(--ct-ink-300); }
+.pt-log__lines li[data-who="notice"] > div { color: var(--ct-brand-200); }
+/* A reading is a slip of the chart: the result, in the code face. */
+.pt-log__lines li[data-who="chart"] > div {
+  justify-self: start;
+  padding: var(--ct-space-1) var(--ct-space-3);
+  border-radius: var(--ct-radius-sm);
+  background: color-mix(in oklab, var(--ct-success-700) 55%, var(--ct-success-900));
+  color: var(--ct-success-50);
+  font-family: var(--ct-font-code);
+}
+.pt-log__lines li.pt-log__empty { display: block; color: var(--ct-brand-200); font: 400 var(--ct-size-16) / 1.4 var(--ct-font-text); }
+.pt-log .pt-dots { padding: 6px 0; }
+.pt-caret {
+  display: inline-block;
+  width: 3px;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--ct-warning-100) 60%, var(--ct-warning-500));
+}
+
+/* Iris's grade: a paper card in the script, and the same lines on the clipboard. */
+.pt-grade {
+  display: grid;
+  gap: var(--ct-space-1);
+  color: var(--ct-text);
+  font: 400 var(--ct-size-16) / 1.4 var(--ct-font-text);
+  white-space: normal;
+}
+.pt-log__lines li[data-grade] .pt-grade {
+  padding: var(--ct-space-3);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-paper);
+  box-shadow: 0 4px 0 var(--gm-ink);
+}
+.pt-grade__verdict { color: var(--ct-success-700); font: 700 var(--ct-size-19) / 1.15 var(--ct-font-display); }
+.pt-grade[data-verdict="partial"] .pt-grade__verdict { color: color-mix(in oklab, var(--ct-warning-700) 50%, var(--ct-warning-900)); }
+.pt-grade[data-verdict="developing"] .pt-grade__verdict { color: var(--ct-danger-700); }
+.pt-grade__line { color: var(--ct-text-muted); }
+.pt-grade__line b { color: var(--ct-success-700); font-weight: 700; }
+.pt-grade__line[data-miss="true"] b { color: var(--ct-danger-700); }
+.pt-grade__model summary {
+  width: fit-content;
+  min-height: 32px;
+  color: var(--ct-accent-text);
+  font: 600 var(--ct-size-14) / 32px var(--ct-font-display);
+  cursor: pointer;
+}
+.pt-grade__model p { margin: 0; color: var(--ct-text); }
+.pt-said .pt-grade { font-size: var(--ct-size-14); }
+.pt-said .pt-grade__verdict { font-size: var(--ct-size-16); }
+
+/* The compose row: a note when there is one, then TALK, the field, SEND, END. */
+.pt-compose {
+  grid-area: type;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "note note note note" "talk field send end";
+  align-items: end;
+  gap: var(--ct-space-2) var(--ct-space-3);
+  min-width: 0;
+  margin: 0;
+  padding-bottom: var(--ct-space-1);
+}
+.pt-compose .pt-note { grid-area: note; }
+.pt-compose .gm-key svg { width: 24px; height: 24px; }
+.pt-compose .gm-key__face { min-height: 52px; }
+.pt-compose__talk { grid-area: talk; --gm-ring: var(--ct-white); }
+.pt-compose__send { grid-area: send; --gm-ring: var(--ct-white); }
+.pt-compose__end { grid-area: end; }
+.pt-field {
+  grid-area: field;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--ct-space-1) var(--ct-space-3) var(--ct-space-2);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-white);
+  box-shadow: inset 0 3px 0 var(--ct-paper-line);
+  cursor: text;
+}
+.pt-field:focus-within { outline: 3px solid var(--ct-white); outline-offset: 2px; }
+.pt-field__to { color: var(--ct-accent-text); font: 700 var(--ct-size-12) / 1.4 var(--ct-font-display); letter-spacing: 0.04em; }
+.pt[data-floor="examiner"] .pt-field__to { color: var(--ct-success-700); }
+.pt-field textarea {
+  display: block;
+  width: 100%;
+  min-height: 26px;
+  max-height: 96px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ct-text);
+  font: 400 var(--ct-size-16) / 1.45 var(--ct-font-text);
+  resize: none;
+}
+.pt-field textarea:focus { outline: none; }
+.pt-field textarea::placeholder { color: var(--ct-text-quiet); }
+
+/* The card before: the way to talk instead. */
+.pt-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ct-space-2) var(--ct-space-3);
+  padding: var(--ct-space-2) var(--ct-space-2) var(--ct-space-2) var(--ct-space-4);
+  border: 2px solid var(--ct-paper-line);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-paper-sunk);
+  font: 600 var(--ct-size-16) / 1.3 var(--ct-font-display);
+}
+
+/* A laptop: the script takes the desk, the clipboard stays beside it. */
+@media (min-width: 1001px) and (min-height: 521px) and (orientation: landscape) {
+  .pt[data-mode="type"] {
+    grid-template-areas: "bar bar" "stage board" "plate board" "type board";
+    grid-template-rows: auto minmax(0, 1fr) minmax(200px, 0.92fr) auto;
+  }
+  .pt[data-mode="type"]::before { grid-area: plate / 1 / type / -1; }
+  .pt-log__lines li > div { font-size: var(--ct-size-19); }
+}
+
+/* A phone on its side: the patient left, the script and the field right. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .pt[data-mode="type"] {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "stage bar" "stage hands" "stage plate" "stage type";
+  }
+  .pt-badge { display: none; }
+  .pt-compose { gap: var(--ct-space-2); padding-bottom: 6px; }
+  .pt-compose .gm-key__face { min-height: 46px; padding: 0 var(--ct-space-3); }
+  .pt-compose__rest { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pt-log__lines li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .pt-log__lines li > b { text-align: left; }
+  .pt-log__lines li > div { font-size: var(--ct-size-16); }
+}
+
+/* Upright: names above their lines; TALK and END drop under the field. */
+@media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
+  .pt-log__lines li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .pt-log__lines li > b { text-align: left; }
+  .pt-compose {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "note note note" "field field send" "talk . end";
+  }
+  /* A hands step takes a row of the desk: the patient steps back so Iris's word still reads. */
+  .pt[data-mode="type"][data-floor="hands"] { grid-template-rows: auto minmax(112px, 0.45fr) auto minmax(220px, 1fr) auto; }
+  .pt[data-mode="type"][data-floor="hands"] .pt-hands__say small { display: none; }
+}
+@media (max-width: 480px) {
+  .pt-badge { display: none; }
+}
+
 /* ── Loops: one place, compositor only, and only when motion is welcome. Each runs a long
       iteration, because every iteration wakes the main thread once. ── */
 @keyframes pt-breathe {

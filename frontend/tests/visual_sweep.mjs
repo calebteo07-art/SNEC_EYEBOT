@@ -35,7 +35,7 @@ async function sweep(ctx, routes, label) {
   await page.close();
 }
 
-const STUDENT_ROUTES = ["/", "/checkin", "/homepage", "/cases", "/cases/C001", "/flashcards", "/summary", "/progress", "/profile", "/chat"];
+const STUDENT_ROUTES = ["/", "/checkin", "/homepage", "/cases", "/cases/C001/talk?mode=type", "/flashcards", "/summary", "/progress", "/profile", "/chat"];
 // The four console routes that exist. /admin/activity was retired with the activity-feed
 // panels; screenshotting a 404 and filing it as coverage is this sweep's oldest trap.
 const ADMIN_ROUTES = ["/admin", "/admin/students", "/admin/accounts", "/admin/audit"];

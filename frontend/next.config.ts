@@ -48,6 +48,10 @@ const nextConfig: NextConfig = {
       { source: "/dashboard", destination: "/homepage", permanent: false },
       { source: "/dashboard/:path*", destination: "/homepage/:path*", permanent: false },
       { source: "/analytics", destination: "/admin", permanent: false },
+      /* The typed station retired into the consult room's type mode (docs/design-locks.md,
+       * 2026-12-15): old station links and bookmarks land in the room, typed. One segment
+       * only, so /cases/<id>/talk itself is never matched. */
+      { source: "/cases/:caseId", destination: "/cases/:caseId/talk?mode=type", permanent: false },
     ];
   },
 

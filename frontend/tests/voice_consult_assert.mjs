@@ -24,7 +24,13 @@
      8. THE FOLD: the patient, the caption, the mic and END on screen at seven viewports, no
         sideways overflow down to 320, 44px targets on a coarse pointer.
      9. ITS OWN PLACE, AND ITS OWN PERMISSION: none of Home's room art; only this route may
-        ask for the microphone, and the patient list opens it with a full page load.
+        ask for the microphone.
+    10. TYPE MODE (the type-mode amendment, 2026-12-15): the same room, typed. Nothing listens
+        or speaks; one /chat per two Enters, none for Shift+Enter; the script is in order,
+        named, and back after a reload; a technique typed to Iris is graded by /action behind
+        the 12-character floor and her card shows all of the grade; TALK switches in place
+        and keeps everything; the old station's address lands here; and the newest line, the
+        field, SEND and END hold the fold at every size.
 
    ⚠ AN EMPTY SWEEP READS GREEN, so every count below is asserted against an exact number.
 
@@ -314,12 +320,12 @@ try {
     const scene = await page.locator(".gm-scene").getAttribute("data-scene");
     check(shell === "talk" && scene === "consult", "the route is in the game shell, in the consult room", `${shell}/${scene}`);
     check((res.headers()["permissions-policy"] ?? "").includes("microphone=(self)"), "this route's document may ask for the microphone", res.headers()["permissions-policy"]);
-    const other = await page.request.get(base + "/cases/C001");
-    check((other.headers()["permissions-policy"] ?? "").includes("microphone=()"), "the typed station beside it still may not", other.headers()["permissions-policy"]);
+    const list = await page.request.get(base + "/cases");
+    check((list.headers()["permissions-policy"] ?? "").includes("microphone=()"), "the patient list beside it still may not", list.headers()["permissions-policy"]);
     await page.waitForLoadState("networkidle").catch(() => {});
     const homeArt = net.urls.filter((u) => /\/brand\/home\/(lobby|chest)/.test(u));
     check(homeArt.length === 0, "the consult room requests none of Home's room art", homeArt.join(" "));
-    check((await page.title()).includes("Voice consult"), "the route has its own title", await page.title());
+    check((await page.title()).includes("OSCE consult"), "the route has its own title", await page.title());
     // Saying no to the card is free: no confirm, no charge.
     await press(page, "before-back");
     await page.waitForURL(/\/cases$/, { timeout: 15000 }).catch(() => {});
@@ -813,31 +819,245 @@ try {
     await ctx.close();
   }
 
-  // ── 10. The patient list's one switch. ──
+  // ── 10. Type mode: the same room, typed. ──
+  const TYPED = `${TALK}?mode=type`;
+  const field = (page) => page.locator(T("type-field"));
+  const typeIt = async (page, words, key = "Enter") => { await field(page).fill(words); await field(page).press(key); };
+  /* One whole typed turn: send it, and wait until the patient has answered and the floor is back. */
+  async function typedTurn(page, net, words) {
+    const n = net.chat.length;
+    await typeIt(page, words);
+    await waitFor(() => net.chat.length > n);
+    await waitFloor(page, "you");
+  }
+  const logLines = (page) => page.locator(`${T("log")} ${T("log-line")}`).evaluateAll((els) =>
+    els.map((el) => ({ who: el.getAttribute("data-who"), name: el.querySelector("b")?.textContent ?? "", text: el.querySelector("div")?.textContent ?? "" })));
+  async function startTyped(page) {
+    await page.goto(base + TYPED, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(T("consult-before"), { timeout: 30000 });
+    await press(page, "start-key");
+    await page.waitForSelector(T("consult"), { timeout: 15000 });
+  }
+
+  // 10a. Nothing listens or speaks; one reply per send; the script, in order, and after a reload.
+  {
+    const { ctx, page, net, errors, forfeits } = await boot(b, { observe: (sent) => (sent.messages.length >= 2 ? [1] : []) });
+    await page.goto(base + TYPED, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(T("consult-before"), { timeout: 30000 });
+    const card = await text(page, "consult-before");
+    check(/typed consult/i.test(card) && /no microphone/i.test(card) && !/never receives or stores your audio/i.test(card),
+      "the typed card says it is typed, and asks nothing of a microphone", card.slice(0, 160));
+    check((await page.locator(T("talk-instead")).count()) === 1 && /forfeits 30 Lumens/.test(card), "it offers to talk instead, and says what leaving costs");
+    await press(page, "start-key");
+    await page.waitForSelector(T("consult"), { timeout: 15000 });
+    check((await page.locator(T("consult")).getAttribute("data-mode")) === "type" && (await page.locator(T("typed-badge")).count()) === 1, "the room opens typed, and says so");
+    check(await waitFloor(page, "you") && (await text(page, "floor-line")) === "Your turn. Type to Mdm Tan.", "the floor is named for typing", await text(page, "floor-line"));
+    check((await page.locator(T("mic-key")).count()) === 0 && (await text(page, "type-to")) === "To Mdm Tan", "no mic key, and the field says who it is to", await text(page, "type-to"));
+    check((await page.locator(T("log-line")).count()) === 0 && /Nothing has been said yet/.test(await text(page, "log")), "an empty script says so");
+    // Shift+Enter is a new line, never a send.
+    await field(page).fill("Good morning,");
+    await field(page).press("Shift+Enter");
+    await page.waitForTimeout(250);
+    check(net.chat.length === 0 && (await field(page).inputValue()).includes("\n"), "Shift+Enter starts a new line and posts nothing", JSON.stringify(await field(page).inputValue()));
+    // Two Enters in one task: one /chat.
+    await field(page).fill("Good morning, may I have your name and NRIC?");
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="type-field"]');
+      for (let i = 0; i < 2; i++) el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    await waitFor(() => net.chat.length > 0);
+    await waitFloor(page, "you");
+    await page.waitForTimeout(300);
+    check(net.chat.length === 1 && net.chat[0].messages.at(-1).content === "Good morning, may I have your name and NRIC?", "two Enters in one task post one /chat", String(net.chat.length));
+    check((await field(page).inputValue()) === "", "the field is cleared for the next line");
+    let lines = await logLines(page);
+    check(lines.length === 2 && lines[0].who === "you" && lines[0].name === "You" && lines[0].text.includes("may I have your name")
+      && lines[1].who === "patient" && lines[1].name === "Mdm Tan" && lines[1].text.includes("rings around the lights"),
+      "the script is in order, each line named", JSON.stringify(lines.map((l) => [l.name, l.text.slice(0, 24)])));
+    // SEND is the other way to send, and it waits for words.
+    check(await page.locator(T("type-send")).isDisabled(), "SEND waits for something to send");
+    await field(page).fill("When did it start?");
+    await press(page, "type-send");
+    await waitFor(() => net.chat.length === 2);
+    await waitFloor(page, "you");
+    check(net.chat.length === 2 && net.chat[1].messages.length === 3, "SEND posts the turn, carrying the whole conversation", String(net.chat.at(-1)?.messages.length));
+    await waitFor(async () => (await page.locator(`.pt-board ${T("clip-count")}`).innerText()) === "1 of 2");
+    const s = await sp(page);
+    check(s.listens === 0 && s.primed === 0 && s.spoken.length === 0 && s.overlap === 0, "nothing listened, nothing was primed, nothing was said aloud", JSON.stringify([s.listens, s.primed, s.spoken.length]));
+    // A reload: the same mode, the same script.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(T("consult-before"), { timeout: 30000 });
+    check((await page.locator(T("resumed-note")).count()) === 1 && /typed consult/i.test(await text(page, "consult-before")), "after a reload the typed card says it is part-way");
+    await press(page, "start-key");
+    await page.waitForSelector(T("consult"), { timeout: 15000 });
+    await waitFloor(page, "you");
+    lines = await logLines(page);
+    check(lines.length === 4 && lines[2].text === "When did it start?" && (await page.locator(T("consult")).getAttribute("data-mode")) === "type",
+      "the script is back, typed", String(lines.length));
+    check((await page.locator(`.pt-board ${T("clip-count")}`).innerText()) === "1 of 2", "and so are the ticks");
+    const s2 = await sp(page);
+    check(s2.listens === 0 && s2.spoken.length === 0, "a resumed typed consult listens to nothing either");
+    await press(page, "leave-key");
+    await page.waitForSelector(`dialog[open] ${T("leave-sheet")}`, { timeout: 5000 });
+    await press(page, "leave-confirm");
+    await page.waitForURL(/\/cases$/, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(600);
+    check((await forfeits()) === 1, "leaving a typed consult charges one forfeit", String(await forfeits()));
+    check(errors.length === 0, "a typed consult raises no page error", errors.join(" | "));
+    await ctx.close();
+  }
+
+  // 10b. A technique typed to Iris: the floor, the 12-character floor, the whole grade, one path.
+  {
+    const { ctx, page, net, errors } = await boot(b, {
+      station: HANDS,
+      observe: (sent) => (sent.focus_step ? [] : sent.already_ticked.includes(1) ? [] : [1]),
+    });
+    await startTyped(page);
+    await waitFloor(page, "you");
+    await typedTurn(page, net, "May I confirm your full name and NRIC?");
+    check(await waitFloor(page, "hands"), "a hands-only step takes the floor in a typed consult too");
+    await press(page, "hand-s2");
+    await page.waitForSelector(T("hand-s3"), { timeout: 5000 }).catch(() => {});
+    await press(page, "hand-s3");
+    check(await waitFloor(page, "examiner"), "an assessed step gives the floor to Iris");
+    check((await text(page, "floor-line")) === "Type to Iris how you do it." && (await text(page, "type-to")) === "To Iris",
+      "and the field turns to her", `${await text(page, "floor-line")} / ${await text(page, "type-to")}`);
+    await typeIt(page, "Like this");
+    await page.waitForTimeout(300);
+    check(net.action.length === 0 && /type a little more/i.test(await text(page, "consult-note")) && (await floor(page)) === "examiner",
+      "a technique under twelve characters is asked for again, not graded", await text(page, "consult-note"));
+    const technique = "I align the patient on the chin rest and take three readings for each eye";
+    await typeIt(page, technique);
+    await waitFor(() => net.action.length === 1);
+    check(net.action.length === 1 && same(net.action[0], { action_label: "Measure IOP", technique, finding: "R 18 mmHg, L 19 mmHg", satisfies_steps: [3] }),
+      "the typed technique is graded by /action with the same body", JSON.stringify(net.action[0]));
+    check(await waitFloor(page, "you") && net.chat.length === 1, "then the floor is yours again, and the technique never went to the patient");
+    await page.waitForSelector(`${T("log")} ${T("grade-card")}`, { timeout: 5000 }).catch(() => {});
+    const gradeCard = await page.locator(`${T("log")} ${T("grade-card")}`).innerText().catch(() => "");
+    check(/Partly there/.test(gradeCard) && /three readings/.test(gradeCard) && /chin rest/.test(gradeCard), "Iris's card shows the verdict, what was covered and what was missed", gradeCard.replace(/\s+/g, " ").slice(0, 160));
+    await page.locator(`${T("log")} ${T("grade-model")} summary`).click();
+    check(/Clean, align, three readings\./.test(await page.locator(`${T("log")} ${T("grade-model")}`).innerText()), "and her model answer opens under it");
+    const lines = await logLines(page);
+    const names = lines.map((l) => l.name);
+    check(names.includes("You, to Iris") && names.includes("Reading") && lines.find((l) => l.name === "Reading")?.text === "Measure IOP: R 18 mmHg, L 19 mmHg",
+      "the technique is the student's own line, and the reading the next", JSON.stringify(names));
+    await press(page, "end-key");
+    await page.waitForSelector(T("handover"));
+    await page.locator(T("handover-findings")).fill("IOP 18 and 19, within range.");
+    await page.locator(T("handover-recommendation")).fill("Routine, patient follows appointment time.");
+    await press(page, "submit-key");
+    await page.waitForSelector(T("debrief"), { timeout: 10000 });
+    const hands = net.submit[0].messages.filter((m) => m.content.startsWith("[Examination performed: "));
+    check(net.submit.length === 1 && hands.length === 2 && hands[1].content === `[Examination performed: Measure IOP → ${technique} · Result: R 18 mmHg, L 19 mmHg]`,
+      "a typed consult is graded by the same /submit, in the same words", JSON.stringify(hands.map((m) => m.content)));
+    check((await page.evaluate(() => sessionStorage.getItem("eyebot_session_complete"))) === "1", "a graded consult tells Home it finished one");
+    const s = await sp(page);
+    check(s.listens === 0 && s.spoken.length === 0 && errors.length === 0, "nothing listened or spoke through the hands steps, and no page error", `${s.listens} ${s.spoken.length} ${errors.join(" | ")}`);
+    await ctx.close();
+  }
+
+  // 10c. TALK switches in place, keeps everything, and the attempt is still one charge.
+  {
+    const { ctx, page, net, errors, forfeits } = await boot(b, { observe: (sent) => (sent.already_ticked.includes(1) ? [] : [1]) });
+    // From the card, before START: the card turns to talking, with no reload.
+    await page.goto(base + TYPED, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(T("consult-before"), { timeout: 30000 });
+    await press(page, "talk-instead");
+    await waitFor(async () => /never receives or stores your audio/i.test(await text(page, "consult-before")), 3000);
+    check(/never receives or stores your audio/i.test(await text(page, "consult-before")) && !page.url().includes("mode=type")
+      && (await page.evaluate(() => localStorage.getItem("eyebot_consult_mode"))) === "talk", "Talk instead turns the card to talking, in place, and remembers it", page.url());
+    await ctx.close();
+  }
+  {
+    const { ctx, page, net, errors, forfeits } = await boot(b, { observe: (sent) => (sent.already_ticked.includes(1) ? [] : [1]) });
+    await startTyped(page);
+    await waitFloor(page, "you");
+    check(!(await page.locator(T("talk-key")).isDisabled()), "TALK is offered on your turn");
+    net.holdChat = true;
+    await typeIt(page, "Good morning, may I have your name and NRIC?");
+    await waitFor(() => net.chat.length === 1);
+    check(await page.locator(T("talk-key")).isDisabled(), "but not while the patient is answering");
+    net.release();
+    await waitFloor(page, "you");
+    await waitFor(async () => (await page.locator(`.pt-board ${T("clip-count")}`).innerText()) === "1 of 2");
+    const nav = [];
+    page.on("framenavigated", (f) => { if (f === page.mainFrame()) nav.push(f.url()); });
+    await press(page, "talk-key");
+    await waitFor(async () => (await page.locator(T("consult")).getAttribute("data-mode")) === "talk", 3000);
+    check((await page.locator(T("consult")).getAttribute("data-mode")) === "talk" && (await page.locator(T("mic-key")).count()) === 1, "TALK turns the room to talking");
+    check(!page.url().includes("mode=type") && page.url().endsWith(TALK) && (await page.evaluate(() => localStorage.getItem("eyebot_consult_mode"))) === "talk",
+      "the address and the remembered mode follow", page.url());
+    check(await waitFor(async () => (await sp(page)).listening, 3000) && (await sp(page)).primed >= 1, "the mic opens, and the voice was primed inside the tap");
+    check((await page.locator(`.pt-board ${T("clip-count")}`).innerText()) === "1 of 2" && (await page.locator(T("consult-before")).count()) === 0, "the ticks are kept, and nothing reloaded");
+    await turn(page, net, "When did it start?");
+    check(net.chat.length === 2 && net.chat[1].messages.length === 3, "the next turn, spoken, carries the typed conversation", String(net.chat.at(-1)?.messages.length));
+    check((await sp(page)).spoken.length > 0, "and the patient now answers out loud");
+    await press(page, "leave-key");
+    await page.waitForSelector(`dialog[open] ${T("leave-sheet")}`, { timeout: 5000 });
+    await press(page, "leave-confirm");
+    await page.waitForURL(/\/cases$/, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(600);
+    check((await forfeits()) === 1, "one attempt, typed then talked, is one charge", String(await forfeits()));
+    check(errors.length === 0, "switching raises no page error", errors.join(" | "));
+    void nav;
+    await ctx.close();
+  }
+
+  // 10d. The typed station's address lands in the room, typed.
   {
     const { ctx, page } = await boot(b);
-    await page.goto(base + "/cases", { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(T("consult-mode"), { timeout: 30000 });
-    check((await page.locator(T("mode-type")).getAttribute("aria-pressed")) === "true", "the patient list opens on Type, as it always has");
-    await page.locator(T("mode-talk")).click();
-    check((await page.locator(T("mode-talk")).getAttribute("aria-pressed")) === "true" && /answers out loud/.test(await text(page, "consult-mode")), "Talk says what it does");
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForSelector(T("consult-mode"), { timeout: 30000 });
-    check(await waitFor(async () => (await page.locator(T("mode-talk")).getAttribute("aria-pressed")) === "true", 4000), "the choice is remembered across a reload");
-    await page.waitForSelector(".aurora-case", { timeout: 15000 });
-    const nav = page.waitForResponse((r) => r.url().endsWith(TALK) && r.request().resourceType() === "document", { timeout: 20000 }).catch(() => null);
-    await page.locator(".aurora-case", { hasText: "Mdm Tan" }).click();
-    const doc = await nav;
-    await page.waitForSelector(T("consult-before"), { timeout: 30000 }).catch(() => {});
-    check(!!doc && (doc.headers()["permissions-policy"] ?? "").includes("microphone=(self)") && page.url().endsWith(TALK),
-      "with Talk on, a patient opens the voice consult by a full page load, so the microphone is allowed", page.url());
-    await page.goto(base + "/cases", { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(T("mode-type"), { timeout: 30000 });
-    await page.locator(T("mode-type")).click();
-    await page.waitForSelector(".aurora-case", { timeout: 15000 });
-    await page.locator(".aurora-case", { hasText: "Mdm Tan" }).click();
-    await page.waitForURL(/\/cases\/C001$/, { timeout: 15000 }).catch(() => {});
-    check(/\/cases\/C001$/.test(page.url()), "with Type on, a patient opens the typed station, unchanged", page.url());
+    const hop = await page.request.get(base + "/cases/C001", { maxRedirects: 0 });
+    check([307, 308].includes(hop.status()) && (hop.headers()["location"] ?? "").endsWith("/cases/C001/talk?mode=type"),
+      "/cases/C001 redirects to the typed consult", `${hop.status()} ${hop.headers()["location"]}`);
+    await page.goto(base + "/cases/C001", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(T("consult-before"), { timeout: 30000 });
+    check(page.url().endsWith(TYPED) && /typed consult/i.test(await text(page, "consult-before")), "and the browser lands on the typed card", page.url());
+    check((await page.locator(".aurora-station, .aurora-station-grid, .rotate-gate").count()) === 0, "no typed station renders");
+    await ctx.close();
+  }
+
+  // 10e. The fold, typed: the newest line, the field, SEND and END at every size.
+  for (const vp of SIZES) {
+    const { ctx, page, net, errors } = await boot(b, {
+      station: HANDS, viewport: { width: vp.width, height: vp.height },
+      extra: vp.coarse ? { hasTouch: true, isMobile: true } : {},
+      // Step 1 ticks only after the long exchange, so the hands key comes last.
+      observe: (sent) => (sent.already_ticked.includes(1) || sent.messages.length < 6 ? [] : [1]),
+    });
+    await startTyped(page);
+    await waitFloor(page, "you");
+    const measure = () => page.evaluate((coarse) => {
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, w: r.width, h: r.height }; };
+      const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+      const out = ["plate", "type-field", "type-send", "end-key"].filter((id) => {
+        const r = box(q(id));
+        return !r || r.w < 8 || r.h < 8 || r.top < -1 || r.left < -1 || r.right > vw + 1 || r.bottom > vh + 1;
+      });
+      // The newest line starts inside the script's visible box.
+      const log = box(q("log"));
+      const lines = [...document.querySelectorAll('[data-testid="log"] > li')];
+      const last = box(lines.at(-1));
+      const newest = !!log && !!last && last.top >= log.top - 1 && last.top < log.bottom - 8 && last.top < vh;
+      const small = coarse ? [...document.querySelectorAll('[data-testid="consult"] button')].filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && (r.width < 44 || r.height < 44);
+      }).map((el) => `${el.getAttribute("data-testid") ?? el.textContent.trim().slice(0, 12)} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`) : [];
+      return { out, newest, small, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth, tall: document.documentElement.scrollHeight - vh };
+    }, vp.coarse);
+    let m = await measure();
+    if (vp.width > 320) check(m.out.length === 0, `${vp.tag} typed: the script, the field, SEND and END are on screen`, m.out.join(","));
+    check(m.wide <= 0 && m.tall <= 0 && m.small.length === 0, `${vp.tag} typed: no overflow, no page scroll, 44px targets`, `wide ${m.wide} tall ${m.tall} ${m.small.join("; ")}`);
+    // A long exchange, so the newest line has to be scrolled to.
+    for (let i = 0; i < 3; i++) await typedTurn(page, net, `Question ${i + 1}: can you tell me a little more about the pain in your right eye?`);
+    m = await measure();
+    if (vp.width > 320) check(m.out.length === 0 && m.newest, `${vp.tag} typed: after a long exchange the newest line is in view`, `${m.out.join(",")} newest ${m.newest}`);
+    await waitFloor(page, "hands", 3000);
+    m = await measure();
+    const key = await page.locator(T("hand-s2")).boundingBox();
+    if (vp.width > 320) check(m.out.length === 0 && m.wide <= 0 && !!key && key.y >= 0 && key.y + key.height <= vp.height + 1, `${vp.tag} typed: and with the hands key on show`, `${m.out.join(",")} key ${JSON.stringify(key)}`);
+    check(m.small.length === 0 && errors.length === 0, `${vp.tag} typed: hands targets hold, and no page error`, `${m.small.join("; ")} ${errors.join(" | ")}`);
     await ctx.close();
   }
 } finally {

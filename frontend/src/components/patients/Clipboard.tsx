@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { StepDisplay } from "@/aurora/lib/stationMask.ts";
 import type { SaidRow } from "./consult.ts";
 import { Glyph } from "./glyphs.tsx";
+import { GradeCard } from "./GradeCard.tsx";
 
 export interface StepRow {
   n: number;
@@ -93,7 +94,7 @@ function Said({ said }: { said: SaidRow[] }) {
       {said.map((m, i) => (
         <li key={m.id} data-who={m.who} ref={i === said.length - 1 ? end : undefined}>
           <b>{m.name}</b>
-          {m.text}
+          {m.grade ? <GradeCard grade={m.grade} /> : m.text}
         </li>
       ))}
     </ol>

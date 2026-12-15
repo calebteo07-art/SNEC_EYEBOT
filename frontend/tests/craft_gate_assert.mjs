@@ -126,6 +126,40 @@ const CRAFT_STATES = [{
     }
     await page.waitForTimeout(1600); // the bow, the tally and the confetti
   },
+}, {
+  /* Type mode (the type-mode amendment, 2026-12-15): its card, and the room typed. The typed
+     room is audited where it is busiest: the script with a line each way, Iris's grade card in
+     it, the next hands key up, and the compose row under it. Nothing listens or speaks. */
+  route: "/cases/C001/talk?mode=type",
+  state: "card",
+}, {
+  route: "/cases/C001/talk?mode=type",
+  state: "typed",
+  enter: async (page) => {
+    const ctx = page.context();
+    const J = (body) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    await ctx.route("**/api/cases/C001/observe", (r) => {
+      const sent = JSON.parse(r.request().postData() || "{}");
+      return r.fulfill(J({ newly_satisfied: sent.already_ticked?.includes(1) || sent.focus_step ? [] : [1] }));
+    });
+    await ctx.route("**/api/cases/C001/action", (r) => r.fulfill(J({
+      verdict: "partial", covered: ["Three readings for each eye"], missing: ["Cleans the chin rest first"],
+      model_answer: "Clean the chin rest, align the patient, take three readings for each eye.", coaching: "Say how you clean the chin rest.",
+    })));
+    const field = page.locator('[data-testid="type-field"]');
+    await page.locator('[data-testid="start-key"]').click({ force: true });
+    await page.waitForSelector('[data-testid="consult"][data-floor="you"]', { timeout: 20000 });
+    await field.fill("Good morning, may I have your full name and NRIC?");
+    await field.press("Enter");
+    await page.waitForSelector('[data-testid="hand-s2"]', { timeout: 20000 });
+    await page.locator('[data-testid="hand-s2"]').click({ force: true });
+    await page.waitForSelector('[data-testid="consult"][data-floor="examiner"]', { timeout: 10000 });
+    await field.fill("I align the patient on the chin rest and take three readings for each eye");
+    await field.press("Enter");
+    await page.waitForSelector('[data-testid="log"] [data-testid="grade-card"]', { timeout: 10000 });
+    await page.waitForSelector('[data-testid="hand-s3"]', { timeout: 10000 });
+    await page.waitForTimeout(600);
+  },
 }];
 /* The check-in (docs/design-locks.md, "Tap in at the Iris Line") opens on today's question and
    is left on its answer: the board's verdict, an open and a shut lane, the lit stop, ALL ABOARD.
@@ -159,7 +193,7 @@ CRAFT_STATES.push({
 });
 const SCREENS = [...CRAFT_ROUTES.map((route) => (route === "/flashcards" ? { route, init: FLASH_PIN } : { route })), ...CRAFT_STATES];
 const METADATA_ROUTES = [
-  "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001", "/cases/C001/talk", "/flashcards",
+  "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001/talk", "/flashcards",
   "/leaderboard", "/studio", "/admin", "/admin/students", "/admin/accounts", "/admin/audit", "/craft",
 ];
 const VIEWPORTS = [
@@ -197,8 +231,8 @@ for (const route of METADATA_ROUTES) {
   ].filter(Boolean);
   check(missing.length === 0, `${route} has title, description and share image`, missing);
 }
-const distinct = new Set([...titles.entries()].filter(([r]) => r !== "/cases/C001").map(([, t]) => t));
-check(distinct.size === METADATA_ROUTES.length - 1, "every route has its own <title>", [...titles.entries()].map(([r, t]) => `${r}: ${t}`));
+const distinct = new Set([...titles.values()]);
+check(distinct.size === METADATA_ROUTES.length, "every route has its own <title>", [...titles.entries()].map(([r, t]) => `${r}: ${t}`));
 
 /* ── 2. The per-viewport audit. ── */
 const b = await chromium.launch();

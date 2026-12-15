@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 
 /* Metadata only: the page below is a client component and cannot export it (rule 2). */
 export const metadata: Metadata = {
-  title: "Voice consult",
-  description: "Take a history out loud from a virtual patient who answers in a voice, then get graded feedback.",
+  title: "OSCE consult",
+  description: "Take a history from a virtual patient, out loud or typed, then get graded feedback.",
 };
 
 export default function Layout({ children }: { children: ReactNode }) {

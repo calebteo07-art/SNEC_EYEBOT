@@ -8,6 +8,57 @@
  * which voice a patient gets. The station's own rules (the gate, the mask, dual steps, the
  * skip valve) are reused from aurora/lib untouched. */
 
+/* ── The station's shapes and transcript markers. They lived in the typed station's
+   ActionPalette and StationChecklist; the room is the only station now (type mode,
+   locked 2026-12-15), so they live with its rules. ── */
+
+/** A logged hands step: `${EXAM_PREFIX}${label} → ${how} · Result: ${reading}]`. */
+export const EXAM_PREFIX = "[Examination performed: ";
+/** Iris's grade of a technique. The JSON follows with no closing bracket (JSON may hold "]"). */
+export const GRADE_PREFIX = "[[GRADE]]";
+
+export interface ActionGrade {
+  verdict: "strong" | "partial" | "developing" | string;
+  covered: string[];
+  missing: string[];
+  model_answer: string;
+  coaching: string;
+}
+
+export interface ExamAction {
+  key: string;
+  label: string;
+  reveal_text: string;
+  satisfies_steps: number[];
+  mode: "do" | "say";
+  prompt_text: string;
+  phase: number;
+  critical: boolean;
+  step_number: number;
+  kind: "manual" | "verbal";
+  /** A hands step with no technique to assess: it ticks on one press. */
+  quick?: boolean;
+  /** Two-part steps: the key is only the record half, the patient owes the rest. */
+  also_ask_steps?: number[];
+  /** Which half the patient owes: "ask" | "identity" (aurora/lib/dualStep). */
+  dual_kind?: string;
+}
+
+export interface StationStep { step_number: number; action: string; critical: boolean; category: string; notes: string | null }
+export interface StationPhase { phase: number; name: string; steps: StationStep[] }
+
+/* ── Talk or type: one room, two ways to take the history. ── */
+
+export type Mode = "talk" | "type";
+
+/** Where the waiting room remembers the last choice, and the room records a switch. */
+export const MODE_KEY = "eyebot_consult_mode";
+
+/** The address is the truth: `?mode=type` is a typed consult, anything else is talked. */
+export function modeOf(search: string): Mode {
+  return new URLSearchParams(search).get("mode") === "type" ? "type" : "talk";
+}
+
 /** Whose turn the consult is in. `yours` covers both an open and a muted microphone. */
 export type Phase = "before" | "yours" | "thinking" | "speaking" | "handover" | "graded";
 
@@ -26,13 +77,14 @@ export function floorOf(phase: Phase, target: Target, handsOnly: boolean): Floor
 }
 
 /** The floor in words. `name` is the patient's; the line never names a clinical step. */
-export function floorLine(floor: Floor, name: string, listening: boolean): string {
+export function floorLine(floor: Floor, name: string, listening: boolean, mode: Mode = "talk"): string {
+  const typed = mode === "type";
   switch (floor) {
-    case "you": return listening ? "Your turn. Listening…" : "Your turn. The mic is off.";
+    case "you": return typed ? `Your turn. Type to ${name}.` : listening ? "Your turn. Listening…" : "Your turn. The mic is off.";
     case "thinking": return `${name} is thinking…`;
-    case "patient": return `${name} is speaking`;
+    case "patient": return typed ? `${name} is answering…` : `${name} is speaking`;
     case "hands": return "Your hands. Do this step.";
-    case "examiner": return listening ? "Tell Iris how you do it. Listening…" : "Tell Iris how you do it.";
+    case "examiner": return typed ? "Type to Iris how you do it." : listening ? "Tell Iris how you do it. Listening…" : "Tell Iris how you do it.";
     default: return "";
   }
 }
@@ -67,6 +119,9 @@ export interface Card {
   line: string;
   /** A second voice on the same card, shown above it: Iris's word on a technique, over its reading. */
   prev?: string;
+  /** A prompt or a notice that no message carries. In type mode the transcript shows every
+      message, so only these lines need a place of their own: the note above the field. */
+  note?: boolean;
 }
 
 export interface Plate {
@@ -108,9 +163,16 @@ export function plateOf(o: {
   return { who: "you", name: "You", line, quiet: true, prev: quote, dots: false };
 }
 
-/* ── The transcript, as the clipboard's second page shows it. ── */
+/* ── The transcript, as the clipboard's second page and type mode's script show it. ── */
 
-export interface SaidRow { id: string; who: PlateWho; name: string; text: string }
+/** Iris's grade of a technique, whole: the verdict, what was covered and missed, her model answer. */
+export interface Grade { verdict: string; covered: string[]; missing: string[]; model: string; coaching: string }
+
+export interface SaidRow { id: string; who: PlateWho; name: string; text: string; grade?: Grade }
+
+type Msg = { role: "user" | "assistant"; content: string; channel: "patient" | "eyebot"; id?: string };
+type Marks = { exam: string; grade: string };
+const MARKS: Marks = { exam: EXAM_PREFIX, grade: GRADE_PREFIX };
 
 const GRADE_WORDS: Record<string, string> = {
   strong: "Strong technique.", partial: "Partly there.", developing: "Keep working on this one.",
@@ -121,36 +183,98 @@ export function gradeLine(verdict: string, coaching = ""): string {
   return [GRADE_WORDS[verdict] ?? "Noted.", coaching.trim()].filter(Boolean).join(" ");
 }
 
-/** Every message as one readable row. `exam` and `grade` are the station's own transcript
-    markers, handed in so this file stays free of the component that defines them. */
-export function saidRows(
-  messages: readonly { role: "user" | "assistant"; content: string; channel: "patient" | "eyebot"; id?: string }[],
-  name: string, marks: { exam: string; grade: string },
-): SaidRow[] {
-  return messages.map((m, i) => {
+/** The verdict alone, as the grade card's heading. */
+export function verdictWords(verdict: string): string {
+  return (GRADE_WORDS[verdict] ?? "Noted.").replace(/[.]$/, "");
+}
+
+const strings = (x: unknown): string[] =>
+  Array.isArray(x) ? x.filter((s): s is string => typeof s === "string" && s.trim() !== "").map((s) => s.trim()) : [];
+
+/** A grade message's JSON, or null when it does not parse. */
+function gradeOf(json: string): Grade | null {
+  try {
+    const g = JSON.parse(json) as Partial<ActionGrade> | null;
+    if (!g || typeof g !== "object") return null;
+    return {
+      verdict: typeof g.verdict === "string" ? g.verdict : "",
+      covered: strings(g.covered),
+      missing: strings(g.missing),
+      model: typeof g.model_answer === "string" ? g.model_answer.trim() : "",
+      coaching: typeof g.coaching === "string" ? g.coaching.trim() : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** A logged hands step, taken apart: which step, how the student said they did it, the reading. */
+function examOf(content: string, prefix: string): { label: string; how: string; result: string } {
+  const inner = content.slice(prefix.length, -1);
+  const [label, body = ""] = inner.split(" → ");
+  const [how, result = ""] = body.split(" · Result: ");
+  return { label, how, result };
+}
+const toldIris = (how: string) => !!how && how !== "performed" && how !== "record checked";
+
+function rowOf(m: Msg, i: number, name: string, marks: Marks): SaidRow {
+  const id = m.id ?? `m${i}`;
+  if (m.channel === "patient") {
+    if (m.role === "user") return { id, who: "you", name: "You", text: m.content };
+    if (isServiceNotice(m.content)) return { id, who: "notice", name: "EyeBot", text: m.content.trim().slice(1, -1) };
+    return { id, who: "patient", name, text: m.content };
+  }
+  if (m.role === "user" && m.content.startsWith(marks.exam)) {
+    const { label, how, result } = examOf(m.content, marks.exam);
+    const said = toldIris(how) ? `: ${how}` : "";
+    return { id, who: "chart", name: "You did", text: `${label}${said}${result ? `. Result: ${result}` : ""}` };
+  }
+  if (m.role === "assistant" && m.content.startsWith(marks.grade)) {
+    const g = gradeOf(m.content.slice(marks.grade.length));
+    return g
+      ? { id, who: "iris", name: "Iris", text: gradeLine(g.verdict, g.coaching), grade: g }
+      : { id, who: "iris", name: "Iris", text: "Noted." };
+  }
+  return { id, who: m.role === "user" ? "chart" : "iris", name: m.role === "user" ? "You did" : "Iris", text: m.content };
+}
+
+/** Every message as one readable row, for the clipboard's "Said so far". A graded technique
+    carries Iris's whole grade, so the clipboard can show what was covered and missed too. */
+export function saidRows(messages: readonly Msg[], name: string, marks: Marks = MARKS): SaidRow[] {
+  return messages.map((m, i) => rowOf(m, i, name, marks));
+}
+
+/** Type mode's script: the same messages, each line named as the room says it. A technique
+    is "You, to Iris" and its reading is its own line, so the script reads in the order things
+    happened. */
+export function scriptRows(messages: readonly Msg[], name: string): SaidRow[] {
+  const rows: SaidRow[] = [];
+  messages.forEach((m, i) => {
+    if (!(m.channel === "eyebot" && m.role === "user" && m.content.startsWith(EXAM_PREFIX))) {
+      rows.push(rowOf(m, i, name, MARKS));
+      return;
+    }
     const id = m.id ?? `m${i}`;
-    if (m.channel === "patient") {
-      if (m.role === "user") return { id, who: "you", name: "You", text: m.content };
-      if (isServiceNotice(m.content)) return { id, who: "notice", name: "EyeBot", text: m.content.trim().slice(1, -1) };
-      return { id, who: "patient", name, text: m.content };
-    }
-    if (m.role === "user" && m.content.startsWith(marks.exam)) {
-      const inner = m.content.slice(marks.exam.length, -1);
-      const [label, body = ""] = inner.split(" → ");
-      const [how, result = ""] = body.split(" · Result: ");
-      const said = how && how !== "performed" && how !== "record checked" ? `: ${how}` : "";
-      return { id, who: "chart", name: "You did", text: `${label}${said}${result ? `. Result: ${result}` : ""}` };
-    }
-    if (m.role === "assistant" && m.content.startsWith(marks.grade)) {
-      try {
-        const g = JSON.parse(m.content.slice(marks.grade.length)) as { verdict?: string; coaching?: string };
-        return { id, who: "iris", name: "Iris", text: gradeLine(g.verdict ?? "", g.coaching ?? "") };
-      } catch {
-        return { id, who: "iris", name: "Iris", text: "Noted." };
-      }
-    }
-    return { id, who: m.role === "user" ? "chart" : "iris", name: m.role === "user" ? "You did" : "Iris", text: m.content };
+    const { label, how, result } = examOf(m.content, EXAM_PREFIX);
+    const told = toldIris(how);
+    if (told) rows.push({ id: `${id}-to`, who: "you", name: "You, to Iris", text: how });
+    if (result) rows.push({ id: `${id}-reading`, who: "chart", name: "Reading", text: `${label}: ${result}` });
+    else if (!told) rows.push({ id, who: "chart", name: "You did", text: how === "record checked" ? `${label}: record checked` : label });
   });
+  return rows;
+}
+
+/** A row as the downloadable report writes it: a grade keeps every part (the typed
+    station's report did, and the room's must not drop them). */
+export function exportText(row: SaidRow): string {
+  const g = row.grade;
+  if (!g) return row.text;
+  const parts = [`Grade: ${verdictWords(g.verdict)}`];
+  if (g.covered.length) parts.push(`Covered: ${g.covered.join("; ")}`);
+  if (g.missing.length) parts.push(`Still to include: ${g.missing.join("; ")}`);
+  if (g.model) parts.push(`Model answer: ${g.model}`);
+  if (g.coaching) parts.push(`Tip: ${g.coaching}`);
+  return parts.join(" · ");
 }
 
 /* ── A streamed reply becomes sentences. ──
