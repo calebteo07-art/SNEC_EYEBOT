@@ -43,7 +43,12 @@ Line counts as of 2026-12-14 (frontend/src).
       `components/tutor/` and `styles/tutor.css` now. `tutorSessions.ts`, `tutorSessionEnd.ts`,
       `tutorGreeting.ts`, `tutorImages.ts` and `autogrow.ts` stay: the new Tutor or the OSCE
       station reads them.
-- [ ] `aurora/aurora.css` (3,682 lines after Phase 2): Flashcards, Cases, OSCE station, shell; split as each migrates
+- [x] The Forge check-in, Phase 5 (2026-12-15): `aurora/screens/CheckIn.tsx` and its 166 lines
+      in `aurora.css` (the `.aurora-checkin*` rules, the fire palette, the `aurora-cf-*`
+      keyframes and the co-brand placement). The check-in is `components/checkin/` and
+      `styles/checkin.css` now. `CoBrand`, `ApiErrorNotice` and `fx/confetti` stay: Flashcards,
+      the Cases, the Studio, the League and the reward banner still use them.
+- [ ] `aurora/aurora.css` (about 3,500 lines after Phase 5): Flashcards, Cases, OSCE station, shell; split as each migrates
 - [ ] `aurora/leaderboard.css` (2,268 lines): League, Phase 6
 - [ ] `aurora/studio.css` (350), `aurora/eyecon.css` (14), `aurora/brand-mascot.css` (60): Studio, Phase 7
 - [ ] `aurora/tour/tour.css` (51): onboarding, Phase 7

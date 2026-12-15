@@ -1207,7 +1207,8 @@ Tutor, Flashcards, the consult room and the waiting room are all rooms.
   the answer, gives the explanation, and is stamped TAPPED IN or STILL COUNTS with the stop
   code. The other two lanes go quiet (paper face, ink-700 text, still 4.5:1 or better).
 - **Iris** stands on the plaza beside the gates and reacts with her existing art only:
-  `iris.png` "Morning, {name}! Which gate today?", `cheer` "Beep beep! You're through!",
+  `iris.png` "Morning, {name}! Which gate today?" (Morning, Afternoon or Evening by the
+  Singapore clock), `cheer` "Beep beep! You're through!",
   `wave` "So close! Gate C was the way."
 - **Material and colour.** The foundation's toy material on everything pressable or hung:
   ink outline, solid lip, gloss; Fredoka for signs, flags and keys; Atkinson Hyperlegible
@@ -1331,6 +1332,24 @@ lanes A to D → skip; after an answer, ALL ABOARD).
    rewritten for the gate, `mobile_audit` waits for the new screen, a new check-in harness
    covers criteria 1 to 5, and typecheck, build, pytest and CI are green on `competition`.
 7. The Forge is gone from `competition`: no `aurora-checkin` class in the built CSS or DOM.
+
+**Refined while building (2026-12-15), within the lock.**
+- *The line:* the "+1 bus" is drawn only where the engine would bank one, so never while a bus
+  is already in hand (the cap is one). The old stops of a broken line show their day but no
+  stop code: the data holds the old line's days, not its count. The train fills the space
+  above its stop, so an interchange that holds the train names itself on its plate instead
+  (its day stays for a screen reader), and when today banks a bus, the bus rides in the TODAY
+  flag rather than in a second chip on top of it.
+- *Keyboard order (criterion 1's states):* where the line is wider than its window (phones,
+  tablet), the window is a tab stop between the sound key and lane A, so the arrow keys can
+  move along it.
+- *Skip says what it costs* gains a fourth line, for a bus waiting on a missed day: "Your bus
+  is covering the day you missed: skipping restarts your line".
+- *Phone on its side:* after an answer the two quiet lanes fold away here too, and SKIP TODAY
+  or ALL ABOARD sits beside Iris under the answers. Criterion 5 is measured on a typical
+  question (47 characters, answers up to 14). At the longest content listed under States
+  (72-character answers, a 140-character question) the side view scrolls a little, up to
+  65 px at 667×375, rather than cut anything off.
 
 **Out of scope.** Every backend route and the question source; the streak engine and its
 tiers; `CheckInGuard`, `onboardingStage` and the first-login order; Home's HUD streak and

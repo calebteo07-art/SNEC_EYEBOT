@@ -1003,15 +1003,15 @@ if (lbOverflow > 2) { console.error(`FAIL: /leaderboard horizontal overflow at 3
 console.log("PASS: Leaderboard — no horizontal overflow at 390px");
 await np.setViewportSize({ width: 1440, height: 900 });
 
-// daily check-in (auth group, no rail): the MCQ icebreaker renders its 4 options + one h1.
-// (the redesign replaced the free-text textarea with a tap-to-answer multiple choice.)
+// daily check-in (auth group, no rail): the Iris Line gate renders four answer lanes + one
+// h1 (tests/checkin_gate_assert.mjs holds the rest: once a day, marking, the line).
 await np.goto(base + "/checkin", { waitUntil: "domcontentloaded" });
-await np.waitForSelector(".aurora-checkin-option", { timeout: 15000 });
-const ciOpts = await np.locator(".aurora-checkin-options .aurora-checkin-option").count();
-if (ciOpts !== 4) { console.error(`FAIL: checkin expected 4 MCQ options, got ${ciOpts}`); process.exit(1); }
+await np.waitForSelector("button.ci-lane", { timeout: 15000 });
+const ciLanes = await np.locator(".ci-lanes button.ci-lane").count();
+if (ciLanes !== 4) { console.error(`FAIL: checkin expected 4 answer lanes, got ${ciLanes}`); process.exit(1); }
 const ciH1 = await np.locator("h1").count();
 if (ciH1 !== 1) { console.error(`FAIL: checkin h1 count = ${ciH1}`); process.exit(1); }
-console.log("PASS: Daily check-in renders the MCQ question with one h1");
+console.log("PASS: Daily check-in renders the four gate lanes with one h1");
 
 // a11y sweep: every shell route has one <main>, one <h1> in main, a <nav>, and
 // no horizontal overflow at 390px.

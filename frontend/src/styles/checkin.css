@@ -1,0 +1,509 @@
+/* The daily check-in: "Tap in at the Iris Line" (docs/design-locks.md, Phase 5, 2026-12-15).
+ * An outdoor station on a clear morning: the streak is a train line on an enamel strip map,
+ * the question hangs on a passenger-information board, and the four answers are four lanes
+ * through a row of fare gates. Outside the game shell, on its material.
+ *
+ * Every colour comes from tokens.crafted.css. The scene is code-drawn (inline SVG). The
+ * moving parts (clouds, the passing train) are their own layers, so each idle loop animates
+ * one element's transform. Loops are declared once, at the end, behind both reduced-motion
+ * signals, and pause in a hidden tab (useIdlePause sets data-idle; game.css pauses it). */
+
+.ci {
+  --gm-ink: var(--ct-brand-1000);
+  --gm-out: 3px;
+  --ci-out: 3px;
+  --ci-streak: var(--ct-warning-500);
+  --ci-steel: linear-gradient(in oklch to right, var(--ct-ink-300), var(--ct-ink-50), var(--ct-ink-400));
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--ct-brand-200);
+  color: var(--ct-ink-900);
+  font: 400 var(--ct-size-16) / var(--ct-leading-body) var(--ct-font-text);
+  -webkit-font-smoothing: antialiased;
+}
+.ci *, .ci *::before, .ci *::after { box-sizing: border-box; }
+.ci-first-paint { position: fixed; inset: 0; background: var(--ct-brand-200); }
+.ci :focus-visible { outline: 3px solid var(--ct-brand-800); outline-offset: 3px; }
+/* Zero specificity, so a layout tier can still lift a child out of the flow (the sound key on its side). */
+:where(.ci > :not(.ci-world)) { position: relative; z-index: var(--ct-z-raised); }
+.ci p { margin: 0; }
+
+/* ── The world: sky, clouds, the town, the viaduct and its passing train. One viewBox
+   (1440×900, anchored to the floor) shared by every layer, so they always line up. ── */
+.ci-world { position: absolute; inset: 0; z-index: var(--ct-z-base); overflow: hidden; pointer-events: none; }
+.ci-world > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ci-sky-0 { stop-color: color-mix(in oklab, var(--ct-brand-400) 70%, var(--ct-success-500) 12%); }
+.ci-sky-1 { stop-color: var(--ct-brand-200); }
+.ci-sky-2 { stop-color: color-mix(in oklab, var(--ct-brand-50) 60%, var(--ct-lumen-50)); }
+.ci-sun__halo { fill: color-mix(in oklab, var(--ct-lumen-50) 70%, transparent); }
+.ci-sun__disc { fill: var(--ct-lumen-100); stroke: color-mix(in oklab, var(--ct-lumen-500) 50%, var(--ct-white)); stroke-width: 3; }
+.ci-cloud__body { fill: var(--ct-white); }
+.ci-cloud__shade { fill: color-mix(in oklab, var(--ct-brand-100) 80%, var(--ct-white)); }
+.ci-blk { stroke: color-mix(in oklab, var(--ct-brand-900) 30%, transparent); stroke-width: 2; }
+.ci-blk--a { fill: color-mix(in oklab, var(--ct-paper) 80%, var(--ct-warning-100)); }
+.ci-blk--b { fill: color-mix(in oklab, var(--ct-brand-100) 80%, var(--ct-white)); }
+.ci-blk--c { fill: color-mix(in oklab, var(--ct-success-50) 85%, var(--ct-white)); }
+.ci-win { fill: color-mix(in oklab, var(--ct-brand-300) 55%, var(--ct-white)); }
+.ci-win--b { fill: color-mix(in oklab, var(--ct-warning-100) 60%, var(--ct-brand-200)); }
+.ci-poles path { stroke: var(--ct-ink-500); stroke-width: 2; }
+.ci-cloth--a { fill: var(--ct-danger-500); }
+.ci-cloth--b { fill: var(--ct-brand-500); }
+.ci-cloth--c { fill: var(--ct-lumen-500); }
+.ci-beam { fill: color-mix(in oklab, var(--ct-paper-sunk) 70%, var(--ct-ink-200)); stroke: color-mix(in oklab, var(--ct-brand-900) 35%, transparent); stroke-width: 2; }
+.ci-beam__shade { fill: color-mix(in oklab, var(--ct-ink-400) 60%, var(--ct-brand-300)); }
+.ci-rail { fill: var(--ct-ink-500); }
+.ci-pier { fill: color-mix(in oklab, var(--ct-paper-sunk) 60%, var(--ct-ink-200)); stroke: color-mix(in oklab, var(--ct-brand-900) 30%, transparent); stroke-width: 2; }
+.ci-bgtrain__body { fill: var(--ct-white); stroke: color-mix(in oklab, var(--ct-brand-900) 45%, transparent); stroke-width: 2; }
+.ci-bgtrain__stripe { fill: var(--ct-brand-600); }
+.ci-bgtrain__win { fill: var(--ct-brand-900); }
+.ci-tree__trunk { fill: color-mix(in oklab, var(--ct-warning-700) 70%, var(--ct-ink-700)); }
+.ci-tree__canopy { fill: color-mix(in oklab, var(--ct-success-600) 85%, var(--ct-ink-900)); }
+.ci-tree__lit { fill: color-mix(in oklab, var(--ct-success-500) 85%, var(--ct-lumen-100)); }
+.ci-hedge { fill: color-mix(in oklab, var(--ct-success-600) 70%, var(--ct-ink-800)); }
+.ci-floor { fill: color-mix(in oklab, var(--ct-paper) 70%, var(--ct-paper-line)); }
+.ci-floor__edge { fill: color-mix(in oklab, var(--ct-paper-line) 60%, var(--ct-ink-400)); }
+.ci-chip--a { fill: var(--ct-ink-400); }
+.ci-chip--b { fill: color-mix(in oklab, var(--ct-brand-300) 70%, var(--ct-ink-400)); }
+.ci-chip--c { fill: color-mix(in oklab, var(--ct-warning-100) 50%, var(--ct-ink-400)); }
+
+/* ── Top bar ── */
+.ci-top { display: flex; align-items: center; gap: var(--ct-space-3); padding: var(--ct-space-3) var(--ct-space-6) 0; }
+.ci-top__sp { flex: 1; }
+.ci-logo {
+  --logo-ink: var(--ct-brand-600);
+  display: inline-flex; align-items: center; gap: var(--ct-space-2);
+  padding: 4px 14px 4px 8px; border-radius: var(--ct-radius-full);
+  background: var(--ct-white);
+  box-shadow: 0 0 0 var(--ci-out) var(--gm-ink), 0 4px 0 var(--ci-out) var(--gm-ink);
+  color: var(--ct-brand-800); font: 700 var(--ct-size-16) / 1 var(--ct-font-display);
+}
+.ci-logo svg { display: block; }
+.ci-sound {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: var(--ct-radius-full);
+  background: linear-gradient(in oklch to bottom, var(--ct-white), var(--ct-paper-sunk));
+  box-shadow: 0 0 0 var(--ci-out) var(--gm-ink), 0 4px 0 var(--ci-out) var(--gm-ink);
+  color: var(--ct-brand-700); cursor: pointer;
+}
+.ci-sound svg { width: 22px; height: 22px; }
+.ci-sound[aria-pressed="false"] { color: var(--ct-ink-600); }
+
+/* ── The streak line: an enamel strip map hung from the canopy. ── */
+.ci-map { min-width: 0; margin: var(--ct-space-2) var(--ct-space-6) 0; padding-top: 6px; }
+.ci-map__rod { position: absolute; top: -60px; width: 6px; height: 74px; border-radius: 3px; background: var(--ci-steel); box-shadow: 0 0 0 2px var(--gm-ink); }
+.ci-map__rod--l { left: 12%; }
+.ci-map__rod--r { right: 12%; }
+.ci-map__plate {
+  position: relative; padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-2);
+  border-radius: var(--ct-radius-lg);
+  background: linear-gradient(in oklch to bottom, var(--ct-white), var(--ct-paper));
+  box-shadow: 0 0 0 var(--ci-out) var(--gm-ink), 0 7px 0 var(--ci-out) var(--gm-ink);
+}
+.ci-map__head { display: flex; align-items: center; gap: var(--ct-space-3); min-width: 0; }
+.ci-map__badge {
+  display: grid; place-items: center; flex: none; width: 34px; height: 26px; border-radius: 10px;
+  background: var(--ct-brand-700); color: var(--ct-white);
+  font: 700 var(--ct-size-16) / 1 var(--ct-font-display); letter-spacing: 0.04em;
+  box-shadow: 0 0 0 2px var(--gm-ink), 0 3px 0 2px var(--gm-ink);
+}
+.ci-map__title { margin: 0; font: 700 var(--ct-size-19) / 1 var(--ct-font-display); color: var(--ct-ink-950); white-space: nowrap; }
+.ci-map__sub { font: 500 var(--ct-size-14) / 1.3 var(--ct-font-text); color: var(--ct-ink-700); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ci-map__chips { margin-left: auto; display: flex; align-items: center; gap: var(--ct-space-2); flex: none; }
+.ci-map__next {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+  border-radius: var(--ct-radius-full); background: var(--ct-brand-50);
+  box-shadow: inset 0 0 0 2px var(--ct-brand-200);
+  font: 600 var(--ct-size-16) / 1 var(--ct-font-display); color: var(--ct-brand-800); white-space: nowrap;
+}
+.ci-map__next b { font-weight: 700; color: var(--ct-ink-950); }
+.ci-map__inter { display: inline-flex; padding: 3px 4px; gap: 3px; border-radius: var(--ct-radius-full); background: var(--ct-white); box-shadow: 0 0 0 2px var(--ct-ink-900); }
+.ci-map__inter i { width: 7px; height: 7px; border-radius: 50%; background: var(--ct-ink-900); }
+.ci-bank {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px;
+  border-radius: var(--ct-radius-full); background: var(--ct-warning-50);
+  box-shadow: inset 0 0 0 2px var(--ct-warning-500);
+  font: 600 var(--ct-size-14) / 1 var(--ct-font-display); color: var(--ct-warning-900); white-space: nowrap;
+}
+.ci-bank .ci-bus { width: 30px; }
+.ci-map__scroll { overflow-x: auto; scrollbar-width: none; border-radius: var(--ct-radius-sm); }
+.ci-map__scroll:focus-visible { -webkit-mask: none; mask: none; outline: 3px solid var(--ct-brand-600); outline-offset: -3px; }
+.ci-map__scroll::-webkit-scrollbar { display: none; }
+.ci-map__scroll[data-overflow="true"] {
+  -webkit-mask: linear-gradient(to right, transparent, var(--gm-ink) 18px, var(--gm-ink) calc(100% - 18px), transparent);
+  mask: linear-gradient(to right, transparent, var(--gm-ink) 18px, var(--gm-ink) calc(100% - 18px), transparent);
+}
+
+.ci-line { --dot-y: 46px; --track: 10px; display: flex; margin: 0; padding: 0; list-style: none; min-width: max-content; }
+.ci-st { position: relative; flex: 1 0 86px; height: 104px; }
+.ci-st--rest, .ci-st--rest-next { flex-basis: 58px; }
+.ci-st--start { flex-basis: 84px; }
+.ci-st--gap { flex-basis: 76px; }
+/* Track, dot, train and plate paint in that DOM order, so no layer numbers are needed. */
+.ci-st__track { position: absolute; left: 0; right: 0; top: calc(var(--dot-y) - var(--track) / 2); height: var(--track); background: var(--ct-brand-600); box-shadow: 0 0 0 2px var(--gm-ink); }
+.ci-st--next .ci-st__track, .ci-st--rest-next .ci-st__track, .ci-st--gap .ci-st__track { background: var(--ct-brand-200); box-shadow: 0 0 0 2px var(--ct-brand-300); }
+.ci-st--today .ci-st__track, .ci-st--lit .ci-st__track { background: linear-gradient(to right, var(--ct-brand-600) 50%, var(--ct-brand-200) 50%); }
+.ci-st--start .ci-st__track { background: linear-gradient(to right, color-mix(in oklab, var(--ct-brand-600) 0%, transparent), var(--ct-brand-600) 70%); box-shadow: none; }
+.ci-st--fresh .ci-st__track { left: 50%; }
+.ci-st--today.ci-st--fresh .ci-st__track, .ci-st--lit.ci-st--fresh .ci-st__track { background: var(--ct-brand-200); }
+/* A closed station: the track there is a dashed bus route, not rail. */
+.ci-st--bridged .ci-st__track, .ci-st--wait .ci-st__track { top: calc(var(--dot-y) - 3px); height: 6px; background: repeating-linear-gradient(to right, var(--ct-warning-500) 0 10px, transparent 10px 16px); box-shadow: none; }
+.ci-st__dot { position: absolute; left: 50%; top: var(--dot-y); width: 24px; height: 24px; translate: -50% -50%; border-radius: 50%; background: var(--ct-white); box-shadow: 0 0 0 5px var(--ct-brand-600), 0 0 0 7px var(--gm-ink); }
+.ci-st--rest .ci-st__dot, .ci-st--rest-next .ci-st__dot { width: 14px; height: 14px; box-shadow: 0 0 0 3px var(--ct-brand-300), 0 0 0 5px var(--ct-brand-700); }
+.ci-st--next .ci-st__dot { box-shadow: 0 0 0 5px var(--ct-brand-300), 0 0 0 7px var(--ct-brand-700); }
+.ci-st--bridged .ci-st__dot, .ci-st--wait .ci-st__dot { background: var(--ct-ink-200); box-shadow: 0 0 0 4px var(--ct-ink-500), 0 0 0 6px var(--gm-ink); }
+.ci-st--bridged .ci-st__dot::after, .ci-st--wait .ci-st__dot::after { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--ct-ink-700); rotate: -40deg; }
+.ci-st--today .ci-st__dot { width: 30px; height: 30px; box-shadow: 0 0 0 6px var(--ci-streak), 0 0 0 8px var(--gm-ink); }
+.ci-st--today .ci-st__dot::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 3px solid var(--ci-streak); opacity: 0; }
+.ci-st--lit .ci-st__dot { width: 34px; height: 34px; background: var(--ci-streak); box-shadow: 0 0 0 4px var(--ct-white), 0 0 0 7px var(--gm-ink); }
+.ci-st--lit .ci-st__dot::before {
+  content: ""; position: absolute; inset: -18px; border-radius: 50%;
+  background: repeating-conic-gradient(var(--ci-streak) 0 8deg, transparent 8deg 30deg);
+  -webkit-mask: radial-gradient(circle, transparent 54%, var(--gm-ink) 56%, var(--gm-ink) 70%, transparent 72%);
+  mask: radial-gradient(circle, transparent 54%, var(--gm-ink) 56%, var(--gm-ink) 70%, transparent 72%);
+}
+/* Interchanges are the streak tiers: a capsule with two linked roundels. */
+.ci-st--inter .ci-st__dot { width: 46px; height: 26px; border-radius: var(--ct-radius-full); display: flex; align-items: center; justify-content: space-between; padding: 0 5px; box-shadow: 0 0 0 5px var(--ct-brand-300), 0 0 0 7px var(--ct-brand-700); }
+.ci-st--inter.ci-st--done .ci-st__dot { box-shadow: 0 0 0 5px var(--ct-brand-600), 0 0 0 7px var(--gm-ink); }
+.ci-st--inter .ci-st__dot::before, .ci-st--inter .ci-st__dot i { content: ""; position: static; inset: auto; width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--ct-ink-900); -webkit-mask: none; mask: none; opacity: 1; }
+.ci-st--inter.ci-st--today .ci-st__dot { box-shadow: 0 0 0 6px var(--ci-streak), 0 0 0 8px var(--gm-ink); }
+.ci-st--inter.ci-st--lit .ci-st__dot { background: var(--ci-streak); box-shadow: 0 0 0 4px var(--ct-white), 0 0 0 7px var(--gm-ink); }
+.ci-st--inter.ci-st--lit .ci-st__dot::before, .ci-st--inter.ci-st--lit .ci-st__dot i { background: var(--ct-ink-950); box-shadow: 0 0 0 2px var(--ct-white); }
+.ci-st__name {
+  position: absolute; left: 50%; top: 4px; translate: -50% 0;
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: var(--ct-radius-sm);
+  background: var(--ct-ink-900); color: var(--ct-white);
+  font: 700 var(--ct-size-12) / 1.1 var(--ct-font-display); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+}
+.ci-st--next .ci-st__name { background: var(--ct-brand-800); }
+.ci-st--lit .ci-st__name { background: var(--ci-streak); color: var(--ct-ink-950); box-shadow: 0 0 0 2px var(--gm-ink); }
+.ci-st__name .ci-bus { width: 22px; }
+.ci-st__flag {
+  position: absolute; left: 50%; top: 2px; translate: -50% 0; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: var(--ct-radius-sm);
+  background: var(--ci-streak); color: var(--ct-ink-950);
+  font: 700 var(--ct-size-12) / 1 var(--ct-font-display); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+  box-shadow: 0 0 0 2px var(--gm-ink);
+}
+.ci-st__flag .ci-bus { width: 22px; margin-block: -3px; }
+.ci-st__flag::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 8px; height: 8px; translate: -50% 0; rotate: 45deg; background: var(--ci-streak); box-shadow: 2px 2px 0 0 var(--gm-ink); }
+.ci-st__plate {
+  position: absolute; left: 50%; top: calc(var(--dot-y) + 22px); translate: -50% 0;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 8px;
+  border-radius: var(--ct-radius-sm); background: var(--ct-white); white-space: nowrap;
+}
+.ci-st__day { font: 700 var(--ct-size-12) / 1.1 var(--ct-font-display); letter-spacing: 0.06em; color: var(--ct-ink-800); text-transform: uppercase; }
+/* An interchange that holds the train names itself on its plate: above the dot the train
+   would cover the name. Its day stays for a screen reader. */
+.ci-st__pname { display: inline-flex; align-items: center; gap: 4px; font: 700 var(--ct-size-12) / 1.1 var(--ct-font-display); letter-spacing: 0.06em; color: var(--ct-ink-950); text-transform: uppercase; }
+.ci-st__pname .ci-bus { width: 22px; }
+.ci-st__plate--named .ci-st__day { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ci-st__code { min-height: 1.1em; font: 600 var(--ct-size-12) / 1.1 var(--ct-font-code); color: var(--ct-brand-700); font-variant-numeric: slashed-zero tabular-nums; }
+.ci-st--today .ci-st__plate { background: var(--ct-warning-50); box-shadow: 0 0 0 2px var(--ci-streak); }
+.ci-st--today .ci-st__code { color: var(--ct-warning-900); }
+.ci-st--lit .ci-st__plate { background: var(--ci-streak); box-shadow: 0 0 0 2px var(--gm-ink); }
+.ci-st--lit .ci-st__day, .ci-st--lit .ci-st__code { color: var(--ct-ink-950); }
+.ci-st--bridged .ci-st__code, .ci-st--wait .ci-st__code { color: var(--ct-warning-900); font-family: var(--ct-font-display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.ci-st--rest .ci-st__code, .ci-st--rest-next .ci-st__code, .ci-st--missed .ci-st__code { color: var(--ct-ink-700); font-family: var(--ct-font-display); font-weight: 600; }
+.ci-st--next .ci-st__day, .ci-st--rest-next .ci-st__day { color: var(--ct-ink-700); }
+.ci-st__plate--quiet { top: calc(var(--dot-y) + 16px); background: transparent; }
+.ci-st__plate--quiet .ci-st__code { color: var(--ct-ink-700); }
+.ci-st__dots { position: absolute; left: 50%; top: var(--dot-y); translate: -50% -50%; display: flex; gap: 6px; padding: 3px 6px; border-radius: var(--ct-radius-full); background: var(--ct-white); }
+.ci-st__dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--ct-brand-400); }
+/* The bridging bus that carried the streak over a missed weekday, and the one waiting to. */
+.ci-st__arc { position: absolute; left: -18%; right: -18%; top: 12px; height: 38px; border: 3px dashed var(--ct-warning-500); border-bottom: 0; border-radius: 60px 60px 0 0; }
+.ci-st__arc .ci-bus { position: absolute; left: 50%; top: -16px; translate: -50% 0; width: 34px; }
+.ci-st__wait { position: absolute; left: 50%; top: 2px; translate: -50% 0; width: 36px; }
+.ci-st__earn { position: absolute; left: 50%; top: 4px; translate: -50% 0; display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px 2px 3px; border-radius: var(--ct-radius-full); background: var(--ct-warning-50); box-shadow: 0 0 0 2px var(--ct-warning-500); font: 700 var(--ct-size-12) / 1 var(--ct-font-display); color: var(--ct-warning-900); white-space: nowrap; }
+.ci-st__earn .ci-bus { width: 26px; }
+.ci-bus { display: block; }
+.ci-bus__body { fill: var(--ct-warning-500); stroke: var(--gm-ink); stroke-width: 2; }
+.ci-bus__win { fill: var(--ct-brand-900); }
+.ci-bus__wheel { fill: var(--ct-ink-900); }
+/* A line that broke: grey stops, a buffer at its end, and the missed days folded into one. */
+.ci-st--old .ci-st__track { background: var(--ct-ink-300); box-shadow: 0 0 0 2px var(--ct-ink-500); }
+.ci-st--gone .ci-st__dot { box-shadow: 0 0 0 5px var(--ct-ink-400), 0 0 0 7px var(--ct-ink-600); }
+.ci-st--rest.ci-st--old .ci-st__dot { box-shadow: 0 0 0 3px var(--ct-ink-300), 0 0 0 5px var(--ct-ink-600); }
+.ci-st--old .ci-st__day, .ci-st--old .ci-st__code { color: var(--ct-ink-700); }
+.ci-st--end .ci-st__track { right: 50%; }
+.ci-st--end::after { content: ""; position: absolute; left: calc(50% + 18px); top: calc(var(--dot-y) - 14px); width: 12px; height: 28px; border-radius: 3px; background: repeating-linear-gradient(180deg, var(--ct-danger-600) 0 6px, var(--ct-white) 6px 12px); box-shadow: 0 0 0 2px var(--gm-ink); }
+.ci-st--missed .ci-st__track { display: none; }
+.ci-st--missed .ci-st__dot { width: 14px; height: 14px; background: var(--ct-ink-100); box-shadow: 0 0 0 3px var(--ct-ink-400); }
+/* The train on the line: it waits one stop back, then rolls into today (CheckInGate). */
+.ci-st__train { position: absolute; left: 50%; top: calc(var(--dot-y) - 44px); translate: -50% 0; width: 58px; }
+.ci-st--lit .ci-st__train { top: calc(var(--dot-y) - 50px); }
+.ci-train { display: block; width: 100%; }
+.ci-train__body { fill: var(--ct-white); stroke: var(--gm-ink); stroke-width: 2.4; }
+.ci-train__stripe { fill: var(--ct-brand-600); }
+.ci-train__win { fill: var(--ct-brand-900); }
+.ci-train__wheel { fill: var(--ct-ink-900); }
+
+/* ── The gate: the question board hung over four lanes; cabinets and flap paddles below. ── */
+.ci-gate {
+  min-width: 0; display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-areas: "iris gantry" "iris lanes" "iris row" ". foot";
+  align-content: end; column-gap: var(--ct-space-4); padding: 0 var(--ct-space-6);
+}
+.ci-gantry { grid-area: gantry; position: relative; justify-self: center; width: min(840px, 100%); padding: 30px 0 var(--ct-space-4); }
+.ci-gantry__rod { position: absolute; top: -14px; width: 6px; height: 52px; border-radius: 3px; background: var(--ci-steel); box-shadow: 0 0 0 2px var(--gm-ink); }
+.ci-gantry__rod--l { left: 16%; }
+.ci-gantry__rod--r { right: 16%; }
+.ci-gantry__sign {
+  position: relative; z-index: var(--ct-z-raised); width: max-content; max-width: 100%;
+  margin: 0 auto -14px; padding: 8px 26px 10px; border-radius: var(--ct-radius-md);
+  background: linear-gradient(in oklch to bottom, var(--ct-brand-600), var(--ct-brand-800));
+  box-shadow: 0 0 0 var(--ci-out) var(--gm-ink), 0 5px 0 var(--ci-out) var(--ct-brand-950);
+  color: var(--ct-white); font: 700 var(--ct-size-32) / 1 var(--ct-font-display);
+  letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap;
+  -webkit-text-stroke: 5px var(--gm-ink); paint-order: stroke fill;
+}
+.ci-board {
+  position: relative; padding: 26px var(--ct-space-5) var(--ct-space-4); border-radius: var(--ct-radius-md);
+  background-color: var(--ct-brand-1000);
+  background-image: conic-gradient(at 2px 2px, transparent 75%, color-mix(in oklab, var(--ct-brand-400) 14%, transparent) 0);
+  background-size: 7px 7px;
+  box-shadow: 0 0 0 var(--ci-out) var(--gm-ink), inset 0 0 0 5px var(--ct-ink-800), 0 7px 0 var(--ci-out) var(--gm-ink);
+  color: var(--ct-white);
+}
+.ci-board .ci-board__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-3); margin-bottom: var(--ct-space-2); }
+.ci-led { font: 700 var(--ct-size-14) / 1 var(--ct-font-code); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ct-warning-500); }
+.ci-board__head--right .ci-led { color: color-mix(in oklab, var(--ct-success-500) 70%, var(--ct-white)); }
+.ci-board__topic { padding: 5px 10px; border-radius: var(--ct-radius-full); box-shadow: inset 0 0 0 2px var(--ct-warning-500); color: var(--ct-warning-100); font: 700 var(--ct-size-12) / 1 var(--ct-font-display); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ci-board__q { font: 600 var(--ct-size-24) / 1.35 var(--ct-font-text); text-wrap: balance; overflow-wrap: anywhere; }
+.ci-board__q--small { font-size: var(--ct-size-16); color: var(--ct-ink-200); font-weight: 500; }
+.ci-board .ci-board__hint { margin-top: var(--ct-space-2); font: 500 var(--ct-size-14) / 1.4 var(--ct-font-text); color: var(--ct-ink-300); }
+.ci-board .ci-board__verdict { margin-top: var(--ct-space-2); font: 600 var(--ct-size-19) / 1.35 var(--ct-font-text); overflow-wrap: anywhere; }
+.ci-board__verdict b { font-weight: 800; color: color-mix(in oklab, var(--ct-success-500) 55%, var(--ct-white)); }
+.ci-board .ci-board__why { margin-top: 4px; padding-right: 190px; font: 400 var(--ct-size-16) / 1.5 var(--ct-font-text); color: var(--ct-ink-100); overflow-wrap: anywhere; }
+.ci-board__stamp { position: absolute; right: 18px; bottom: 16px; }
+.ci-stamp { display: inline-flex; padding: 6px 12px; border-radius: var(--ct-radius-sm); background: var(--ci-streak); color: var(--ct-ink-950); font: 700 var(--ct-size-14) / 1 var(--ct-font-display); letter-spacing: 0.08em; text-transform: uppercase; box-shadow: 0 0 0 2px var(--ct-white); rotate: -3deg; white-space: nowrap; }
+.ci-board__err { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-3); }
+.ci-board__err p { flex: 1 1 260px; font: 500 var(--ct-size-16) / 1.45 var(--ct-font-text); color: var(--ct-ink-100); }
+
+/* Each lane's screen stands on a stalk over its own lane. Lane = 1fr, cabinet = --cab. */
+.ci-lanes, .ci-gate__row { --cab: 46px; }
+.ci-lanes { grid-area: lanes; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--cab); padding: 0 var(--cab); }
+.ci-lane { position: relative; display: block; min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+button.ci-lane { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; border-radius: var(--ct-radius-md); }
+.ci-lane::before { content: ""; position: absolute; left: 50%; bottom: -30px; width: 12px; height: 34px; translate: -50% 0; background: var(--ci-steel); box-shadow: 0 0 0 2px var(--gm-ink); }
+.ci-lane__screen {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  min-height: 92px; height: 100%; padding: 12px; border-radius: var(--ct-radius-md);
+  background: linear-gradient(in oklch to bottom, var(--ct-white), var(--ct-paper));
+  box-shadow: 0 0 0 var(--ci-out) var(--gm-ink), 0 6px 0 var(--ci-out) var(--gm-ink);
+  transition: transform var(--ct-dur-tap) var(--ct-ease-out);
+}
+.ci-lane__key {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  background: var(--ct-brand-600); color: var(--ct-white); font: 700 var(--ct-size-19) / 1 var(--ct-font-display);
+  box-shadow: 0 0 0 var(--ci-out) var(--gm-ink); -webkit-text-stroke: 3px var(--gm-ink); paint-order: stroke fill;
+}
+.ci-lane__text { font: 600 var(--ct-size-16) / 1.35 var(--ct-font-text); color: var(--ct-ink-950); overflow-wrap: anywhere; }
+.ci-lane__tap { align-self: end; width: 26px; height: 26px; color: var(--ct-brand-500); }
+.ci-lane__tap svg { width: 100%; height: 100%; display: block; }
+@media (hover: hover) and (pointer: fine) {
+  button.ci-lane:hover .ci-lane__screen { transform: translateY(-3px); }
+}
+button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__screen { transform: translateY(4px); }
+.ci-lanes[data-locked="true"] button.ci-lane { cursor: default; }
+.ci-lane.is-loading .ci-lane__screen { background: color-mix(in oklab, var(--ct-white) 55%, transparent); box-shadow: 0 0 0 var(--ci-out) color-mix(in oklab, var(--gm-ink) 35%, transparent); }
+.ci-lane.is-open .ci-lane__screen { background: var(--ct-success-50); box-shadow: 0 0 0 var(--ci-out) var(--gm-ink), 0 6px 0 var(--ci-out) var(--ct-success-700); }
+.ci-lane.is-open .ci-lane__key, .ci-lane.is-open .ci-lane__tap { background: var(--ct-success-700); color: var(--ct-white); border-radius: 50%; }
+.ci-lane.is-open .ci-lane__tap, .ci-lane.is-shut .ci-lane__tap { padding: 3px; box-shadow: 0 0 0 2px var(--gm-ink); }
+.ci-lane.is-open .ci-lane__text { color: var(--ct-success-900); font-weight: 800; }
+.ci-lane.is-shut .ci-lane__screen { background: var(--ct-danger-50); box-shadow: 0 0 0 var(--ci-out) var(--gm-ink), 0 6px 0 var(--ci-out) var(--ct-danger-700); }
+.ci-lane.is-shut .ci-lane__key, .ci-lane.is-shut .ci-lane__tap { background: var(--ct-danger-600); color: var(--ct-white); border-radius: 50%; }
+.ci-lane.is-shut .ci-lane__text { color: var(--ct-danger-900); text-decoration: line-through 2px; }
+.ci-lane.is-dim .ci-lane__screen { background: var(--ct-paper-sunk); box-shadow: 0 0 0 var(--ci-out) var(--ct-ink-500), 0 6px 0 var(--ci-out) var(--ct-ink-500); }
+.ci-lane.is-dim .ci-lane__key { background: var(--ct-ink-600); box-shadow: 0 0 0 var(--ci-out) var(--ct-ink-700); -webkit-text-stroke: 0; }
+.ci-lane.is-dim .ci-lane__text { color: var(--ct-ink-700); font-weight: 500; }
+.ci-lane.is-dim .ci-lane__tap { visibility: hidden; }
+
+/* The gate line: steel cabinets with a reader and a lamp, paddles that meet in each lane. */
+.ci-gate__row {
+  grid-area: row; position: relative; display: grid;
+  grid-template-columns: var(--cab) minmax(0, 1fr) var(--cab) minmax(0, 1fr) var(--cab) minmax(0, 1fr) var(--cab) minmax(0, 1fr) var(--cab);
+  height: 150px; margin-top: 30px;
+}
+.ci-gate__row::before { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 22px; border-radius: 50%; background: color-mix(in oklab, var(--ct-ink-400) 45%, transparent); }
+.ci-gate__post { position: relative; border-radius: 14px 14px 4px 4px; background: linear-gradient(in oklch to right, var(--ct-ink-300), var(--ct-ink-50) 40%, var(--ct-ink-200) 70%, var(--ct-ink-400)); box-shadow: 0 0 0 var(--ci-out) var(--gm-ink); }
+.ci-gate__post::before { content: ""; position: absolute; left: 7px; right: 7px; top: 10px; height: 16px; border-radius: var(--ct-radius-sm); background: var(--ct-brand-900); box-shadow: inset 0 0 0 3px var(--ct-brand-700); }
+.ci-gate__post::after { content: ""; position: absolute; left: 50%; top: 40px; width: 14px; height: 14px; translate: -50% 0; border-radius: 50%; background: var(--ct-brand-300); box-shadow: 0 0 0 2px var(--gm-ink); }
+.ci-gate__post:has(+ .is-open)::after, .is-open + .ci-gate__post::after { background: var(--ct-success-500); }
+.ci-gate__post:has(+ .is-shut)::after, .is-shut + .ci-gate__post::after { background: var(--ct-danger-500); }
+.ci-gate__lane { position: relative; }
+.ci-flap { position: absolute; top: 56px; width: 45%; height: 38px; background: linear-gradient(in oklch to bottom, var(--ct-brand-400), var(--ct-brand-600)); box-shadow: 0 0 0 var(--ci-out) var(--gm-ink); transition: transform var(--ct-dur-move) var(--ct-ease-out); }
+.ci-flap::before { content: ""; position: absolute; inset: 5px 10px 55% 8px; border-radius: 6px; background: color-mix(in oklab, var(--ct-white) 42%, transparent); }
+.ci-flap--l { left: 0; border-radius: 0 20px 20px 0; transform-origin: left center; }
+.ci-flap--r { right: 0; border-radius: 20px 0 0 20px; transform-origin: right center; }
+.ci-gate__floor { position: absolute; left: 6%; right: 6%; bottom: 0; height: 10px; border-radius: 5px 5px 0 0; background: var(--ct-ink-300); box-shadow: 0 0 0 2px color-mix(in oklab, var(--ct-ink-500) 60%, transparent); }
+.ci-gate__lane.is-open .ci-flap { transform: scaleX(0.12); }
+.ci-gate__lane.is-open .ci-gate__floor { background: var(--ct-success-500); box-shadow: 0 0 0 2px var(--gm-ink); }
+.ci-gate__lane.is-shut .ci-flap { background: linear-gradient(in oklch to bottom, var(--ct-danger-500), var(--ct-danger-600)); }
+.ci-gate__lane.is-shut .ci-gate__floor { background: var(--ct-danger-500); }
+.ci-gate__lane.is-dim .ci-flap { background: linear-gradient(in oklch to bottom, var(--ct-ink-300), var(--ct-ink-400)); }
+.ci-gate__arrow { position: absolute; left: 50%; top: 46px; translate: -50% 0; width: 54px; height: 54px; padding: 7px; border-radius: 50%; background: var(--ct-success-600); color: var(--ct-white); box-shadow: 0 0 0 var(--ci-out) var(--gm-ink); }
+.ci-gate__arrow svg { width: 100%; height: 100%; display: block; }
+
+/* Iris on the station floor. */
+.ci-iris { grid-area: iris; position: relative; align-self: end; margin: 0 0 6px; display: grid; justify-items: center; }
+.ci-iris img { width: 220px; height: auto; display: block; transform-origin: 50% 100%; }
+.ci-iris__say {
+  position: relative; margin-bottom: 12px; padding: 10px 14px; border-radius: var(--ct-radius-md);
+  background: var(--ct-white); box-shadow: 0 0 0 var(--ci-out) var(--gm-ink), 0 5px 0 var(--ci-out) var(--gm-ink);
+  font: 600 var(--ct-size-19) / 1.25 var(--ct-font-display); color: var(--ct-ink-950); text-align: center; text-wrap: balance;
+}
+.ci-iris__say::after { content: ""; position: absolute; left: 50%; bottom: -11px; width: 16px; height: 16px; translate: -50% 0; rotate: 45deg; background: var(--ct-white); box-shadow: 3px 3px 0 0 var(--gm-ink); }
+
+.ci-foot { grid-area: foot; display: flex; align-items: center; justify-content: center; gap: var(--ct-space-3); min-height: 44px; padding: var(--ct-space-3) 0 var(--ct-space-5); }
+.ci-skip {
+  flex: none; min-height: 44px; padding: 0 20px; border: 0; border-radius: var(--ct-radius-full);
+  background: var(--ct-white); box-shadow: 0 0 0 2px var(--ct-ink-700), 0 3px 0 2px var(--ct-ink-700);
+  font: 700 var(--ct-size-14) / 1 var(--ct-font-display); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ct-ink-800); white-space: nowrap; cursor: pointer;
+}
+.ci-skip:active { transform: translateY(2px); }
+.ci-skip__cost { padding: 6px 12px; border-radius: var(--ct-radius-sm); background: var(--ct-white); font: 500 var(--ct-size-14) / 1.3 var(--ct-font-text); color: var(--ct-ink-800); }
+.ci-go { min-width: 280px; }
+
+/* ALL ABOARD: two train doors slide shut over the screen, then Home. */
+.ci-doors { position: fixed; inset: 0; z-index: var(--ct-z-gate); display: grid; grid-template-columns: 1fr 1fr; pointer-events: none; }
+.ci-door { position: relative; background: linear-gradient(in oklch to bottom, var(--ct-white), var(--ct-paper-sunk)); box-shadow: inset 0 0 0 var(--ci-out) var(--gm-ink); }
+.ci-door::before { content: ""; position: absolute; top: 14%; bottom: 46%; left: 22%; right: 22%; border-radius: var(--ct-radius-lg); background: var(--ct-brand-900); box-shadow: 0 0 0 var(--ci-out) var(--gm-ink); }
+.ci-door::after { content: ""; position: absolute; left: 0; right: 0; top: 62%; height: 18px; background: var(--ct-brand-600); }
+
+/* ── Phone, upright (and narrow windows): one column; the four screens stack above the gate line. ── */
+@media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
+  .ci-top { padding: 8px 12px 0; }
+  .ci-logo { font-size: var(--ct-size-14); padding: 3px 12px 3px 6px; }
+  .ci-map { margin: 4px 10px 0; padding-top: 4px; }
+  .ci-map__rod, .ci-map__sub { display: none; }
+  .ci-map__plate { padding: 8px 8px 0; border-radius: var(--ct-radius-md); }
+  /* On the narrowest phones the chips take a second row rather than run off the plate. */
+  .ci-map__head { gap: var(--ct-space-2); flex-wrap: wrap; row-gap: 6px; }
+  .ci-map__badge { width: 30px; height: 24px; font-size: var(--ct-size-14); border-radius: var(--ct-radius-sm); }
+  .ci-map__title { font-size: var(--ct-size-16); }
+  .ci-map__next { padding: 5px 9px; font-size: var(--ct-size-14); gap: 4px; }
+  .ci-bank { padding: 3px 6px; }
+  .ci-bank__words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ci-line { --dot-y: 44px; }
+  .ci-st { flex: 0 0 72px; height: 98px; }
+  .ci-st--rest, .ci-st--rest-next { flex-basis: 50px; }
+  .ci-gate { grid-template-columns: minmax(0, 1fr); grid-template-areas: "gantry" "lanes" "row" "foot"; padding: 0 10px; align-content: start; container-type: inline-size; }
+  .ci-gantry { width: 100%; padding: 18px 0 10px; }
+  .ci-gantry__rod { top: 0; height: 24px; }
+  .ci-gantry__sign { font-size: var(--ct-size-24); padding: 6px 18px 8px; -webkit-text-stroke-width: 4px; margin-bottom: -12px; }
+  .ci-board { padding: 20px 14px 12px; }
+  .ci-board__q { font-size: var(--ct-size-19); }
+  .ci-board__q--small { font-size: var(--ct-size-16); }
+  .ci-board .ci-board__hint { display: none; }
+  .ci-board .ci-board__verdict { font-size: var(--ct-size-16); }
+  .ci-board .ci-board__why { font-size: var(--ct-size-14); padding-right: 0; }
+  .ci-board__stamp { position: static; margin-top: 8px; }
+  .ci-lanes { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; }
+  .ci-lane::before { display: none; }
+  .ci-lane__screen { min-height: 50px; padding: 7px 10px; }
+  .ci-lane__key { width: 32px; height: 32px; font-size: var(--ct-size-16); }
+  .ci-lane__tap { align-self: center; width: 22px; height: 22px; }
+  .ci-lanes, .ci-gate__row { --cab: 18px; }
+  .ci-gate__row { margin: 46px 0 0 110px; height: 70px; }
+  .ci-lane.is-dim { display: none; }
+  .ci-gate__post { border-radius: 7px 7px 2px 2px; }
+  .ci-gate__post::before { display: none; }
+  .ci-gate__post::after { top: 12px; width: 8px; height: 8px; }
+  .ci-flap { top: 30px; height: 22px; }
+  .ci-flap::before { inset: 3px 5px 55% 4px; }
+  .ci-gate__arrow { top: 18px; width: 34px; height: 34px; padding: 4px; }
+  .ci-iris { grid-area: row; justify-self: start; align-self: end; margin: 0 0 -4px; }
+  .ci-iris img { width: 92px; }
+  .ci-iris__say { position: absolute; left: 96px; bottom: 82px; width: max-content; max-width: min(240px, calc(100cqi - 96px)); margin: 0; padding: 6px 10px; font-size: var(--ct-size-14); text-align: left; }
+  .ci-iris__say::after { left: 14px; }
+  .ci-foot { padding: 10px 0 12px; flex-direction: column; gap: 4px; }
+  .ci-skip__cost { text-align: center; }
+  .ci-go { width: 100%; min-width: 0; }
+}
+
+/* ── Phone on its side: the line across the top, the board left, the four screens right. ── */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .ci { grid-template-rows: auto 1fr; }
+  .ci-top { position: absolute; left: 12px; bottom: 10px; padding: 0; }
+  .ci-logo { display: none; }
+  .ci-map { margin: 4px 12px 0; padding-top: 0; }
+  .ci-map__rod, .ci-map__head { display: none; }
+  .ci-map__plate { padding: 2px 10px 0; border-radius: var(--ct-radius-md); }
+  .ci-line { --dot-y: 38px; }
+  .ci-st { height: 66px; flex: 1 0 62px; }
+  .ci-st__code { display: none; }
+  .ci-st--rest, .ci-st--rest-next { flex-basis: 44px; }
+  .ci-st__name, .ci-st__pname, .ci-st__earn, .ci-st__arc .ci-bus { display: none; }
+  .ci-st__plate--named .ci-st__day { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .ci-st__flag { top: 2px; padding: 3px 6px; }
+  .ci-st__arc { top: 8px; height: 20px; }
+  .ci-st__wait { top: 0; width: 30px; }
+  .ci-st__train { top: calc(var(--dot-y) - 32px); width: 42px; }
+  .ci-st--lit .ci-st__train { top: calc(var(--dot-y) - 38px); }
+  .ci-st__plate { top: calc(var(--dot-y) + 13px); flex-direction: row; gap: 6px; padding: 1px 6px; }
+  .ci-gate { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: 1fr auto; grid-template-areas: "gantry lanes" "iris foot"; column-gap: 14px; padding: 2px 12px 0; align-content: stretch; }
+  .ci-gantry, .ci-lanes { align-self: start; }
+  .ci-gantry { width: 100%; padding: 6px 0 0; }
+  .ci-gantry__rod { display: none; }
+  .ci-gantry__sign { font-size: var(--ct-size-19); padding: 5px 14px 7px; -webkit-text-stroke-width: 4px; margin-bottom: -10px; }
+  .ci-board { padding: 16px 12px 10px; }
+  .ci-board .ci-board__head { margin-bottom: 4px; }
+  .ci-board__q { font-size: var(--ct-size-16); }
+  .ci-board .ci-board__hint, .ci-board__q--small { display: none; }
+  .ci-board .ci-board__why { font-size: var(--ct-size-14); line-height: 1.4; padding-right: 0; }
+  .ci-board .ci-board__verdict { margin-top: 0; font-size: var(--ct-size-16); }
+  .ci-board__stamp { position: static; margin-top: 6px; }
+  .ci-lanes { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 6px 0 0; }
+  .ci-lane.is-dim { display: none; }
+  .ci-lane::before { display: none; }
+  .ci-lane__screen { min-height: 44px; padding: 4px 10px; }
+  .ci-lane__key { width: 30px; height: 30px; font-size: var(--ct-size-16); }
+  .ci-lane__text { font-size: var(--ct-size-14); }
+  .ci-lane__tap { align-self: center; width: 20px; height: 20px; }
+  .ci-gate__row { display: none; }
+  .ci-iris { grid-area: iris; justify-self: start; align-self: end; display: flex; align-items: flex-end; gap: 10px; margin: 0 0 0 56px; }
+  .ci-iris img { width: 66px; order: -1; }
+  .ci-iris__say { margin: 0 0 30px; padding: 6px 10px; font-size: var(--ct-size-14); }
+  .ci-iris__say::after { left: -5px; bottom: 12px; rotate: 135deg; }
+  .ci-foot { padding: 6px 0 8px; justify-content: flex-start; }
+  .ci-skip__cost { display: none; }
+  .ci-go { width: 100%; min-width: 0; }
+  .ci-go .gm-key__face { min-height: 44px; }
+}
+
+/* ── Motion. Every loop animates transform or opacity on one element, runs only when the
+   student allows motion, and pauses with the page (data-idle, game.css). ── */
+@keyframes ci-drift { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes ci-pass { 0% { transform: translateX(-130%); } 55%, 100% { transform: translateX(130%); } }
+@keyframes ci-ping { 0% { transform: scale(0.6); opacity: 1; } 80%, 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes ci-bob { 50% { transform: translateY(-3px); } }
+@keyframes ci-idle { 50% { transform: translateY(-1.5px); } }
+@keyframes ci-breathe { 50% { transform: translateY(-4px) scale(1.012); } }
+@keyframes ci-burst { from { transform: scale(0.4) rotate(-20deg); opacity: 0; } to { transform: scale(1) rotate(0deg); opacity: 1; } }
+@keyframes ci-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@keyframes ci-shut-l { from { transform: translateX(-100%); } }
+@keyframes ci-shut-r { from { transform: translateX(100%); } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .ci-world__cloud { animation: ci-drift 150s linear var(--d) infinite; }
+  html:not([data-motion="reduce"]) .ci-world__cloud--slow { animation-duration: 190s; }
+  html:not([data-motion="reduce"]) .ci-world__train { animation: ci-pass 22s linear 2s infinite; }
+  html:not([data-motion="reduce"]) .ci-st--today .ci-st__dot::before { animation: ci-ping 2.4s var(--ct-ease-out) infinite; }
+  html:not([data-motion="reduce"]) .ci-st--today .ci-st__flag,
+  html:not([data-motion="reduce"]) .ci-st__wait { animation: ci-bob 2.6s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .ci-train { animation: ci-idle 3.2s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .ci-iris img { animation: ci-breathe 3.6s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .ci-gate__arrow { animation: ci-bob 1.6s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .ci-st--lit .ci-st__dot::before { animation: ci-burst var(--ct-dur-ceremony) var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .ci-gate__lane.is-shut .ci-flap { animation: ci-shake 160ms var(--ct-ease-in-out) 2; }
+  html:not([data-motion="reduce"]) .ci-door--l { animation: ci-shut-l 400ms var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .ci-door--r { animation: ci-shut-r 400ms var(--ct-ease-out) backwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ci-flap, .ci-lane__screen { transition: none; }
+}
+html[data-motion="reduce"] :is(.ci-flap, .ci-lane__screen) { transition: none; }

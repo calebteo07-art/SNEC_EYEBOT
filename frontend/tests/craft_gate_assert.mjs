@@ -17,7 +17,7 @@
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { student, seededContext } from "./_mocks.mjs";
+import { J, progress, student, seededContext, sgtToday, streakDetailFor, weekdaysBefore } from "./_mocks.mjs";
 import { impeccableBrowserBundle } from "./_impeccable.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
@@ -70,6 +70,36 @@ const CRAFT_STATES = [{
     await page.waitForTimeout(600);
   },
 }];
+/* The check-in (docs/design-locks.md, "Tap in at the Iris Line") opens on today's question and
+   is left on its answer: the board's verdict, an open and a shut lane, the lit stop, ALL ABOARD.
+   `setup` serves progress for the real day (the line reads only a payload holding today) and a
+   wrong pick, so every lane state is on screen at once. */
+const checkinSetup = async (ctx) => {
+  const today = sgtToday();
+  await ctx.route("**/api/progress", (r) => r.fulfill(J({
+    ...progress, streak_detail: streakDetailFor(today, weekdaysBefore(today, 9), 9, 1),
+  })));
+  await ctx.route("**/api/checkin/answer", (r) => r.fulfill(J({
+    correct: false, correct_answer: "Epithelium", feedback: "The epithelium regenerates rapidly, within 24 to 48 hours.",
+  })));
+};
+const checkinLanes = (page) => page.waitForSelector("button.ci-lane", { timeout: 20000 });
+CRAFT_STATES.push({
+  route: "/checkin",
+  state: "question",
+  setup: checkinSetup,
+  enter: async (page) => { await checkinLanes(page); await page.waitForTimeout(600); },
+}, {
+  route: "/checkin",
+  state: "answered",
+  setup: checkinSetup,
+  enter: async (page) => {
+    await checkinLanes(page);
+    await page.locator("button.ci-lane").nth(1).click({ force: true });
+    await page.waitForSelector(".ci-go", { timeout: 15000 });
+    await page.waitForTimeout(1400); // the lanes swing, the train rolls in: audit the resting state
+  },
+});
 const SCREENS = [...CRAFT_ROUTES.map((route) => ({ route })), ...CRAFT_STATES];
 const METADATA_ROUTES = [
   "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001", "/cases/C001/talk", "/flashcards",
@@ -115,13 +145,14 @@ check(distinct.size === METADATA_ROUTES.length - 1, "every route has its own <ti
 
 /* ── 2. The per-viewport audit. ── */
 const b = await chromium.launch();
-for (const { route, state, enter, init } of SCREENS) {
+for (const { route, state, enter, init, setup } of SCREENS) {
   const name = state ? `${route} (${state})` : route;
   for (const vp of VIEWPORTS) {
     const at = `${name} @ ${vp.tag}`;
     const ctx = await seededContext(b, base, student, { width: vp.width, height: vp.height },
       vp.coarse ? { hasTouch: true, isMobile: true } : {});
     if (init) await ctx.addInitScript(init);
+    if (setup) await setup(ctx);
     const page = await ctx.newPage();
     const errors = [];
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -292,6 +323,7 @@ for (const { route, state, enter, init } of SCREENS) {
   // Reduced motion: the idle loop stops entirely.
   const ctx = await seededContext(b, base, student, { width: 390, height: 844 }, { reducedMotion: "reduce", hasTouch: true, isMobile: true });
   if (init) await ctx.addInitScript(init);
+  if (setup) await setup(ctx);
   const page = await ctx.newPage();
   await page.goto(base + route, { waitUntil: "networkidle" });
   if (enter) await enter(page);

@@ -225,7 +225,7 @@ for (const v of [...VIEWPORTS, DESKTOP]) {
       // not silently pass with zero findings (the old audit's defining bug).
       // .cs-shell is the console: it deliberately renders NO .aurora-shell, so without
       // it here every /admin route reports DID NOT LOAD.
-      await p.waitForSelector(".aurora-shell, .aurora-checkin-screen, .cs-shell, .gm", { timeout: 20000 });
+      await p.waitForSelector(".aurora-shell, .ci, .cs-shell, .gm", { timeout: 20000 });
       await p.waitForTimeout(2200); // entrance animations + data settle
       res = await p.evaluate(probe, { allow: TARGET_ALLOW, touch: !!v.touch });
       if (wantShots) await p.screenshot({ path: `${OUT}/${route.name}-${v.tag}.png` });

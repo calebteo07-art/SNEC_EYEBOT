@@ -1,0 +1,254 @@
+/* The daily check-in, behaviour a screenshot cannot hold (docs/design-locks.md, "Tap in at
+ * the Iris Line", acceptance criteria 1, 2, 3, 5, 6 and 7; criterion 4 is the line's logic,
+ * tests/checkin_line_logic.mjs).
+ *
+ *   1. one gold key at most, and after an answer exactly one (ALL ABOARD), focused;
+ *      four lane buttons of 44px or more on a touch screen;
+ *   2. once a day, with the repeat case: an answer marks the day; loading never does; a
+ *      done status goes Home without ever drawing a lane; after a skip the guard leaves the
+ *      student alone; a failed answer leaves the day unmarked and the lanes usable; two
+ *      taps in one frame send one POST;
+ *   3. marking: right opens its lane (GATE OPEN), wrong stays shut while the right lane
+ *      opens and the board names it; the stamp's stop code is the server's count, hidden
+ *      until the server has said it;
+ *   5. the fold budget on a phone, nothing sideways at 320px, one screen on its side;
+ *   6. none of Home's room art is requested;
+ *   7. the Forge is gone: no .aurora-checkin rule or element.
+ *
+ * Every /api call is mocked and the clock is pinned to a Tuesday morning in Singapore.
+ * Run: node frontend/tests/checkin_gate_assert.mjs http://127.0.0.1:3000 */
+import { chromium } from "playwright";
+import { J, mockApis, progress, student, streakDetailFor, weekdaysBefore } from "./_mocks.mjs";
+
+const base = process.argv[2] ?? "http://127.0.0.1:3000";
+const host = new URL(base).hostname;
+const NOW = new Date("2026-12-15T09:30:00+08:00");
+const TODAY = "2026-12-15";
+const HISTORY = weekdaysBefore(TODAY, 9);
+const BEFORE = streakDetailFor(TODAY, HISTORY, 9, 1);
+const AFTER = streakDetailFor(TODAY, [...HISTORY, TODAY], 10, 1);
+const RIGHT = { correct: true, correct_answer: "Epithelium", feedback: "The epithelium regenerates rapidly, within 24 to 48 hours." };
+const WRONG = { ...RIGHT, correct: false };
+// mockApis serves these options; "Epithelium" is lane A.
+const LANE = { right: 0, wrong: 2 };
+
+const fails = [];
+const check = (cond, msg, detail = "") => {
+  if (cond) console.log("PASS:", msg);
+  else { fails.push(msg); console.log("FAIL:", msg, detail); }
+};
+
+/** A signed-in student who has NOT checked in today (seededContext stamps the day done on
+ *  every load, which would make every once-a-day check pass by itself). */
+async function station(b, { viewport = { width: 1440, height: 900 }, touch = false, answer = RIGHT, status = false, progressDelay = 0 } = {}) {
+  const ctx = await b.newContext({ viewport, ...(touch ? { hasTouch: true, isMobile: true } : {}) });
+  await ctx.clock.setFixedTime(NOW);
+  await ctx.addInitScript(([u]) => {
+    if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.resolve({ scope: "/" });
+    try { indexedDB.deleteDatabase("eyebot"); } catch {}
+    localStorage.setItem("eyebot_user_v1", JSON.stringify(u));
+    localStorage.setItem("eyebot_tour_seen", "true");
+  }, [student]);
+  await ctx.addCookies([{ name: "eyebot_token", value: "pw-harness", domain: host, path: "/" }]);
+  await mockApis(ctx, student);
+  const s = { ctx, posts: 0, tapped: false, answer, art: [] };
+  await ctx.route("**/api/checkin/status", (r) => r.fulfill(J({ checkin_done_today: status, streak: 9, weak_topic: null })));
+  await ctx.route("**/api/progress", async (r) => {
+    const after = s.tapped;
+    if (after && progressDelay) await new Promise((t) => setTimeout(t, progressDelay));
+    await r.fulfill(J({ ...progress, streak: after ? 10 : 9, streak_detail: after ? AFTER : BEFORE }));
+  });
+  await ctx.route("**/api/checkin/answer", (r) => {
+    s.posts++;
+    if (typeof s.answer === "number") return r.fulfill(J({ detail: "Too many requests" }, s.answer));
+    s.tapped = true;
+    return r.fulfill(J(s.answer));
+  });
+  ctx.on("request", (req) => { if (/\/brand\/home\//.test(req.url())) s.art.push(req.url()); });
+  s.page = await ctx.newPage();
+  s.errors = [];
+  s.page.on("pageerror", (e) => s.errors.push(String(e)));
+  return s;
+}
+const open = async (s) => {
+  await s.page.goto(base + "/checkin", { waitUntil: "domcontentloaded" });
+  await s.page.waitForSelector("button.ci-lane", { timeout: 20000 });
+};
+const marked = (s) => s.page.evaluate(() => localStorage.getItem("eyebot_checkin_date"));
+const golds = (s) => s.page.locator(".gm-key--gold").count();
+
+const b = await chromium.launch();
+
+/* ── 1 + 3: the right answer, on a laptop ── */
+{
+  const s = await station(b, { progressDelay: 1200 });
+  await open(s);
+  const p = s.page;
+  check(await p.locator(".ci-lanes button.ci-lane").count() === 4, "four lane buttons before an answer");
+  check(await golds(s) === 0, "no gold key before an answer: the lanes are the action");
+  check(await marked(s) === null, "loading the question never marks the day");
+  check(await p.locator("h1").count() === 1 && (await p.locator("h1").textContent()).trim() === "Tap in for today", "one h1, the gantry sign");
+  check(await p.locator(".ci-st--today .ci-st__code").textContent() === "IR 10", "today's stop shows the streak plus one before the tap");
+  await p.locator("button.ci-lane").nth(LANE.right).click({ force: true });
+  await p.waitForSelector(".ci-go");
+  check(await golds(s) === 1, "after an answer, exactly one gold key");
+  check(await p.evaluate(() => document.activeElement?.classList.contains("ci-go")), "focus moves to ALL ABOARD");
+  check(await p.locator(".ci-lane.is-open").count() === 1 && await p.locator(".ci-lane").nth(LANE.right).evaluate((el) => el.classList.contains("is-open")), "a right pick opens its own lane");
+  check(await p.locator(".ci-gate__lane.is-open .ci-gate__arrow").count() === 1, "the open gate shows its arrow");
+  check(/gate open/i.test(await p.locator(".ci-led").textContent()), "the board reads GATE OPEN");
+  check((await p.locator(".ci-board__why").textContent()).includes("regenerates rapidly"), "the explanation is shown");
+  check(await p.locator("button.ci-lane").count() === 0, "the pressed lanes stop being buttons");
+  check((await p.locator(".ci-stamp").textContent()).trim() === "Tapped in", "the stop code is hidden while the server's count is on its way");
+  await p.waitForFunction(() => document.querySelector(".ci-stamp")?.textContent.includes("IR 10"), null, { timeout: 8000 });
+  check((await p.locator(".ci-stamp").textContent()).trim() === "Tapped in · IR 10", "the stamp's stop code is the server's count");
+  check(await p.locator(".ci-st--lit.ci-st--inter .ci-st__pname").textContent() === "20/20 Vision", "a tier reached today lights its interchange and names it on the plate");
+  const covered = await p.evaluate(() => {
+    const t = document.querySelector(".ci-st--lit [data-train]")?.getBoundingClientRect();
+    const n = document.querySelector(".ci-st--lit .ci-st__pname")?.getBoundingClientRect();
+    return !t || !n || !(t.right > n.left && t.left < n.right && t.bottom > n.top && t.top < n.bottom);
+  });
+  check(covered, "the parked train does not cover the interchange's name");
+  check(await marked(s) === TODAY, "an answer marks the day on this device");
+  check(s.posts === 1, "one answer, one POST");
+  check(s.art.length === 0, "none of Home's room art is requested", s.art.join(" "));
+  const forge = await p.evaluate(() => {
+    const rules = [];
+    for (const sheet of document.styleSheets) {
+      let list = [];
+      try { list = [...sheet.cssRules]; } catch { continue; }
+      const walk = (rs) => rs.forEach((r) => { if (r.selectorText?.includes(".aurora-checkin")) rules.push(r.selectorText); if (r.cssRules) walk([...r.cssRules]); });
+      walk(list);
+    }
+    return { rules, nodes: document.querySelectorAll("[class*='aurora-checkin']").length };
+  });
+  check(forge.rules.length === 0 && forge.nodes === 0, "the Forge is gone: no .aurora-checkin rule or element", JSON.stringify(forge).slice(0, 200));
+  await p.locator(".ci-go").click();
+  await p.waitForURL("**/homepage", { timeout: 10000 });
+  check(true, "ALL ABOARD goes Home");
+  check(s.errors.length === 0, "no page errors", s.errors.join(" | "));
+  await s.ctx.close();
+}
+
+/* ── 3: a wrong answer still counts, and the right lane opens ── */
+{
+  const s = await station(b, { answer: WRONG });
+  await open(s);
+  const p = s.page;
+  await p.locator("button.ci-lane").nth(LANE.wrong).click({ force: true });
+  await p.waitForSelector(".ci-go");
+  check(await p.locator(".ci-lane").nth(LANE.wrong).evaluate((el) => el.classList.contains("is-shut")), "a wrong pick stays shut");
+  check(await p.locator(".ci-lane").nth(LANE.right).evaluate((el) => el.classList.contains("is-open")), "the right lane opens anyway");
+  check(await p.locator(".ci-lane.is-dim").count() === 2, "the other two lanes go quiet");
+  check((await p.locator(".ci-board__verdict").textContent()).startsWith("The answer is A: Epithelium"), "the board names the right answer");
+  await p.waitForFunction(() => document.querySelector(".ci-stamp")?.textContent.includes("IR"), null, { timeout: 8000 });
+  check((await p.locator(".ci-stamp").textContent()).trim() === "Still counts · IR 10", "a wrong answer still counts as today's stop");
+  check(await marked(s) === TODAY, "a wrong answer marks the day too");
+  await s.ctx.close();
+}
+
+/* ── 2: two taps in one frame send one request ── */
+{
+  const s = await station(b);
+  await open(s);
+  await s.page.evaluate(() => {
+    const lanes = document.querySelectorAll("button.ci-lane");
+    lanes[0].click();
+    lanes[0].click();
+    lanes[3].click();
+  });
+  await s.page.waitForSelector(".ci-go");
+  await s.page.waitForTimeout(300);
+  check(s.posts === 1, `two taps in one frame send one POST (${s.posts})`);
+  await s.ctx.close();
+}
+
+/* ── 2: a failed answer leaves the day unmarked and the lanes usable ── */
+{
+  const s = await station(b, { answer: 429 });
+  await open(s);
+  const p = s.page;
+  await p.locator("button.ci-lane").nth(1).click({ force: true });
+  await p.waitForFunction(() => document.querySelector(".ci")?.dataset.phase === "question", null, { timeout: 8000 });
+  check(await marked(s) === null, "a failed answer does not mark the day");
+  check(await p.locator(".ci-lanes button.ci-lane:not([aria-disabled])").count() === 4, "a failed answer leaves the four lanes usable");
+  check(await p.getByText(/Reload the page to try again/).count() > 0, "the failure says so, with the reload instruction");
+  s.answer = RIGHT;
+  await p.locator("button.ci-lane").nth(LANE.right).click({ force: true });
+  await p.waitForSelector(".ci-go");
+  check(s.posts === 2 && await marked(s) === TODAY, "and the next try goes through");
+  await s.ctx.close();
+}
+
+/* ── 2: already done today → Home, without ever drawing a lane ── */
+{
+  const s = await station(b, { status: true });
+  await s.ctx.addInitScript(() => {
+    new MutationObserver(() => { if (document.querySelector(".ci-lane")) window.__laneSeen = true; })
+      .observe(document, { childList: true, subtree: true });
+  });
+  const p = await s.ctx.newPage();
+  await p.goto(base + "/checkin", { waitUntil: "domcontentloaded" });
+  await p.waitForURL("**/homepage", { timeout: 15000 });
+  check(true, "a check-in already done today goes straight Home");
+  check(!(await p.evaluate(() => window.__laneSeen === true)), "and draws no lane on the way");
+  check(await p.evaluate(() => localStorage.getItem("eyebot_checkin_date")) === TODAY, "the device learns the day is done");
+  await s.ctx.close();
+}
+
+/* ── 2: skip, and the guard leaves the student alone for the rest of the day ── */
+{
+  const s = await station(b);
+  const p = s.page;
+  await p.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
+  await p.waitForURL("**/checkin", { timeout: 15000 });
+  check(true, "the guard sends a student who has not checked in to /checkin");
+  await p.waitForSelector("button.ci-lane", { timeout: 20000 });
+  check((await p.locator(".ci-skip__cost").textContent()).trim() === "Your bridging bus covers today", "skip says what it costs");
+  await p.locator(".ci-skip").click();
+  await p.waitForURL("**/homepage", { timeout: 10000 });
+  check(s.posts === 0, "a skip sends no answer");
+  check(await marked(s) === TODAY, "a skip marks the day on this device");
+  await p.reload({ waitUntil: "domcontentloaded" });
+  await p.waitForTimeout(1500);
+  check(new URL(p.url()).pathname === "/homepage", "reloading Home after a skip stays Home");
+  await p.goto(base + "/chat", { waitUntil: "domcontentloaded" });
+  await p.waitForTimeout(1500);
+  check(new URL(p.url()).pathname === "/chat", "another route after a skip is not sent back to the check-in");
+  await s.ctx.close();
+}
+
+/* ── 1 + 5: phones, upright and on their side ── */
+const fits = async (p, h, sel) => p.evaluate(([h, sel]) => [...document.querySelectorAll(sel)]
+  .filter((el) => el.getClientRects().length && getComputedStyle(el).display !== "none")
+  .every((el) => el.getBoundingClientRect().bottom <= h + 1), [h, sel]);
+for (const vp of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 740, height: 360 }, { width: 667, height: 375 }]) {
+  const tag = `${vp.width}x${vp.height}`;
+  const s = await station(b, { viewport: vp, touch: true, answer: WRONG });
+  await open(s);
+  const p = s.page;
+  const small = await p.$$eval(".ci-lanes button.ci-lane", (els) => els.filter((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width < 44 || r.height < 44;
+  }).length);
+  check(small === 0, `${tag}: every lane is 44px or more on a touch screen`);
+  check(await fits(p, vp.height, ".ci-board__q, .ci-lanes button.ci-lane, .ci-skip"), `${tag}: the question, the four answers and SKIP TODAY fit the first screen`);
+  await p.locator("button.ci-lane").nth(LANE.wrong).click({ force: true });
+  await p.waitForSelector(".ci-go");
+  await p.waitForTimeout(600);
+  check(await fits(p, vp.height, ".ci-lane.is-open, .ci-lane.is-shut, .ci-board__verdict, .ci-go"), `${tag}: after an answer, the picked and right answers, the verdict and ALL ABOARD fit`);
+  check(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0, `${tag}: nothing scrolls sideways`);
+  await s.ctx.close();
+}
+{
+  const s = await station(b, { viewport: { width: 320, height: 640 }, touch: true });
+  await open(s);
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0, "320px: nothing scrolls sideways");
+  await s.ctx.close();
+}
+
+await b.close();
+if (fails.length) {
+  console.error(`\ncheckin_gate_assert: ${fails.length} failed`);
+  process.exit(1);
+}
+console.log("\ncheckin_gate_assert: all passed");

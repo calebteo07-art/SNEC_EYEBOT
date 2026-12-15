@@ -52,6 +52,43 @@ export function monthCells(year, month, todayIso, doneIso = []) {
   });
 }
 
+/** Today in Singapore, the day the streak engine counts in (YYYY-MM-DD). */
+export const sgtToday = (nowMs = Date.now()) => new Date(nowMs + 8 * 3600_000).toISOString().slice(0, 10);
+
+/** A `streak_detail` for any day, cell for cell as tools/gamification/streak.py builds it:
+ *  the Mon..Sun week and the calendar month around `todayIso`, `doneIso` the check-ins. The
+ *  caller states `current` and `freezes` (the engine's resolve_streak), so a harness can hold
+ *  any line it needs. The check-in's Iris Line reads only a payload whose week holds today. */
+export function streakDetailFor(todayIso, doneIso, current, freezes = 0) {
+  const done = new Set(doneIso);
+  const at = (iso) => new Date(iso + "T00:00:00Z");
+  const add = (iso, n) => new Date(at(iso).getTime() + n * 864e5).toISOString().slice(0, 10);
+  const cell = (iso) => {
+    const dow = (at(iso).getUTCDay() + 6) % 7; // Mon = 0
+    const state = dow >= 5 ? (done.has(iso) ? "rest-done" : "rest")
+      : done.has(iso) ? "done" : iso === todayIso ? "today" : iso < todayIso ? "missed" : "upcoming";
+    return { day: DAY_NAMES[dow], date: iso, state };
+  };
+  const monday = add(todayIso, -((at(todayIso).getUTCDay() + 6) % 7));
+  const [y, m] = todayIso.split("-").map(Number);
+  return {
+    current, best: current, freezes, done_today: done.has(todayIso),
+    tier: "", next_tier: null, to_next: 0,
+    week: Array.from({ length: 7 }, (_, i) => cell(add(monday, i))),
+    month: monthCells(y, m, todayIso, doneIso),
+  };
+}
+
+/** The `n` weekdays before `todayIso`, oldest first: an unbroken line of n stops. */
+export function weekdaysBefore(todayIso, n) {
+  const out = [];
+  for (let t = new Date(todayIso + "T00:00:00Z").getTime() - 864e5; out.length < n; t -= 864e5) {
+    const d = new Date(t);
+    if (d.getUTCDay() % 6 !== 0) out.unshift(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
+
 export const streakDetail = {
   current: 6, best: 9, freezes: 1, done_today: false,
   tier: "Clear View", next_tier: "20/20 Vision", to_next: 4,
