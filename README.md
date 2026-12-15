@@ -23,6 +23,13 @@ data, security, CI and production.
 **Live:** https://snec-ai-chatbot.onrender.com &nbsp;·&nbsp; SNEC issues the
 accounts, so the app itself sits behind a login.
 
+**Two versions.** This branch, `main`, is the app SNEC students use today, and every push
+to it deploys to production. The [`competition`](https://github.com/calebteo07-art/SNEC_EYEBOT/tree/competition)
+branch is a complete redesign I'm building for a competition, where every screen becomes its
+own place in Iris's world. It is a work in progress and not live for students; its
+[roadmap](https://github.com/calebteo07-art/SNEC_EYEBOT/blob/competition/docs/competition/roadmap.md)
+shows what is built and what comes next.
+
 <p align="center">
   <img src="docs/media/readme/osce-station.webp" alt="OSCE station: the student talks to an AI patient on the left, the checklist ticks itself as steps are completed, and an examiner panel grades a hands-on procedure against a model answer" width="100%">
 </p>
