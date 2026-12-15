@@ -22,13 +22,15 @@ def _complete_card_result_fields() -> tuple[str, ...]:
 
 
 def _push_object_literal() -> str:
-    """The object literal pushed into resultsRef by Flashcards.tsx's onCheck.
+    """The object literal the round reducer appends to results when it scores a card.
 
-    Brace-balanced rather than line-based so reformatting the .tsx cannot false-fail this.
+    The game-show stage scores a card in one place, `score()` in round.ts, and every
+    result /complete receives is built there. Brace-balanced rather than line-based so
+    reformatting the .ts cannot false-fail this.
     """
-    src = (_REPO / "frontend/src/aurora/screens/Flashcards.tsx").read_text(encoding="utf-8")
-    i = src.find("resultsRef.current.push(")
-    assert i != -1, "resultsRef.current.push( not found in Flashcards.tsx"
+    src = (_REPO / "frontend/src/components/flashcards/round.ts").read_text(encoding="utf-8")
+    i = src.find("results: [...s.results,")
+    assert i != -1, "results: [...s.results, not found in components/flashcards/round.ts"
     start = src.index("{", i)
     depth = 0
     for j in range(start, len(src)):
@@ -141,14 +143,14 @@ def test_frontend_complete_payload_carries_topic_tag_and_score():
 
     obj = _push_object_literal()
     assert re.search(r"\btopic_tag\b", obj), (
-        "Flashcards.tsx onCheck must push topic_tag -- the card carries it as card.tag")
+        "round.ts score() must record topic_tag -- the card carries it as card.tag")
     assert re.search(r"\bscore\b", obj), (
-        "Flashcards.tsx onCheck must push score -- the per-card points banked for this card")
+        "round.ts score() must record score -- the per-card points banked for this card")
 
 
 @pytest.mark.asyncio
 async def test_complete_persists_attempts_from_frontend_shaped_payload(monkeypatch):
-    """The wire contract in the EXACT key set Flashcards.tsx pushes into resultsRef.
+    """The wire contract in the EXACT key set round.ts records for each scored card.
 
     Distinct from test_complete_persists_attempts_and_feeds_retention above, which sends a
     hand-crafted minimal body: this one carries the SM-2 fields too, so it fails if the
