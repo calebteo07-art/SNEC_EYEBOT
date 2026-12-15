@@ -932,6 +932,24 @@ stay.
    under 4× CPU throttle; `voice_consult_assert` (talk and type) and `voice_consult_logic`
    stay green.
 
+**As built (2026-12-15).** One engine: `useConsult` keeps a `mode` beside its phase, and type
+mode is the talk path with `syncMic`, `cutIn`, `pressMic`, `dictate` and the voice gated off
+by it, so the snapshot, the forfeit ledger, `/observe`, `/action` and `/submit` are the same
+calls in both modes. What the build settled:
+- **The script is drawn from the messages** (`scriptRows` in `consult.ts`), never from the
+  room's cards, so nothing is said twice. Only a card marked as a note (the welcome, "type a
+  little more", a fault, a switch) shows above the field; the floor line names the turn.
+- **Where TALK works**: before START (the card's "Talk instead") and on my turn. It is off
+  while the patient answers or Iris marks, so a switch never lands mid-reply. No `?mode` in the
+  address is a talked consult; the waiting room writes `?mode=type`.
+- **Talk mode's grade card** is the clipboard's "Said so far" page: a graded technique there
+  is the same `GradeCard` the script shows (verdict, covered, missed, the model answer).
+- **The typed station's plate image** (`case-session-photo-00.png`) went with it; nothing else
+  drew it.
+- `voice_consult_assert` section 10 is type mode (criteria 1 to 7, with the hands key on show
+  at every size); the craft gate audits `?mode=type` twice, on its card and in a typed consult
+  with Iris's grade card in the script and the next hands key up.
+
 ## Patients, the waiting room (`/cases`), "The clinic waiting room" — LOCKED 2026-12-15
 Approved by me on 2026-12-15 from the mocks, with the eye drawn in code. Replaces the patient list on `competition`; when
 built it supersedes the list half of **Virtual Patients / OSCE Station (2026-06-25)** there
