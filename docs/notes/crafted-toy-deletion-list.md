@@ -46,8 +46,8 @@ Line counts as of 2026-12-14 (frontend/src).
 - [x] The Forge check-in, Phase 5 (2026-12-15): `aurora/screens/CheckIn.tsx` and its 166 lines
       in `aurora.css` (the `.aurora-checkin*` rules, the fire palette, the `aurora-cf-*`
       keyframes and the co-brand placement). The check-in is `components/checkin/` and
-      `styles/checkin.css` now. `ApiErrorNotice` and `fx/confetti` stay: the Cases, the Studio, the
-      League and the reward banner still use them.
+      `styles/checkin.css` now. `ApiErrorNotice` and `fx/confetti` stay: the Studio, the League
+      and the reward banner still use them.
 - [x] Flashcards' layer, Phase 3 (2026-12-16): out went `aurora/screens/Flashcards.tsx`
       (421 lines), the 17 files in `aurora/components/flashcards/` (the coverflow, the topic
       intro, the study stage, the payoff, the results and their hooks), `aurora/lib/hoverPause.ts`
@@ -58,7 +58,18 @@ Line counts as of 2026-12-14 (frontend/src).
       four `--flash-*` tokens and `AppShell`'s `immersive` branch. The scoring rules and the
       taunts moved untouched to `components/flashcards/rules.ts` and `taunts.ts`. Flashcards is
       `components/flashcards/` and `styles/flashcards.css` now.
-- [ ] `aurora/aurora.css` (2,503 lines after Phases 3 and 5): Cases, OSCE station, shell; split as each migrates
+- [x] The patient list and the typed OSCE station, Patients (2026-12-15). Out went
+      `aurora/screens/Cases.tsx`, `CaseCard`, `AtlasMap` and the atlas plate image; the typed
+      station (`aurora/screens/CaseSession.tsx`, `PatientChat`, `StationBriefing`,
+      `StationChecklist`, `EyeBotPanel`, `ActionPalette`, `SkipStepButton`, `RotateGate`,
+      `HelpButton`, `lib/stationHelp.ts` and its test, `app/(shell)/cases/[caseId]/page.tsx` and
+      its layout, its plate photo); about 1,150 lines of the list's and the station's rules in
+      `aurora.css`; the four station harnesses; and the old Type/Talk switch in `patients.css`.
+      The list is `components/waiting/` and `styles/waiting.css`; typing is a mode of the
+      consult room; `/cases/<id>` redirects there. `stationGate`, `streamMessages`,
+      `stationTurn`, `dualStep`, `stationTimer`, `submitError`, `sessionExport`, `scoreBuckets`,
+      `stationResume`, `forfeitGuard`, `leaveGuard` and `caseFilter` stay: the room reads them.
+- [ ] `aurora/aurora.css` (1,354 lines after Phases 3 and 5 and Patients): the shell; split as each migrates
 - [ ] `aurora/leaderboard.css` (2,268 lines): League, Phase 6
 - [ ] `aurora/studio.css` (350), `aurora/eyecon.css` (14), `aurora/brand-mascot.css` (60): Studio, Phase 7
 - [ ] `aurora/tour/tour.css` (51): onboarding, Phase 7
@@ -84,6 +95,11 @@ Line counts as of 2026-12-14 (frontend/src).
 - [ ] `aurora/components/CoBrand.tsx` and the `.aurora-cobrand*` rules in `aurora.css`: the
       rail-less lockup. Flashcards and the check-in were its last two screens; both are in the
       game shell now, whose lockup is in the profile sheet.
+
+## Freed by Patients, not deleted yet
+- [ ] `tools/media/generate_eye_atlas.py`: made the atlas plate, which nothing draws now
+- [ ] `aurora/media.ts` `PLATE.flashScene` (`flashcards-scene.png`) has no consumer; it was an
+      orphan before Patients, so it goes with the Flashcards lane's own sweep
 
 ## Already replaced in Phase 0
 - [x] `public/manifest.json`: "EyeQ" + gold `#8C6D3F` + forced portrait → EyeBot, paper canvas, PNG icons

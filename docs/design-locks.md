@@ -1085,6 +1085,23 @@ keyboard only (signs, the chart's labels, search, seats, the counter, in that or
   back, it is a display-only "N in a row" on the clipboard with no Lumens, as its own
   refinement.
 
+**As built (2026-12-16).** `components/waiting/` and `styles/waiting.css`; the rules are pure
+(`queue.ts`: numbers, rows, picks, tallies, signs, where a call goes; `caseFilter.ts` now owns
+the six regions, their `READOUT` lines and the keyword match that lived in `AtlasMap`).
+What the build settled:
+- **The patients in the hall hold still.** The consult room's breathe, bob and blink run on
+  every drawn patient; a pool of a hundred would be three hundred loops, so the room switches
+  them off and the dozing "zz" of a locked patient is its only loop.
+- **The tier's colour on a row's sign** is an inset band at the top of the plate, not a
+  pseudo-element stripe (Impeccable reads a stripe as a side tab).
+- **CALL IN** is the toy key's markup on a plain button, so a call plays the chime and not the
+  tap. The patient called last stays picked when you come back from a consult
+  (`eyebot_wr_called`).
+- **The first-run tour** points its Patients step at the eye chart.
+- `waiting_room_assert` holds criteria 1 to 6, with `caseFilter` and `queue.ts` imported as the
+  oracle; the old list's checks in `aurora_assert` and `voice_consult_assert` moved there, and
+  the rail checks that used `/cases` moved to `/leaderboard`.
+
 ## Daily check-in (`/checkin`), "Tap in at the Iris Line" Phase 5 — LOCKED 2026-12-15
 Approved from the mock on 2026-12-15. Supersedes the **Forge** check-in (shipped to
 `main` 2026-07-13). The Forge never had a section in this file: its rules lived in my notes
