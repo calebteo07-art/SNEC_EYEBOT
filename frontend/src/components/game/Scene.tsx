@@ -4,10 +4,12 @@
  * lobby: an illustrated room (generated art, batch listed and approved first:
  * tools/brand/generate_home_art.py), a shaft of sun that breathes, and motes of light.
  * classroom: a painted wall and a string of pennants, all drawn in code (tutor.css), so the
- * Tutor loads none of the lobby's art. */
+ * Tutor loads none of the lobby's art.
+ * consult: the consult room's panelled wall, one gradient (patients.css). Its lamp, chart and
+ * patient belong to the screen, which knows who has the floor. */
 import type { CSSProperties } from "react";
 
-export type SceneName = "lobby" | "classroom";
+export type SceneName = "lobby" | "classroom" | "consult";
 
 const FLAGS = 17;
 
@@ -34,7 +36,7 @@ export function Scene({ name }: { name: SceneName }) {
       <div className="gm-scene__art" />
       {name === "classroom" ? (
         <Pennants />
-      ) : (
+      ) : name === "consult" ? null : (
         <>
           <div className="gm-scene__ray" />
           <div className="gm-scene__motes"><i /><i /><i /><i /><i /><i /><i /></div>

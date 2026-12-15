@@ -23,6 +23,7 @@
 @import "./game.css";
 @import "./home-lobby.css";
 @import "./tutor.css";
+@import "./patients.css";
 
 /* Host styles previously inlined in the Vite index.html */
 html, body { height: 100%; margin: 0; }

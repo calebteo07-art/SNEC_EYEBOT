@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { BrandSplash } from "@/aurora/components/BrandSplash";
 import { GameSplash } from "@/components/game/GameSplash.tsx";
-import { GAME_SCREENS } from "@/components/game/screens.ts";
+import { gameScreen } from "@/components/game/screens.ts";
 
 /* The AURORA shell (Atlas Rail + command palette + drifting mesh) persists
  * across all authenticated routes — App Router layouts don't remount on child
@@ -15,7 +15,7 @@ import { GAME_SCREENS } from "@/components/game/screens.ts";
  * first frame already belongs to it; every other route keeps the light brand splash. */
 function ShellSplash() {
   const pathname = usePathname();
-  return GAME_SCREENS[pathname] ? <GameSplash /> : <BrandSplash />;
+  return gameScreen(pathname) ? <GameSplash /> : <BrandSplash />;
 }
 
 const AppShell = dynamic(

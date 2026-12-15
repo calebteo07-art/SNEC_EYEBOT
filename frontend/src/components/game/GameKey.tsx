@@ -21,6 +21,7 @@ export interface GameKeyProps {
   children: ReactNode;
   onClick?: (e: MouseEvent<HTMLElement>) => void;
   "aria-label"?: string;
+  "aria-pressed"?: boolean;
   "data-testid"?: string;
   id?: string;
 }

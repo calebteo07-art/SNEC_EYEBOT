@@ -1,0 +1,1099 @@
+/* Patients, the voice consult: "the consult room" (docs/design-locks.md, locked 2026-12-15).
+ *
+ * The place: Iris's exam lane with the lights down. A deep blue wall, one warm lamp over the
+ * exam chair, a lit tumbling-E chart, and a desk along the bottom that the captions and the
+ * keys sit on. The lamp is the room's "who has the floor": bright while the patient speaks,
+ * low while it is your turn.
+ *
+ * Every colour is a --ct- token or a mix of tokens, nothing here is a generated image, motion
+ * animates transform and opacity only, and every loop is declared once at the end behind both
+ * reduced-motion signals. The patient is a paper doll of HTML layers (Patient.tsx), measured
+ * in `--u`: one unit of its 400 × 480 drawing, so the whole figure scales with its box. */
+
+.gm[data-screen="talk"] {
+  --pt-wall: color-mix(in oklab, var(--ct-brand-950) 74%, var(--ct-brand-800));
+  --pt-wall-hi: color-mix(in oklab, var(--ct-brand-900) 70%, var(--ct-brand-700));
+  --pt-wall-lo: color-mix(in oklab, var(--ct-brand-1000) 86%, var(--ct-brand-900));
+  --pt-warm: color-mix(in oklab, var(--ct-lumen-100) 76%, var(--ct-warning-500));
+  --pt-wood: color-mix(in oklab, color-mix(in oklab, var(--ct-warning-900) 74%, var(--ct-warning-500)) 80%, var(--ct-brand-1000));
+  --pt-wood-hi: color-mix(in oklab, color-mix(in oklab, var(--ct-warning-700) 70%, var(--ct-lumen-500)) 76%, var(--ct-brand-950));
+  --pt-wood-lo: color-mix(in oklab, var(--ct-warning-900) 60%, var(--ct-brand-1000));
+  --pt-metal: color-mix(in oklab, var(--ct-ink-400) 70%, var(--ct-brand-300));
+  --pt-metal-lo: color-mix(in oklab, var(--ct-ink-600) 70%, var(--ct-brand-800));
+  /* The screen never scrolls as a whole: the clipboard and the transcript scroll inside it. */
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pt-wall-lo);
+}
+.gm[data-screen="talk"] .gm-main { display: grid; min-height: 0; }
+
+/* ── The wall: panelled, darker toward the floor. The only light in the room is the lamp's,
+   and that belongs to the stage, so a sheet over the wall is never washed by a glow. ── */
+.gm-scene[data-scene="consult"] .gm-scene__art {
+  background-color: var(--pt-wall);
+  background-image:
+    repeating-linear-gradient(90deg,
+      color-mix(in oklab, var(--ct-brand-1000) 0%, transparent) 0 126px,
+      color-mix(in oklab, var(--ct-brand-1000) 46%, transparent) 126px 128px),
+    linear-gradient(in oklab to bottom, var(--pt-wall-hi), var(--pt-wall) 52%, var(--pt-wall-lo));
+  background-size: auto;
+}
+
+/* ── The screen: bar, stage, captions, keys; the clipboard beside them where there is room. ── */
+.pt {
+  --pt-iris: 76px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
+  grid-template-areas: "bar" "stage" "hands" "plate" "type" "keys";
+  gap: var(--ct-space-3);
+  min-width: 0;
+  min-height: 0;
+  color: var(--ct-white);
+}
+/* The desk: everything under the stage sits on it, edge to edge of the room. */
+.pt::before {
+  content: "";
+  grid-area: hands / 1 / keys / -1;
+  margin: calc(-1 * var(--ct-space-3)) calc(-1 * var(--gm-pad)) calc(-1 * var(--gm-pad) - var(--gm-tabbar, 0px)) calc(-1 * var(--gm-pad) - var(--gm-rail));
+  border-top: var(--gm-out) solid var(--gm-ink);
+  background:
+    linear-gradient(in oklab to bottom, var(--pt-wood-hi) 0 7px, color-mix(in oklab, var(--pt-wood-hi) 0%, transparent) 7px),
+    linear-gradient(in oklab to bottom, var(--pt-wood), var(--pt-wood-lo));
+  pointer-events: none;
+}
+
+/* ── The bar: leave, who the patient is, the clock, the chart. ── */
+.pt-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-3);
+  min-width: 0;
+}
+.pt-bar__who {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+.pt-bar__name {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ct-white);
+  font: 700 var(--ct-size-24) / 1.1 var(--ct-font-display);
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pt-bar__proc {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ct-brand-200);
+  font: 600 var(--ct-size-14) / 1.2 var(--ct-font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pt .gm-key svg { flex: none; width: 22px; height: 22px; }
+.pt-clock {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ct-space-2);
+  min-height: 40px;
+  padding: 0 var(--ct-space-3);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--gm-plate);
+  box-shadow: 0 3px 0 var(--gm-ink);
+  color: var(--ct-white);
+  font: 700 var(--ct-size-19) / 1 var(--ct-font-display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pt-clock svg { width: 20px; height: 20px; color: var(--ct-brand-300); }
+.pt-clock small { color: var(--ct-brand-200); font: 600 var(--ct-size-14) / 1 var(--ct-font-display); }
+.pt-clock[data-pace="over"] { background: var(--ct-warning-900); }
+.pt-clock[data-pace="over"] svg,
+.pt-clock[data-pace="over"] small { color: var(--ct-warning-100); }
+
+/* ── The stage: the wall's fittings, the patient, the light. ── */
+.pt-stage {
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  /* Cut at the desk, never at the sides: the lamplight spills across the wall. */
+  overflow-x: visible;
+  overflow-y: clip;
+}
+.pt-room { position: absolute; inset: 0; pointer-events: none; }
+
+/* The chart box: a lit tumbling-E chart. The letters are drawn to the real proportions in
+   Room.tsx; this is only the box, its glow and where it hangs. */
+.pt-chart {
+  position: absolute;
+  top: 2%;
+  left: 2%;
+  height: min(70%, 300px);
+  aspect-ratio: 100 / 172;
+}
+.pt-chart::before {
+  content: "";
+  position: absolute;
+  inset: -18%;
+  border-radius: 28%;
+  background: radial-gradient(in oklab closest-side, color-mix(in oklab, var(--ct-brand-200) 30%, transparent), color-mix(in oklab, var(--ct-brand-200) 0%, transparent));
+}
+.pt-chart svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+.pt-chart__box { fill: var(--pt-metal-lo); stroke: var(--gm-ink); stroke-width: 3; stroke-linejoin: round; }
+.pt-chart__lit { fill: var(--ct-ink-0); stroke: var(--gm-ink); stroke-width: 2; }
+.pt-chart__e { fill: var(--ct-ink-950); }
+
+/* The lamp: an arm from the ceiling, a shade, and the light it throws. */
+.pt-lamp {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(38cqh, 56cqw);
+  aspect-ratio: 200 / 120;
+  translate: -71% 0;
+}
+.pt-lamp svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pt-lamp__arm { fill: none; stroke: var(--gm-ink); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.pt-lamp__arm--in { stroke: var(--pt-metal); stroke-width: 5; }
+.pt-lamp__joint { fill: var(--pt-metal); stroke: var(--gm-ink); stroke-width: 3; }
+.pt-lamp__shade { fill: var(--ct-danger-500); stroke: var(--gm-ink); stroke-width: 3; stroke-linejoin: round; }
+.pt-lamp__bulb { fill: var(--pt-warm); stroke: var(--gm-ink); stroke-width: 3; }
+/* The pool of light on the wall behind the chair, and the cone that falls on the patient. */
+.pt-pool,
+.pt-cone {
+  position: absolute;
+  left: 50%;
+  pointer-events: none;
+  opacity: 0.42;
+  transition: opacity var(--ct-dur-ceremony) var(--ct-ease-out);
+}
+.pt-pool {
+  bottom: -6%;
+  width: min(118cqh, 150cqw);
+  height: 104%;
+  translate: -50% 0;
+  background: radial-gradient(in oklab ellipse 50% 56% at 50% 54%, color-mix(in oklab, var(--pt-warm) 46%, transparent), color-mix(in oklab, var(--pt-warm) 12%, transparent) 58%, color-mix(in oklab, var(--pt-warm) 0%, transparent) 100%);
+}
+/* A cone from the bulb with soft sides (a conic sweep), fading as it falls. */
+.pt-cone {
+  top: min(11cqh, 16.5cqw);
+  bottom: 0;
+  width: min(150cqh, 200cqw);
+  translate: -50% 0;
+  background: conic-gradient(in oklab from 146deg at 50% 0,
+      color-mix(in oklab, var(--pt-warm) 0%, transparent) 0deg,
+      color-mix(in oklab, var(--pt-warm) 30%, transparent) 16deg,
+      color-mix(in oklab, var(--pt-warm) 30%, transparent) 52deg,
+      color-mix(in oklab, var(--pt-warm) 0%, transparent) 68deg);
+}
+.pt[data-floor="patient"] :is(.pt-pool, .pt-cone) { opacity: 1; }
+.pt[data-floor="thinking"] :is(.pt-pool, .pt-cone) { opacity: 0.7; }
+
+/* ── The patient (Patient.tsx). ── */
+.pt-pt {
+  --u: 0.25cqw;
+  --pt-skin: color-mix(in oklab, var(--ct-warning-100) 82%, color-mix(in oklab, var(--ct-warning-700) 46%, var(--ct-danger-500)));
+  --pt-skin-lo: color-mix(in oklab, var(--pt-skin) 78%, var(--ct-warning-900));
+  --pt-feature: color-mix(in oklab, var(--ct-warning-900) 72%, var(--ct-ink-950));
+  --pt-hair: color-mix(in oklab, var(--ct-ink-950) 84%, var(--ct-warning-900));
+  --pt-brow: var(--pt-hair);
+  --pt-eye: color-mix(in oklab, var(--ct-warning-900) 78%, var(--ct-ink-950));
+  --pt-sclera: color-mix(in oklab, var(--ct-ink-0) 92%, var(--ct-warning-100));
+  --pt-cloth: var(--ct-brand-400);
+  --pt-cloth-lo: var(--ct-brand-600);
+  --pt-scarf: var(--ct-brand-200);
+  --pt-chair: color-mix(in oklab, var(--ct-brand-800) 62%, var(--ct-ink-800));
+  --pt-chair-hi: color-mix(in oklab, var(--ct-brand-700) 62%, var(--ct-ink-600));
+  --pt-mouth: color-mix(in oklab, var(--ct-danger-900) 78%, var(--ct-ink-950));
+  --pt-tongue: color-mix(in oklab, var(--ct-danger-500) 78%, var(--ct-warning-100));
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: min(83.333cqh, 100cqw);
+  height: min(100cqh, 120cqw);
+  translate: -50% 0;
+  container-type: size;
+}
+.pt-pt[data-skin="tan"] {
+  --pt-skin: color-mix(in oklab, var(--ct-warning-100) 62%, color-mix(in oklab, var(--ct-warning-700) 62%, var(--ct-danger-500)));
+}
+.pt-pt[data-skin="brown"] {
+  --pt-skin: color-mix(in oklab, color-mix(in oklab, var(--ct-warning-100) 40%, color-mix(in oklab, var(--ct-warning-700) 70%, var(--ct-danger-500))) 84%, var(--ct-warning-900));
+  --pt-feature: color-mix(in oklab, var(--ct-warning-900) 40%, var(--ct-ink-950));
+}
+.pt-pt[data-hair="grey"] { --pt-hair: var(--ct-ink-400); --pt-brow: var(--ct-ink-600); }
+.pt-pt[data-hair="white"] { --pt-hair: var(--ct-ink-100); --pt-brow: var(--ct-ink-500); }
+.pt-pt[data-top="1"] { --pt-cloth: color-mix(in oklab, var(--ct-success-500) 70%, var(--ct-success-100)); --pt-cloth-lo: var(--ct-success-700); --pt-scarf: var(--ct-success-100); }
+.pt-pt[data-top="2"] { --pt-cloth: color-mix(in oklab, var(--ct-danger-500) 62%, var(--ct-danger-100)); --pt-cloth-lo: var(--ct-danger-700); --pt-scarf: var(--ct-danger-100); }
+.pt-pt[data-top="3"] { --pt-cloth: var(--ct-ink-100); --pt-cloth-lo: var(--ct-ink-400); --pt-scarf: color-mix(in oklab, var(--ct-brand-300) 60%, var(--ct-danger-100)); }
+
+.pt-pt__layer { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.pt-pt__body,
+.pt-pt__head,
+.pt-pt__bob { position: absolute; inset: 0; }
+.pt-pt__body { transform-origin: 50% 100%; }
+.pt-pt__head {
+  transform-origin: 50% 64%;
+  transition: transform var(--ct-dur-ceremony) var(--ct-ease-out);
+}
+.pt-pt__bob { transform-origin: 50% 64%; }
+
+.pt-skin { fill: var(--pt-skin); stroke: var(--gm-ink); stroke-width: 5; stroke-linejoin: round; }
+.pt-shade { fill: var(--pt-skin-lo); }
+.pt-shade--face { opacity: 0.5; }
+.pt-blush { fill: color-mix(in oklab, var(--ct-danger-500) 46%, var(--pt-skin)); opacity: 0.55; }
+.pt-shine { fill: none; stroke: color-mix(in oklab, var(--ct-white) 34%, transparent); stroke-width: 6; stroke-linecap: round; }
+.pt-top-lo { fill: var(--pt-cloth-lo); opacity: 0.55; }
+.pt-top { fill: var(--pt-cloth); stroke: var(--gm-ink); stroke-width: 5; stroke-linejoin: round; }
+.pt-hair { fill: var(--pt-hair); stroke: var(--gm-ink); stroke-width: 5; stroke-linejoin: round; }
+.pt-scarf { fill: var(--pt-scarf); stroke: var(--gm-ink); stroke-width: 5; stroke-linejoin: round; }
+.pt-line { fill: none; stroke: var(--pt-feature); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.pt-crease { fill: none; stroke: var(--pt-skin-lo); stroke-width: 3.5; stroke-linecap: round; }
+.pt-chair { fill: var(--pt-chair); stroke: var(--gm-ink); stroke-width: 5; stroke-linejoin: round; }
+.pt-chair-pad { fill: var(--pt-chair-hi); }
+
+/* An eye, front view: sclera, a brown iris with its pupil and one catchlight (the same side
+   in both eyes, because one lamp lights both), and two lids. At rest the upper lid covers
+   the top of the iris and the lower lid meets its bottom edge, as an open eye does. */
+.pt-pt__eye {
+  position: absolute;
+  top: calc(208 / 480 * 100%);
+  width: calc(46 / 400 * 100%);
+  height: calc(28 / 480 * 100%);
+  border: calc(var(--u) * 2.5) solid var(--pt-feature);
+  border-top: calc(var(--u) * 4.5) solid var(--gm-ink);
+  border-radius: 50%;
+  background: var(--pt-sclera);
+  overflow: hidden;
+}
+.pt-pt__eye--l { left: calc(137 / 400 * 100%); }
+.pt-pt__eye--r { left: calc(217 / 400 * 100%); }
+.pt-pt__iris {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--u) * 22);
+  height: calc(var(--u) * 22);
+  margin: calc(var(--u) * -11) 0 0 calc(var(--u) * -11);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 30%, var(--ct-white) 0 10%, color-mix(in oklab, var(--ct-white) 0%, transparent) 12%),
+    radial-gradient(circle, var(--gm-ink) 0 36%, color-mix(in oklab, var(--gm-ink) 0%, transparent) 39%),
+    var(--pt-eye);
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.4) color-mix(in oklab, var(--pt-eye) 60%, var(--gm-ink));
+  transition: translate var(--ct-dur-move) var(--ct-ease-out);
+}
+.pt-pt__lid {
+  position: absolute;
+  left: -10%;
+  width: 120%;
+  height: 110%;
+  background: var(--pt-skin);
+  transition: translate var(--ct-dur-quick) var(--ct-ease-out);
+}
+/* The lash line and the lower lid's crease, drawn along the lid's own edge. */
+.pt-pt__lid--up { bottom: 100%; box-shadow: inset 0 calc(var(--u) * -2.5) 0 var(--gm-ink); translate: 0 16%; }
+.pt-pt__lid--low { top: 100%; box-shadow: inset 0 calc(var(--u) * 1.5) 0 var(--pt-feature); translate: 0 -3%; }
+
+.pt-pt__brow {
+  position: absolute;
+  top: calc(187 / 480 * 100%);
+  width: calc(40 / 400 * 100%);
+  height: calc(var(--u) * 8);
+  border-radius: 60% 60% 50% 50% / 100% 100% 40% 40%;
+  background: var(--pt-brow);
+  transition: rotate var(--ct-dur-move) var(--ct-ease-out), translate var(--ct-dur-move) var(--ct-ease-out);
+}
+.pt-pt__brow--l { left: calc(139 / 400 * 100%); rotate: -3deg; }
+.pt-pt__brow--r { left: calc(221 / 400 * 100%); rotate: 3deg; }
+
+.pt-pt__mouth {
+  position: absolute;
+  top: calc(256 / 480 * 100%);
+  left: calc(170 / 400 * 100%);
+  width: calc(60 / 400 * 100%);
+  height: calc(36 / 480 * 100%);
+}
+.pt-pt__mouth svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.pt-m { opacity: 0; transition: opacity var(--ct-dur-quick) var(--ct-ease-out); }
+.pt-pt[data-mouth="rest"][data-emotion="calm"] .pt-m--calm,
+.pt-pt[data-mouth="rest"][data-emotion="relieved"] .pt-m--relieved,
+.pt-pt[data-mouth="rest"][data-emotion="worried"] .pt-m--worried,
+.pt-pt[data-mouth="rest"][data-emotion="pained"] .pt-m--pained,
+.pt-pt[data-mouth="rest"][data-emotion="unsure"] .pt-m--unsure { opacity: 1; }
+.pt-pt__open {
+  position: absolute;
+  top: 16%;
+  left: 24%;
+  width: 52%;
+  height: 72%;
+  border: calc(var(--u) * 3) solid var(--gm-ink);
+  border-radius: 42% 42% 50% 50% / 34% 34% 66% 66%;
+  background: linear-gradient(in oklab to bottom, var(--pt-mouth) 0 58%, var(--pt-tongue) 58%);
+  opacity: 0;
+  transform-origin: 50% 18%;
+  transform: scaleY(0.4);
+  transition: opacity var(--ct-dur-tap) var(--ct-ease-out);
+}
+.pt-pt[data-mouth="talk"] .pt-pt__open { opacity: 1; }
+
+/* What they feel, in the brows, the lids and the mouth. */
+.pt-pt[data-emotion="worried"] .pt-pt__brow--l { rotate: -15deg; translate: 0 -30%; }
+.pt-pt[data-emotion="worried"] .pt-pt__brow--r { rotate: 15deg; translate: 0 -30%; }
+.pt-pt[data-emotion="pained"] .pt-pt__brow--l { rotate: 13deg; translate: 6% 45%; }
+.pt-pt[data-emotion="pained"] .pt-pt__brow--r { rotate: -13deg; translate: -6% 45%; }
+.pt-pt[data-emotion="pained"] .pt-pt__lid--up { translate: 0 26%; }
+.pt-pt[data-emotion="pained"] .pt-pt__lid--low { translate: 0 -20%; }
+.pt-pt[data-emotion="unsure"] .pt-pt__brow--l { rotate: -11deg; translate: 0 -55%; }
+.pt-pt[data-emotion="unsure"] .pt-pt__brow--r { rotate: -2deg; translate: 0 20%; }
+.pt-pt[data-emotion="relieved"] .pt-pt__brow--l { rotate: -6deg; translate: 0 -40%; }
+.pt-pt[data-emotion="relieved"] .pt-pt__brow--r { rotate: 6deg; translate: 0 -40%; }
+.pt-pt[data-emotion="relieved"] .pt-pt__lid--low { translate: 0 -22%; }
+
+/* What they are doing: watching you, thinking, speaking. Both irises move together. */
+.pt-pt[data-pose="listening"] .pt-pt__head { transform: rotate(-2.5deg) translateY(0.8%) scale(1.03); }
+.pt-pt[data-pose="thinking"] .pt-pt__head { transform: rotate(3.5deg); }
+.pt-pt[data-pose="thinking"] .pt-pt__iris { translate: -22% -14%; }
+.pt-pt[data-pose="thinking"] .pt-pt__lid--up { translate: 0 8%; }
+
+/* ── Iris, the examiner. She stands on the desk's edge, in the stage's corner. ── */
+.pt-iris {
+  grid-area: stage;
+  align-self: end;
+  justify-self: end;
+  position: relative;
+  z-index: var(--ct-z-raised);
+  width: var(--pt-iris);
+  margin: 0 0 calc(var(--pt-iris) * -0.2) 0;
+  pointer-events: none;
+}
+.pt-iris img { display: block; width: 100%; height: auto; filter: drop-shadow(0 3px 0 var(--gm-ink)); }
+
+/* ── Your hands: the step that is done with a key, never with words. ── */
+.pt-hands {
+  grid-area: hands;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-2) var(--ct-space-3);
+  min-width: 0;
+  padding: var(--ct-space-2) var(--ct-space-3);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-lg);
+  background: var(--ct-paper);
+  box-shadow: 0 5px 0 var(--gm-ink);
+  color: var(--ct-text);
+}
+.pt-hands__say {
+  flex: 1 1 140px;
+  margin: 0;
+  min-width: 0;
+  font: 600 var(--ct-size-16) / 1.25 var(--ct-font-display);
+  text-wrap: balance;
+}
+.pt-hands__say small { display: block; color: var(--ct-text-muted); font: 400 var(--ct-size-14) / 1.3 var(--ct-font-text); }
+.pt-hands__keys { display: flex; flex-wrap: wrap; gap: var(--ct-space-2) var(--ct-space-3); align-items: center; }
+.pt-skip {
+  min-height: 44px;
+  padding: 0 var(--ct-space-2);
+  border: 0;
+  background: none;
+  color: var(--ct-accent-text);
+  font: 600 var(--ct-size-14) / 1 var(--ct-font-display);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ── The caption plate: whose words these are, and the words. Always on. ── */
+.pt-plate {
+  grid-area: plate;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--ct-space-2);
+  min-width: 0;
+  min-height: 132px;
+  margin-top: 14px;
+  padding: 0 var(--ct-space-4) var(--ct-space-3);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-lg);
+  background: linear-gradient(in oklch to bottom, var(--gm-plate-hi), var(--gm-plate));
+  box-shadow: 0 6px 0 var(--gm-ink);
+}
+.pt-plate__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-1) var(--ct-space-3);
+  min-width: 0;
+  margin-top: -16px;
+}
+.pt-plate__who {
+  --who-hi: var(--ct-brand-600);
+  --who-lo: var(--ct-brand-800);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  max-width: 62%;
+  min-height: 32px;
+  padding: 0 var(--ct-space-3);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: linear-gradient(in oklch to bottom, var(--who-hi), var(--who-lo));
+  box-shadow: 0 3px 0 var(--gm-ink);
+  color: var(--ct-white);
+  font: 700 var(--ct-size-16) / 1 var(--ct-font-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.pt-plate__who span { overflow: hidden; text-overflow: ellipsis; }
+.pt-plate__who[data-who="patient"] { --who-hi: var(--ct-white); --who-lo: var(--ct-paper-sunk); color: var(--gm-ink); }
+.pt-plate__who[data-who="iris"] { --who-hi: var(--ct-success-600); --who-lo: var(--ct-success-700); }
+.pt-plate__who[data-who="notice"] { --who-hi: var(--ct-ink-600); --who-lo: var(--ct-ink-800); }
+/* Who has the floor, in words. Under the name on a phone, beside it where there is room. */
+.pt-plate__floor {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: var(--ct-space-2);
+  min-width: 0;
+  min-height: 22px;
+  margin: 0;
+  color: var(--ct-brand-200);
+  font: 600 var(--ct-size-14) / 1.2 var(--ct-font-display);
+}
+.pt-plate__body {
+  display: grid;
+  align-content: start;
+  gap: var(--ct-space-1);
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ct-brand-700) transparent;
+}
+.pt-plate__prev {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ct-brand-200);
+  font: 400 var(--ct-size-14) / 1.35 var(--ct-font-text);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.pt-plate__line {
+  margin: 0;
+  color: var(--ct-white);
+  font: 400 var(--ct-size-19) / 1.4 var(--ct-font-text);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.pt-plate__line[data-quiet="true"] { color: var(--ct-brand-200); }
+.pt-dots { display: inline-flex; gap: 6px; padding: 10px 0; }
+.pt-dots i { width: 10px; height: 10px; border-radius: var(--ct-radius-full); background: var(--ct-brand-300); }
+/* The listening bars: still when the mic is closed, moving when it is open, tall when it hears you. */
+.pt-bars { display: none; flex: none; align-items: center; gap: 3px; height: 20px; }
+.pt[data-listening="true"] .pt-bars { display: inline-flex; }
+.pt-bars i {
+  width: 4px;
+  height: 100%;
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-brand-300);
+  transform: scaleY(0.18);
+  transition: transform var(--ct-dur-quick) var(--ct-ease-out);
+}
+.pt[data-listening="true"] .pt-bars i { background: var(--ct-success-500); transform: scaleY(0.4); }
+
+/* ── Type instead: the same turn, by keyboard. ── */
+.pt-type {
+  grid-area: type;
+  display: flex;
+  gap: var(--ct-space-2);
+  min-width: 0;
+}
+.pt-type__field {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 var(--ct-space-4);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-white);
+  box-shadow: inset 0 3px 0 var(--ct-paper-line);
+  color: var(--ct-text);
+  font: 400 var(--ct-size-16) / 1.3 var(--ct-font-text);
+}
+.pt-type__field::placeholder { color: var(--ct-text-quiet); }
+.pt-type__field:focus-visible { outline: 3px solid var(--ct-white); outline-offset: 2px; }
+
+/* ── The keys: type, the microphone, end. ── */
+.pt-keys {
+  grid-area: keys;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ct-space-3);
+  min-width: 0;
+  padding-bottom: var(--ct-space-1);
+}
+.pt-keys .gm-key svg { width: 24px; height: 24px; }
+.pt-keys .gm-key__face { min-height: 46px; }
+.pt-mic { flex: 1 1 0; max-width: 300px; --gm-ring: var(--ct-white); }
+.pt-mic .gm-key__face { flex: 1 1 auto; }
+.pt-mic.gm-key--lg .gm-key__face { min-height: 56px; }
+.pt-keys__side { --gm-ring: var(--ct-white); }
+.pt-keys__side[aria-pressed="true"] { --key-hi: var(--ct-brand-300); --key-lo: var(--ct-brand-500); }
+.pt-note {
+  grid-area: type;
+  margin: 0;
+  padding: var(--ct-space-2) var(--ct-space-3);
+  border: 2px solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-warning-50);
+  color: var(--ct-text);
+  font: 400 var(--ct-size-14) / 1.4 var(--ct-font-text);
+}
+
+/* ── The clipboard: the checklist, masked ahead of where you are. ── */
+.pt-board { display: none; }
+.pt-clip {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: var(--ct-space-3);
+  min-height: 0;
+  padding: var(--ct-space-5) var(--ct-space-4) var(--ct-space-4);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-lg);
+  background: var(--ct-paper);
+  box-shadow: 0 7px 0 var(--gm-ink);
+  color: var(--ct-text);
+}
+.pt-clip::before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 96px;
+  height: 26px;
+  margin-left: -48px;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: 9px 9px 6px 6px;
+  background: linear-gradient(in oklab to bottom, var(--ct-ink-200), var(--pt-metal));
+}
+.pt-clip__head { display: grid; gap: var(--ct-space-2); min-width: 0; }
+.pt-clip__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ct-space-3);
+  margin: 0;
+  font: 700 var(--ct-size-19) / 1.15 var(--ct-font-display);
+}
+.pt-clip__title b { flex: none; color: var(--ct-text-muted); font: 600 var(--ct-size-14) / 1 var(--ct-font-display); font-variant-numeric: tabular-nums; }
+.pt-clip__list {
+  display: grid;
+  align-content: start;
+  gap: var(--ct-space-1);
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--ct-space-1) 0 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: thin;
+}
+.pt-clip__phase {
+  margin: var(--ct-space-2) 0 2px;
+  color: var(--ct-text-muted);
+  font: 700 var(--ct-size-12) / 1.2 var(--ct-font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pt-step {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--ct-space-2);
+  align-items: start;
+  padding: 6px var(--ct-space-2);
+  border: 2px solid transparent;
+  border-radius: var(--ct-radius-sm);
+  font: 400 var(--ct-size-14) / 1.35 var(--ct-font-text);
+}
+.pt-step__mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-white);
+  color: var(--gm-ink);
+  font: 700 var(--ct-size-14) / 1 var(--ct-font-display);
+  font-variant-numeric: tabular-nums;
+}
+.pt-step__mark svg { width: 16px; height: 16px; }
+.pt-step__text { min-width: 0; overflow-wrap: anywhere; }
+.pt-step__text small { display: block; margin-top: 2px; color: var(--ct-text-muted); font-size: var(--ct-size-12); }
+.pt-step[data-state="done"] .pt-step__mark { background: var(--ct-success-600); color: var(--ct-white); }
+.pt-step[data-state="skipped"] .pt-step__mark { background: var(--ct-danger-600); color: var(--ct-white); }
+.pt-step[data-state="skipped"] .pt-step__text { color: var(--ct-danger-700); }
+.pt-step[data-state="current"] { border-color: var(--gm-ink); background: var(--ct-brand-50); box-shadow: 0 3px 0 var(--gm-ink); }
+.pt-step[data-state="current"] .pt-step__mark { background: var(--ct-brand-600); color: var(--ct-white); }
+.pt-step[data-state="masked"] .pt-step__mark { background: var(--ct-paper-sunk); color: var(--ct-text-quiet); border-color: var(--ct-ink-400); }
+/* A step ahead is a grey bar the length of nothing in particular: no words to read off. */
+.pt-step__mask {
+  display: block;
+  width: var(--w, 60%);
+  height: 12px;
+  margin-top: 5px;
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-paper-line);
+}
+.pt-said {
+  display: grid;
+  align-content: start;
+  gap: var(--ct-space-2);
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--ct-space-1) 0 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: thin;
+}
+.pt-said li { display: grid; gap: 2px; font: 400 var(--ct-size-14) / 1.4 var(--ct-font-text); overflow-wrap: anywhere; }
+.pt-said b { color: var(--ct-text-muted); font: 700 var(--ct-size-12) / 1.2 var(--ct-font-display); letter-spacing: 0.06em; text-transform: uppercase; }
+.pt-said li[data-who="you"] b { color: var(--ct-accent-text); }
+.pt-said li[data-who="chart"] { padding: var(--ct-space-2); border-radius: var(--ct-radius-sm); background: var(--ct-success-50); }
+
+.pt-clip__empty { margin: 0; color: var(--ct-text-muted); font: 400 var(--ct-size-14) / 1.4 var(--ct-font-text); }
+
+/* ── A sheet of the patient's file: the card before, the handover and the debrief. It hangs
+      on the wall, and it is the one thing in the room that scrolls. ── */
+.pt-doc {
+  display: grid;
+  --pt-doc-pad: var(--ct-space-6);
+  align-content: safe center;
+  justify-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--ct-space-6) 2px var(--pt-doc-pad);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ct-brand-700) transparent;
+}
+.pt-card {
+  display: grid;
+  gap: var(--ct-space-4);
+  --pt-pad: var(--ct-space-5);
+  width: min(100%, 600px);
+  min-width: 0;
+  padding: var(--ct-space-6) var(--pt-pad) var(--pt-pad);
+  color: var(--ct-text);
+  font: 400 var(--ct-size-16) / 1.45 var(--ct-font-text);
+}
+.pt-card--wide { width: min(100%, 880px); }
+.pt-card .gm-key svg { flex: none; width: 22px; height: 22px; }
+/* The ribbon hangs over the sheet's top edge. */
+.pt-card__ribbon { justify-self: start; margin: calc(-1 * var(--ct-space-6) - 22px) 0 0; }
+.pt-card__lead { margin: 0; text-wrap: pretty; }
+.pt-card__who { display: flex; align-items: center; gap: var(--ct-space-4); min-width: 0; }
+/* The patient's photo on the file: the same drawn patient, in a frame lit like the room. */
+.pt-card__face {
+  position: relative;
+  flex: none;
+  width: 110px;
+  height: 132px;
+  overflow: hidden;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: radial-gradient(in oklab circle at 50% 30%, color-mix(in oklab, var(--pt-warm) 34%, var(--pt-wall-hi)), var(--pt-wall));
+  box-shadow: 0 4px 0 var(--gm-ink);
+  container-type: size;
+}
+.pt-card__id { display: grid; gap: var(--ct-space-2); min-width: 0; }
+.pt-card__name { margin: 0; font: 700 var(--ct-size-32) / 1.05 var(--ct-font-display); overflow-wrap: anywhere; }
+.pt-card__says { margin: 0; color: var(--ct-text-muted); text-wrap: pretty; }
+.pt-card__note {
+  margin: 0;
+  padding: var(--ct-space-2) var(--ct-space-3);
+  border: 2px solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-warning-50);
+  font-size: var(--ct-size-14);
+}
+.pt-card__facts { display: grid; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
+.pt-card__facts li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--ct-space-3); align-items: start; }
+.pt-card__facts svg { width: 22px; height: 22px; margin-top: 1px; color: var(--ct-brand-600); }
+.pt-card__audio {
+  display: grid;
+  gap: var(--ct-space-2);
+  padding: var(--ct-space-3) var(--ct-space-4);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-paper-sunk);
+  font-size: var(--ct-size-14);
+}
+.pt-card__audio h2 {
+  margin: 0;
+  color: var(--ct-text-muted);
+  font: 700 var(--ct-size-12) / 1.2 var(--ct-font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pt-card__audio ul { display: grid; gap: var(--ct-space-1); margin: 0; padding-left: 1.1em; }
+.pt-card__audio p { margin: 0; font-weight: 600; }
+/* The keys stay in reach on a short screen: the sheet scrolls under them. A sticky edge is
+   measured from inside the scroller's padding, so the offset takes that padding back. */
+.pt-card__keys {
+  position: sticky;
+  bottom: calc(-1 * var(--pt-doc-pad));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ct-space-3);
+  margin: 0 calc(-1 * var(--pt-pad)) calc(-1 * var(--pt-pad));
+  padding: var(--ct-space-3) var(--pt-pad) var(--pt-pad);
+  border-radius: 0 0 calc(var(--ct-radius-lg) - var(--gm-out)) calc(var(--ct-radius-lg) - var(--gm-out));
+  border-top: 2px solid var(--ct-paper-line);
+  background: var(--ct-paper);
+}
+.pt-leave { margin: 0; }
+
+/* The handover: two fields, each with a key that takes it by voice. */
+.pt-field { display: grid; gap: var(--ct-space-1); min-width: 0; }
+.pt-field label { font: 700 var(--ct-size-16) / 1.2 var(--ct-font-display); }
+.pt-field__row { display: flex; align-items: flex-start; gap: var(--ct-space-2); min-width: 0; }
+.pt-field textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 96px;
+  padding: var(--ct-space-3);
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-white);
+  box-shadow: inset 0 3px 0 var(--ct-paper-line);
+  color: var(--ct-text);
+  font: 400 var(--ct-size-16) / 1.4 var(--ct-font-text);
+  resize: vertical;
+}
+.pt-field textarea::placeholder { color: var(--ct-text-quiet); }
+.pt-field textarea:focus-visible { outline: 3px solid var(--ct-brand-600); outline-offset: 2px; }
+.pt-field[data-dictating="true"] textarea { border-color: var(--ct-success-700); }
+.pt-field__mic[aria-pressed="true"] { --key-hi: var(--ct-success-600); --key-lo: var(--ct-success-700); --key-lip: var(--ct-success-900); }
+.pt-field__on { margin: 0; color: var(--ct-success-700); font: 600 var(--ct-size-14) / 1.3 var(--ct-font-display); }
+.pt-warn {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: var(--ct-space-2);
+  align-items: start;
+  margin: 0;
+  padding: var(--ct-space-2) var(--ct-space-3);
+  border: 2px solid var(--ct-danger-600);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-danger-50);
+  color: var(--ct-danger-700);
+  font: 600 var(--ct-size-14) / 1.4 var(--ct-font-text);
+}
+.pt-warn svg { width: 20px; height: 20px; }
+
+/* The debrief: the score first, then why. */
+.pt-score { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-3) var(--ct-space-5); }
+.pt-score__num {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 2px;
+  margin: 0;
+  color: var(--ct-brand-800);
+  font: 700 var(--ct-size-64) / 0.9 var(--ct-font-display);
+  font-variant-numeric: tabular-nums;
+}
+.pt-score__num small { color: var(--ct-text-muted); font-size: var(--ct-size-24); }
+.pt-card[data-tone="great"] .pt-score__num,
+.pt-card[data-tone="good"] .pt-score__num { color: var(--ct-success-700); }
+.pt-card[data-tone="low"] .pt-score__num { color: var(--ct-danger-700); }
+.pt-score__read { display: grid; flex: 1 1 200px; justify-items: start; gap: var(--ct-space-1); min-width: 0; }
+.pt-score__verdict { margin: 0; font: 700 var(--ct-size-24) / 1.1 var(--ct-font-display); }
+.pt-score__topic {
+  margin: 0;
+  color: var(--ct-text-muted);
+  font: 700 var(--ct-size-12) / 1.2 var(--ct-font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pt-score__none { margin: 0; color: var(--ct-text-muted); font-size: var(--ct-size-14); }
+.pt-pass { position: relative; display: grid; gap: var(--ct-space-2); }
+.pt-pass__line {
+  position: absolute;
+  top: -4px;
+  left: 60%;
+  width: 4px;
+  height: 24px;
+  margin-left: -2px;
+  border-radius: var(--ct-radius-full);
+  background: var(--gm-ink);
+}
+.pt-pass p { margin: 0; font: 600 var(--ct-size-14) / 1.3 var(--ct-font-display); }
+.pt-safety {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: var(--ct-space-2);
+  align-items: start;
+  margin: 0;
+  padding: var(--ct-space-2) var(--ct-space-3);
+  border: 2px solid var(--ct-success-700);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-success-50);
+  font: 600 var(--ct-size-14) / 1.4 var(--ct-font-text);
+}
+.pt-safety svg { width: 20px; height: 20px; color: var(--ct-success-700); }
+.pt-safety[data-safe="false"] { border-color: var(--ct-danger-600); background: var(--ct-danger-50); color: var(--ct-danger-700); }
+.pt-safety[data-safe="false"] svg { color: inherit; }
+.pt-buckets,
+.pt-coaches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--ct-space-3); }
+.pt-bucket {
+  display: grid;
+  align-content: start;
+  gap: var(--ct-space-2);
+  min-width: 0;
+  padding: var(--ct-space-3);
+  border: 2px solid var(--gm-ink);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-white);
+  font-size: var(--ct-size-14);
+  line-height: 1.4;
+}
+.pt-bucket p { margin: 0; overflow-wrap: anywhere; }
+.pt-bucket__top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ct-space-2); font: 700 var(--ct-size-16) / 1.2 var(--ct-font-display); }
+.pt-bucket__top b { flex: none; font-size: var(--ct-size-24); font-variant-numeric: tabular-nums; }
+.pt-bucket__top small { color: var(--ct-text-muted); font-size: var(--ct-size-14); }
+.pt-bucket__sub,
+.pt-bucket__maths { color: var(--ct-text-muted); }
+.pt-bucket__cap { color: var(--ct-danger-700); font-weight: 600; }
+.pt-coach { display: grid; align-content: start; gap: var(--ct-space-2); min-width: 0; font-size: var(--ct-size-14); line-height: 1.45; }
+.pt-coach h3 { display: flex; align-items: center; gap: var(--ct-space-2); margin: 0; font: 700 var(--ct-size-16) / 1.2 var(--ct-font-display); }
+.pt-coach h3 svg { flex: none; width: 20px; height: 20px; }
+.pt-coach[data-tone="good"] h3 svg { color: var(--ct-success-700); }
+.pt-coach[data-tone="watch"] h3 svg { color: var(--ct-warning-700); }
+.pt-coach[data-tone="miss"] h3 svg { color: var(--ct-danger-600); }
+.pt-coach ul { display: grid; gap: var(--ct-space-1); margin: 0; padding-left: 1.1em; }
+.pt-focus { margin: 0; padding: var(--ct-space-3); border-radius: var(--ct-radius-md); background: var(--ct-brand-50); }
+.pt-save { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-3); }
+.pt-save p { flex: 1 1 220px; margin: 0; color: var(--ct-text-muted); font-size: var(--ct-size-14); line-height: 1.4; }
+
+/* ── Type or Talk: the one switch on the patient list (the legacy list, so it carries its own
+      colours and does not lean on the game shell's). ── */
+.pt-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-1);
+  min-width: 0;
+  margin-bottom: var(--ct-space-3);
+}
+.pt-mode button {
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 var(--ct-space-4);
+  border: 2px solid var(--ct-brand-1000);
+  background: var(--ct-white);
+  color: var(--ct-brand-1000);
+  font: 700 var(--ct-size-16) / 1 var(--ct-font-display);
+  cursor: pointer;
+}
+.pt-mode button:first-child { border-radius: var(--ct-radius-full) 0 0 var(--ct-radius-full); }
+.pt-mode button:nth-child(2) { margin-left: -6px; border-radius: 0 var(--ct-radius-full) var(--ct-radius-full) 0; }
+.pt-mode button[aria-pressed="true"] { position: relative; background: var(--ct-brand-700); color: var(--ct-white); }
+.pt-mode button:focus-visible { outline: 3px solid var(--ct-brand-600); outline-offset: 2px; }
+.pt-mode p {
+  flex: 1 1 160px;
+  margin: 0 0 0 var(--ct-space-2);
+  color: var(--ct-ink-700);
+  font: 400 var(--ct-size-14) / 1.35 var(--ct-font-text);
+}
+
+/* ── A laptop, or a tablet on its side: the clipboard hangs beside the stage, and Iris and
+      the hands key stand at the left of the desk. ── */
+@media (min-width: 1001px) and (min-height: 521px) and (orientation: landscape) {
+  .pt {
+    --pt-iris: clamp(104px, 15vh, 150px);
+    grid-template-columns: minmax(0, 1fr) clamp(264px, 26vw, 340px);
+    grid-template-areas: "bar bar" "stage board" "plate board" "type board" "keys board";
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    column-gap: var(--ct-space-5);
+  }
+  .pt::before { grid-area: plate / 1 / keys / -1; }
+  .pt-bar__chart { display: none; }
+  .pt-board { grid-area: board; display: grid; min-height: 0; padding: 14px 0 var(--ct-space-2); }
+  .pt-chart { top: 4%; left: auto; right: 5%; height: min(76%, 330px); }
+  .pt-iris { justify-self: start; margin-left: 3%; }
+  .pt-hands {
+    grid-area: stage;
+    align-self: end;
+    justify-self: start;
+    position: relative;
+    z-index: var(--ct-z-raised);
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: min(300px, 34%);
+    margin: 0 0 calc(var(--pt-iris) * 0.86) calc(2% + var(--pt-iris) * 0.5);
+    border-radius: var(--ct-radius-lg) var(--ct-radius-lg) var(--ct-radius-lg) 4px;
+  }
+  .pt-hands__say { flex: none; }
+  .pt-plate { min-height: 124px; }
+  .pt-plate__head { flex-wrap: nowrap; }
+  .pt-plate__floor { flex: 1 1 auto; margin-top: 12px; }
+}
+
+/* ── A phone on its side: the patient at the left, the words and the keys at the right. ── */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .pt {
+    --pt-iris: 52px;
+    grid-template-columns: minmax(0, 0.74fr) minmax(0, 1.26fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "stage bar" "stage hands" "stage plate" "stage type" "stage keys";
+    gap: var(--ct-space-2) var(--ct-space-3);
+  }
+  .pt::before { display: none; }
+  /* No desk to perch on: Iris stands in the corner of the stage. */
+  .pt-iris { justify-self: start; margin: 0; }
+  .pt-bar__name { font-size: var(--ct-size-19); }
+  .pt-bar__proc { display: none; }
+  /* The stage is one patient wide here: the chart box would only show round their head. */
+  .pt-chart { display: none; }
+  .pt-plate { min-height: 0; padding-bottom: var(--ct-space-2); }
+  .pt-plate__line { font-size: var(--ct-size-16); }
+  .pt-plate__prev { -webkit-line-clamp: 1; }
+  .pt-hands { padding: var(--ct-space-1) var(--ct-space-2); }
+  .pt-keys { gap: var(--ct-space-2); padding-bottom: 6px; }
+  .pt-mic.gm-key--lg { font-size: var(--ct-size-16); }
+  .pt-mic.gm-key--lg .gm-key__face { min-height: 46px; padding: 0 var(--ct-space-3); }
+}
+/* ── Upright, or a narrow window: the bar says less so the patient's name always fits. ── */
+@media (pointer: coarse) and (orientation: portrait), (max-width: 700px) {
+  .pt-clock small,
+  .pt-keys__rest { display: none; }
+  .pt-bar { gap: var(--ct-space-2); }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .pt-clock small,
+  .pt-keys__rest { display: none; }
+}
+/* ── A phone upright: the bar keeps the patient's name whole and leaves the procedure to the
+   card before and the chart, where it is never cut short. ── */
+@media (max-width: 480px) {
+  .pt-bar__proc { display: none; }
+  /* The way back is its arrow, so START sits beside it on one row. The word stays for a
+     screen reader. */
+  .pt-card__rest { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* ── A narrow phone: the keys shorten before anything wraps. ── */
+@media (max-width: 420px) {
+  .pt-card { --pt-pad: var(--ct-space-4); }
+  .pt-card__face { width: 84px; height: 101px; }
+  .pt-card__name { font-size: var(--ct-size-24); }
+  .pt-bar__name { font-size: var(--ct-size-19); }
+  .pt-clock { padding: 0 var(--ct-space-2); gap: var(--ct-space-1); font-size: var(--ct-size-16); }
+  .pt-bar__chart .gm-key__face { padding: 0 var(--ct-space-2); }
+  .pt-keys { gap: var(--ct-space-2); }
+  .pt-mic.gm-key--lg { font-size: var(--ct-size-16); }
+  .pt-mic.gm-key--lg .gm-key__face { padding: 0 var(--ct-space-3); }
+}
+
+/* ── Loops: one place, compositor only, and only when motion is welcome. Each runs a long
+      iteration, because every iteration wakes the main thread once. ── */
+@keyframes pt-breathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.014); }
+}
+@keyframes pt-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-0.55%); }
+}
+/* The upper lid closing: two blinks in eleven seconds, the second a double. */
+@keyframes pt-lid {
+  0%, 30%, 33%, 78%, 81%, 83.5%, 100% { transform: translateY(0); }
+  31.4% { transform: translateY(84%); }
+  79.4% { transform: translateY(84%); }
+  82.2% { transform: translateY(84%); }
+}
+@keyframes pt-talk {
+  0%, 100% { transform: scaleY(0.3); }
+  7% { transform: scaleY(1); }
+  15% { transform: scaleY(0.45); }
+  24% { transform: scaleY(0.9); }
+  33% { transform: scaleY(0.25); }
+  43% { transform: scaleY(0.8); }
+  52% { transform: scaleY(0.5); }
+  61% { transform: scaleY(1); }
+  72% { transform: scaleY(0.3); }
+  83% { transform: scaleY(0.75); }
+  92% { transform: scaleY(0.4); }
+}
+@keyframes pt-speak-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  22% { transform: translateY(0.5%) rotate(-1.2deg); }
+  48% { transform: translateY(-0.3%) rotate(0.8deg); }
+  74% { transform: translateY(0.4%) rotate(-0.6deg); }
+}
+@keyframes pt-nod {
+  0%, 46%, 100% { transform: translateY(0) rotate(0deg); }
+  12% { transform: translateY(1.1%) rotate(1.6deg); }
+  24% { transform: translateY(0) rotate(0deg); }
+  36% { transform: translateY(0.9%) rotate(1.2deg); }
+}
+@keyframes pt-bar-a {
+  0%, 100% { transform: scaleY(0.3); }
+  30% { transform: scaleY(0.7); }
+  60% { transform: scaleY(0.4); }
+  80% { transform: scaleY(0.85); }
+}
+@keyframes pt-bar-b {
+  0%, 100% { transform: scaleY(0.6); }
+  25% { transform: scaleY(1); }
+  55% { transform: scaleY(0.5); }
+  75% { transform: scaleY(0.9); }
+}
+@keyframes pt-dot {
+  0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-4px); }
+}
+@keyframes pt-iris-idle {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-3px) rotate(2deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .pt-pt__body { animation: pt-breathe 5.2s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .pt-pt__bob { animation: pt-bob 5.2s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .pt-pt[data-pose="speaking"] .pt-pt__bob { animation: pt-speak-bob 4.4s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .pt-pt[data-nod="true"] .pt-pt__bob { animation: pt-nod 3.2s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .pt-pt__lid--up { animation: pt-lid 11s linear infinite; }
+  html:not([data-motion="reduce"]) .pt-pt[data-mouth="talk"] .pt-pt__open { animation: pt-talk 3.4s linear infinite; }
+  html:not([data-motion="reduce"]) .pt[data-listening="true"] .pt-bars i { animation: pt-bar-a 2.6s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .pt[data-listening="true"] .pt-bars i:nth-child(2n) { animation-delay: -0.9s; }
+  html:not([data-motion="reduce"]) .pt[data-listening="true"] .pt-bars i:nth-child(3n) { animation-delay: -1.7s; }
+  html:not([data-motion="reduce"]) .pt[data-hearing="true"] .pt-bars i { animation-name: pt-bar-b; animation-duration: 1.8s; }
+  html:not([data-motion="reduce"]) .pt-dots i { animation: pt-dot 1.8s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .pt-dots i:nth-child(2) { animation-delay: 0.22s; }
+  html:not([data-motion="reduce"]) .pt-dots i:nth-child(3) { animation-delay: 0.44s; }
+  html:not([data-motion="reduce"]) .pt-iris img { animation: pt-iris-idle 4.8s var(--ct-ease-in-out) infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pt-pt__head, .pt-pt__iris, .pt-pt__lid, .pt-pt__brow, .pt-m, .pt-pt__open, .pt-pool, .pt-cone, .pt-bars i { transition: none; }
+}
+html[data-motion="reduce"] :is(.pt-pt__head, .pt-pt__iris, .pt-pt__lid, .pt-pt__brow, .pt-m, .pt-pt__open, .pt-pool, .pt-cone, .pt-bars i) { transition: none; }

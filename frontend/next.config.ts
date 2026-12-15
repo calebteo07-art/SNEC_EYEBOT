@@ -75,6 +75,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        /* The voice consult is the one page that may open the microphone, and only for
+         * itself. A later match replaces the same header from the rule above. The policy is
+         * fixed when a document loads, so the patient list opens this page with a full load. */
+        source: "/cases/:caseId/talk",
+        headers: [
+          { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
+        ],
+      },
+      {
         /* Stale service workers make deploys invisible. */
         source: "/sw.js",
         headers: [{ key: "Cache-Control", value: "no-cache" }],

@@ -5,7 +5,19 @@ import type { SceneName } from "./Scene.tsx";
  * joins this map in its own redesign phase. Until then it keeps the Atlas Rail, so no screen
  * that has not been redesigned is re-laid-out by accident. Kept out of AppShell so the shell
  * layout can pick the right loading screen before the shell chunk arrives. */
-export const GAME_SCREENS: Record<string, { scene: SceneName; screen: string }> = {
+export interface GameScreen { scene: SceneName; screen: string }
+
+export const GAME_SCREENS: Record<string, GameScreen> = {
   "/homepage": { scene: "lobby", screen: "home" },
   "/chat": { scene: "classroom", screen: "tutor" },
 };
+
+/* The voice consult is the first screen with a case in its address, so it is matched by
+ * shape. The typed station beside it (/cases/<id>) keeps the Atlas Rail until its own phase. */
+const TALK = /^\/cases\/[^/]+\/talk$/;
+const CONSULT: GameScreen = { scene: "consult", screen: "talk" };
+
+/** The game screen a path belongs to, if it has migrated. */
+export function gameScreen(pathname: string): GameScreen | undefined {
+  return GAME_SCREENS[pathname] ?? (TALK.test(pathname) ? CONSULT : undefined);
+}

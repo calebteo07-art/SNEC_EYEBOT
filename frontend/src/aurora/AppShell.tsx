@@ -14,7 +14,7 @@ import { CommandPalette, type Destination } from "./components/CommandPalette";
 import { LeagueResult } from "./components/leaderboard/LeagueResult";
 import { RouteReveal } from "@/fx/Reveal";
 import { GameShell } from "@/components/game/GameShell.tsx";
-import { GAME_SCREENS } from "@/components/game/screens.ts";
+import { gameScreen } from "@/components/game/screens.ts";
 
 /* Where the Monday league ceremony may interrupt. An ALLOWLIST, not an exclude-list: a
    full-screen celebration landing mid-OSCE-station or mid-deck would cost a student real
@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: ReactNode }) {
      viewport ("The Aperture", a self-themed world). The rail stays a hover-reveal overlay
      here too (handle + AtlasRail) so navigation is one gesture away on every page; it
      never reflows the immersive canvas. ⌘K still works. (/chat was the other one until
-     the Tutor joined the game shell, which GAME_SCREENS picks below.) */
+     the Tutor joined the game shell, which gameScreen picks below.) */
   const immersive = pathname === "/flashcards";
 
   /* The pin is a preference, suspended — not cleared — on immersive routes. These are
@@ -90,7 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const railPinned = pinned && !immersive;
   const railState = railPinned ? "pinned" : "hidden";
 
-  const game = GAME_SCREENS[pathname];
+  const game = gameScreen(pathname);
   if (game) {
     return (
       <>

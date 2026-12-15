@@ -19,6 +19,8 @@ import {
 import { PLATE } from "@/aurora/media";
 import { TIERS } from "@/aurora/lib/tiers";
 
+const MODE_KEY = "eyebot_consult_mode";
+
 export function Cases() {
   const router = useRouter();
   const [cases, setCases] = useState<CaseInfo[]>([]);
@@ -27,6 +29,16 @@ export function Cases() {
   const [error, setError] = useState<string | null>(null);
   // The single active lens: an eye-region OR a topic-set, never both.
   const [lens, setLens] = useState<Lens>(ALL_LENS);
+  // How a patient is met: typed (the station) or out loud (the voice consult). Remembered,
+  // and read after mount so the first paint is the same on the server and in the browser.
+  const [mode, setMode] = useState<"type" | "talk">("type");
+  useEffect(() => {
+    try { if (localStorage.getItem(MODE_KEY) === "talk") setMode("talk"); } catch { /* no storage */ }
+  }, []);
+  const pickMode = (next: "type" | "talk") => {
+    setMode(next);
+    try { localStorage.setItem(MODE_KEY, next); } catch { /* no storage */ }
+  };
 
   const fetchCases = useCallback(() => {
     setError(null);
@@ -50,9 +62,15 @@ export function Cases() {
   useEffect(() => { fetchCases(); fetchTopics(); }, [fetchCases, fetchTopics]);
 
   const openCase = useCallback((c: CaseInfo) => {
+    if (mode === "talk") {
+      // A full page load on purpose: a page's microphone permission is fixed when it loads,
+      // and only the voice consult's own page is allowed one (next.config.ts).
+      window.location.assign(`/cases/${c.case_id}/talk`);
+      return;
+    }
     try { sessionStorage.setItem("eyebot_case_handoff", JSON.stringify(c)); } catch { /* quota/private */ }
     router.push(`/cases/${c.case_id}`);
-  }, [router]);
+  }, [router, mode]);
 
   // Free-text search across 100+ patients. Search is deliberately applied AFTER the lens,
   // so it narrows what you are already looking at rather than silently jumping you out of
@@ -120,6 +138,12 @@ export function Cases() {
         </div>
 
         <div className="aurora-cases-list" data-testid="case-list">
+          {/* Type or Talk: the one switch the voice consult adds to this list. */}
+          <div className="pt-mode" role="group" aria-label="How you meet a patient" data-testid="consult-mode">
+            <button type="button" aria-pressed={mode === "type"} data-testid="mode-type" onClick={() => pickMode("type")}>Type</button>
+            <button type="button" aria-pressed={mode === "talk"} data-testid="mode-talk" onClick={() => pickMode("talk")}>Talk</button>
+            <p>{mode === "talk" ? "You speak, and the patient answers out loud." : "You type, and the patient writes back."}</p>
+          </div>
           <div className="aurora-journey-head">
             <p className="aurora-journey-title">Your patient journey</p>
             {activeLabel ? (

@@ -5,7 +5,8 @@
  * the same art the quest board uses, so a place looks the same wherever it is named.
  *
  * leaveGuard still owns "are you sure?" for a live flashcard deck or OSCE station: a tab only
- * navigates if the guard lets it. */
+ * navigates if the guard lets it. That includes the tab of the place you are inside: Patients,
+ * pressed from a consult, leaves the consult, so it asks like any other way out. */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/screens/AuthContext";
@@ -37,7 +38,7 @@ export function GameNav() {
       data-testid={`tab-${t.href.slice(1)}`}
       aria-current={isActive(t.href) ? "page" : undefined}
       onClick={(e) => {
-        if (isActive(t.href)) return;
+        if (pathname === t.href) return;
         if (leaveGuard.intercept(t.href)) e.preventDefault();
         else cue("tap");
       }}
