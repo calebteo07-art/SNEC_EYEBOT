@@ -37,11 +37,17 @@ const fails = [];
 
 /* `fits` marks the sizes where an ordinary question must need no scrolling. The two left out
    are an iPhone SE held upright (320x568, where the round is a scrolling column by design)
-   and the lowest sideways phone the craft gate knows (740x360). */
+   and the lowest sideways phone the craft gate knows (740x360). `boardScrolls` marks a size
+   whose verdict may scroll its explanation inside the board (the lock's "long questions and
+   answers scroll inside the board"): a phone on its side under 380px tall has no more room.
+   The round, the answers and the gold key must still fit there. `verdictScrolls` marks an
+   upright phone: at a verdict its round is one column that scrolls under the sticky NEXT key
+   (the lock's as-built layout), so only the board and the answers must not scroll there, and
+   the reach checks above prove every answer can still be pressed. */
 const SIZES = [
-  ...VIEWPORTS.map((v) => ({ ...v, fits: true })),
+  ...VIEWPORTS.map((v) => ({ ...v, fits: true, verdictScrolls: /^portrait/.test(v.tag) })),
   { ...DESKTOP, fits: true },
-  { tag: "landscape-667", width: 667, height: 375, touch: true, fits: true },
+  { tag: "landscape-667", width: 667, height: 375, touch: true, fits: true, boardScrolls: true },
   { tag: "landscape-740", width: 740, height: 360, touch: true, fits: false },
   { tag: "portrait-se", width: 320, height: 568, touch: true, fits: false },
   { tag: "tablet", width: 820, height: 1180, touch: true, fits: true },
@@ -72,7 +78,12 @@ const reach = ({ sel, nth }) => {
 /* Does the state need scrolling? True when the answers' own scroller or the round has more
    content than box, or when the gold key's rect crosses an answer key's. */
 const overflow = () => {
-  const over = (s) => { const e = document.querySelector(s); return e ? Math.max(0, e.scrollHeight - e.clientHeight) : 0; };
+  // Only a scroller scrolls: a box with visible overflow (the round on a phone on its side) can
+  // run past its edge for a frame of an entrance without a scrollbar ever appearing.
+  const over = (s) => {
+    const e = document.querySelector(s);
+    return e && getComputedStyle(e).overflowY !== "visible" ? Math.max(0, e.scrollHeight - e.clientHeight) : 0;
+  };
   const key = document.querySelector(".fc-foot .gm-key")?.getBoundingClientRect();
   const crossed = key ? [...document.querySelectorAll(".fc-opt")].filter((o) => {
     const r = o.getBoundingClientRect();
@@ -127,7 +138,9 @@ for (const v of SIZES) {
 
     if (v.fits && !long) {
       for (const [state, f] of [["question", askFit], ["verdict", verdictFit]]) {
-        if (f.answers > 1 || f.round > 1 || f.board > 1 || f.crossed) {
+        const boardOk = state === "verdict" && v.boardScrolls;
+        const roundOk = state === "verdict" && v.verdictScrolls;
+        if (f.answers > 1 || (f.round > 1 && !roundOk) || (f.board > 1 && !boardOk) || (f.crossed && !roundOk)) {
           bad.push(`${state}: an ordinary card does not fit without scrolling (answers +${f.answers}px, round +${f.round}px, board +${f.board}px, gold key over ${f.crossed} answer(s))`);
         }
       }

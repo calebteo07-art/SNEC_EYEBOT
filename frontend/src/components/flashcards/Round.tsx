@@ -251,7 +251,7 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
                 <span className="fc-lamp" aria-hidden="true">
                   {v === "right" ? <Tick /> : v === "wrong" ? <Cross /> : !v && mine ? <Tick /> : LETTERS[i]}
                 </span>
-                <span className="fc-opt__text">{say && <span className="fc-opt__say">{say}</span>}{text}</span>
+                <span className="fc-opt__text" data-ct-answer>{say && <span className="fc-opt__say">{say}</span>}{text}</span>
               </span>
             </div>
           );

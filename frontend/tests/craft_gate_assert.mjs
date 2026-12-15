@@ -116,12 +116,14 @@ const CRAFT_STATES = [{
     await page.waitForSelector('[data-testid="flash-advance"]:not([disabled])', { timeout: 10000 });
     await page.locator('[data-testid="flash-advance"]').click({ force: true });
     await page.waitForSelector('[data-testid="flash-results"][data-payout="paid"]', { timeout: 15000 });
-    // The first cleared deck's achievement opens over the call: close it, or the audit is of
-    // the banner and an inert page behind it.
+    // Achievements queue over the call (a first deck, then a perfect one): close each, or the
+    // audit is of a banner and an inert page behind it.
     const reward = page.locator('[data-testid="reward-banner"]');
-    await reward.waitFor({ timeout: 6000 }).catch(() => {});
-    if (await reward.count()) await reward.getByRole("button", { name: "Continue" }).click({ force: true }).catch(() => {});
-    await page.waitForFunction(() => !document.querySelector('[data-testid="reward-banner"]'), null, { timeout: 10000 });
+    for (let i = 0; i < 5; i++) {
+      if (!(await reward.waitFor({ timeout: 2500 }).then(() => true, () => false))) break;
+      await reward.getByRole("button", { name: "Continue" }).click({ force: true }).catch(() => {});
+      await page.waitForFunction(() => !document.querySelector('[data-testid="reward-banner"]'), null, { timeout: 10000 });
+    }
     await page.waitForTimeout(1600); // the bow, the tally and the confetti
   },
 }];
