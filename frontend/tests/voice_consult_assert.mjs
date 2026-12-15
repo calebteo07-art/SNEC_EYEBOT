@@ -12,7 +12,8 @@
      2. ONE REPLY PER TURN: two finals in one task, or a final and a typed send together,
         post one /chat; nothing heard while the patient thinks or speaks is posted.
      3. THE PATIENT IS NEVER TRANSCRIBED: recogniser and voice never overlap, an echo of the
-        patient's line is dropped, and cutting in keeps only the sentences already started.
+        patient's line is dropped (the same words after a pause are the student's, and are
+        heard), and cutting in keeps only the sentences already started.
      4. IT ALWAYS HAS A WAY TO ANSWER: mic refused, no recogniser, recogniser error.
      5. HANDS: a hands-only step closes the mic, a quick key ticks once however it is pressed,
         an assessed key takes the technique said to Iris and grades it by /action.
@@ -457,6 +458,16 @@ try {
     check(await waitFloor(page, "you", 3000), "Space cuts in from the keyboard");
     s = await sp(page);
     check(s.stops === 2 && s.overlap === 0, "with the same guarantees", JSON.stringify([s.stops, s.overlap]));
+    // Her last words heard straight back are her own voice in the air. The same words after a
+    // pause are the student saying them back to check them, and that is a turn.
+    await hear(page, "Since this morning doctor");
+    await page.waitForTimeout(300);
+    check(net.chat.length === 3, "her last words, heard at once, are dropped as her own voice", String(net.chat.length));
+    await page.waitForTimeout(2700);
+    await hear(page, "Since this morning doctor");
+    await waitFor(() => net.chat.length === 4);
+    check(net.chat.length === 4 && net.chat[3]?.messages.at(-1).content === "Since this morning doctor",
+      "the same words after a pause are the student saying them back, and are a turn", String(net.chat.length));
     await ctx.close();
   }
 

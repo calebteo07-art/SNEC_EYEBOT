@@ -221,6 +221,11 @@ export function isEcho(heard: string, spoken: string): boolean {
   return hits / h.length >= 0.8;
 }
 
+/** An echo can only be the tail of the patient's own sentence, so it is looked for only this
+    long after they stop. Later than that, the same words are the student saying them back to
+    check them, which is good history-taking and has to be heard. */
+export const ECHO_WINDOW_MS = 2500;
+
 /** Recognition locales, most wanted first. The browser may refuse a tag; the speech layer
     then moves down this list. Whether en-SG hears Singaporean speech better is unverified. */
 export const LISTEN_LANGS = ["en-SG", "en-GB", "en-US"] as const;

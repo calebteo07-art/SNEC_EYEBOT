@@ -981,7 +981,9 @@ planned for the station.
   and the browser's own voice does not pass through the page's audio, so an open mic hears
   the patient. The recogniser is therefore stopped before the patient speaks and started
   after, anything it returns outside a listening window is dropped, and a line that matches
-  what the patient just said is dropped too.
+  what the patient just said is dropped too, but only for two and a half seconds after they
+  stop. An echo can only be the tail of their sentence; later than that the same words are
+  the student saying them back to check them, which is good history-taking and is heard.
 - **Cutting in is a press, not a sound.** Pressing the mic key (or Space) while the patient
   speaks stops them at once and opens the mic. Detecting a voice to interrupt needs the
   open mic that half-duplex rules out; with headphones it would work, so it is left for a
@@ -1098,8 +1100,9 @@ unavailable; debrief (pass, fail, safety flag); leave confirm; reduced motion; k
 2. One reply per turn: two final results in one task, or a final result and a typed send
    together, post one `/chat`; nothing heard while the patient thinks or speaks is posted.
 3. The patient is never transcribed: the fake recogniser is never running while the fake
-   voice is, and a result that repeats the patient's last line is dropped. Cutting in stops
-   the voice, opens the mic, and leaves only the started sentences in the transcript.
+   voice is, a result that repeats the patient's last line straight after it is dropped, and
+   the same words after a pause are a turn. Cutting in stops the voice, opens the mic, and
+   leaves only the started sentences in the transcript.
 4. It always has a way to answer: with the mic refused, with no recogniser, and after a
    recogniser error, a typed turn gets a spoken reply.
 5. Graded once, by the same path: the `/submit` body carries the spoken transcript in the

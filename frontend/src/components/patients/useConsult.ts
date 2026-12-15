@@ -36,7 +36,7 @@ import { getSpeech, type SpeechHandle } from "@/lib/speech.ts";
 import { useAuth } from "@/screens/AuthContext";
 import {
   dualLine, emotionOf, faultLine, gradeLine, heardSoFar, isEcho, isServiceNotice, lookOf, pickVoice, silentSpeechMs,
-  speakable, takeSentences, LISTEN_LANGS, MAX_SILENT_WINDOWS, MIN_TECHNIQUE,
+  speakable, takeSentences, ECHO_WINDOW_MS, LISTEN_LANGS, MAX_SILENT_WINDOWS, MIN_TECHNIQUE,
   type Card, type Emotion, type ListenFault, type Phase, type Target,
 } from "./consult.ts";
 
@@ -145,6 +145,7 @@ export function useConsult(caseId: string) {
   const voice = useRef<SpeechHandle | null>(null);
   const voiceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSaid = useRef("");
+  const saidAt = useRef(0);                    // when the patient last stopped speaking
   const chatAbort = useRef<AbortController | null>(null);
   const observeAbort = useRef<AbortController | null>(null);
   const observeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -387,6 +388,7 @@ export function useConsult(caseId: string) {
     turnLatch.current = false;
     if (r) {
       lastSaid.current = r.sentences.join(" ");
+      saidAt.current = Date.now();
       if (isServiceNotice(r.full)) setCard({ who: "notice", name: "EyeBot", line: r.full.trim().slice(1, -1) });
       else if (r.full.trim()) setCard({ who: "patient", name: nameRef.current, line: r.full.trim() });
     }
@@ -430,7 +432,7 @@ export function useConsult(caseId: string) {
     const gate = currentStep(orderRef.current, tickedRef.current);
     if (gate !== null && panelOnlyRef.current.has(gate)) return false;
     // The tail of the patient's own sentence, still in the air when the mic reopened.
-    if (via === "voice" && isEcho(content, lastSaid.current)) return false;
+    if (via === "voice" && Date.now() - saidAt.current < ECHO_WINDOW_MS && isEcho(content, lastSaid.current)) return false;
     turnLatch.current = true;
     silent.current = 0;
     closeWindow();
@@ -520,6 +522,7 @@ export function useConsult(caseId: string) {
       ? patchMessage(prev, r.id, () => kept)
       : [...prev, { role: "assistant", content: kept, channel: "patient", id: r.id }]);
     lastSaid.current = r.sentences.slice(0, r.started).join(" ");
+    saidAt.current = Date.now();
     setCard({ who: "patient", name: nameRef.current, line: kept });
     reply.current = null;
     turnLatch.current = false;

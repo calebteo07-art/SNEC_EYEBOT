@@ -75,6 +75,10 @@ declare global {
 /* The first locale the browser accepted is remembered for the rest of the visit. */
 let langAt = 0;
 
+/* Chrome can collect an utterance nothing holds before it has finished, and then its `end`
+   never fires. Each one is held here for as long as it is being said. */
+const aloud = new Set<SpeechSynthesisUtterance>();
+
 function browserSpeech(): SpeechIO {
   const Rec = typeof window === "undefined" ? undefined : window.SpeechRecognition ?? window.webkitSpeechRecognition;
   const synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null;
@@ -160,17 +164,19 @@ function browserSpeech(): SpeechIO {
     },
 
     speak(text, o) {
+      if (!synth) { o.onEnd(false); return { stop() {} }; }
+
+      const u = new SpeechSynthesisUtterance(text);
+      aloud.add(u);
       let done = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const end = (finished: boolean) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
+        aloud.delete(u);
         o.onEnd(finished);
       };
-      if (!synth) { end(false); return { stop() {} }; }
-
-      const u = new SpeechSynthesisUtterance(text);
       const voice = o.voice.name ? synth.getVoices().find((v) => v.name === o.voice.name) : undefined;
       if (voice) u.voice = voice;
       u.lang = voice?.lang ?? o.voice.lang;
@@ -185,13 +191,15 @@ function browserSpeech(): SpeechIO {
         synth.speak(u);
       } catch { end(false); }
       // `end` can go missing (Safari after a cancel, Chrome on long text): never wait for ever.
-      timer = setTimeout(() => { synth.cancel(); end(true); }, watchdogMs(text, o.voice.rate));
+      // Not armed for a sentence that already failed: its cancel would cut off the next one.
+      if (!done) timer = setTimeout(() => { if (!done) { synth.cancel(); end(true); } }, watchdogMs(text, o.voice.rate));
 
       return {
         stop() {
           if (done) return;
           done = true;
           clearTimeout(timer);
+          aloud.delete(u);
           synth.cancel();
         },
       };
