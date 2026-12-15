@@ -1145,6 +1145,198 @@ languages other than English; the combo counter (the station's phase); generated
 art. **Proposed, not made:** one prerendered clip or sprite sheet per patient archetype for
 the avatar layer, listed with its prompts and cost for my approval before any call.
 
+## Daily check-in (`/checkin`), "Tap in at the Iris Line" Phase 5 — LOCKED 2026-12-15
+Approved from the mock on 2026-12-15. Supersedes the **Forge** check-in (shipped to
+`main` 2026-07-13). The Forge never had a section in this file: its rules lived in my notes
+and in `aurora_assert`, and the ones that still hold are carried below. Built on the Phase 0
+foundation as amended by **Full arcade (2026-12-14)**. The world map I approved on
+2026-12-15 set the place: an MRT-style fare gate, where answering opens the gate and the
+streak is a train line. It replaces the roadmap's earlier note for this lane ("a dark
+showpiece, keep the flame"); the flame's spirit stays only as the streak's orange.
+
+**Job.** Once a day, one easy question from the student's own flashcard bank, answered in
+ten seconds, moves the streak on. The streak is something you travel, so a missed day, a
+streak freeze and the next tier each have a shape you can see.
+
+**The one primary action: pick a gate.** Each answer is a lane through the gates, and
+pressing one taps in. Before an answer there is no gold key: the four lanes are the action.
+After it there is exactly one, **ALL ABOARD** (gold), which goes Home.
+
+**Direction: the Iris Line station.** The only outdoor place in Iris's world: Home, the
+Tutor, Flashcards, the consult room and the waiting room are all rooms.
+- **The world.** A clear morning over an elevated station: sky from the brand family with a
+  touch of `success` for a tropical cyan and a pale `lumen` horizon, cumulus clouds, a pale
+  sun, a skyline of slab housing blocks with window grids and a few laundry poles, rain
+  trees, an elevated viaduct on piers with a white train in the app's own livery (white, one
+  brand-600 stripe) passing now and then, and a terrazzo plaza underfoot. Singapore in spirit,
+  copied from nothing: no operator or LTA logo, no real line colour, no real signage or
+  station name.
+- **The line (the streak).** An enamel strip map hung from the canopy on two rods: an `IR`
+  badge, "The Iris Line", "Tap in every weekday. Weekends are rest stops.", and the next
+  tier as "N stops to (interchange) Eagle Eye". Every day is a station with a plate: its day
+  and its stop code `IR n`, where n is the streak on that day. The forms, each drawn from the
+  streak engine's own rules (`tools/gamification/streak.py`):
+  - *done*: a white roundel on the blue line; *rest* (Sat, Sun): a small roundel, "Rest",
+    and tapping in there still adds a stop, as the engine counts it;
+  - *today*: an orange ring that pings, a bobbing TODAY flag, the train waiting one stop
+    back; *tapped in*: the stop fills orange with a ring of rays and the train parks on it;
+  - *bridged* (a missed weekday a freeze carried over): the stop is closed (grey, a bar
+    across it), the track there is a dashed orange bus route, and a bridging bus arcs over it;
+  - *bus waiting*: yesterday was missed but a freeze is in hand, so the bus waits at the
+    closed stop until today's tap-in carries the line over;
+  - *the line broke* (missed with no freeze): the old stops go grey, a red-and-white buffer
+    ends them, and today starts a new line at `IR 1` under a NEW LINE flag;
+  - *ahead*: pale track and hollow stops; every 5th stop carries a "+1 bus", because that is
+    where the engine banks a freeze (one at most); a bus in hand shows as "1 bridging bus
+    ready" beside the title;
+  - *interchanges are the tiers*: First Light 3, Clear View 5, 20/20 Vision 10, Eagle Eye 20,
+    Hawkeye 30, Visionary 50, as a capsule roundel with a name plate; passed, ahead, or
+    reached today, when it lights orange and names itself. A tier further than the window is
+    reached through a "… N stops" gap, and the stops before the window fold into one
+    "Earlier: IR 1 to N" stub. The Forge's heat meter promised a "7-day blaze": the backend
+    has no 7-day milestone, so the line shows the real tiers only.
+- **The gate.** "TAP IN FOR TODAY" (the page's one `<h1>`) is the blue header tab of a dark
+  passenger-information board hung from the viaduct: LED-amber "TODAY'S QUESTION", the topic
+  chip, the question in white Atkinson. Under it, four lane screens (white enamel, a letter
+  roundel, the answer, a tap glyph), each on a stalk over its own lane in a row of steel
+  cabinets with a reader and a lamp, and blue flap paddles meeting in each lane.
+- **Answered.** The right lane opens: its paddles fold into the cabinets, its lamps and
+  floor light turn green, a green arrow bobs in it, and its screen turns green with a tick.
+  A wrong pick stays shut: its paddles and lamps go red and its text is struck through, and
+  then the right lane opens the same way. The board flips to GATE OPEN or NOT THIS GATE, names
+  the answer, gives the explanation, and is stamped TAPPED IN or STILL COUNTS with the stop
+  code. The other two lanes go quiet (paper face, ink-700 text, still 4.5:1 or better).
+- **Iris** stands on the plaza beside the gates and reacts with her existing art only:
+  `iris.png` "Morning, {name}! Which gate today?", `cheer` "Beep beep! You're through!",
+  `wave` "So close! Gate C was the way."
+- **Material and colour.** The foundation's toy material on everything pressable or hung:
+  ink outline, solid lip, gloss; Fredoka for signs, flags and keys; Atkinson Hyperlegible
+  Next for the question, answers and explanation at 16 px or more; Atkinson Mono for the LED
+  line and stop codes. The sky is the brand family; steel is the ink ramp; **orange
+  (`warning-500`) is the streak's colour**: today, the lit stop, the bus, the stamp. Green and
+  red only for the gate's verdict; gold only on ALL ABOARD. No new token.
+
+**Not in the game shell (my call).** The check-in stays outside `GameShell`. It is the gate
+*into* the app (`CheckInGuard` sends every route here until today is done), so a tab rail
+would be doors that bounce straight back, and a check-in pays no Lumens for a HUD to show. It
+uses the shell's material and fonts and carries its own sound key, because the account menu
+that holds the sound switch lives in the HUD.
+
+**Layout.**
+- **Laptop** (fine pointer): top bar (mono logo, sound key); the line across the width, six
+  days back, today and up to six ahead, then the next tier; the sky band with the viaduct and
+  its passing train; the board centred, hung from the viaduct; the four lanes side by side
+  over the gate row; Iris and her bubble on the plaza at the left; under the gates, SKIP TODAY
+  with its cost, or ALL ABOARD. The screen does not scroll.
+- **Phone** (coarse, portrait): top bar; the line as a window that scrolls sideways with
+  today centred; the board; the four answers stacked full width; the gate row (four small
+  lanes) with Iris and her bubble at its left; SKIP TODAY or ALL ABOARD. After an answer, the
+  two lanes that were neither picked nor right fold away. Fold budget at 390×844: the
+  question, all four answers and SKIP TODAY at first paint; after an answer, the picked and
+  right answers, the explanation and ALL ABOARD.
+- **Phone on its side** (coarse, short): the line as one strip of day names; the board on the
+  left with Iris under it; the four answers on the right with SKIP TODAY or ALL ABOARD under
+  them; the sound key in the bottom-left corner. The tiers copy the two media conditions in
+  `game.css` exactly, so 740×360 and 667×375 get this layout too.
+- **Tablet**: the phone layout at a larger size.
+
+**Motion (every loop compositor-only, ≥ 24 fps at 4× throttle, stopped under reduced motion,
+paused in a hidden tab; long iterations, per the Tutor's lesson about `animationiteration`).**
+- Always on: clouds drift; a train crosses the viaduct (one 22 s iteration); today's stop
+  pings; the TODAY flag bobs; the train on the line rocks; Iris breathes.
+- On tap: the lane's screen presses onto its lip, with the tap sound.
+- **Answer:** the lanes change as described, a wrong pick's paddles shake once (never more
+  than 3 flashes a second); the train on the line rolls from yesterday's stop into today's,
+  which fills orange with its ray burst; the correct sound on a right answer and nothing
+  harsh on a wrong one. A tier reached today lights its interchange, with the reward sound.
+- **ALL ABOARD:** two train doors slide shut over the screen (about 400 ms), then Home.
+- Under reduced motion every state still changes (lanes, board, line, Iris's pose); nothing
+  moves and the doors are skipped.
+
+**Kept: mechanics and contracts.**
+- The backend is unchanged: `GET /api/checkin/status`, `GET /api/checkin/question`,
+  `POST /api/checkin/answer`. The line reads `streak_detail` from `GET /api/progress`, which
+  Home already uses (reading it here warms Home); no new field.
+- **Once a day.** If status says `checkin_done_today`, the screen goes straight Home without
+  drawing a lane. The device's `eyebot_checkin_date` is set only by an answer or a skip,
+  never by loading the question.
+- A non-2xx answer never marks the day done: a toast, and the lanes work again.
+- Marking is the server's: `correct`, `correct_answer` and the explanation (`feedback`) as
+  returned. Any answer counts as today's stop, as the backend records it.
+- Role-scoped questions and the per-student shuffled option order come from the server
+  unchanged; the lanes keep that order.
+- Skip keeps its meaning: no request, the day marked done on this device, then Home.
+- The legacy streak sync on load still runs, and after an answer `["progress"]` is
+  invalidated, so the HUD and Home show the new streak.
+- The first-login order (password → tour → Studio → check-in) and `CheckInGuard` /
+  `onboardingStage` are untouched.
+- An unknown is never a zero: if progress cannot be read, the line shows today alone (from
+  the status streak) with no tier chip, never "0 stops".
+
+**Changes.**
+- **Retired:** the Forge flame, the `EmberField` canvas, the confetti burst, the fire
+  palette, the Forge's tier words ("Kindling" … "supernova") and its heat meter, the dark
+  first-paint floor, and the SNEC co-brand lockup on this screen (Home dropped it too).
+- **Skip says what it costs**, from one pure function: "Weekend: skipping is free", "Your
+  bridging bus covers today", or "No bridging bus left: skipping restarts your line".
+- **Submit once, for real.** The answer is guarded by a ref latch, not React state: two taps
+  in one frame send one request (the old `submitting` state had the same hole Home's chest
+  had).
+- **After an answer**, the verdict is announced (`aria-live`) and focus moves to ALL
+  ABOARD, because the pressed lane stops being a button.
+- **Today's stop code** shows the number it will get before the tap (the engine's rule:
+  the streak plus one); after the tap it shows the refetched server count, and while that
+  read is in flight the code is hidden rather than guessed.
+- **Files:** a new `frontend/src/components/checkin/` and `frontend/src/styles/checkin.css`;
+  `aurora/screens/CheckIn.tsx` and every `.aurora-checkin*` rule in `aurora.css` deleted; the
+  deletion list ticked.
+
+**Art.** No generated image and no model call: the sky, clouds, skyline, trees, viaduct,
+trains, buses, gates and the line are drawn in code (CSS and inline SVG). Reused as is:
+`brand/iris.png`, `brand/poses/cheer.webp`, `brand/poses/wave.webp`. The check-in loads none
+of Home's room art.
+
+**States covered.** Loading (the board reads "Today's question is on its way", the lanes are
+still outlines, no shimmer); load failed (the board says so, with reload and skip); the
+question; an answer in flight (lanes locked, the picked one busy); right; wrong; answer
+failed; already done today; a first ever check-in (today is `IR 1`, First Light ahead); the
+line broke; a bus waiting; a bus in hand; a tier reached today; today a weekend; a tier far
+ahead; the longest answer (72 characters, three lines in a laptop lane), question (140) and
+explanation (230); progress unavailable; reduced motion; sound off; keyboard order (sound →
+lanes A to D → skip; after an answer, ALL ABOARD).
+
+**Acceptance criteria.**
+1. At most one gold key on `/checkin`; after an answer exactly one, ALL ABOARD, on screen at
+   every viewport. Before an answer, four lane buttons, each at least 44×44 on a coarse
+   pointer.
+2. Shown once a day, with the repeat case: an answer marks the day; reloading `/checkin` when
+   status says done goes Home without drawing a lane; after a skip the guard does not send the
+   student back that day; a failed answer leaves the day unmarked and the lanes usable; two
+   taps in one frame send one `POST /api/checkin/answer`. A regression test for each.
+3. Marking: a right pick opens its lane and the board reads GATE OPEN; a wrong pick stays
+   shut, the right lane opens, and the board names the right answer; the explanation is
+   shown; the stamp's code is the server's count.
+4. The line comes from a pure function, unit-tested against the engine's rules with the
+   clock pinned: done, rest, rest done, bridged, bus waiting, broke, today, the "+1 bus" on
+   every 5th stop, the tiers at 3, 5, 10, 20, 30 and 50, and no stop drawn for a day it has
+   no data for. The skip-cost line has its own tests.
+5. Phone 390×844 meets the fold budget above; no horizontal page overflow down to 320 px; on
+   its side (844×390, 740×360, 667×375) the question, the four answers and the key fit one
+   screen.
+6. Its own place: `/checkin` requests none of Home's room art; every text and background pair
+   measures 4.5:1 or better. The craft gate is green on `/checkin` at phone, phone landscape,
+   tablet and laptop with every idle loop running (≥ 24 fps at 4× CPU throttle,
+   compositor-only, nothing flashing more than 3 times a second), and the check-in's sources
+   pass the source lint and Impeccable. `aurora_assert`'s check-in expectations are
+   rewritten for the gate, `mobile_audit` waits for the new screen, a new check-in harness
+   covers criteria 1 to 5, and typecheck, build, pytest and CI are green on `competition`.
+7. The Forge is gone from `competition`: no `aurora-checkin` class in the built CSS or DOM.
+
+**Out of scope.** Every backend route and the question source; the streak engine and its
+tiers; `CheckInGuard`, `onboardingStage` and the first-login order; Home's HUD streak and
+streak sheet; the login screen's exit veil (Phase 7); station announcements or any voice; new
+Iris poses; generated art (a rendered 3D station would be its own listed, approved batch).
+
 ## Virtual Patients / OSCE Station — LOCKED 2026-06-25
 Living Eye selection plate (photoreal cross-section + fundus inset, calibrated pins).
 Station: light two-pane CaseSession (checklist ‖ consult, independent scroll), strict
