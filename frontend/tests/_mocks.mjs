@@ -209,6 +209,8 @@ export async function mockApis(ctx, user) {
     feedback: "The epithelium regenerates rapidly within 24-48 hours.", streak: 7,
   })));
   await ctx.route("**/api/cases", (r) => r.fulfill(J(cases)));
+  // The waiting room's clinic signs, best effort (an unanswered call is a console error).
+  await ctx.route("**/api/cases/topics", (r) => r.fulfill(J({ topics: [] })));
   await ctx.route("**/api/cases/C001", (r) => r.fulfill(J(cases.cases[0])));
   await ctx.route("**/api/cases/C001/checklist", (r) => r.fulfill(J({ checklist: { steps: ["History of presenting complaint", "Visual acuity", "IOP measurement"] } })));
   await ctx.route("**/api/cases/C001/station", (r) => r.fulfill(J({

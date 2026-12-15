@@ -18,11 +18,11 @@ const base = process.argv[2] ?? "http://127.0.0.1:3100";
 const ok = (m) => console.log("PASS:", m);
 const die = (m) => { console.error("FAIL:", m); process.exit(1); };
 const b = await chromium.launch();
-/* Home moved to the game shell (2026-12-14), the Tutor and Flashcards followed
+/* Home moved to the game shell (2026-12-14), and the Tutor, Flashcards and Patients followed
    (2026-12-15): their sign-out is the HUD profile's account sheet, asserted in section 6.
    These are the routes still on the Atlas Rail. */
-const ROUTES = ["/cases", "/leaderboard"];
-const GAME_SHELL = [["/homepage", "Home"], ["/chat", "Tutor"], ["/flashcards", "Flashcards"]];
+const ROUTES = ["/leaderboard"];
+const GAME_SHELL = [["/homepage", "Home"], ["/chat", "Tutor"], ["/flashcards", "Flashcards"], ["/cases", "Patients"]];
 
 /* 1. The account button exists and is a real target on every route, at every phone size. */
 for (const v of VIEWPORTS) {
@@ -143,7 +143,7 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
 {
   const ctx = await seededContext(b, base, student, { width: 1440, height: 900 });
   const p = await ctx.newPage();
-  await p.goto(base + "/cases", { waitUntil: "domcontentloaded" });
+  await p.goto(base + "/leaderboard", { waitUntil: "domcontentloaded" });
   await p.waitForTimeout(1200);
   const r = await p.evaluate(() => ({
     foot: getComputedStyle(document.querySelector(".aurora-rail-foot")).display,

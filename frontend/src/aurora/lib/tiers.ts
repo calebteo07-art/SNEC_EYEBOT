@@ -28,4 +28,5 @@ export function tierLabel(difficulty: string | null | undefined): string {
 
 /* The locked-case unlock note is now computed on the backend (per-topic gate,
    tools/cases/tier_gate.py) and delivered as CaseInfo.unlock_hint — the rule depends on a
-   topic's own tier make-up, which the client doesn't have. See CaseCard.tsx. */
+   topic's own tier make-up, which the client doesn't have. The waiting room shows it on
+   a locked patient's ticket. */

@@ -39,7 +39,7 @@ const OUT = "../.tmp/mobile-audit";
 const ROUTES = [
   { path: "/homepage", name: "home", who: student },
   { path: "/chat", name: "tutor", who: student },
-  { path: "/cases", name: "osce-list", who: student },
+  { path: "/cases", name: "waiting-room", who: student },
   { path: "/flashcards", name: "flashcards", who: student },
   { path: "/leaderboard", name: "leaderboard", who: student },
   // The console left the student shell entirely — it is its own full-bleed surface with

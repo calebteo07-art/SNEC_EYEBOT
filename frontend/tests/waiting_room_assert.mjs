@@ -1,0 +1,275 @@
+/* The waiting room gate (docs/design-locks.md, "Patients, the waiting room (/cases)",
+   locked 2026-12-15). The craft gate measures how the room is BUILT; this one drives it and
+   holds it to the lock's acceptance criteria against a mocked /api.
+
+     1. ONE PRIMARY KEY: CALL IN, always for the picked patient; the first callable patient is
+        picked on arrival; a locked patient can never be picked or called; the seen sit last.
+     2. THE LENS IS THE RULE: for the whole clinic, every chart label, every clinic sign and a
+        search, the tickets shown are searchCases(filterCases(cases, lens), q); every sign's and
+        every chart label's count is that lens's count; a chart label lights its part and puts
+        its READOUT line under the title, and pressing it again is the whole clinic.
+     3. QUEUE NUMBERS are unique, and no lens or search changes one.
+     4. TYPE OR TALK: Type opens /cases/<id>/talk?mode=type and Talk /cases/<id>/talk, both by a
+        full page load; the choice survives a reload.
+     5. THE FOLD: the counter with CALL IN on screen without scrolling at eight sizes, no
+        sideways overflow down to 320, every target 44px or more on a coarse pointer.
+     6. ITS OWN PLACE: none of Home's room art, not the old atlas plate; every leader line ends
+        on its part, at every size in 5.
+
+   The oracle is the screen's own pure rules (caseFilter.ts, queue.ts), imported, so a screen
+   that drifts from them fails here. ⚠ An empty sweep reads green: counts are asserted exactly.
+
+   Run:  node frontend/tests/waiting_room_assert.mjs [base]
+*/
+import { chromium } from "playwright";
+import { student, seededContext, J } from "./_mocks.mjs";
+import { filterCases, READOUT, REGIONS, searchCases } from "../src/aurora/lib/caseFilter.ts";
+import { queueNumbers } from "../src/components/waiting/queue.ts";
+
+const base = process.argv[2] ?? `http://127.0.0.1:${process.env.HARNESS_PORT ?? 3000}`;
+let failed = 0;
+const ok = (m) => console.log("PASS:", m);
+const bad = (m) => { console.error("FAIL:", m); failed++; };
+const check = (cond, m, detail = "") => (cond ? ok(m) : bad(`${m}${detail ? ` (${detail})` : ""}`));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const T = (id) => `[data-testid="${id}"]`;
+
+/* Five patients: one per tier, a locked one and a seen one. The seen patient is served second
+   and is a beginner, so sitting last is the room's doing, not the server's order. */
+const CASES = [
+  { case_id: "C001", title: "Sudden painful red eye", difficulty: "intermediate", topic: "Glaucoma", estimated_minutes: 12, set_key: "tonometry_iop", set_label: "Intraocular Pressure", patient: { name: "Mdm Tan", age: 64, presenting_complaint: "Acute pain with halos" } },
+  { case_id: "C005", title: "Post-operative review", difficulty: "beginner", topic: "Cataract", estimated_minutes: 10, completed: true, set_key: "perioperative", set_label: "Pre & Post-Operative Care", patient: { name: "Mr Ong", age: 58, presenting_complaint: "Routine follow-up, no symptoms" } },
+  { case_id: "C002", title: "Gradual vision loss", difficulty: "beginner", topic: "Cataract", estimated_minutes: 10, set_key: "perioperative", set_label: "Pre & Post-Operative Care", patient: { name: "Mr Lim", age: 71, presenting_complaint: "Blurred near vision" } },
+  { case_id: "C003", title: "Flashes and floaters", difficulty: "advanced", topic: "Retina", estimated_minutes: 14, set_key: "triage_referral", set_label: "Triage & Referral", patient: { name: "Ms Wong", age: 55, presenting_complaint: "New floaters since yesterday" } },
+  { case_id: "C004", title: "Advanced disc assessment", difficulty: "advanced", topic: "Glaucoma optic disc", estimated_minutes: 15, locked: true, unlock_hint: "Clear an intermediate glaucoma patient first.", set_key: "tonometry_iop", set_label: "Intraocular Pressure", patient: { name: "Mr Ng", age: 68, presenting_complaint: "Progressive field loss" } },
+];
+const TOPICS = [
+  { set_key: "tonometry_iop", label: "Intraocular Pressure", total: 2, completed: 0 },
+  { set_key: "perioperative", label: "Pre & Post-Operative Care", total: 2, completed: 1 },
+  { set_key: "triage_referral", label: "Triage & Referral", total: 1, completed: 0 },
+  { set_key: "eye_drops", label: "Eye Drop Instillation", total: 0, completed: 0 },
+];
+const NUMBERS = queueNumbers(CASES);
+
+async function boot(b, viewport = { width: 1440, height: 900 }, extra = {}) {
+  const ctx = await seededContext(b, base, student, viewport, extra);
+  const urls = [];
+  ctx.on("request", (r) => urls.push(r.url()));
+  await ctx.route("**/api/cases", (r) => r.fulfill(J({ cases: CASES })));
+  await ctx.route("**/api/cases/topics", (r) => r.fulfill(J({ topics: TOPICS })));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  return { ctx, page, urls, errors };
+}
+async function open(page) {
+  await page.goto(base + "/cases", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(T("seat"), { timeout: 30000 });
+}
+const seats = (page) => page.locator(T("seat")).evaluateAll((els) => els.map((el) => ({
+  id: el.getAttribute("data-case"), num: Number(el.getAttribute("data-num")), state: el.getAttribute("data-state"),
+  picked: el.querySelector('[data-testid="seat-key"]')?.getAttribute("aria-pressed") === "true",
+})));
+const shown = async (page) => (await seats(page)).map((s) => s.id).sort();
+const expect = (lens, q = "") => searchCases(filterCases(CASES, lens), q).map((c) => c.case_id).sort();
+const settle = (page) => page.waitForTimeout(250);
+
+const b = await chromium.launch();
+try {
+  // ── 1. One primary key, for the picked patient. ──
+  {
+    const { ctx, page, errors } = await boot(b);
+    await open(page);
+    check((await page.locator("main h1").count()) === 1, "the room has one h1");
+    check((await page.locator(T("game-shell")).getAttribute("data-screen")) === "cases", "the room is in the game shell");
+    let s = await seats(page);
+    check(s.length === CASES.length, "every patient has a seat", String(s.length));
+    const picked = s.filter((x) => x.picked);
+    // The first callable patient, in hall order: the beginners' row opens the hall, and Mr Ong is seen.
+    check(picked.length === 1 && picked[0].id === "C002", "the first callable patient is picked on arrival", JSON.stringify(picked));
+    check((await page.locator(".gm-key--gold, .gm-key--pulse").count()) === 1 && (await page.locator(T("call-in")).count()) === 1, "CALL IN is the one gold key");
+    check((await page.locator(T("board-num")).innerText()).includes(String(NUMBERS.get("C002"))), "the board names the picked number", await page.locator(T("board-num")).innerText());
+    check((await page.locator(T("counter-ticket")).innerText()).includes("Mr Lim"), "the counter holds the picked patient");
+    // A locked patient: focusable, says why, never picked.
+    const locked = page.locator(`${T("seat")}[data-case="C004"]`);
+    check((await locked.getAttribute("data-state")) === "locked" && (await locked.locator(T("seat-key")).getAttribute("aria-disabled")) === "true", "a locked patient's seat is aria-disabled");
+    check(/Clear an intermediate glaucoma patient first/.test(await locked.innerText()), "and shows how to unlock it");
+    await locked.locator(T("seat-key")).click({ force: true });
+    await settle(page);
+    s = await seats(page);
+    check(s.find((x) => x.id === "C004").picked === false && s.find((x) => x.id === "C002").picked === true, "pressing a locked patient picks nothing");
+    // Picking another moves CALL IN with it.
+    await page.locator(`${T("seat")}[data-case="C001"] ${T("seat-key")}`).click({ force: true });
+    await settle(page);
+    check((await page.locator(T("counter-ticket")).innerText()).includes("Mdm Tan") && (await page.locator(T("board-num")).innerText()).includes(String(NUMBERS.get("C001"))),
+      "picking a patient moves the counter and the board to them");
+    // The seen sit last, in their own row, and say so in words.
+    const rows = await page.locator(T("row")).evaluateAll((els) => els.map((el) => el.getAttribute("data-tier")));
+    check(rows.at(-1) === "seen" && rows.filter((r) => r === "seen").length === 1, "the seen sit in one row, last", JSON.stringify(rows));
+    check(/Seen/.test(await page.locator(`${T("seat")}[data-case="C005"]`).innerText()), "a seen ticket says Seen");
+    check(errors.length === 0, "the room raises no page error", errors.join(" | "));
+    await ctx.close();
+  }
+
+  // ── 2 and 3. The lens is the rule; queue numbers never change. ──
+  {
+    const { ctx, page, errors } = await boot(b);
+    await open(page);
+    const numbersHold = async (tag) => {
+      const s = await seats(page);
+      const moved = s.filter((x) => x.num !== NUMBERS.get(x.id));
+      check(moved.length === 0, `${tag}: no queue number changed`, JSON.stringify(moved));
+    };
+    const all = await seats(page);
+    check(new Set(all.map((x) => x.num)).size === all.length && all.every((x) => x.num === NUMBERS.get(x.id)), "queue numbers are unique and the rule's own", JSON.stringify(all.map((x) => [x.id, x.num])));
+    check(same(await shown(page), expect({ region: "all", topic: null })), "the whole clinic shows every patient");
+
+    // Every chart label: its count, its patients, its part lit, its line.
+    for (const r of REGIONS) {
+      const lens = { region: r.id, topic: null };
+      const want = expect(lens);
+      const label = page.locator(`.wr-part[data-part="${r.id}"]`);
+      const name = await label.getAttribute("aria-label");
+      check(name.includes(`${filterCases(CASES, lens).length} patient`), `chart label ${r.label}: its count is the lens's`, name);
+      await label.click();
+      await settle(page);
+      const got = want.length ? await shown(page) : [];
+      const none = want.length ? true : (await page.locator(T("nobody")).count()) === 1;
+      check(same(got, want) && none, `chart label ${r.label}: the patients shown are the lens's`, `${got} vs ${want}`);
+      check((await label.getAttribute("aria-pressed")) === "true" && (await page.locator(T("eye-chart")).getAttribute("data-lit")) === r.id, `chart label ${r.label}: lights its part`);
+      check((await page.locator(T("chart-readout")).innerText()).includes(READOUT[r.id]), `chart label ${r.label}: its teaching line is under the title`);
+      if (want.length) await numbersHold(`chart label ${r.label}`);
+      await label.click();
+      await settle(page);
+      check((await page.locator(T("eye-chart")).getAttribute("data-lit")) === null && same(await shown(page), expect({ region: "all", topic: null })), `chart label ${r.label}: pressed again is the whole clinic`);
+    }
+
+    // Every clinic sign: the empty clinic is not hung, each count is the lens's.
+    const signs = await page.locator(T("sign")).evaluateAll((els) => els.map((el) => el.getAttribute("data-key")));
+    check(same(signs, ["tonometry_iop", "perioperative", "triage_referral"]), "one sign per clinic with patients, in the clinic's order", JSON.stringify(signs));
+    for (const key of signs) {
+      const lens = { region: "all", topic: key };
+      const sign = page.locator(`${T("sign")}[data-key="${key}"]`);
+      check((await sign.locator("b").innerText()).trim() === String(filterCases(CASES, lens).length), `sign ${key}: its count is the lens's`);
+      await sign.click();
+      await settle(page);
+      check(same(await shown(page), expect(lens)) && (await sign.getAttribute("aria-pressed")) === "true", `sign ${key}: the patients shown are the lens's`);
+      await numbersHold(`sign ${key}`);
+    }
+    // One lens at a time: a chart label clears the sign.
+    await page.locator(`.wr-part[data-part="optic"]`).click();
+    await settle(page);
+    check((await page.locator(`${T("sign")}[aria-pressed="true"]`).count()) === 0 && same(await shown(page), expect({ region: "optic", topic: null })), "a chart label and a sign are one lens, never two");
+    await page.locator(T("sign-all")).click();
+    await settle(page);
+    check(same(await shown(page), expect({ region: "all", topic: null })) && (await page.locator(T("sign-all")).getAttribute("aria-pressed")) === "true", "Whole clinic clears the lens");
+    check((await page.locator(T("sign-all")).innerText()).includes(String(CASES.length)), "and counts the whole clinic");
+
+    // A search, inside the lens.
+    await page.locator(T("case-search")).fill("floaters");
+    await settle(page);
+    check(same(await shown(page), expect({ region: "all", topic: null }, "floaters")), "a search shows the patients it matches", String(await shown(page)));
+    await numbersHold("a search");
+    await page.locator(T("case-search")).fill("tan halos");
+    await settle(page);
+    check(same(await shown(page), expect({ region: "all", topic: null }, "tan halos")), "every word of a search must match");
+    await page.locator(T("case-search")).fill("zzz-nobody");
+    await settle(page);
+    check((await page.locator(T("no-match")).count()) === 1 && (await page.locator(T("seat")).count()) === 0, "a search with no match says so");
+    check(errors.length === 0, "lenses and searches raise no page error", errors.join(" | "));
+    await ctx.close();
+  }
+
+  // ── 4. Type or Talk, by a full page load, remembered. ──
+  {
+    const { ctx, page } = await boot(b);
+    await open(page);
+    check((await page.locator(T("mode-type")).getAttribute("aria-pressed")) === "true", "the room opens on Type");
+    check(/type/i.test(await page.locator(T("consult-mode")).innerText()), "and says what Type does");
+    await page.locator(`${T("seat")}[data-case="C001"] ${T("seat-key")}`).click({ force: true });
+    let doc = page.waitForResponse((r) => r.url().endsWith("/cases/C001/talk?mode=type") && r.request().resourceType() === "document", { timeout: 20000 }).catch(() => null);
+    await page.locator(T("call-in")).click();
+    await page.waitForFunction(() => /now calling/i.test(document.querySelector('[data-testid="board"]')?.textContent ?? ""), null, { timeout: 3000 })
+      .then(() => ok("CALL IN: the board reads NOW CALLING"), () => bad("CALL IN: the board never read NOW CALLING"));
+    check((await page.locator(T("call-bubble")).innerText().catch(() => "")).includes("Mdm Tan"), "and Iris calls the patient by name");
+    let res = await doc;
+    await page.waitForSelector(T("consult-before"), { timeout: 30000 }).catch(() => {});
+    check(!!res && page.url().endsWith("/cases/C001/talk?mode=type"), "with Type, CALL IN opens the typed consult by a full page load", page.url());
+
+    await page.goto(base + "/cases", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(T("seat"), { timeout: 30000 });
+    await page.locator(T("mode-talk")).click();
+    check((await page.locator(T("mode-talk")).getAttribute("aria-pressed")) === "true" && /out loud/i.test(await page.locator(T("consult-mode")).innerText()), "Talk says what it does");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(T("seat"), { timeout: 30000 });
+    const kept = await page.waitForFunction(() => document.querySelector('[data-testid="mode-talk"]')?.getAttribute("aria-pressed") === "true", null, { timeout: 4000 }).then(() => true, () => false);
+    check(kept, "the choice survives a reload");
+    // Back from a consult, the patient called last is still the one picked.
+    check((await page.locator(`${T("seat")}[data-case="C001"] ${T("seat-key")}`).getAttribute("aria-pressed")) === "true", "the patient called last is still picked");
+    doc = page.waitForResponse((r) => r.url().endsWith("/cases/C001/talk") && r.request().resourceType() === "document", { timeout: 20000 }).catch(() => null);
+    await page.locator(T("call-in")).click();
+    res = await doc;
+    await page.waitForSelector(T("consult-before"), { timeout: 30000 }).catch(() => {});
+    check(!!res && (res.headers()["permissions-policy"] ?? "").includes("microphone=(self)") && page.url().endsWith("/cases/C001/talk"),
+      "with Talk, CALL IN opens the voice consult by a full page load, so the microphone is allowed", page.url());
+    await ctx.close();
+  }
+
+  // ── 5 and 6. The fold, its own place, and the leader lines, at every size. ──
+  const SIZES = [
+    { tag: "laptop 1440x900", width: 1440, height: 900, coarse: false },
+    { tag: "laptop 1366x768", width: 1366, height: 768, coarse: false },
+    { tag: "phone 390x844", width: 390, height: 844, coarse: true },
+    { tag: "phone 360x800", width: 360, height: 800, coarse: true },
+    { tag: "sideways 844x390", width: 844, height: 390, coarse: true },
+    { tag: "sideways 740x360", width: 740, height: 360, coarse: true },
+    { tag: "sideways 667x375", width: 667, height: 375, coarse: true },
+    { tag: "tablet 820x1180", width: 820, height: 1180, coarse: true },
+    { tag: "narrow 320x640", width: 320, height: 640, coarse: true },
+  ];
+  for (const vp of SIZES) {
+    const { ctx, page, urls, errors } = await boot(b, { width: vp.width, height: vp.height }, vp.coarse ? { hasTouch: true, isMobile: true } : {});
+    await open(page);
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(500);
+    const m = await page.evaluate((coarse) => {
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const key = document.querySelector('[data-testid="call-in"]').getBoundingClientRect();
+      const counter = document.querySelector('[data-testid="counter"]').getBoundingClientRect();
+      const small = coarse ? [...document.querySelectorAll('[data-testid="waiting-room"] button, [data-testid="waiting-room"] input')].filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44);
+      }).map((el) => `${el.getAttribute("data-testid") ?? el.getAttribute("data-part") ?? el.textContent.trim().slice(0, 14)} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`) : [];
+      // Each leader line's end dot against the anchor on its part, in page pixels.
+      const leads = [...document.querySelectorAll("[data-lead]")].map((g) => {
+        const id = g.getAttribute("data-lead");
+        const a = document.querySelector(`[data-anchor="${id}"]`)?.getBoundingClientRect();
+        const e = g.querySelector("circle")?.getBoundingClientRect();
+        if (!a || !e) return { id, off: 999 };
+        return { id, off: Math.hypot(a.left + a.width / 2 - (e.left + e.width / 2), a.top + a.height / 2 - (e.top + e.height / 2)) };
+      });
+      return {
+        scrollY: window.scrollY,
+        key: { top: key.top, bottom: key.bottom, left: key.left, right: key.right },
+        counterIn: counter.top >= -1 && counter.bottom <= vh + 1 && counter.left >= -1 && counter.right <= vw + 1,
+        keyIn: key.top >= -1 && key.bottom <= vh + 1 && key.left >= -1 && key.right <= vw + 1 && key.width > 0,
+        wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        small, leads,
+      };
+    }, vp.coarse);
+    if (vp.width > 320) check(m.scrollY === 0 && m.keyIn && m.counterIn, `${vp.tag}: the counter with CALL IN is on screen without scrolling`, JSON.stringify(m.key));
+    check(m.wide <= 0, `${vp.tag}: nothing overflows sideways`, String(m.wide));
+    check(m.small.length === 0, `${vp.tag}: every target is 44px or more`, m.small.join("; "));
+    const far = m.leads.filter((l) => l.off > 2);
+    check(m.leads.length === 6 && far.length === 0, `${vp.tag}: every leader line ends on its part`, JSON.stringify(m.leads.map((l) => [l.id, Math.round(l.off)])));
+    const art = urls.filter((u) => /\/brand\/home\/|lobby-wide|eye-atlas-plate/.test(u));
+    check(art.length === 0, `${vp.tag}: none of Home's room art, and not the old atlas plate`, art.join(" "));
+    check(errors.length === 0, `${vp.tag}: no page error`, errors.join(" | "));
+    await ctx.close();
+  }
+} finally {
+  await b.close();
+}
+
+if (failed) { console.error(`\n${failed} WAITING ROOM ASSERTION(S) FAILED`); process.exit(1); }
+console.log("\nALL WAITING ROOM ASSERTIONS PASSED");

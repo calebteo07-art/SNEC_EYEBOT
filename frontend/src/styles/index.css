@@ -26,6 +26,7 @@
 @import "./patients.css";
 @import "./checkin.css";
 @import "./flashcards.css";
+@import "./waiting.css";
 
 /* Host styles previously inlined in the Vite index.html */
 html, body { height: 100%; margin: 0; }

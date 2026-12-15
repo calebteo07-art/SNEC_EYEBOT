@@ -66,21 +66,6 @@
 html[data-motion="reduce"] .aurora-mesh span { animation: none; }
 @media (prefers-reduced-motion: reduce) { .aurora-mesh span { animation: none; } }
 
-/* Virtual Patients — a soft, LIGHT "aurora on paper" wash instead of flat white,
-   so the page feels calm and premium. White patient cards lift off a gentle
-   Gemini-tinted pearl gradient and the dark eye plate pops; the drifting mesh
-   keeps the backdrop quietly alive. Scoped with :has(.aurora-cases) so it never
-   touches the other screens or the rail. */
-.aurora-main:has(.aurora-cases) {
-  background:
-    radial-gradient(56% 48% at 0% 0%, rgba(66, 133, 244, 0.14), transparent 68%),
-    radial-gradient(52% 46% at 100% 3%, rgba(155, 114, 203, 0.14), transparent 70%),
-    radial-gradient(60% 52% at 96% 100%, rgba(217, 101, 112, 0.12), transparent 72%),
-    radial-gradient(46% 44% at 16% 98%, rgba(99, 160, 220, 0.10), transparent 72%),
-    linear-gradient(158deg, #EFF3FE 0%, #ECEEFB 46%, #F6EFF6 78%, #F7F1F3 100%);
-}
-.aurora-main:has(.aurora-cases) .aurora-mesh span { opacity: 0.6; filter: blur(74px); }
-
 /* ──────────────────────── Atlas Rail ──────────────────────── */
 .aurora-rail {
   position: relative;
@@ -1045,223 +1030,7 @@ html[data-motion="reduce"] .aurora-streakband-cta { animation: none !important; 
 /* Centred in an otherwise empty feature (Home, the League, the topic picker). */
 .aurora-api-error--page { max-width: 520px; margin: clamp(24px, 8vh, 72px) auto; }
 
-/* ─────────────────── Shared headings ─────────────────── */
-.aurora-eyebrow { font-family: var(--font-mono); font-size: 12.3px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 6px; }
-.aurora-h1 { font-size: clamp(1.904rem, 3.4vw, 2.688rem); font-weight: 500; letter-spacing: -0.03em; color: var(--ink); margin: 0; line-height: 1.05; }
 .aurora-sub { font-size: 14.6px; color: var(--ink-2); margin: 6px 0 0; max-width: 50ch; line-height: 1.5; }
-
-/* ─────────────────── Cases + Atlas Map ─────────────────── */
-.aurora-cases { max-width: none; margin: 0 auto; padding: clamp(14px, 2vw, 26px); display: flex; flex-direction: column; gap: 13px; }
-.aurora-cases-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px 18px; flex-wrap: wrap; }
-.aurora-cases-head-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.aurora-cases-head .aurora-h1 { margin: 1px 0 0; font-size: clamp(2.16rem, 3.8vw, 3rem); }
-/* OSCE selection reads bigger + denser (type-scale/density refine 2026-07-13). */
-.aurora-cases .aurora-eyebrow { font-size: 14.2px; margin-bottom: 3px; }
-.aurora-cases-head .aurora-h1 em { font-family: var(--font-serif, "Playfair Display", Georgia, serif); font-style: italic; font-weight: 400; background: var(--grad-aurora, linear-gradient(100deg, #4285F4, #9B72CB, #D96570)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
-
-/* Topic filter — a quiet single-row chip strip in the patient-journey column. One active
-   lens at a time (mutually exclusive with the eye plate); reuses the card-chip / reset-pill /
-   pin-count tokens so it reads as one system with the rest of the page. Scrolls horizontally
-   on overflow — a filmstrip, never a wrapping wall. */
-/* The strip scrolls, and it must SAY it scrolls. An OA student has ~12 chips (~2,400px)
-   in a ~650-700px column with the scrollbar hidden and no mask, gradient or arrow — so
-   two-thirds of the topics were invisible with nothing hinting they existed. A fade on the
-   trailing edge, drawn only while there is more to reach. (Playwright auto-scrolls elements
-   into view before clicking, which is why the harness never noticed.) */
-.aurora-topics-wrap { position: relative; }
-.aurora-topics-wrap::after {
-  content: ""; position: absolute; top: 0; right: 0; bottom: 11px; width: 46px;
-  pointer-events: none; opacity: 0; transition: opacity .2s var(--st-ease, ease);
-  background: linear-gradient(90deg, transparent, var(--bg, #fff) 78%);
-}
-.aurora-topics-wrap[data-overflow="true"]::after { opacity: 1; }
-.aurora-topics { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 1px 11px; margin-bottom: 3px; scrollbar-width: none; }
-.aurora-topics::-webkit-scrollbar { display: none; }
-
-/* Search — the way in when the eye plate and the chip strip are not how you think about
-   the patient you want. */
-.aurora-cases-search { position: relative; display: flex; align-items: center; margin: 2px 0 9px; }
-.aurora-cases-search-i { position: absolute; left: 12px; color: var(--ink-3); pointer-events: none; }
-/* 16px font, not 14 — iOS Safari zooms the whole page on focus below 16px. min-height 46
-   clears the 44x44 tap-target floor the mobile audit enforces (it caught this at 42px). */
-.aurora-cases-search-in { width: 100%; min-height: 46px; padding: 11px 36px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--surface); color: var(--ink); font-family: inherit; font-size: 16px; outline: none; transition: border-color .15s, box-shadow .2s; }
-.aurora-cases-search-in::placeholder { color: var(--ink-3); }
-.aurora-cases-search-in:focus-visible { border-color: rgba(155,114,203,.55); box-shadow: 0 0 0 3px rgba(155,114,203,.15); }
-.aurora-cases-search-in::-webkit-search-cancel-button { display: none; }
-.aurora-cases-search-x { position: absolute; right: 9px; width: 22px; height: 22px; display: grid; place-items: center; border: none; border-radius: 999px; background: rgba(120,90,170,.12); color: var(--ink-2); font-size: 11px; cursor: pointer; }
-.aurora-cases-search-x:hover { background: rgba(120,90,170,.22); }
-.aurora-cases-search-n { margin: -4px 0 8px 2px; font-size: 12.8px; color: var(--ink-2); }
-.aurora-topic-chip { flex: 0 0 auto; scroll-snap-align: start; display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: border-color 0.15s, background 0.15s, color 0.15s, box-shadow 0.2s; }
-.aurora-topic-chip:hover { border-color: rgba(155, 114, 200, 0.5); color: var(--ink); }
-.aurora-topic-chip[data-active="true"] { border-color: transparent; background: linear-gradient(100deg, rgba(66, 133, 244, 0.14), rgba(155, 114, 203, 0.14)); color: var(--on-purple-2); box-shadow: inset 0 0 0 1px rgba(155, 114, 203, 0.42), 0 4px 14px -9px rgba(155, 114, 203, 0.6); }
-.aurora-topic-chip-n { font-style: normal; font-family: var(--font-mono); font-size: 11.4px; font-weight: 700; line-height: 1; padding: 2px 7px; border-radius: 999px; background: rgba(155, 114, 203, 0.12); color: var(--on-purple-2); }
-.aurora-topic-chip[data-active="true"] .aurora-topic-chip-n { background: rgba(255, 255, 255, 0.6); }
-/* Completed set — a small tick before the label (the completion nicety; count still shows). */
-.aurora-topic-chip[data-done]::before { content: "✓"; font-size: 11px; font-weight: 800; color: #2FA36B; }
-.aurora-topic-chip[data-done][data-active="true"]::before { color: #fff; }
-
-/* Layout: eye atlas (left) + patient journey (right) */
-.aurora-cases-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.aurora-cases-map { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 10px; }
-
-/* The Eye Atlas — sagittal cross-section on a lit-specimen plate */
-.aurora-atlas { display: flex; flex-direction: column; gap: 10px; }
-.aurora-atlas-plate {
-  position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius-xl); overflow: hidden;
-  background: radial-gradient(120% 100% at 30% 20%, #161B3C 0%, #0C1024 52%, #05060F 100%);
-  box-shadow: 0 30px 70px -34px rgba(20, 18, 60, 0.6), inset 0 0 90px rgba(0, 0, 0, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-.aurora-atlas-svg { display: block; position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; transition: opacity 0.4s ease; }
-/* Generated hero plate fades in over the SVG; SVG stays as the fallback. */
-.aurora-atlas-photo { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; animation: aurora-plate-in 0.7s ease forwards; }
-@keyframes aurora-plate-in { to { opacity: 1; } }
-html[data-motion="reduce"] .aurora-atlas-photo { animation: none; opacity: 1; }
-.aurora-atlas-plate[data-photo="true"] .aurora-atlas-svg { opacity: 0; }
-/* Vignette so overlaid pins/labels always read on the plate (above image, below pins) */
-.aurora-atlas-plate::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(120% 90% at 50% 42%, transparent 52%, rgba(5, 6, 15, 0.55) 100%); }
-.aurora-atlas-tag { position: absolute; top: 14px; left: 16px; z-index: 3; font-family: var(--font-mono); font-size: 11.2px; letter-spacing: 0.2em; color: rgba(255, 255, 255, 0.42); }
-.aurora-atlas-tag b { color: rgba(255, 255, 255, 0.7); font-weight: 600; }
-.aurora-atlas-axis { position: absolute; bottom: 14px; right: 16px; z-index: 3; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.14em; color: rgba(255, 255, 255, 0.34); }
-
-/* Soft focus glow behind the active region */
-.aurora-atlas-focus { position: absolute; z-index: 2; width: 120px; height: 120px; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(155, 114, 220, 0.5), rgba(120, 110, 220, 0) 70%); animation: aurora-focus-pulse 2.6s ease-in-out infinite; }
-@keyframes aurora-focus-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 0.9; } }
-html[data-motion="reduce"] .aurora-atlas-focus { animation: none; }
-
-/* Region pins, positioned on the real structures. Labels stay in the DOM (the
-   smoke test reads their text) but reveal on hover/active for a clean hero. */
-.aurora-pin { position: absolute; z-index: 4; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; background: none; border: none; cursor: pointer; padding: 0; }
-/* ricoe C3 — bigger, more apparent eye-part buttons. */
-.aurora-pin-dot { width: 19px; height: 19px; border-radius: 50%; background: rgba(255, 255, 255, 0.42); border: 2.5px solid rgba(255, 255, 255, 0.96); box-shadow: 0 0 0 7px rgba(8, 7, 18, 0.3), 0 2px 10px rgba(0, 0, 0, 0.55); transition: transform 0.2s, box-shadow 0.3s, background 0.2s; flex-shrink: 0; }
-/* Labels are visible by default now (not hover-only) so every eye part is clearly
-   named and its patient count is on show — the pins read as real buttons (ricoe C3). */
-.aurora-pin-label { position: absolute; display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 13.4px; letter-spacing: 0.03em; color: #fff; white-space: nowrap; background: rgba(8, 7, 18, 0.82); padding: 4px 10px; border-radius: 8px; opacity: 0.92; transform: scale(1); transform-origin: center; transition: opacity 0.18s ease, transform 0.18s ease, background 0.2s; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); pointer-events: none; box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.7); }
-.aurora-pin[data-side="up"] .aurora-pin-label { bottom: 24px; }
-.aurora-pin[data-side="down"] .aurora-pin-label { top: 24px; }
-.aurora-pin[data-side="right"] .aurora-pin-label { left: 24px; }
-.aurora-pin[data-side="left"] .aurora-pin-label { right: 24px; }
-.aurora-pin:hover .aurora-pin-dot, .aurora-pin:focus-visible .aurora-pin-dot { transform: scale(1.22); background: rgba(255, 255, 255, 0.78); }
-.aurora-pin:hover .aurora-pin-label, .aurora-pin:focus-visible .aurora-pin-label, .aurora-pin[data-active="true"] .aurora-pin-label { opacity: 1; transform: scale(1.05); }
-.aurora-pin-count { font-style: normal; font-weight: 700; font-size: 12px; line-height: 1; padding: 2px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); }
-.aurora-pin[data-empty="true"] .aurora-pin-dot { opacity: 0.45; }
-.aurora-pin[data-active="true"] .aurora-pin-dot { background: transparent; border-color: #fff; box-shadow: 0 0 0 4px rgba(155, 114, 200, 0.35), 0 0 18px 4px rgba(120, 110, 220, 0.6); animation: aurora-pin-pulse 2.4s ease-in-out infinite; }
-.aurora-pin[data-active="true"] .aurora-pin-label { background: linear-gradient(100deg, rgba(66, 133, 244, 0.95), rgba(155, 114, 203, 0.95)); }
-.aurora-pin[data-active="true"] .aurora-pin-count { background: rgba(255, 255, 255, 0.28); }
-@keyframes aurora-pin-pulse { 0%, 100% { box-shadow: 0 0 0 4px rgba(155, 114, 200, 0.3), 0 0 16px 3px rgba(120, 110, 220, 0.5); } 50% { box-shadow: 0 0 0 6px rgba(155, 114, 200, 0.16), 0 0 24px 6px rgba(120, 110, 220, 0.72); } }
-html[data-motion="reduce"] .aurora-pin[data-active="true"] .aurora-pin-dot { animation: none; }
-
-/* Ophthalmoscope readout — a teaching caption under the plate (the fundus now
-   lives inside the plate). Updates as the student explores the eye. */
-/* Ophthalmoscope readout = the page's call to explore. A dark "night spine" slab
-   that matches the Atlas Rail, wrapped in the dashboard middle card's slowly
-   spinning conic-aurora rim, and sized up so it's the first thing students notice
-   against the light page. Text updates per region. */
-.aurora-atlas-readout {
-  position: relative; isolation: isolate; overflow: hidden;
-  display: flex; align-items: center; gap: clamp(12px, 1.5vw, 16px);
-  padding: clamp(12px, 1.7vw, 17px) clamp(14px, 2vw, 20px);
-  border: none; border-radius: var(--radius-xl); background: transparent;
-  box-shadow: 0 22px 56px -26px rgba(98, 84, 230, 0.6);
-}
-/* spinning conic aurora rim — the exact motion of the dashboard's middle card */
-.aurora-atlas-readout::before {
-  content: ""; position: absolute; inset: -65%; z-index: -2;
-  background: conic-gradient(from 0deg,
-    rgba(124, 92, 246, 0) 0deg, #7C5CF6 55deg, #22B8D4 130deg, rgba(34, 184, 212, 0) 188deg,
-    #FBA838 256deg, #F0397E 312deg, rgba(124, 92, 246, 0) 360deg);
-  animation: aurora-nba-spin 9s linear infinite;
-}
-/* deep-indigo slab matching the night-spine rail (violet + cyan corner glows) */
-.aurora-atlas-readout::after {
-  content: ""; position: absolute; inset: 1.8px; z-index: -1; border-radius: inherit;
-  background:
-    radial-gradient(135% 60% at 0% 0%, rgba(124, 92, 246, 0.24), transparent 60%),
-    radial-gradient(120% 64% at 100% 100%, rgba(34, 184, 212, 0.18), transparent 58%),
-    linear-gradient(176deg, #14172F 0%, #0E1124 54%, #0A0D1A 100%);
-}
-.aurora-atlas-readout-scope { position: relative; width: clamp(48px, 6vw, 58px); height: clamp(48px, 6vw, 58px); border-radius: 50%; flex-shrink: 0; overflow: hidden; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.10), 0 0 0 4px rgba(124, 92, 246, 0.5), 0 10px 22px -8px rgba(124, 92, 246, 0.7); }
-.aurora-scope-svg { display: block; width: 100%; height: 100%; object-fit: cover; }
-.aurora-atlas-readout-body { min-width: 0; }
-.aurora-atlas-readout-k { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: #7FE6FF; font-weight: 600; }
-.aurora-atlas-readout-text { font-size: clamp(18.5px, 1.8vw, 22px); color: rgba(236, 238, 251, 0.88); font-weight: 500; line-height: 1.45; margin: 4px 0 0; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35); }
-.aurora-readout-arrow { display: inline-block; color: #7FE6FF; animation: aurora-readout-nudge 1.8s ease-in-out infinite; }
-@keyframes aurora-readout-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
-html[data-motion="reduce"] .aurora-atlas-readout::before, html[data-motion="reduce"] .aurora-readout-arrow { animation: none; }
-@media (prefers-reduced-motion: reduce) { .aurora-atlas-readout::before, .aurora-readout-arrow { animation: none; } }
-
-/* Patient journey */
-.aurora-cases-list { min-width: 0; }
-.aurora-journey-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.aurora-journey-title { font-size: 19.5px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
-.aurora-journey-sub { font-family: var(--font-mono); font-size: 14px; color: var(--ink-3); }
-.aurora-region-reset { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px 5px 13px; border: 1px solid transparent; border-radius: 999px; background: linear-gradient(100deg, rgba(66, 133, 244, 0.14), rgba(155, 114, 203, 0.14)); color: var(--on-purple-2); font-size: 15px; font-weight: 600; cursor: pointer; }
-.aurora-region-reset > span:last-child { opacity: 0.65; }
-.aurora-region-reset-n { font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.6); color: var(--on-purple-2); }
-.aurora-region-reset:hover { background: linear-gradient(100deg, rgba(66, 133, 244, 0.22), rgba(155, 114, 203, 0.22)); }
-
-.aurora-journey { position: relative; padding-left: 30px; }
-.aurora-spine { position: absolute; left: 10px; top: 6px; bottom: 12px; width: 2px; border-radius: 2px; background: linear-gradient(180deg, rgba(66, 133, 244, 0.5), rgba(155, 114, 203, 0.5), rgba(217, 101, 112, 0.32)); }
-
-.aurora-tier-group { position: relative; margin-bottom: 5px; }
-.aurora-tier { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px -30px; }
-.aurora-tier-node { width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; background: var(--canvas); border: 1.5px solid var(--hairline); position: relative; z-index: 1; }
-.aurora-tier-group:first-of-type .aurora-tier-node { border: none; background: var(--grad-aurora, linear-gradient(135deg, #4285f4, #9b72cb)); box-shadow: 0 0 0 4px rgba(155, 114, 203, 0.16); }
-.aurora-tier-label { font-family: var(--font-mono); font-size: 14px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
-.aurora-tier-hint { font-size: 14.5px; color: var(--ink-3); }
-
-/* Patient node — keeps the .aurora-case hook the case-list test relies on */
-.aurora-case { position: relative; display: flex; gap: 13px; align-items: flex-start; text-align: left; width: 100%; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-lg); padding: 12px 15px; margin-bottom: 8px; cursor: pointer; transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s; }
-.aurora-case::before { content: ""; position: absolute; left: -25px; top: 20px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid rgba(31, 31, 31, 0.18); }
-.aurora-case:not(.aurora-case--locked):hover { border-color: rgba(155, 114, 200, 0.42); transform: translateY(-2px); box-shadow: 0 16px 38px -20px rgba(31, 31, 31, 0.3); }
-.aurora-case:not(.aurora-case--locked):hover::before { border-color: transparent; background: var(--grad-aurora, linear-gradient(135deg, #4285f4, #9b72cb)); box-shadow: 0 0 0 3px rgba(155, 114, 203, 0.2); }
-.aurora-case-avatar { width: 46px; height: 46px; border-radius: 13px; flex-shrink: 0; display: grid; place-items: center; font-weight: 700; font-size: 18.5px; letter-spacing: -0.02em; color: #fff; }
-.aurora-case-avatar--live { background: var(--grad-aurora, linear-gradient(135deg, #4285f4, #9b72cb)); }
-.aurora-case--locked .aurora-case-avatar { background: rgba(31, 31, 31, 0.14); color: var(--ink-3); }
-.aurora-case-body { min-width: 0; flex: 1; }
-.aurora-case-name { font-size: 19px; font-weight: 600; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
-.aurora-case-name span { color: var(--ink-3); font-weight: 500; }
-.aurora-case-title { font-size: 18px; font-weight: 600; color: var(--ink); margin: 0; line-height: 1.3; }
-.aurora-case-cc { font-size: 15.6px; color: var(--ink-2); font-style: italic; margin: 3px 0 0; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.aurora-case-note { font-size: 15px; color: var(--ink-3); margin: 3px 0 0; }
-.aurora-case-foot { display: flex; align-items: center; gap: 10px; margin-top: 7px; flex-wrap: wrap; }
-.aurora-case-chip { font-family: var(--font-mono); font-size: 11.2px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--on-purple-2); background: rgba(155, 114, 203, 0.1); padding: 3px 8px; border-radius: 999px; }
-.aurora-case-time { font-family: var(--font-mono); font-size: 13px; color: var(--ink-3); }
-.aurora-case-start { margin-left: auto; font-size: 15.6px; font-weight: 600; background: var(--grad-aurora, linear-gradient(100deg, #4285F4, #9B72CB, #D96570)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
-.aurora-case-lock { margin-left: auto; font-family: var(--font-mono); font-size: 12.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
-.aurora-case--locked { cursor: default; border-style: dashed; opacity: 0.6; }
-.aurora-case--locked::before { border-style: dashed; }
-.aurora-case--skeleton { display: block; height: 76px; background: linear-gradient(100deg, rgba(31, 31, 31, 0.04), rgba(31, 31, 31, 0.07), rgba(31, 31, 31, 0.04)); border: none; margin-bottom: 12px; pointer-events: none; }
-.aurora-case--skeleton::before { display: none; }
-
-/* ── Completed patients (2026-08-06) ────────────────────────────────────────────────
-   A passed case is FINISHED, not gone: it drops to its own section at the very bottom of
-   the journey (caseFilter.journeySections) and reads as done rather than as outstanding
-   work. Greyed and desaturated, but never disabled — replaying one is good practice, it
-   just stops paying Lumens. The tick is echoed in the avatar slot AND in words in the
-   foot, so the state survives a greyscale screenshot and doesn't rely on colour alone. */
-/* Same correction as the turn-spotlight: `opacity:.62` dragged the chief complaint and the
-   duration to ~2.5-2.7:1, and the only recovery was :hover — which never fires on the iPads
-   this is used on. Done reads as done through surface, drained colour and the tick (echoed
-   in the avatar slot and in words, so it survives a greyscale screenshot); the text itself
-   stays at full contrast, because "already completed" is not "not worth reading". */
-.aurora-case[data-done] { filter: saturate(0.3); background: var(--surface-2, rgba(246,246,249,.9)); box-shadow: none; }
-.aurora-case[data-done]:hover { filter: saturate(0.75); }
-.aurora-case[data-done] .aurora-case-avatar--live { background: var(--on-green, #2FA36B); font-weight: 800; }
-.aurora-case-done { margin-left: auto; font-family: var(--font-mono); font-size: 12.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--on-green, #2FA36B); font-weight: 700; }
-
-/* The section head carries the same tick, so the boundary is legible before the cards are. */
-.aurora-tier-group[data-done] .aurora-tier-node { background: var(--on-green, #2FA36B); }
-.aurora-tier-tick { margin-right: 6px; color: var(--on-green, #2FA36B); font-weight: 800; }
-.aurora-tier-n { margin-left: 7px; font-style: normal; font-size: 12.5px; color: var(--ink-3); }
-
-.aurora-cases-empty { padding: 30px 0; text-align: center; }
-
-@media (max-width: 920px) {
-  .aurora-cases-body { grid-template-columns: 1fr; }
-  .aurora-cases-map { position: static; }
-  .aurora-cases-head { align-items: flex-start; }
-}
 
 .aurora-bubble { display: flex; flex-direction: column; gap: 3px; max-width: 82%; }
 .aurora-bubble.is-user { align-self: flex-end; align-items: flex-end; }
@@ -1270,34 +1039,6 @@ html[data-motion="reduce"] .aurora-atlas-readout::before, html[data-motion="redu
 .aurora-bubble-body { padding: 11px 15px; border-radius: 14px; font-size: 15.7px; line-height: 1.55; }
 .is-patient .aurora-bubble-body { background: var(--surface); border: 1px solid var(--hairline); color: var(--ink); border-bottom-left-radius: 4px; }
 .is-user .aurora-bubble-body { background: linear-gradient(120deg, rgba(66, 133, 244, 0.16), rgba(155, 114, 203, 0.16)); border: 1px solid rgba(120, 110, 200, 0.2); color: var(--ink); border-bottom-right-radius: 4px; }
-
-/* ── Guided OSCE Station ─────────────────────────────────────────────────── */
-/* Only the checklist scrolls; patient header + submit button stay pinned. */
-.aurora-station-clscroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; margin: 0 -4px; padding: 0 4px; scrollbar-width: thin; scrollbar-color: rgba(120,90,170,.32) transparent; }
-
-/* Thin, quiet scrollbars on the station scroll panes (webkit; Firefox uses scrollbar-* props). */
-.aurora-station-clscroll::-webkit-scrollbar { width: 9px; }
-.aurora-station-clscroll::-webkit-scrollbar-thumb { background: rgba(120,90,170,.26); border-radius: 999px; border: 2.5px solid transparent; background-clip: padding-box; }
-.aurora-station-clscroll::-webkit-scrollbar-thumb:hover { background: rgba(120,90,170,.44); background-clip: padding-box; }
-.aurora-station-clscroll::-webkit-scrollbar-track { background: transparent; }
-
-.aurora-station-submit-toggle { margin-top: 10px; width: 100%; padding: 12px; border: none; border-radius: var(--radius); background: linear-gradient(135deg, #4285F4, #9B72CB, #D96570); color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .04em; cursor: pointer; box-shadow: 0 8px 20px -8px rgba(123,86,180,.6); transition: transform .16s var(--st-ease), box-shadow .2s var(--st-ease), filter .2s var(--st-ease); }
-.aurora-station-submit-toggle:hover { transform: translateY(-1px); box-shadow: 0 13px 28px -10px rgba(123,86,180,.72); filter: brightness(1.03); }
-.aurora-station-submit-toggle:active { transform: translateY(0); box-shadow: 0 6px 16px -8px rgba(123,86,180,.6); }
-
-.aurora-station-submit-go { margin-top: 4px; padding: 12px; border: none; border-radius: var(--radius); background: linear-gradient(135deg, #4285F4, #9B72CB, #D96570); color: #fff; font-size: 15.6px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 20px -8px rgba(123,86,180,.6); transition: transform .16s var(--st-ease), box-shadow .2s var(--st-ease), filter .2s var(--st-ease); }
-.aurora-station-submit-go:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 13px 28px -10px rgba(123,86,180,.72); filter: brightness(1.03); }
-.aurora-station-submit-go:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
-
-/* Stack the triptych only when the viewport is genuinely NARROW — not merely under
-   880px. A landscape phone is 844-932px WIDE, so the old width-only query stacked the
-   exact layout the rotate gate forces the student into landscape to REACH: rotate, and
-   receive the single column you rotated to escape. `min-height: 481px` excludes short
-   landscape viewports, which fall through to the base (triptych) rules below. */
-@media (max-width: 880px) and (min-height: 481px) {
-
-  .aurora-station-clscroll { overflow: visible; min-height: 0; flex: none; }
-}
 
 /* ─── Admin (dark PowerBI-style surface inside the light shell) ────────────
    A self-themed dark scope like .aurora-chat — a coherent dark admin surface
@@ -1434,10 +1175,7 @@ html[data-motion="reduce"] .aurora-coach-bubble, html[data-motion="reduce"] .aur
    forces. `pointer: coarse` is the real test, and it keeps a narrow desktop WINDOW on
    desktop hit boxes. See breakpoints.css. */
 @media (pointer: coarse) {
-  /* Eye Atlas pins — pad the button so the tappable area grows while the
-     calibrated dot stays centred (the dot is centred on its point via
-     translate, so symmetric padding keeps it on-point). 19px dot + 2x12.5 = 44. */
-  .aurora-pin { padding: 12.5px; }
+
   /* Clickable feed name → comfortable tap height. */
   .aurora-feed-name { display: inline-flex; align-items: center; min-height: 44px; }
 }
@@ -1534,7 +1272,7 @@ html[data-motion="reduce"] .aurora-coach-bubble, html[data-motion="reduce"] .aur
 /* Section eyebrow with a coloured leading tick — gives each screen a domain hue. */
 .console-rail-brand { padding: 2px 6px 14px; }
 .console-section-head { display: flex; align-items: center; gap: 9px; margin: 0 0 2px; }
-.console-section-head .aurora-h1 { font-size: clamp(1.568rem, 2.6vw, 2.128rem); }
+
 .console-tick { width: 4px; height: 22px; border-radius: 3px; background: var(--g-blue); flex-shrink: 0; }
 .console-tick[data-hue="blue"]   { background: var(--g-blue); }
 .console-tick[data-hue="green"]  { background: var(--g-green); }
@@ -1568,9 +1306,6 @@ html[data-motion="reduce"] .aurora-coach-bubble, html[data-motion="reduce"] .aur
 .console-dark .aurora-profile-name { font-size: 17.4px; }
 .console-dark .aurora-profile-role { font-size: 12.9px; }.console-dark .aurora-signout { font-size: 15.7px; }
 
-/* Section headers */
-.console-dark .aurora-eyebrow { font-size: 14.6px; letter-spacing: 0.12em; color: var(--ink-2); }
-.console-dark .console-section-head .aurora-h1 { font-size: clamp(2.128rem, 3vw, 2.8rem); }
 .console-dark .console-tick { height: 30px; width: 5px; }
 
 /* KPIs — the headline numbers staff scan first */
@@ -1599,73 +1334,9 @@ html[data-motion="reduce"] .aurora-coach-bubble, html[data-motion="reduce"] .aur
 .console-dark .aurora-prog-chip { font-size: 14.6px; padding: 6px 13px; }
 
 
-/* "?" help — quiet until wanted, reachable from both Virtual Patients surfaces. Both head
-   rows are already flex, so margin-left:auto is all it takes to sit them on the right. */
-.aurora-help-btn {
-  margin-left: auto; flex: none; align-self: center;
-  width: 32px; height: 32px; border-radius: 50%;
-  border: 1px solid var(--hairline); background: var(--paper);
-  color: var(--ink-2); font-size: 15px; font-weight: 700; cursor: pointer; line-height: 1;
-  transition: background .15s var(--st-ease, ease), color .15s var(--st-ease, ease);
-}
-.aurora-help-btn:hover { background: rgba(155,114,203,.12); color: var(--ink); }
-/* 32px is a comfortable mouse target and a poor fingertip one. Coarse-gated, never
-   width-gated — a 15 Pro Max is 932px wide in landscape (see breakpoints.css). */
-@media (pointer: coarse) {
-  .aurora-help-btn { width: 44px; height: 44px; font-size: 17px; }
-}
-/* Narrower than it was (620px) on purpose: four one-liners in a wide card look like a
-   document with the text deleted. The tighter measure is what makes it read as a glance. */
-.aurora-help-card { max-width: 440px; text-align: left; }
-.aurora-help-list { margin: 10px 0 18px; display: flex; flex-direction: column; gap: 11px; }
-.aurora-help-list dt { font-weight: 700; font-size: 14.5px; color: var(--ink); margin-bottom: 1px; }
-.aurora-help-list dd { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
-/* Replay is the primary action on the station — the briefing is the actual explanation. */
-.aurora-help-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.aurora-help-replay {
-  border: 1px solid rgba(120, 110, 255, .32); background: rgba(120, 110, 255, .09);
-  color: var(--ink); font-family: var(--font-sans); font-size: 13.5px; font-weight: 700;
-  padding: 9px 15px; border-radius: 999px; cursor: pointer;
-  transition: background .15s var(--st-ease, ease);
-}
-.aurora-help-replay:hover { background: rgba(120, 110, 255, .17); }
-
-/* Station wrap-up overlay — the handover + debrief lift out of the chat thread and
-   spring in over the station. The card is a LIGHT surface matching the OSCE patient-
-   selection page: it inherits the default light tokens (no remap) over a bright, softly
-   aurora-tinted paper, so the handover form and scored debrief read light like the rest
-   of the station. CSS-only. */
-.aurora-station-overlay { position:fixed; inset:0; z-index:120; display:grid; place-items:center; padding:24px; }
-.aurora-station-overlay-scrim { position:absolute; inset:0; background:rgba(20,16,40,.46); backdrop-filter:blur(3px); animation:aurora-scrim-in .26s ease both; }
-.aurora-station-overlay-card {
-  position:relative; z-index:1;
-  /* 88dvh, not 88vh — vh is the LARGE viewport, so the card's bottom (the Save/Close
-     controls) can sit under the browser chrome on a phone. This is the station report,
-     which the student reaches in LANDSCAPE, where vertical room is scarcest. */
-  width:min(560px, calc(100vw - 36px)); max-height:88dvh; overflow-y:auto;
-  color:var(--ink);
-  border:1px solid rgba(31,31,31,.08); border-radius:var(--radius-xl);
-  padding:20px;
-  background:
-    radial-gradient(74% 58% at 90% 3%, rgba(155, 114, 203, 0.12), transparent 60%),
-    radial-gradient(64% 52% at 3% 99%, rgba(66, 133, 244, 0.10), transparent 62%),
-    radial-gradient(58% 46% at 103% 103%, rgba(217, 101, 112, 0.08), transparent 60%),
-    linear-gradient(165deg, #FFFFFF, #F7F8FC 52%, #FBFAFE);
-  box-shadow:0 40px 90px -28px rgba(40,30,80,.4), 0 0 50px -30px rgba(155,114,203,.35);
-  animation:aurora-pop-in .42s cubic-bezier(.16,1,.3,1) both;
-}
-.aurora-station-overlay-x { position:absolute; top:12px; right:12px; border:none; background:none; color:var(--ink-3); font-size:1rem; cursor:pointer; line-height:1; padding:6px; border-radius:8px; z-index:2; }
-.aurora-station-overlay-x:hover { color:var(--ink); background:rgba(31,31,31,.06); }
-
-@keyframes aurora-scrim-in { from { opacity:0; } to { opacity:1; } }
-@keyframes aurora-pop-in { from { opacity:0; transform:scale(.9) translateY(14px); } to { opacity:1; transform:scale(1) translateY(0); } }
 /* <Eyecon> — raster cutout/tile (or the default iris.png) over an optional CSS backdrop. */
 .eyecon-wrap { display: inline-grid; place-items: center; overflow: hidden; border-radius: 18%; line-height: 0; }
 .eyecon-wrap .eyecon-img { width: 100%; height: 100%; object-fit: contain; display: block; }
-
-@media (prefers-reduced-motion: reduce) {
-  .aurora-station-overlay-scrim, .aurora-station-overlay-card { animation:none; }
-}
 
 /* ═══════════════ Leftover chart chrome ═══════════════
    All that survives of the .aurora-admin dark scope after the staff console moved to

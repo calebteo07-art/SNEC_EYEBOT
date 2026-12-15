@@ -896,37 +896,6 @@
 .pt-save { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-3); }
 .pt-save p { flex: 1 1 220px; margin: 0; color: var(--ct-text-muted); font-size: var(--ct-size-14); line-height: 1.4; }
 
-/* ── Type or Talk: the one switch on the patient list (the legacy list, so it carries its own
-      colours and does not lean on the game shell's). ── */
-.pt-mode {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ct-space-1);
-  min-width: 0;
-  margin-bottom: var(--ct-space-3);
-}
-.pt-mode button {
-  min-width: 72px;
-  min-height: 44px;
-  padding: 0 var(--ct-space-4);
-  border: 2px solid var(--ct-brand-1000);
-  background: var(--ct-white);
-  color: var(--ct-brand-1000);
-  font: 700 var(--ct-size-16) / 1 var(--ct-font-display);
-  cursor: pointer;
-}
-.pt-mode button:first-child { border-radius: var(--ct-radius-full) 0 0 var(--ct-radius-full); }
-.pt-mode button:nth-child(2) { margin-left: -6px; border-radius: 0 var(--ct-radius-full) var(--ct-radius-full) 0; }
-.pt-mode button[aria-pressed="true"] { position: relative; background: var(--ct-brand-700); color: var(--ct-white); }
-.pt-mode button:focus-visible { outline: 3px solid var(--ct-brand-600); outline-offset: 2px; }
-.pt-mode p {
-  flex: 1 1 160px;
-  margin: 0 0 0 var(--ct-space-2);
-  color: var(--ct-ink-700);
-  font: 400 var(--ct-size-14) / 1.35 var(--ct-font-text);
-}
-
 /* ── A laptop, or a tablet on its side: the clipboard hangs beside the stage, and Iris and
       the hands key stand at the left of the desk. ── */
 @media (min-width: 1001px) and (min-height: 521px) and (orientation: landscape) {

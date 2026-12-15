@@ -117,7 +117,7 @@ const chunkDelay = async (r) => {
 await np.route("**/_next/static/chunks/**", chunkDelay);
 // Home has moved to the game shell and loads on the game's own dark screen (asserted just
 // below); every route that has not migrated keeps the light brand splash.
-await np.goto(base + "/cases", { waitUntil: "commit" });
+await np.goto(base + "/leaderboard", { waitUntil: "commit" });
 const splash = np.locator('[data-testid="brand-splash"]');
 try {
   await splash.waitFor({ state: "attached", timeout: 8000 });
@@ -140,7 +140,7 @@ try {
   process.exit(1);
 }
 await np.unroute("**/_next/static/chunks/**", chunkDelay);
-await np.goto(base + "/cases", { waitUntil: "domcontentloaded" });
+await np.goto(base + "/leaderboard", { waitUntil: "domcontentloaded" });
 // wait for the rail to actually populate (first dev compile can be slow)
 await np.waitForSelector('.aurora-navitem:has-text("Homepage")', { timeout: 15000 });
 if ((await np.locator('[data-testid="aurora-logo"]').count()) < 1) { console.error("FAIL: EyeBot logo not rendered in the rail"); process.exit(1); }
@@ -221,102 +221,8 @@ const overflow = await np.evaluate(() => document.documentElement.scrollWidth - 
 if (overflow > 2) { console.error(`FAIL: horizontal overflow at 390px = ${overflow}px`); process.exit(1); }
 console.log("PASS: Home has no horizontal overflow at 390px");
 
-// cases: the Atlas Map renders and a region pin filters the case list.
-await np.setViewportSize({ width: 1440, height: 900 });
-await np.goto(base + "/cases", { waitUntil: "domcontentloaded" });
-await np.waitForSelector('[data-testid="case-list"] .aurora-case', { timeout: 15000 });
-if ((await np.locator(".aurora-atlas-plate").count()) < 1) { console.error("FAIL: Atlas Map not rendered"); process.exit(1); }
-const allCases = await np.locator('[data-testid="case-list"] .aurora-case').count();
-await np.locator('.aurora-pin:has-text("Optic disc")').click();
-await np.waitForTimeout(350);
-const regionCases = await np.locator('[data-testid="case-list"] .aurora-case').count();
-if (!(regionCases >= 1 && regionCases < allCases)) {
-  console.error(`FAIL: region filter did not narrow the list (all=${allCases}, region=${regionCases})`); process.exit(1);
-}
-console.log("PASS: Atlas Map region filters the case list");
-
-// ricoe C2: locked cases stay attached to their eye part — the Optic disc region still
-// shows the locked case as a (non-startable) locked card, so no part reads as empty.
-if ((await np.locator('[data-testid="case-list"] .aurora-case--locked').count()) < 1) {
-  console.error("FAIL: locked case must still show (as a locked card) in its eye region"); process.exit(1);
-}
-console.log("PASS: locked cases still show attached to their part of the eye (ricoe C2)");
-
-// COMPLETED patients (2026-08-06, user-directed): a passed case is listed LAST, in its own
-// ticked section, greyed — and out of the way of the work still to do. It stays openable
-// (replay is good practice), it just stops reading as, and stops paying like, a fresh case.
-await np.goto(base + "/cases", { waitUntil: "domcontentloaded" });
-await np.waitForSelector('[data-testid="case-list"] .aurora-case', { timeout: 15000 });
-if ((await np.locator('[data-testid="completed-section"]').count()) !== 1) {
-  console.error("FAIL: a passed case must get its own Completed section"); process.exit(1);
-}
-// LAST, not merely present — C005 is served second and is a Foundational-tier case, so if
-// the regrouping were a no-op it would sit near the top.
-const groupKeys = await np.locator(".aurora-tier-group").evaluateAll(
-  (els) => els.map((e) => (e.getAttribute("data-done") === "" || e.getAttribute("data-done") === "true" ? "done" : "open")),
-);
-if (groupKeys[groupKeys.length - 1] !== "done") {
-  console.error(`FAIL: the Completed section must be last, got order ${JSON.stringify(groupKeys)}`); process.exit(1);
-}
-if (groupKeys.slice(0, -1).includes("done")) {
-  console.error("FAIL: there must be exactly one Completed section, at the end"); process.exit(1);
-}
-// The card itself: ticked, greyed, still clickable, and says so in WORDS (not colour alone).
-const doneCard = np.locator('[data-testid="completed-section"] .aurora-case[data-done]');
-if ((await doneCard.count()) !== 1) { console.error("FAIL: the completed case must render as a done card"); process.exit(1); }
-const doneTxt = await doneCard.locator('[data-testid="case-done"]').innerText();
-if (!/completed/i.test(doneTxt)) { console.error(`FAIL: a completed card must SAY it, got "${doneTxt}"`); process.exit(1); }
-if (await doneCard.isDisabled()) { console.error("FAIL: a completed case must stay replayable"); process.exit(1); }
-// Drained of colour — asserted on the SETTLED value, since this is transition-adjacent.
-// It used to be `opacity < 0.8`, which passed on a treatment (opacity:.62) that dragged the
-// chief complaint and duration to ~2.5-2.7:1, recoverable only on :hover — a gesture that
-// never fires on the iPads this runs on. "Done" must not mean "not worth reading", so the
-// criterion is now colour drain, not luminance.
-const greyed = await np.waitForFunction(
-  () => {
-    const el = document.querySelector('[data-testid="completed-section"] .aurora-case[data-done]');
-    if (!el) return false;
-    const m = /saturate\(([\d.]+)\)/.exec(getComputedStyle(el).filter);
-    return !!m && Number(m[1]) <= 0.5 && Number(getComputedStyle(el).opacity) > 0.85;
-  },
-  null, { timeout: 4000 },
-).catch(() => null);
-if (!greyed) { console.error("FAIL: a completed case must be drained of colour but stay readable"); process.exit(1); }
-// …and it must NOT also still be sitting in its difficulty tier.
-const strays = await np.locator('.aurora-tier-group:not([data-done]) .aurora-case[data-done]').count();
-if (strays) { console.error(`FAIL: ${strays} completed card(s) left in a difficulty tier`); process.exit(1); }
-console.log("PASS: completed patients sink to a ticked, greyed section at the very bottom");
-
-// topic filter (spec 2026-07-19): a chip-row filters the SAME list by topic-set and is
-// MUTUALLY EXCLUSIVE with the eye-region lens (one active lens at a time). Zero-count sets are
-// hidden; a fully-completed set shows a done tick.
-await np.goto(base + "/cases", { waitUntil: "domcontentloaded" });
-await np.waitForSelector('[data-testid="topic-filter"] .aurora-topic-chip', { timeout: 15000 });
-// "All patients" + 3 non-empty sets = 4 chips (the total:0 eye_drops set is hidden).
-const chipN = await np.locator('[data-testid="topic-filter"] .aurora-topic-chip').count();
-if (chipN !== 4) { console.error(`FAIL: topic chip row = ${chipN} chips (want 4: All + 3 non-empty sets; empty set hidden)`); process.exit(1); }
-if ((await np.locator('.aurora-topic-chip[data-done]').count()) !== 1) { console.error("FAIL: the fully-completed topic set should show a done state"); process.exit(1); }
-const allN = await np.locator('[data-testid="case-list"] .aurora-case').count();
-// picking the 2-case IOP set narrows the list to those 2.
-await np.locator('.aurora-topic-chip:has-text("Intraocular Pressure")').click();
-await np.waitForTimeout(300);
-const topicN = await np.locator('[data-testid="case-list"] .aurora-case').count();
-if (topicN !== 2) { console.error(`FAIL: topic filter should show the 2 IOP cases, got ${topicN}`); process.exit(1); }
-console.log("PASS: topic chip-row filters the case list by set (empty set hidden, completed set ticked)");
-// mutual exclusion: tapping an eye-region pin clears the active topic (chip row → "All patients").
-await np.locator('.aurora-pin:has-text("Optic disc")').click();
-await np.waitForTimeout(300);
-const activeChipTxt = (await np.locator('.aurora-topic-chip[data-active="true"]').first().innerText()).trim();
-if (!/all patients/i.test(activeChipTxt)) { console.error(`FAIL: picking a region did not reset the topic chip-row (active chip='${activeChipTxt}')`); process.exit(1); }
-const regionN = await np.locator('[data-testid="case-list"] .aurora-case').count();
-if (!(regionN >= 1 && regionN < allN)) { console.error(`FAIL: eye-region lens not applied after topic reset (got ${regionN}/${allN})`); process.exit(1); }
-console.log("PASS: topic + eye-region are mutually exclusive (one active lens)");
-// "All patients" clears the lens and restores the whole library.
-await np.locator('.aurora-topic-chip:has-text("All patients")').click();
-await np.waitForTimeout(300);
-const restoredN = await np.locator('[data-testid="case-list"] .aurora-case').count();
-if (restoredN !== allN) { console.error(`FAIL: 'All patients' did not restore the full list (${restoredN}/${allN})`); process.exit(1); }
-console.log("PASS: 'All patients' clears the lens and restores the full patient list");
+// The patient list is the clinic waiting room now (docs/design-locks.md, locked 2026-12-15):
+// its eye chart, signs, rows, seen patients and the counter are waiting_room_assert.mjs.
 
 // The Tutor is Iris's classroom (docs/design-locks.md, "Tutor (/chat), Iris's classroom",
 // locked 2026-12-15): /chat opens on the greeting board, in the game shell, with the chalk
@@ -663,10 +569,10 @@ if (new URL(np.url()).pathname !== "/flashcards") { console.error(`FAIL: 'New de
 if ((await np.getAttribute('[data-testid="flash-stage"]', "data-curtain")) !== "closed") { console.error("FAIL: 'New deck' did not shut the curtains"); process.exit(1); }
 console.log("PASS: flashcards — 'New deck' returns to the deck pick with the curtains shut");
 
-// SNEC co-brand: the rail carries the SNEC logo on authenticated screens. Flashcards is
-// in the game shell (no rail), so return to a rail route before asserting the logo. (Home
-// is in the game shell too; its SNEC lockup is in the profile sheet.)
-await np.goto(base + "/cases", { waitUntil: "domcontentloaded" });
+// SNEC co-brand: the rail carries the SNEC logo on authenticated screens. Flashcards and
+// Patients are in the game shell (no rail), so return to a rail route before asserting the
+// logo. (Home is in the game shell too; its SNEC lockup is in the profile sheet.)
+await np.goto(base + "/leaderboard", { waitUntil: "domcontentloaded" });
 await np.waitForSelector('.aurora-navitem:has-text("Homepage")', { timeout: 15000 });
 if ((await np.locator('.aurora-snec[alt="Singapore National Eye Centre"]').count()) < 1) {
   console.error("FAIL: SNEC logo missing from the Atlas Rail"); process.exit(1);

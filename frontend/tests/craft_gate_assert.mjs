@@ -22,7 +22,7 @@ import { impeccableBrowserBundle } from "./_impeccable.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const CANARY = process.env.CRAFT_GATE_CANARY === "1";
-const CRAFT_ROUTES = ["/craft", "/homepage", "/chat", "/cases/C001/talk", "/flashcards"];
+const CRAFT_ROUTES = ["/craft", "/homepage", "/chat", "/cases", "/cases/C001/talk", "/flashcards"];
 /* Flashcards opens on the deck pick with the curtains shut; a round is where the time goes.
    The marquee's dare is drawn at random, so it is pinned, with Math.random, before the app
    loads: every run audits the same screen. The deck is _mocks.mjs's two cards: an easy

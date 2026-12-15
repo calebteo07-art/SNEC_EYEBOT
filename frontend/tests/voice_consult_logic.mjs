@@ -307,7 +307,7 @@ import { gameScreen } from "../src/components/game/screens.ts";
 // ── 13. The route belongs to the game shell, and only that route. ──
 {
   assert.deepStrictEqual(gameScreen("/cases/C001/talk"), { scene: "consult", screen: "talk" });
-  assert.strictEqual(gameScreen("/cases/C001"), undefined, "the typed station keeps its own shell");
+  assert.strictEqual(gameScreen("/cases/C001"), undefined, "the typed station's address is a redirect now, never a screen");
   assert.deepStrictEqual(gameScreen("/cases"), { scene: "waiting", screen: "cases" });
   assert.strictEqual(gameScreen("/cases/C001/talk/more"), undefined);
   assert.strictEqual(gameScreen("/cases//talk"), undefined);
