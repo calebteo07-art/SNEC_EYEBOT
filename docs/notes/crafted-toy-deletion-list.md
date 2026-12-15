@@ -14,7 +14,7 @@ Line counts as of 2026-12-14 (frontend/src).
       `--font-instrument` (none exist; the same trap shipped Times New Roman once)
 
 ## Token layers (go when the last legacy screen migrates)
-- [ ] `aurora/tokens.css` (83 lines): `--ink`, `--paper`, `--surface-*`, `--radius*`, `--dur-*`, `--ease-*`
+- [ ] `aurora/tokens.css` (76 lines; Phase 3 took the four `--flash-*` surfaces): `--ink`, `--paper`, `--surface-*`, `--radius*`, `--dur-*`, `--ease-*`
 - [ ] `styles/index.css` `:root` + `@theme inline` colour/radius blocks (176 lines in the file)
 - [ ] `styles/gemini-gradients.css` (372 lines, ~77% dead, 131 `!important`)
 - [ ] `styles/fonts.css` (46 lines, relic of the PHOTOPIC type stack)
@@ -46,9 +46,19 @@ Line counts as of 2026-12-14 (frontend/src).
 - [x] The Forge check-in, Phase 5 (2026-12-15): `aurora/screens/CheckIn.tsx` and its 166 lines
       in `aurora.css` (the `.aurora-checkin*` rules, the fire palette, the `aurora-cf-*`
       keyframes and the co-brand placement). The check-in is `components/checkin/` and
-      `styles/checkin.css` now. `CoBrand`, `ApiErrorNotice` and `fx/confetti` stay: Flashcards,
-      the Cases, the Studio, the League and the reward banner still use them.
-- [ ] `aurora/aurora.css` (about 3,500 lines after Phase 5): Flashcards, Cases, OSCE station, shell; split as each migrates
+      `styles/checkin.css` now. `CoBrand`, `ApiErrorNotice` and `fx/confetti` stay: the Cases, the
+      Studio, the League and the reward banner still use them.
+- [x] Flashcards' layer, Phase 3 (2026-12-16): out went `aurora/screens/Flashcards.tsx`
+      (421 lines), the 17 files in `aurora/components/flashcards/` (the coverflow, the topic
+      intro, the study stage, the payoff, the results and their hooks), `aurora/lib/hoverPause.ts`
+      with its two harnesses (`hover_pause_assert.mjs`, `hoverPause_logic.mjs`) and the harness
+      runner's `hover` mode, `components/ui/liquid-loader.tsx` (its only user was the old deck
+      loader, its colours were the old screen's), about 1,000 lines of `aurora.css` (every
+      `.fan-*`, `.flash-*`, `.liq*` rule, their keyframes and `@property` registrations), the
+      four `--flash-*` tokens and `AppShell`'s `immersive` branch. The scoring rules and the
+      taunts moved untouched to `components/flashcards/rules.ts` and `taunts.ts`. Flashcards is
+      `components/flashcards/` and `styles/flashcards.css` now.
+- [ ] `aurora/aurora.css` (2,503 lines after Phases 3 and 5): Cases, OSCE station, shell; split as each migrates
 - [ ] `aurora/leaderboard.css` (2,268 lines): League, Phase 6
 - [ ] `aurora/studio.css` (350), `aurora/eyecon.css` (14), `aurora/brand-mascot.css` (60): Studio, Phase 7
 - [ ] `aurora/tour/tour.css` (51): onboarding, Phase 7
@@ -60,7 +70,7 @@ Line counts as of 2026-12-14 (frontend/src).
 ## Freed by Phase 1 (Home), not deleted yet
 - [ ] `aurora/brand-mascot.css` `.eyecon-logo*` rules (its only consumer, `EyeconLogo.tsx`, is gone;
       `.brand-splash` in the same file is still the loading screen of every unmigrated route)
-- [ ] `aurora/lib/hoverPause.ts` is down to one consumer (the flashcards fan); it goes in Phase 3
+- [x] `aurora/lib/hoverPause.ts` is down to one consumer (the flashcards fan); it goes in Phase 3. Gone in Phase 3.
 - [ ] `public/media/loops/greeting-crew.mp4` + `.jpg`: Home no longer plays the picnic loop
 - [ ] `aurora/AppShell.tsx` Atlas Rail branch, `AtlasRail`, `BrandSplash`: when the last screen joins
       `components/game/screens.ts`
@@ -68,7 +78,7 @@ Line counts as of 2026-12-14 (frontend/src).
 ## Freed by Phase 2 (Tutor), not deleted yet
 - [ ] `public/media/loops/tutor-mascot.mp4`: the old landing's mascot loop; nothing plays it now
 - [ ] `tools/media/generate_tutor_mascot.py`, `tools/media/tutor_mascot.py`: the scripts that made it
-- [ ] `aurora/AppShell.tsx` `immersive` branch is down to `/flashcards`; it goes in Phase 3
+- [x] `aurora/AppShell.tsx` `immersive` branch is down to `/flashcards`; it goes in Phase 3. Gone in Phase 3.
 
 ## Already replaced in Phase 0
 - [x] `public/manifest.json`: "EyeQ" + gold `#8C6D3F` + forced portrait → EyeBot, paper canvas, PNG icons

@@ -1102,9 +1102,8 @@ stage, and an audience in the pit. Iris is the host.
   question board drops in on two ropes. This is the only time the scene changes.
 - **The board.** A cream show card in a gold frame. Its top edge is a row of ten bulbs, one
   a question: lit green with a tick, red with a cross, a white ring for the one in play. It
-  carries the
-  question number, the topic, "Select all" when it applies, and the **stake**: what a right
-  answer pays now, combo included, before I answer.
+  carries the question number, the topic, "Select all" when it applies, and the **stake**:
+  what a right answer pays now, combo included, before I answer.
 - **The answers.** Four big toy keys in one colour: the shell's blue at its brightest, never
   the deep navy of the first mock, each with a lettered lamp. They are the biggest things on
   the stage after the board: 76 px tall or more on a laptop, 64 px or more on a phone, with
@@ -1265,8 +1264,8 @@ combo; one new cue for a miss.
 
 **Art.** Everything new is drawn in code: curtains, valance, festoon, backdrop, stage
 lights, hanging stars, boards, the audience, ropes, bulbs, the sign, confetti. Reused as
-they are: the 46 topic photos, Iris (`iris.png` and the
-wave, groove and cheer poses), the Lumen coin. **No generated image is needed to build this.**
+they are: the 46 topic photos, Iris (`iris.png` and the wave, groove and cheer poses), the
+Lumen coin. **No generated image is needed to build this.**
 Proposed and optional, for a separate yes, never called without one: two more Iris poses in
 the format of `public/brand/poses/*.webp`, anchored to `iris.png` on the flash image model
 (`tools/brand/generate_poses.py`), at most three attempts each, six calls in all, cost to be
@@ -1329,6 +1328,34 @@ can imitate will be reported as a lost answer.
 **Out of scope.** Scoring numbers, the ladder, spaced repetition, the forfeit rule and every
 backend route; the adaptive layer (lane T); new topic photos; a timer or lives (they would
 change what a card pays); the leaderboard.
+
+**As built (2026-12-16).** What the build changed, each against the criterion it touches.
+- *Layout, laptop* and *criterion 12*: the three-column round (Iris | board over answers |
+  sign) needs about 900 px of height, and most laptops do not have it. It holds from 1181 px
+  wide and 840 px tall. A window under 840 px tall (1366×768, 1280×720, a 1080p screen at
+  150%) gets a **two-column stage**: the board on the left with Iris under it, the sign as a
+  strip over the answers on the right, the gold key under them. A narrower, taller window
+  (701 to 1180 px wide) keeps the board over the answers and puts the sign and Iris in a
+  column at stage right.
+- *Layout, phone upright* and *"long questions scroll inside the board or the answer
+  column"*: on an upright phone the round is one column that scrolls inside the stage when a
+  card is long, with the gold key held at the bottom of it. The page itself still never
+  scrolls.
+- *Criterion 17, key height*: the answer keys are 76 px where the stage has the room, 64 px
+  on an upright phone and 76 px on an upright tablet. On a laptop window too short for that
+  they shrink, to 48 px at the least, before anything scrolls; on a phone on its side they
+  are 42 to 52 px. Their text is ink on the bright blue, which passes AA on both ends of the
+  face; white on that blue does not.
+- *"The rest go dark and step back"*: after a verdict the keys that were neither picked nor
+  right shrink to slim 40 px bars, so the explanation has the room.
+- *The reason card*: the box for my reason is on the board after I answer and before the
+  verdict; REVEAL sends it for marking once and flips the board. The note comes back on the
+  verdict side.
+- *Tonight's deck* reads "10 questions · 4 to 8 Lumens a card, ×3 on a run".
+- *Drill*: a drill is saved by `/api/flashcards/complete` like the old screen's, so it pays
+  like any round; it still restarts the pot and the combo.
+- *Criterion 3*: START never trusts a cached deck; every START asks the server, and two
+  presses at once still share one request.
 
 ## Virtual Patients / OSCE Station — LOCKED 2026-06-25
 Living Eye selection plate (photoreal cross-section + fundus inset, calibrated pins).

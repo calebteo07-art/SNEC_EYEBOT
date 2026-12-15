@@ -22,7 +22,24 @@ import { impeccableBrowserBundle } from "./_impeccable.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const CANARY = process.env.CRAFT_GATE_CANARY === "1";
-const CRAFT_ROUTES = ["/craft", "/homepage", "/chat", "/cases/C001/talk"];
+const CRAFT_ROUTES = ["/craft", "/homepage", "/chat", "/cases/C001/talk", "/flashcards"];
+/* Flashcards opens on the deck pick with the curtains shut; a round is where the time goes.
+   The marquee's dare is drawn at random, so it is pinned, with Math.random, before the app
+   loads: every run audits the same screen. The deck is _mocks.mjs's two cards: an easy
+   single-answer card, then one that asks for my reason. */
+const FLASH_PIN = () => {
+  Math.random = () => 0.42;
+  try { localStorage.setItem("eyebot_flash_taunt", "3"); } catch {}
+};
+async function flashRound(page) {
+  await page.locator('[data-testid="flash-start"]').click({ force: true }); // it pulses for ever
+  await page.waitForSelector('[data-testid="flash-round"][data-phase="ask"]', { timeout: 20000 });
+}
+async function flashVerdict(page) {
+  await flashRound(page);
+  await page.locator('[data-testid="flash-option"]').first().click();
+  await page.waitForSelector('[data-testid="flash-advance"]:not([disabled])', { timeout: 10000 });
+}
 /* A screen that opens on one state and is used in another is audited in both. The Tutor opens
    on its greeting; the thread (a sticky note, a circled nudge, Iris's bubble, NEW CHAT) is
    where a student spends the time, and none of it is in the DOM at load. `enter` drives the
@@ -69,6 +86,44 @@ const CRAFT_STATES = [{
     await page.waitForSelector('[data-testid="consult"][data-floor="you"][data-listening="true"]', { timeout: 20000 });
     await page.waitForTimeout(600);
   },
+}, {
+  route: "/flashcards",
+  state: "round",
+  init: FLASH_PIN,
+  enter: async (page) => {
+    await flashRound(page);
+    await page.waitForTimeout(1200); // the curtains' pull and the board's drop
+  },
+}, {
+  route: "/flashcards",
+  state: "verdict",
+  init: FLASH_PIN,
+  enter: async (page) => {
+    await flashVerdict(page);
+    await page.waitForTimeout(900); // the flip and the coins to the pot
+  },
+}, {
+  route: "/flashcards",
+  state: "curtain call",
+  init: FLASH_PIN,
+  enter: async (page) => {
+    await flashVerdict(page);
+    await page.locator('[data-testid="flash-advance"]').click({ force: true });
+    await page.waitForSelector('[data-testid="flash-round"][data-phase="ask"]', { timeout: 10000 });
+    await page.locator('[data-testid="flash-option"]').first().click();
+    await page.locator('[data-testid="flash-reason"]').fill("Irrigation dilutes and removes the chemical.");
+    await page.locator('[data-testid="flash-reveal-model"]').click({ force: true });
+    await page.waitForSelector('[data-testid="flash-advance"]:not([disabled])', { timeout: 10000 });
+    await page.locator('[data-testid="flash-advance"]').click({ force: true });
+    await page.waitForSelector('[data-testid="flash-results"][data-payout="paid"]', { timeout: 15000 });
+    // The first cleared deck's achievement opens over the call: close it, or the audit is of
+    // the banner and an inert page behind it.
+    const reward = page.locator('[data-testid="reward-banner"]');
+    await reward.waitFor({ timeout: 6000 }).catch(() => {});
+    if (await reward.count()) await reward.getByRole("button", { name: "Continue" }).click({ force: true }).catch(() => {});
+    await page.waitForFunction(() => !document.querySelector('[data-testid="reward-banner"]'), null, { timeout: 10000 });
+    await page.waitForTimeout(1600); // the bow, the tally and the confetti
+  },
 }];
 /* The check-in (docs/design-locks.md, "Tap in at the Iris Line") opens on today's question and
    is left on its answer: the board's verdict, an open and a shut lane, the lit stop, ALL ABOARD.
@@ -100,7 +155,7 @@ CRAFT_STATES.push({
     await page.waitForTimeout(1400); // the lanes swing, the train rolls in: audit the resting state
   },
 });
-const SCREENS = [...CRAFT_ROUTES.map((route) => ({ route })), ...CRAFT_STATES];
+const SCREENS = [...CRAFT_ROUTES.map((route) => (route === "/flashcards" ? { route, init: FLASH_PIN } : { route })), ...CRAFT_STATES];
 const METADATA_ROUTES = [
   "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001", "/cases/C001/talk", "/flashcards",
   "/leaderboard", "/studio", "/admin", "/admin/students", "/admin/accounts", "/admin/audit", "/craft",
