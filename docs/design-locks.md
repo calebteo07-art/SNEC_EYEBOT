@@ -935,9 +935,10 @@ stay.
 ## Patients, the waiting room (`/cases`), "The clinic waiting room" — PROPOSED 2026-12-15
 Not approved yet; nothing below is built. Replaces the patient list on `competition`; when
 built it supersedes the list half of **Virtual Patients / OSCE Station (2026-06-25)** there
-(the topic filter, the tier journey and the completed-case rules keep their behaviour in a
-new form). `main` keeps the old list. Mocks: `.tmp/patients/mock/waiting.html` (views `wait`,
-`lens`, `call`), sheet `.tmp/patients/patients-old-vs-new.png`.
+(the eye diagram, the topic filter, the tier journey and the completed-case rules keep their
+behaviour in a new form). `main` keeps the old list. Mocks: `.tmp/patients/mock/waiting.html`
+(views `wait`, `lens`, `call`, and `plate`, `platelens` for the alternative eye), sheet
+`.tmp/patients/patients-old-vs-new.png`.
 
 **Job.** Pick the next patient, and see at a glance how far through the clinic I am: which
 tiers are open, who is waiting, who I have seen.
@@ -952,11 +953,19 @@ posters; the consult room is one patient in a dark blue lane. The waiting room i
 seafoam-and-tangerine daylight hall, seen face on, where rows of patients hold paper tickets
 under a red LED queue board and you call one in. It is light on purpose: you walk from the
 hall into the dark exam lane.
-- **Hanging signs are the one lens.** "Whole clinic", then the six parts of the eye (Cornea,
-  Iris & pupil, Lens, Optic disc, Macula, Peripheral retina), each with a code-drawn side view
-  of the eye with that part lit, then the clinics (the topic sets of my pool). One sign lit at
-  a time, each with its count. A set with no patients is not hung; a finished set carries a
-  tick. The rules are `caseFilter`'s: `toggleRegion` and `toggleTopic`, mutually exclusive.
+- **The eye diagram stays, as the anatomy chart on the wall.** Every eye clinic has one: a
+  framed side view of the eye, "The eye, from the side", pinned to the wall beside the board.
+  Its six labels are the region lens (Iris & pupil, Cornea, Lens, Peripheral retina, Macula,
+  Optic disc), each a key with its count, joined to its part by a leader line. Pressing a
+  label lights that part in brand blue (the others step back), thins the rows, names the
+  region on the board, and puts the old atlas's one teaching line for it under the title;
+  pressing it again is the whole clinic. The labels are the buttons (`aria-pressed`); the
+  drawing and the lines are `aria-hidden`, and the lines are measured from the labels so they
+  meet their parts at every size.
+- **Clinic signs hang from the rod above**: "Whole clinic", then the clinics (the topic sets
+  of my pool). One lens at a time across the chart and the signs, each with its count. A set
+  with no patients is not shown; a finished set carries a tick. The rules are `caseFilter`'s:
+  `toggleRegion` and `toggleTopic`, mutually exclusive.
 - **The ticket kiosk is search**, inside the lens, every word matched, as now.
 - **The LED queue board** shows NEXT UP and the picked number, "> Consult room", the waiting
   and seen tallies for the lens, and the lens's name. It is the `role="status"` that announces
@@ -984,7 +993,7 @@ hall into the dark exam lane.
 - **Colour.** Every colour is a mix of foundation tokens in `oklab`; no new token. Tiers:
   success (Foundational), brand (Developing), danger (Advanced), ink (Seen). The board is
   danger-500 and success-500 on ink-950. Gold is CALL IN and Lumens only.
-- **No generated art.** The room, the signs' eyes and the patients are drawn in code; Iris
+- **No generated art.** The room, the eye chart and the patients are drawn in code; Iris
   uses `iris.png` and her existing poses.
 
 **Kept, exactly.** `/api/cases` and `/api/cases/topics`, unchanged: no backend change.
@@ -993,30 +1002,36 @@ hall into the dark exam lane.
 "seen" from `_row_passed`, a passed case paying 0, the mode memory, and Talk by a full load.
 
 **Changed, by name.**
-- The atlas plate (a raster with hotspots) becomes six signs; the same six regions and the
-  same keyword match (`caseInRegion` moves from `AtlasMap.tsx` into `caseFilter.ts`).
+- The atlas (a dark panel beside the list, with a raster plate and pins) becomes the
+  anatomy chart on the waiting-room wall: the same six regions, the same keyword match
+  (`caseInRegion` moves from `AtlasMap.tsx` into `caseFilter.ts`) and its `READOUT` teaching
+  lines, now drawn in code in the toy material, with labelled keys instead of pins.
 - Topic chips become clinic signs on the same rod; case cards become tickets; the tier
   journey becomes rows of seats.
 - Type opens the consult room in type mode (above), by a full load, instead of the typed
   station by `router.push`; the `eyebot_case_handoff` stash goes with the station.
 - The `?` explainer's words move onto the screen: the counter's line, the board, the Seen row.
 - Retired with it: `aurora/screens/Cases.tsx`, `aurora/components/CaseCard.tsx`,
-  `AtlasMap.tsx`, the atlas plate image and the list's CSS, once nothing imports them.
+  `AtlasMap.tsx`, the atlas plate image (kept if I pick (b) below) and the list's CSS, once
+  nothing imports them.
 
 **Layout.**
-- **Laptop**: rail | the hall. Signs along the top; the wall under them: kiosk | board | the
-  consult-room door; the rows, each with its post at the left and a ">" key; the counter
-  fixed along the bottom.
-- **Phone upright**: HUD; signs (sideways); board; search; rows with one-line posts and 160 px
-  seats; the counter fixed above the tab bar (number, name, CALL IN; the switch under it). The
-  page scrolls, the counter stays. Up to 360 px Iris steps off the counter.
-- **Phone on its side**: slim rail; board, search and counter at the left; signs and the hall
-  at the right; the switch shows its two glyphs (the words stay for a screen reader).
+- **Laptop**: rail | the hall. Clinic signs along the top; the wall under them: the eye
+  chart | the board over the kiosk | the consult-room door; the rows, each with its post at
+  the left and a ">" key; the counter fixed along the bottom.
+- **Phone upright**: HUD; clinic signs (sideways); board; the eye chart (labels in two
+  columns either side of the eye, counts as tabs); search; rows with one-line posts and
+  160 px seats; the counter fixed above the tab bar (number, name, CALL IN; the switch under
+  it). The page scrolls, the counter stays. Up to 360 px Iris steps off the counter.
+- **Phone on its side**: slim rail; board, search and counter at the left; signs, then the
+  eye chart, then the rows at the right; the switch shows its two glyphs (the words stay for
+  a screen reader).
 - **Tablet**: the phone layout, larger. Tiers by pointer, orientation and height, the shell's
   own queries.
 
 **Motion and sound.** Picking lifts the ticket and turns the patient. Lighting a sign swings
-it once on its chains. CALL IN: a chime, the board flips to NOW CALLING and blinks twice
+it once on its chains; pressing a chart label fades the other parts back and draws its leader
+line in blue. CALL IN: a chime, the board flips to NOW CALLING and blinks twice
 (under three flashes a second), Iris calls the number in a bubble, the patient stands and
 walks to the door, then the page loads. Under reduced motion the board says it in words and
 the page loads at once. The dozing loop is compositor-only, long-iteration, stopped under
@@ -1025,27 +1040,34 @@ reduced motion and in a hidden tab. Game sounds on, as the arcade amendment says
 **States covered.** Loading; the list failing (the shell's error and reload); an empty pool;
 a lens with no one waiting (says so, with Whole clinic one press away); a search with no
 match; everyone seen; all but the first tier locked; back from a consult; reduced motion;
-keyboard only (signs, search, seats, the counter, in that order).
+keyboard only (signs, the chart's labels, search, seats, the counter, in that order).
 
 **Acceptance criteria.**
 1. One primary key, CALL IN, always for the picked patient; a locked patient can never be
    picked or called.
 2. For a fixture pool, the tickets shown equal `searchCases(filterCases(cases, lens), q)`
-   for the whole clinic, every region, every clinic and a search, and each sign's count
-   matches.
+   for the whole clinic, every region, every clinic and a search, and each sign's and each
+   chart label's count matches. Pressing a chart label is `toggleRegion` for its region, and
+   the chart shows that region's `READOUT` line.
 3. Queue numbers are unique in the pool and unchanged by any lens or search.
 4. Type opens `/cases/<id>/talk?mode=type` and Talk `/cases/<id>/talk`, both by a full page
    load, and the choice survives a reload.
 5. At 1440×900, 1366×768, 390×844, 360×800, 844×390, 740×360, 667×375 and a tablet, the
    counter with CALL IN is on screen without scrolling; no sideways overflow down to 320 px;
    every target 44 px or more on a coarse pointer.
-6. Its own place: it requests none of Home's room art and not the old atlas plate.
+6. Its own place: it requests none of Home's room art and not the old atlas plate (unless
+   I pick option (b) below). Every leader line ends on its part at each viewport in 5.
 7. The craft gate is green at four viewports with every loop running, at 24 fps under 4× CPU
    throttle; a `waiting_room_assert` harness holds criteria 1 to 5 against a mocked `/api`.
 
-**Open, for my call.** The combo counter, which the roadmap gave to the station: (a) a
-display-only "N in a row" on the clipboard for steps ticked first time, with no skip and no
-failed technique, and no Lumens, because rewards are the server's; or (b) left out.
+**Open, for my call.**
+- The eye in the chart: (a) drawn in code (my pick: the lit part itself turns blue and it
+  stays legible on a phone), or (b) the existing atlas artwork framed in the same chart (the
+  plate as it is, but a lit part can only be ringed, and it is small on a phone). Both are in
+  the mock (views `lens` and `platelens`).
+- The combo counter, which the roadmap gave to the station: (a) a display-only "N in a row"
+  on the clipboard for steps ticked first time, with no skip and no failed technique, and no
+  Lumens, because rewards are the server's; or (b) left out.
 
 ## Daily check-in (`/checkin`), "Tap in at the Iris Line" Phase 5 — LOCKED 2026-12-15
 Approved from the mock on 2026-12-15. Supersedes the **Forge** check-in (shipped to
