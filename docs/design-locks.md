@@ -840,8 +840,8 @@ languages other than English; the combo counter (the station's phase); generated
 art. **Proposed, not made:** one prerendered clip or sprite sheet per patient archetype for
 the avatar layer, listed with its prompts and cost for my approval before any call.
 
-### AMENDMENT 2026-12-15: type mode, and the typed station retires into the room — PROPOSED
-Not approved yet; nothing below is built. Mocks: `.tmp/patients/mock/room.html` (views `type`,
+### AMENDMENT 2026-12-15: type mode, and the typed station retires into the room — LOCKED 2026-12-15
+Approved by me on 2026-12-15 from the mocks. Mocks: `.tmp/patients/mock/room.html` (views `type`,
 `grade`, `card`), sheet `.tmp/patients/patients-old-vs-new.png`.
 
 **Why.** Two screens take the same station: the typed station (`/cases/[caseId]`) and this
@@ -932,8 +932,8 @@ stay.
    under 4× CPU throttle; `voice_consult_assert` (talk and type) and `voice_consult_logic`
    stay green.
 
-## Patients, the waiting room (`/cases`), "The clinic waiting room" — PROPOSED 2026-12-15
-Not approved yet; nothing below is built. Replaces the patient list on `competition`; when
+## Patients, the waiting room (`/cases`), "The clinic waiting room" — LOCKED 2026-12-15
+Approved by me on 2026-12-15 from the mocks, with the eye drawn in code. Replaces the patient list on `competition`; when
 built it supersedes the list half of **Virtual Patients / OSCE Station (2026-06-25)** there
 (the eye diagram, the topic filter, the tier journey and the completed-case rules keep their
 behaviour in a new form). `main` keeps the old list. Mocks: `.tmp/patients/mock/waiting.html`
@@ -1012,8 +1012,7 @@ hall into the dark exam lane.
   station by `router.push`; the `eyebot_case_handoff` stash goes with the station.
 - The `?` explainer's words move onto the screen: the counter's line, the board, the Seen row.
 - Retired with it: `aurora/screens/Cases.tsx`, `aurora/components/CaseCard.tsx`,
-  `AtlasMap.tsx`, the atlas plate image (kept if I pick (b) below) and the list's CSS, once
-  nothing imports them.
+  `AtlasMap.tsx`, the atlas plate image and the list's CSS, once nothing imports them.
 
 **Layout.**
 - **Laptop**: rail | the hall. Clinic signs along the top; the wall under them: the eye
@@ -1055,19 +1054,18 @@ keyboard only (signs, the chart's labels, search, seats, the counter, in that or
 5. At 1440×900, 1366×768, 390×844, 360×800, 844×390, 740×360, 667×375 and a tablet, the
    counter with CALL IN is on screen without scrolling; no sideways overflow down to 320 px;
    every target 44 px or more on a coarse pointer.
-6. Its own place: it requests none of Home's room art and not the old atlas plate (unless
-   I pick option (b) below). Every leader line ends on its part at each viewport in 5.
+6. Its own place: it requests none of Home's room art and not the old atlas plate. Every
+   leader line ends on its part at each viewport in 5.
 7. The craft gate is green at four viewports with every loop running, at 24 fps under 4× CPU
    throttle; a `waiting_room_assert` harness holds criteria 1 to 5 against a mocked `/api`.
 
-**Open, for my call.**
-- The eye in the chart: (a) drawn in code (my pick: the lit part itself turns blue and it
-  stays legible on a phone), or (b) the existing atlas artwork framed in the same chart (the
-  plate as it is, but a lit part can only be ringed, and it is small on a phone). Both are in
-  the mock (views `lens` and `platelens`).
-- The combo counter, which the roadmap gave to the station: (a) a display-only "N in a row"
-  on the clipboard for steps ticked first time, with no skip and no failed technique, and no
-  Lumens, because rewards are the server's; or (b) left out.
+**Decided.**
+- The eye in the chart is drawn in code: the lit part itself turns blue and it stays legible
+  on a phone. Framing the old atlas artwork instead (mock views `plate`, `platelens`) was the
+  alternative; a lit part could only be ringed there, and it was small on a phone.
+- The combo counter, which the roadmap gave to the station, is left out for now. If it comes
+  back, it is a display-only "N in a row" on the clipboard with no Lumens, as its own
+  refinement.
 
 ## Daily check-in (`/checkin`), "Tap in at the Iris Line" Phase 5 — LOCKED 2026-12-15
 Approved from the mock on 2026-12-15. Supersedes the **Forge** check-in (shipped to
