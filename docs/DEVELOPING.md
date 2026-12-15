@@ -91,7 +91,7 @@ What that means in practice:
 
 | | Works in `MOCK_MODE`? |
 |---|---|
-| Pages, login, navigation, flashcards, points | Yes — flashcard grading has no AI in it at all |
+| Pages, login, navigation, flashcards, points | Yes — multiple-choice scoring has no AI in it at all; only the optional typed reason is graded by Gemini, and gets a placeholder grade here |
 | Tutor replies, patient dialogue, OSCE marking | Placeholder text only |
 | Anything touching student data | Needs a real Supabase project |
 

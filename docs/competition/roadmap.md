@@ -9,16 +9,17 @@ stays the live app.
 then branch from `competition`. One owner per lane. If you want only part of a lane, say which
 part in that pull request so the rest stays open.
 
-Written 2026-12-15 against `competition` at `f7c2bdd`. Phases 0 (foundation), 1 (Home) and
-2 (Tutor) are done.
+Written 2026-12-15 and brought up to date the same day, against `competition` at `d6f7aff`.
+Phases 0 (foundation), 1 (Home) and 2 (Tutor) are done, and the first version of the voice
+consult (lane V) has landed.
 
 ## The lanes at a glance
 
 | Lane | What | Owner | Status | Depends on |
 |---|---|---|---|---|
-| V | Voice virtual patient | Caleb | **Taken, in progress** | none |
-| F | Flashcards redesign (Phase 3) | Caleb | **Next in my queue** | none |
-| P | Patients redesign: OSCE station + Cases (Phase 4) | | Blocked | V lands (same files) |
+| V | Voice virtual patient | Caleb | **Landed**; the follow-ups are mine | none |
+| F | Flashcards redesign (Phase 3) | Caleb | **Taken** | none |
+| P | Patients redesign: OSCE station + Cases (Phase 4) | | Open | none (V has landed) |
 | C | Daily check-in redesign (Phase 5) | | Open | none |
 | L | The League redesign (Phase 6) | | Open | none |
 | S | Studio, first-run onboarding, login (Phase 7) | | Open | none |
@@ -80,28 +81,29 @@ Done for a screen lane: the lock is merged, the screen runs in the game shell on
 viewports, the craft gate and the screen's harnesses are green in CI on the pull request, and
 the legacy files it freed are gone.
 
-## Lane V: voice virtual patient (taken)
+## Lane V: voice virtual patient (landed; the follow-ups are mine)
 
-Owner: Caleb, in progress. **Do not edit its files**; they move fast.
+Owner: Caleb. The first version is on `competition`: the consult room at `/cases/<id>/talk`,
+opened from the patient list with the Type/Talk switch. Its lock is "Patients, the voice
+consult" in `docs/design-locks.md`. **Do not edit its files**; the follow-ups still change them.
 
-- **Owns:** `frontend/src/aurora/screens/Cases.tsx`, `frontend/src/aurora/screens/CaseSession.tsx`,
-  `frontend/src/app/(shell)/cases/`, `frontend/src/aurora/components/PatientChat.tsx`,
-  `StationBriefing.tsx`, `StationChecklist.tsx`, `CaseCard.tsx`, `RotateGate.tsx`,
-  `SkipStepButton.tsx`, the `station*`, `case*` and `streamMessages` libs in `frontend/src/aurora/lib/`,
-  `tools/api/routers/cases.py`, `tools/cases/`, `tools/patients/`, `cases/`, and the
-  `station_*`, `case*`, `osce_*` and `rotate_gate_*` harnesses plus `tests/cases/`, `tests/patients/`.
-- **Exists today:** the student types to a Gemini-played patient built from 155 case files
-  in `cases/`; the OSCE station grades 40/30/30 against checklist steps stored in Supabase;
-  the debrief names a safety check and coaching points. The station runs keyless in tests.
-- **New:** speaking to the patient and hearing it answer, close to real time; a 2D patient
-  that shows expressions (one pre-rendered video of every expression with some lip sync,
-  scrubbed to the right moment, instead of generating frames at run time); the spoken
-  history scored against the same checklist. Nothing in the app uses the browser's speech
-  or microphone APIs today.
+- **Owns:** `frontend/src/components/patients/`, `frontend/src/lib/speech.ts`,
+  `frontend/src/styles/patients.css`, `frontend/src/app/(shell)/cases/[caseId]/talk/` and the
+  `voice_consult_*` harnesses.
+- **What it does:** the student takes the history out loud from a patient drawn in code, who
+  answers in a voice; the student can cut in; END leads to the same handover form and the
+  same 40/30/30 debrief as the typed station. Speech is the browser's own recognition and
+  synthesis behind `speech.ts`, so it costs nothing to run and a cloud voice can replace
+  either half later. No backend file changed: the consult posts to the typed station's
+  routes and shares its libs in `frontend/src/aurora/lib/`.
+- **Still to do (mine):** a trial on a real microphone and a real phone, because so far it has
+  only run against a scripted speech layer and mocked replies; and the pre-rendered
+  expression clips for the patient (one reel per patient, scrubbed to the state it needs),
+  which wait on a generation batch I have not approved yet.
 
-## Lane F: Flashcards redesign, Phase 3 (next in my queue)
+## Lane F: Flashcards redesign, Phase 3 (taken)
 
-Owner: Caleb, next after V. Open to a teammate only if I hand it over in writing.
+Owner: Caleb. Open to a teammate only if I hand it over in writing.
 
 - **Owns:** `frontend/src/aurora/screens/Flashcards.tsx`, `frontend/src/aurora/components/flashcards/`,
   `frontend/src/app/(shell)/flashcards/`, `frontend/src/hooks/useFlashcards.ts`,
@@ -112,11 +114,26 @@ Owner: Caleb, next after V. Open to a teammate only if I hand it over in writing
   combo counter is built here; the MCQ scoring and deck ladder rules stay.
 - **Done:** the screen lane checklist above, plus the `immersive` branch removed from `AppShell.tsx`.
 
-## Lane P: Patients redesign, Phase 4 (blocked)
+## Lane P: Patients redesign, Phase 4 (open)
 
-- **Owns, once V lands:** the same files as V. Two people cannot redesign the station while
-  the voice build changes it, so this lane opens when V is merged. It may be done by V's
-  owner.
+- **Owns:** the typed station and the patient list: `frontend/src/aurora/screens/Cases.tsx`,
+  `frontend/src/aurora/screens/CaseSession.tsx`, `frontend/src/app/(shell)/cases/` (except
+  `[caseId]/talk/`, which is lane V's), `frontend/src/aurora/components/PatientChat.tsx`,
+  `StationBriefing.tsx`, `StationChecklist.tsx`, `CaseCard.tsx`, `RotateGate.tsx`,
+  `SkipStepButton.tsx`, the `station*`, `case*` and `streamMessages` libs in `frontend/src/aurora/lib/`,
+  `tools/api/routers/cases.py`, `tools/cases/`, `tools/patients/`, `cases/`, and the
+  `station_*`, `case*`, `osce_*` and `rotate_gate_*` harnesses plus `tests/cases/`, `tests/patients/`.
+- **Exists today:** the student types to a Gemini-played patient built from 155 case files
+  in `cases/`; the OSCE station grades 40/30/30 against checklist steps stored in Supabase;
+  the debrief names a safety check and coaching points. The station runs keyless in tests.
+- **Shared with the voice consult:** the libs above also drive lane V's consult, and both
+  stations share one resume snapshot and one forfeit ledger per case, so a change to one of
+  those libs changes both; the `voice_consult_*` harnesses must stay green. Read the voice
+  consult's lock first: the consult room is already the Patients place in the game.
+- **One rule to keep:** Talk mode opens the consult with a full page load, on purpose. The
+  app refuses the microphone everywhere except the talk route, and a browser fixes that
+  policy when the document loads (`docs/SECURITY.md`). A client-side link into the consult
+  would leave the microphone silently closed.
 - **Brief:** the OSCE station (a dark showpiece) and the Cases list, phone upright and
   sideways, the rotate notice and the tutorial overlay; the combo counter joins the station.
 
