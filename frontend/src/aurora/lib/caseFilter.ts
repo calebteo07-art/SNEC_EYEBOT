@@ -1,8 +1,8 @@
-/* Pure, dependency-free filter logic for the Virtual-Patients "Living Eye" screen
-   (spec 2026-07-19). The eye map and the topic chip-row are two entry points to a
+/* Pure, dependency-free filter logic for the Virtual Patients screen (spec 2026-07-19; the
+   waiting room since 2026-12-15). The eye chart and the clinic signs are two entry points to a
    SINGLE active lens — exactly one is ever engaged (ricoe C4 kept in spirit): picking
-   a topic clears the eye-region and vice-versa. Kept React-free (the region matcher is
-   injected) so it's unit-testable under Node type-stripping. */
+   a topic clears the eye-region and vice-versa. Kept React-free (the region matcher can still
+   be injected) so it's unit-testable under Node type-stripping. */
 
 /** The single active lens. `region: "all"` + `topic: null` is the whole library. The two
     are mutually exclusive by construction — a non-"all" region and a non-null topic can
@@ -30,12 +30,46 @@ export function toggleRegion(cur: Lens, id: string): Lens {
   return cur.region === id ? ALL_LENS : { region: id, topic: null };
 }
 
+/** The six parts of the eye a student can look through, in the order the waiting room's eye
+    chart labels them (front of the eye first). Each part gathers its patients by keyword over
+    the case's topic and title; a case can sit in more than one part. */
+export const REGIONS = [
+  { id: "iris", label: "Iris & pupil", keywords: ["iris", "pupil", "uveitis", "chamber", "angle"] },
+  { id: "cornea", label: "Cornea", keywords: ["cornea", "anterior", "keratit", "conjunctiv", "dry eye", "abrasion", "red eye"] },
+  { id: "lens", label: "Lens", keywords: ["lens", "cataract", "biometry", "phaco"] },
+  { id: "retina", label: "Peripheral retina", keywords: ["retina", "floater", "detachment", "diabetic", "vitreous", "flash"] },
+  { id: "macula", label: "Macula", keywords: ["macula", "amd", "oct", "dmo", "drusen"] },
+  { id: "optic", label: "Optic disc", keywords: ["optic", "glaucoma", "disc", "iop", "pressure", "nerve"] },
+] as const;
+
+export type RegionId = (typeof REGIONS)[number]["id"];
+
+/** One teaching line per part, shown under the eye chart's title while that part is lit. */
+export const READOUT: Record<RegionId, string> = {
+  iris: "The iris sets the pupil's size and guards the drainage angle: think uveitis and angle closure.",
+  cornea: "The clear front window does most of the eye's focusing: abrasions, infection and dry eye live here.",
+  lens: "The lens fine-tunes focus; when it clouds, that's a cataract.",
+  retina: "The light-catching lining of the periphery: tears, detachment and floaters begin here.",
+  macula: "The pinpoint of sharp central vision: AMD and diabetic macular oedema strike here.",
+  optic: "Where about 1.2 million nerve fibres leave the eye: the disc is where glaucoma leaves its mark.",
+};
+
+/** Does a case (by topic + title text) belong to a region? Accepts any string (an unknown
+    region or "all" matches everything) so callers can pass a free-form lens region. */
+export function caseInRegion(text: string, region: string): boolean {
+  if (region === "all") return true;
+  const def = REGIONS.find((r) => r.id === region);
+  if (!def) return true;
+  const hay = text.toLowerCase();
+  return def.keywords.some((k) => hay.includes(k));
+}
+
 /** Filter the loaded case list for the active lens. A topic lens filters strictly by
-    `set_key`; otherwise the eye-region matcher (injected — `caseInRegion`) decides. */
+    `set_key`; otherwise the eye-region matcher (`caseInRegion` unless one is injected) decides. */
 export function filterCases<T extends { set_key?: string; topic: string; title: string }>(
   cases: T[],
   lens: Lens,
-  regionMatch: (text: string, region: string) => boolean,
+  regionMatch: (text: string, region: string) => boolean = caseInRegion,
 ): T[] {
   if (lens.topic) return cases.filter((c) => c.set_key === lens.topic);
   return cases.filter((c) => regionMatch(`${c.topic} ${c.title}`, lens.region));

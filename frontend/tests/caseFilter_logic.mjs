@@ -9,6 +9,7 @@
 import assert from "node:assert";
 import {
   ALL_LENS, toggleTopic, toggleRegion, filterCases, topicChips, journeySections, searchCases,
+  REGIONS, READOUT, caseInRegion,
 } from "../src/aurora/lib/caseFilter.ts";
 
 // ── ONE lens at a time (the state invariant /ship-check guards) ───────────────
@@ -192,3 +193,33 @@ const mk = (case_id, difficulty, extra = {}) => ({ case_id, difficulty, ...extra
 }
 
 console.log("caseFilter_logic: search assertions passed");
+
+// ── The eye chart's six parts: the keyword match moved here from the old atlas ──
+{
+  // Six parts, in the chart's label order, each with a teaching line.
+  assert.deepStrictEqual(REGIONS.map((r) => r.id), ["iris", "cornea", "lens", "retina", "macula", "optic"]);
+  assert.deepStrictEqual(REGIONS.map((r) => r.label), ["Iris & pupil", "Cornea", "Lens", "Peripheral retina", "Macula", "Optic disc"]);
+  for (const r of REGIONS) assert.ok(READOUT[r.id] && READOUT[r.id].length > 20, `READOUT has a line for ${r.id}`);
+  assert.strictEqual(Object.keys(READOUT).length, 6, "no stray READOUT lines");
+
+  // The keyword match, case-insensitive over topic + title.
+  assert.strictEqual(caseInRegion("Glaucoma Sudden painful red eye", "optic"), true, "glaucoma → optic disc");
+  assert.strictEqual(caseInRegion("Glaucoma Sudden painful red eye", "cornea"), true, "red eye → cornea too");
+  assert.strictEqual(caseInRegion("Cataract Gradual vision loss", "lens"), true);
+  assert.strictEqual(caseInRegion("Cataract Gradual vision loss", "macula"), false);
+  assert.strictEqual(caseInRegion("Retina Flashes and floaters", "retina"), true);
+  assert.strictEqual(caseInRegion("anything", "all"), true, "the whole clinic matches everything");
+  assert.strictEqual(caseInRegion("anything", "nowhere"), true, "an unknown region never empties the list");
+
+  // filterCases uses caseInRegion when no matcher is passed.
+  const POOL = [
+    { case_id: "g", topic: "Glaucoma", title: "Sudden painful red eye" },
+    { case_id: "c", topic: "Cataract", title: "Gradual vision loss" },
+    { case_id: "r", topic: "Retina", title: "Flashes and floaters" },
+  ];
+  assert.deepStrictEqual(filterCases(POOL, { region: "optic", topic: null }).map((c) => c.case_id), ["g"]);
+  assert.deepStrictEqual(filterCases(POOL, { region: "lens", topic: null }).map((c) => c.case_id), ["c"]);
+  assert.strictEqual(filterCases(POOL, ALL_LENS).length, 3);
+}
+
+console.log("caseFilter_logic: eye chart assertions passed");
