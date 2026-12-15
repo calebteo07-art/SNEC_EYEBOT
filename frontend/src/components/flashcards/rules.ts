@@ -237,9 +237,9 @@ export function tonightsDeck(sets: DeckSet[], weak: string[], asked: string | nu
 }
 
 export const TONIGHT_WHY: Record<TonightWhy, string> = {
-  asked: "You asked for this one",
-  weak: "Your weak spot",
-  started: "Pick up where you left off",
+  asked: "By request",
+  weak: "Weak spot",
+  started: "Keep going",
   fresh: "New to you",
   review: "Keep it warm",
   picked: "Your pick",

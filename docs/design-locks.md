@@ -1338,16 +1338,23 @@ change what a card pays); the leaderboard.
   (701 to 1180 px wide) keeps the board over the answers and puts the sign and Iris in a
   column at stage right.
 - *Layout, phone upright* and *"long questions scroll inside the board or the answer
-  column"*: on an upright phone the round is one column that scrolls inside the stage when a
-  card is long, with the gold key held at the bottom of it. The page itself still never
-  scrolls.
+  column"*: on an upright phone the round is one column that scrolls inside the stage, with
+  the gold key held at the bottom of it and focus stopping above it. An ordinary question
+  fits a 360×800 phone without scrolling; a verdict, with its explanation, scrolls a little
+  (about 90 px at 390×844), and only the slim keys that were neither picked nor right are
+  below the fold. The page itself still never scrolls. On a phone on its side under 380 px
+  tall a verdict's explanation scrolls inside the board.
 - *Criterion 17, key height*: the answer keys are 76 px where the stage has the room, 64 px
-  on an upright phone and 76 px on an upright tablet. On a laptop window too short for that
+  on an upright phone (shrinking to 54 px on phones under 844 px tall, so a pick-two question
+  fits a 360 × 800 phone) and 76 px on an upright tablet. On a laptop window too short for that
   they shrink, to 48 px at the least, before anything scrolls; on a phone on its side they
   are 42 to 52 px. Their text is ink on the bright blue, which passes AA on both ends of the
   face; white on that blue does not.
 - *"The rest go dark and step back"*: after a verdict the keys that were neither picked nor
-  right shrink to slim 40 px bars, so the explanation has the room.
+  right shrink to slim 40 px bars, and the keys and the board's lines close up, so the
+  explanation has the room.
+- *Pause*: Switch deck and Quit hand the pause sheet over to their confirm. Each sheet clears
+  only its own dialog, because a native dialog's close event fires on that hand-over too.
 - *The reason card*: the box for my reason is on the board after I answer and before the
   verdict; REVEAL sends it for marking once and flips the board. The note comes back on the
   verdict side.
@@ -1356,6 +1363,19 @@ change what a card pays); the leaderboard.
   like any round; it still restarts the pot and the combo.
 - *Criterion 3*: START never trusts a cached deck; every START asks the server, and two
   presses at once still share one request.
+- *Tonight's deck*: the reason tags are short enough for a 320 px phone ("Keep going" for a
+  topic already started, "By request" for one asked for by link, "Weak spot" as on the
+  posters); a longer tag wraps inside the card rather than pushing the text past its edge.
+- *Curtain call, phone on its side*: the ribbon and the score share a row so the call fits
+  without scrolling; on a smaller phone the whole call scrolls, keys included, so the result
+  bulbs on the board's top edge stay whole, and a key label too long for the narrow key column
+  wraps to two lines rather than being cut off.
+- *Criterion 15, the craft gate*: Impeccable's palette rule reads the approved violet set
+  (the backdrop, the violet sign and marquee plates, the darkened keys at a verdict, the teal
+  light and bulbs) as an AI gradient, and its side-tab rule reads the drapes' and boards' ink
+  edges as card stripes. Those two rules are waived with `data-impeccable-ignore`: the
+  palette rule on the stage and the scene, side-tab on the scene only. Every other Impeccable
+  rule, and every other check of the gate, still runs on all four states.
 
 ## Virtual Patients / OSCE Station — LOCKED 2026-06-25
 Living Eye selection plate (photoreal cross-section + fundus inset, calibrated pins).

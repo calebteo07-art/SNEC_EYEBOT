@@ -37,9 +37,13 @@ function Pennants() {
 const STAR = "M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z";
 const many = (n: number) => Array.from({ length: n }, (_, i) => <i key={i} />);
 
+/* The theatre is painted scenery: a violet-to-magenta backdrop and coloured stage lights,
+   which Impeccable's palette rule reads as an AI gradient, and drapes and boards whose
+   one-sided ink edges its side-tab rule reads as a card stripe. Both are the approved set
+   (docs/design-locks.md, Flashcards), so those two rules, and only those, are waived here. */
 function Theatre() {
   return (
-    <div className="fc-th">
+    <div className="fc-th" data-impeccable-ignore="ai-color-palette side-tab">
       <div className="fc-th__rays" />
       <div className="fc-th__twinkle">{many(10)}</div>
       {[1, 2, 3, 4].map((n) => <div key={n} className={`fc-th__spot fc-th__spot--${n}`} />)}

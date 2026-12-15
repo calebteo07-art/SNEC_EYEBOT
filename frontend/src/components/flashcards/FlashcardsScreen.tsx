@@ -287,12 +287,21 @@ export function FlashcardsScreen() {
   const newStar = payout.state === "paid" && !!meta.key && meta.served > 0 && !meta.drill;
   const leaving = dialog !== null && typeof dialog === "object";
   const confirm = dialog === "switch" || dialog === "quit" || leaving;
+  // A Sheet is a native <dialog>, and its close event fires on every close, including the one
+  // that happens when the pause sheet hands over to a confirm. Each sheet clears only its own
+  // dialog, or Switch deck and Quit would be undone the moment they open their confirm.
+  const closePause = () => setDialog((d) => (d === "pause" ? null : d));
+  const closeConfirm = () => setDialog((d) => (d === "switch" || d === "quit" || (d !== null && typeof d === "object") ? null : d));
 
   return (
-    <div className="fc" data-testid="flash-stage" data-view={view === "call" ? "results" : view}
+    <>
+    {/* Outside the stage: on an upright phone the stage scrolls, and the page heading stays put. */}
+    <h1 className="gm-sr">Flashcards</h1>
+    {/* The stage's signs and its darkened keys are the set's violet plates, which the lock names;
+        Impeccable's palette rule is waived for them and every other rule still runs. */}
+    <div className="fc" data-testid="flash-stage" data-impeccable-ignore="ai-color-palette" data-view={view === "call" ? "results" : view}
       data-curtain={view === "rack" ? "closed" : "open"} data-heat={view === "round" ? heatFor(shown.current.combo) : 0}
       data-crowd={verdict ? (round.correct ? "hop" : "duck") : view === "call" ? "hop" : undefined}>
-      <h1 className="gm-sr">Flashcards</h1>
       {view === "rack" && (
         <DeckPick sets={sets} topicsFailed={topicsFailed} weak={weak} choice={choice} level={level} onLevel={setLevel}
           onPick={(key) => { setPicked(key); setLevel(null); setNote(null); }} onStart={() => void start(choice.key)}
@@ -312,7 +321,7 @@ export function FlashcardsScreen() {
           onRetry={save} onNewDeck={toRack} onDrill={drill} onDone={() => router.push("/homepage")} />
       )}
 
-      <Sheet open={dialog === "pause"} onClose={() => setDialog(null)} title="Paused"
+      <Sheet open={dialog === "pause"} onClose={closePause} title="Paused"
         actions={<>
           <GameKey tone="gold" block data-testid="flash-resume" onClick={() => setDialog(null)}>Resume</GameKey>
           <GameKey block data-testid="flash-switch" onClick={() => setDialog("switch")}>Switch deck</GameKey>
@@ -320,7 +329,7 @@ export function FlashcardsScreen() {
         </>}>
         <p>The round waits for you. Your combo and your pot are safe while you are here.</p>
       </Sheet>
-      <Sheet open={confirm} onClose={() => setDialog(null)}
+      <Sheet open={confirm} onClose={closeConfirm}
         title={dialog === "switch" ? "Switch deck?" : dialog === "quit" ? "Quit the round?" : "Leave the round?"}
         actions={<>
           <GameKey tone="gold" block data-testid={leaving ? "flash-leave-cancel" : "flash-keep"} onClick={() => setDialog(null)}>Keep playing</GameKey>
@@ -339,5 +348,6 @@ export function FlashcardsScreen() {
         </p>
       </Sheet>
     </div>
+    </>
   );
 }
