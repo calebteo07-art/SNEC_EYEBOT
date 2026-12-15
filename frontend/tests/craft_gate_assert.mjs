@@ -22,7 +22,7 @@ import { impeccableBrowserBundle } from "./_impeccable.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const CANARY = process.env.CRAFT_GATE_CANARY === "1";
-const CRAFT_ROUTES = ["/craft", "/homepage", "/chat"];
+const CRAFT_ROUTES = ["/craft", "/homepage", "/chat", "/cases/C001/talk"];
 /* A screen that opens on one state and is used in another is audited in both. The Tutor opens
    on its greeting; the thread (a sticky note, a circled nudge, Iris's bubble, NEW CHAT) is
    where a student spends the time, and none of it is in the DOM at load. `enter` drives the
@@ -48,10 +48,31 @@ const CRAFT_STATES = [{
     // Let the note's slap, Iris's hop and the coins finish: the audit is of the resting thread.
     await page.waitForTimeout(1600);
   },
+}, {
+  /* The voice consult opens on its card; the room (the patient under the lamp, the caption
+     plate, the keys, the clipboard) is where the consult happens. A scripted speech layer is
+     planted before the app loads (the seam lib/speech.ts reads), so the audit neither asks for
+     a microphone nor speaks: it stands on "your turn, listening". */
+  route: "/cases/C001/talk",
+  state: "consult",
+  init: () => {
+    window.__eyebotSpeech = {
+      canListen: true, canSpeak: true,
+      voices: () => [],
+      prime() {},
+      listen: () => ({ stop() {} }),
+      speak: (_text, o) => { setTimeout(() => o.onEnd(true), 0); return { stop() {} }; },
+    };
+  },
+  enter: async (page) => {
+    await page.locator('[data-testid="start-key"]').click({ force: true });
+    await page.waitForSelector('[data-testid="consult"][data-floor="you"][data-listening="true"]', { timeout: 20000 });
+    await page.waitForTimeout(600);
+  },
 }];
 const SCREENS = [...CRAFT_ROUTES.map((route) => ({ route })), ...CRAFT_STATES];
 const METADATA_ROUTES = [
-  "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001", "/flashcards",
+  "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001", "/cases/C001/talk", "/flashcards",
   "/leaderboard", "/studio", "/admin", "/admin/students", "/admin/accounts", "/admin/audit", "/craft",
 ];
 const VIEWPORTS = [
@@ -94,12 +115,13 @@ check(distinct.size === METADATA_ROUTES.length - 1, "every route has its own <ti
 
 /* ── 2. The per-viewport audit. ── */
 const b = await chromium.launch();
-for (const { route, state, enter } of SCREENS) {
+for (const { route, state, enter, init } of SCREENS) {
   const name = state ? `${route} (${state})` : route;
   for (const vp of VIEWPORTS) {
     const at = `${name} @ ${vp.tag}`;
     const ctx = await seededContext(b, base, student, { width: vp.width, height: vp.height },
       vp.coarse ? { hasTouch: true, isMobile: true } : {});
+    if (init) await ctx.addInitScript(init);
     const page = await ctx.newPage();
     const errors = [];
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -269,6 +291,7 @@ for (const { route, state, enter } of SCREENS) {
 
   // Reduced motion: the idle loop stops entirely.
   const ctx = await seededContext(b, base, student, { width: 390, height: 844 }, { reducedMotion: "reduce", hasTouch: true, isMobile: true });
+  if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   await page.goto(base + route, { waitUntil: "networkidle" });
   if (enter) await enter(page);
