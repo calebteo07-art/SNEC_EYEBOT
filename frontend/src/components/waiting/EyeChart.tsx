@@ -1,51 +1,50 @@
 "use client";
-/* The anatomy chart on the waiting-room wall: "The eye, from the side", drawn in code. Its six
- * labels are the region lens (caseFilter's REGIONS, the old atlas's keyword match); a leader
- * line joins each label to its part. Pressing a label lights that part in brand blue while the
- * others step back, and puts its one teaching line under the title; pressing it again is the
- * whole clinic. The labels are the buttons; the drawing and the lines are a picture of them.
+/* The anatomy chart on the waiting-room wall: the old atlas plate, "the Living Eye" (a sagittal
+ * section fused with a fundus view), with its six pins where they were calibrated to the
+ * picture. Its labels are the region lens (caseFilter's REGIONS, the old atlas's keyword
+ * match) and sit beside the plate, a leader line from each to its pin. Pressing a label lights
+ * its pin in brand blue while the others step back, and puts its one teaching line under the
+ * title; pressing it again is the whole clinic. The labels are the buttons; the plate, its
+ * pins and the lines are a picture of them.
  *
- * The lines are measured, not drawn by hand: each runs from its label's inner edge to an
- * anchor dot on its part, so they meet at every size a tier gives the chart. */
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+ * The lines are measured, not drawn by hand: each runs from its label's inner edge to its pin,
+ * so they meet at every size a tier gives the chart. */
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { READOUT, REGIONS, type RegionId } from "@/aurora/lib/caseFilter";
-import { cx } from "@/components/craft/cx.ts";
 
 const SIDE: Record<RegionId, "left" | "right"> = {
   iris: "left", cornea: "left", lens: "left", retina: "right", macula: "right", optic: "right",
 };
+/* Top to bottom on each side, so no two leader lines cross: the order they are drawn in is the
+   order they are read and tabbed in. */
+const ORDER: RegionId[] = ["iris", "cornea", "lens", "optic", "macula", "retina"];
 
-/** An arc of the globe (centre 95,75), clockwise from a0 to a1 degrees. */
-function arc(r: number, a0: number, a1: number): string {
-  const p = (a: number) => [95 + r * Math.cos((a * Math.PI) / 180), 75 + r * Math.sin((a * Math.PI) / 180)]
-    .map((v) => v.toFixed(1)).join(" ");
-  return `M${p(a0)}A${r} ${r} 0 0 1 ${p(a1)}`;
-}
+/* The plate and its pins, unchanged from the old atlas (eye-atlas-plate-00.png, 1200x896): the
+   anterior pole on the left (cornea, iris, lens), the posterior on the right (optic disc,
+   macula), the peripheral retina on the lower wall. Percentages of the plate. */
+const PLATE = "/media/accents/eye-atlas-plate-00.png";
+const PIN: Record<RegionId, { x: number; y: number }> = {
+  cornea: { x: 12, y: 48 }, iris: { x: 22, y: 51 }, lens: { x: 31, y: 51 },
+  optic: { x: 63, y: 40 }, macula: { x: 61, y: 50 }, retina: { x: 48, y: 73 },
+};
 
-function Eye({ lit }: { lit: RegionId | null }) {
-  const on = (id: RegionId) => (id === lit ? "on" : undefined);
+function Plate({ lit, counts }: { lit: RegionId | null; counts: Record<RegionId, number> }) {
   return (
-    <svg className="wr-chart__eye" viewBox="13 14 170 124" aria-hidden="true">
-      <path className={cx("wr-x wr-x--nerve", on("optic"))} data-part="optic" d="M149 84Q166 86 180 92V106Q164 101 148 99Z" />
-      <circle className="wr-x wr-x--sclera" cx="95" cy="75" r="58" />
-      <circle className="wr-x wr-x--vitreous" cx="95" cy="75" r="51" />
-      <path className={cx("wr-x wr-x--retina", on("retina"))} data-part="retina" d={arc(51, -142, -42)} />
-      <path className={cx("wr-x wr-x--retina", on("retina"))} data-part="retina" d={arc(51, 42, 142)} />
-      <path className="wr-x wr-x--pole" d={arc(51, -42, 42)} />
-      <path className={cx("wr-x wr-x--cornea", on("cornea"))} data-part="cornea" d="M45 46Q14 75 45 104Q36 75 45 46Z" />
-      <path className="wr-x wr-x--ciliary" d="M47 41L58 47L52 52ZM47 109L58 103L52 98Z" />
-      <path className={cx("wr-x wr-x--iris", on("iris"))} data-part="iris" d="M50 49V66M50 84V101" />
-      <ellipse className={cx("wr-x wr-x--lens", on("lens"))} data-part="lens" cx="61" cy="75" rx="8" ry="17" />
-      <circle className={cx("wr-x wr-x--macula", on("macula"))} data-part="macula" cx="144" cy="75" r="4.5" />
-      <ellipse className={cx("wr-x wr-x--disc", on("optic"))} data-part="optic" cx="143.5" cy="91" rx="3.6" ry="6.4" />
-      {/* Where each leader line lands. */}
-      <circle data-anchor="iris" cx="50" cy="56" r=".5" />
-      <circle data-anchor="cornea" cx="30" cy="75" r=".5" />
-      <circle data-anchor="lens" cx="61" cy="86" r=".5" />
-      <circle data-anchor="retina" cx="110" cy="26" r=".5" />
-      <circle data-anchor="macula" cx="144" cy="75" r=".5" />
-      <circle data-anchor="optic" cx="146" cy="93" r=".5" />
-    </svg>
+    <div className="wr-chart__eye">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={PLATE} alt="Sagittal cross-section of the eye fused with an ophthalmoscopic fundus view" width={1200} height={896} decoding="async" />
+      {ORDER.map((id) => (
+        <span
+          key={id}
+          className="wr-pin"
+          data-anchor={id}
+          data-on={id === lit || undefined}
+          data-empty={counts[id] === 0 || undefined}
+          style={{ "--x": `${PIN[id].x}%`, "--y": `${PIN[id].y}%` } as CSSProperties}
+          aria-hidden="true"
+        />
+      ))}
+    </div>
   );
 }
 
@@ -89,9 +88,12 @@ export function EyeChart({ lit, counts, onPress }: {
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     for (const child of el.querySelectorAll(".wr-part, .wr-chart__eye")) ro.observe(child);
+    // The plate's height is the picture's: measure again once it has decoded.
+    const img = el.querySelector("img");
+    img?.addEventListener("load", measure);
     let live = true;
     document.fonts?.ready.then(() => { if (live) measure(); });
-    return () => { live = false; ro.disconnect(); };
+    return () => { live = false; ro.disconnect(); img?.removeEventListener("load", measure); };
   }, [measure]);
 
   const litLabel = lit ? REGIONS.find((r) => r.id === lit)?.label : null;
@@ -105,7 +107,7 @@ export function EyeChart({ lit, counts, onPress }: {
         </p>
       </header>
       <div className="wr-chart__body" ref={body}>
-        <Eye lit={lit} />
+        <Plate lit={lit} counts={counts} />
         <svg className="wr-chart__leads" viewBox={`0 0 ${box.w || 1} ${box.h || 1}`} aria-hidden="true" data-testid="chart-leads">
           {leads.map((l) => (
             <g key={l.id} data-lead={l.id} className={l.id === lit ? "on" : undefined}>
@@ -114,7 +116,7 @@ export function EyeChart({ lit, counts, onPress }: {
             </g>
           ))}
         </svg>
-        {REGIONS.map((r) => (
+        {ORDER.map((id) => REGIONS.find((r) => r.id === id)!).map((r) => (
           <button
             key={r.id}
             type="button"

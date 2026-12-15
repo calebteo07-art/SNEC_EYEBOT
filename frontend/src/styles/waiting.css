@@ -149,8 +149,9 @@
 .wr-sign[aria-pressed="true"] .wr-sign__plate b { background: var(--ct-white); color: var(--ct-brand-800); }
 .wr-sign--all .wr-sign__plate { font-weight: 700; }
 
-/* ── The eye chart: the anatomy poster on the wall. Its labels are the region lens; a leader
-      line joins each to its part, and the lit part turns brand blue while the rest step back. ── */
+/* ── The eye chart: the anatomy poster on the wall, the old atlas plate. Its labels are the
+      region lens; a leader line joins each to its pin, and the lit pin turns brand blue while
+      the rest step back. ── */
 .wr-chart {
   position: relative;
   display: grid;
@@ -184,35 +185,44 @@
 .wr-chart__body {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 210px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 248px minmax(0, 1fr);
   grid-template-rows: repeat(3, 1fr);
   grid-auto-flow: row dense;
   align-items: center;
   gap: var(--ct-space-2) var(--ct-space-5);
 }
-.wr-chart__eye { grid-column: 2; grid-row: 1 / 4; display: block; width: 100%; height: auto; overflow: visible; }
+.wr-chart__eye {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1 / 4;
+  overflow: hidden;
+  border: var(--gm-out) solid var(--gm-ink);
+  border-radius: 10px;
+  background: var(--ct-brand-1000);
+}
+.wr-chart__eye img { display: block; width: 100%; height: auto; }
+/* A pin: a white ring on the plate where the old atlas put it. */
+.wr-pin {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--ct-white);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--ct-white) 42%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ct-brand-1000) 45%, transparent);
+  transform: translate(-50%, -50%);
+  transition: opacity var(--ct-dur-quick) var(--ct-ease-out);
+}
+.wr-pin[data-empty] { opacity: 0.55; }
+.wr-chart[data-lit] .wr-pin:not([data-on]) { opacity: 0.4; }
+.wr-pin[data-on] { width: 15px; height: 15px; border-color: var(--ct-white); background: var(--ct-brand-500); box-shadow: 0 0 0 4px color-mix(in oklab, var(--ct-brand-400) 55%, transparent); }
 .wr-chart__leads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .wr-chart__leads path { fill: none; stroke: var(--ct-ink-700); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .wr-chart__leads circle { fill: var(--ct-ink-800); }
 .wr-chart__leads .on path { stroke: var(--ct-brand-600); stroke-width: 3.5; }
 .wr-chart__leads .on circle { fill: var(--ct-brand-600); }
-.wr-x { stroke: var(--gm-ink); stroke-width: 2.4; stroke-linejoin: round; transition: opacity var(--ct-dur-quick) var(--ct-ease-out); }
-.wr-x--sclera { fill: var(--ct-white); stroke-width: 3; }
-.wr-x--vitreous { fill: color-mix(in oklab, var(--ct-brand-50) 80%, var(--ct-white)); stroke: none; }
-.wr-x--retina,
-.wr-x--pole { fill: none; stroke: color-mix(in oklab, color-mix(in oklab, var(--ct-danger-500) 45%, var(--ct-danger-100)) 80%, color-mix(in oklab, var(--ct-warning-500) 45%, var(--ct-warning-100))); stroke-width: 4.5; stroke-linecap: round; }
-.wr-x--cornea { fill: color-mix(in oklab, var(--ct-brand-100) 70%, var(--ct-white)); }
-.wr-x--ciliary { fill: var(--ct-ink-500); stroke-width: 1.6; }
-.wr-x--iris { fill: none; stroke: color-mix(in oklab, var(--ct-warning-700) 70%, var(--ct-ink-800)); stroke-width: 5; stroke-linecap: round; }
-.wr-x--lens { fill: color-mix(in oklab, var(--ct-warning-100) 50%, var(--ct-white)); }
-.wr-x--macula { fill: color-mix(in oklab, var(--ct-danger-700) 70%, var(--ct-warning-700)); stroke-width: 1.6; }
-.wr-x--disc { fill: var(--ct-warning-100); stroke-width: 1.6; }
-.wr-x--nerve { fill: color-mix(in oklab, var(--ct-warning-100) 60%, var(--ct-white)); }
-.wr-chart__eye [data-anchor] { fill: none; stroke: none; }
-.wr-chart[data-lit] .wr-x[data-part]:not(.on) { opacity: 0.45; }
-.wr-x.on { fill: var(--ct-brand-500); }
-.wr-x--retina.on,
-.wr-x--iris.on { fill: none; stroke: var(--ct-brand-500); stroke-width: 6.5; }
 .wr-part {
   position: relative;
   z-index: var(--ct-z-raised);
@@ -808,7 +818,7 @@
 @media (max-width: 1180px) and (pointer: fine) {
   .wr-wall { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "chart board" "chart kiosk"; }
   .wr-door { display: none; }
-  .wr-chart__body { grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr); column-gap: var(--ct-space-4); }
+  .wr-chart__body { grid-template-columns: minmax(0, 1fr) 200px minmax(0, 1fr); column-gap: var(--ct-space-4); }
   .wr-counter { grid-template-columns: 96px minmax(0, 1fr) auto auto; gap: var(--ct-space-3); }
   .wr-iris img { width: 104px; height: 104px; }
   .wr-mode p { white-space: normal; text-align: center; max-width: 20ch; }
@@ -824,7 +834,7 @@
   .wr-chart { padding: var(--ct-space-2) var(--ct-space-3) var(--ct-space-3); }
   .wr-chart__head { min-height: 0; padding: 0 var(--ct-space-3); }
   .wr-chart:not([data-lit]) .wr-chart__head p { display: none; }
-  .wr-chart__body { grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr); column-gap: var(--ct-space-3); }
+  .wr-chart__body { grid-template-columns: minmax(0, 1fr) 144px minmax(0, 1fr); column-gap: var(--ct-space-3); }
   .wr-part { justify-content: flex-start; min-height: 44px; padding: 4px 8px; font-size: var(--ct-size-14); }
   /* The count becomes a tab on the label's corner. */
   .wr-part b { position: absolute; top: -10px; right: -8px; min-width: 24px; padding: 4px 5px; border: 2px solid var(--gm-ink); font-size: var(--ct-size-12); }
@@ -883,7 +893,7 @@
   .wr-board { column-gap: var(--ct-space-2); }
   .wr-board__num { font-size: var(--ct-size-32); }
   .wr-board__tally .wr-seen { display: none; }
-  .wr-chart__body { grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); column-gap: var(--ct-space-2); }
+  .wr-chart__body { grid-template-columns: minmax(0, 1fr) 116px minmax(0, 1fr); column-gap: var(--ct-space-2); }
   .wr-part { padding: 4px 6px; font-size: var(--ct-size-12); }
 }
 
@@ -902,7 +912,7 @@
   .wr-wall > :is(.wr-chart, .wr-board, .wr-kiosk, .wr-door) { grid-area: auto; }
   .wr-hall > .wr-chart { margin: 0 0 var(--ct-space-3); }
   /* The eye gives way before the labels do: in a narrow hall each label keeps 44px or more. */
-  .wr-chart__body { grid-template-columns: minmax(0, 1fr) clamp(64px, 30%, 120px) minmax(0, 1fr); column-gap: var(--ct-space-3); }
+  .wr-chart__body { grid-template-columns: minmax(0, 1fr) clamp(88px, 36%, 160px) minmax(0, 1fr); column-gap: var(--ct-space-3); }
   .wr-part { min-height: 44px; font-size: var(--ct-size-14); }
   .wr-door { display: none; }
   .wr-board { order: -1; grid-template-columns: auto auto minmax(0, 1fr); padding: var(--ct-space-2) var(--ct-space-3); column-gap: var(--ct-space-2); }
@@ -1007,6 +1017,6 @@
   html:not([data-motion="reduce"]) .wr-zz i:last-child { animation-delay: -2.1s; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wr-who .pt-pt, .wr-ticket, .wr-x { transition: none; }
+  .wr-who .pt-pt, .wr-ticket, .wr-pin { transition: none; }
 }
-html[data-motion="reduce"] :is(.wr-who .pt-pt, .wr-ticket, .wr-x) { transition: none; }
+html[data-motion="reduce"] :is(.wr-who .pt-pt, .wr-ticket, .wr-pin) { transition: none; }

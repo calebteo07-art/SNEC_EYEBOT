@@ -13,8 +13,9 @@
         full page load; the choice survives a reload.
      5. THE FOLD: the counter with CALL IN on screen without scrolling at eight sizes, no
         sideways overflow down to 320, every target 44px or more on a coarse pointer.
-     6. ITS OWN PLACE: none of Home's room art, not the old atlas plate; every leader line ends
-        on its part, at every size in 5.
+     6. ITS OWN PLACE, AND THE OLD EYE: none of Home's room art; the chart is the old atlas
+        plate (eye-atlas-plate-00), loaded, with each pin on it where the old atlas put it; every
+        leader line ends on its pin, at every size in 5.
 
    The oracle is the screen's own pure rules (caseFilter.ts, queue.ts), imported, so a screen
    that drifts from them fails here. ⚠ An empty sweep reads green: counts are asserted exactly.
@@ -248,7 +249,18 @@ try {
         if (!a || !e) return { id, off: 999 };
         return { id, off: Math.hypot(a.left + a.width / 2 - (e.left + e.width / 2), a.top + a.height / 2 - (e.top + e.height / 2)) };
       });
+      // The old plate, loaded, and each pin on it at the old atlas's spot (percent of the plate).
+      const img = document.querySelector('[data-testid="eye-chart"] img');
+      const p = img?.getBoundingClientRect();
+      const SPOT = { cornea: [12, 48], iris: [22, 51], lens: [31, 51], optic: [63, 40], macula: [61, 50], retina: [48, 73] };
+      const pins = Object.entries(SPOT).map(([id, [x, y]]) => {
+        const a = document.querySelector(`[data-anchor="${id}"]`)?.getBoundingClientRect();
+        if (!a || !p) return { id, off: 999 };
+        return { id, off: Math.hypot(a.left + a.width / 2 - (p.left + (p.width * x) / 100), a.top + a.height / 2 - (p.top + (p.height * y) / 100)) };
+      });
+      const plate = { src: img?.currentSrc ?? "", loaded: !!img && img.complete && img.naturalWidth > 0, w: p?.width ?? 0 };
       return {
+        plate, pins,
         scrollY: window.scrollY,
         key: { top: key.top, bottom: key.bottom, left: key.left, right: key.right },
         counterIn: counter.top >= -1 && counter.bottom <= vh + 1 && counter.left >= -1 && counter.right <= vw + 1,
@@ -262,9 +274,12 @@ try {
     check(m.small.length === 0, `${vp.tag}: every target is 44px or more`, m.small.join("; "));
     const far = m.leads.filter((l) => l.off > 2);
     check(m.leads.length === 6 && far.length === 0, `${vp.tag}: every leader line ends on its part`, JSON.stringify(m.leads.map((l) => [l.id, Math.round(l.off)])));
+    check(/eye-atlas-plate-00/.test(m.plate.src) && m.plate.loaded && m.plate.w >= 80, `${vp.tag}: the chart is the old atlas plate, loaded`, JSON.stringify(m.plate));
+    const off = m.pins.filter((q) => q.off > 2);
+    check(off.length === 0, `${vp.tag}: each pin sits where the old atlas put it`, JSON.stringify(m.pins.map((q) => [q.id, Math.round(q.off)])));
     // Home's room is its lobby and chest; the rail's and the HUD's icons also live in brand/home.
-    const art = urls.filter((u) => /\/brand\/home\/(lobby|chest)|eye-atlas-plate/.test(u));
-    check(art.length === 0, `${vp.tag}: none of Home's room art, and not the old atlas plate`, art.join(" "));
+    const art = urls.filter((u) => /\/brand\/home\/(lobby|chest)/.test(u));
+    check(art.length === 0, `${vp.tag}: none of Home's room art`, art.join(" "));
     check(errors.length === 0, `${vp.tag}: no page error`, errors.join(" | "));
     await ctx.close();
   }
