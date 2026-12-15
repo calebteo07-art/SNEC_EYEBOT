@@ -35,16 +35,9 @@
 
   --aurora-anim: 4.5s; /* canonical gradient sweep duration */
 
-  /* ── RICOE v2 semantic surfaces + motion (2026-07-05) ───────────
-     Flashcards "ivory & ink" (spec D2): a deepened warm canvas so the
-     bright-white study card pops (strong card-vs-canvas contrast), plus
-     a deep-ink face for the answer reveal. Motion tokens standardise
-     duration/easing so surfaces stop hardcoding them. */
-  --flash-canvas: #ECE6DA;
-  --flash-card:   #FFFFFF;
-  --flash-ink:    #141416;
-  --flash-ink-2:  #E9E7F2;
-
+  /* ── RICOE v2 motion (2026-07-05) ───────────
+     Motion tokens standardise duration/easing so surfaces stop hardcoding them.
+     (The Flashcards "ivory & ink" surfaces that sat here went with that screen.) */
   --dur-fast: 140ms; --dur-base: 260ms; --dur-slow: 460ms;
   --ease-out:    cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);

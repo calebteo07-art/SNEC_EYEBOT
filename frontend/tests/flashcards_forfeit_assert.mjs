@@ -14,6 +14,8 @@
      4. Hard-navigate away mid-round (pagehide)  ⇒ 1 forfeit   (uncontrolled exit → beacon)
      5. ⌘K palette → Homepage → confirm          ⇒ 1 forfeit   (in-app nav now routes to the confirm)
      6. ⌘K palette → Homepage → Keep playing      ⇒ 0 forfeits  (cancel is free, stays in the round)
+     7. A tab in the game shell → confirm         ⇒ 1 forfeit   (the way out is a tab now, and it asks first)
+     8. START never pressed → a tab               ⇒ 0 forfeits  (before a round leaving is free)
 */
 import assert from "node:assert";
 import { chromium } from "playwright";
@@ -27,9 +29,9 @@ const b = await chromium.launch();
 const SESSION = { cards: [{ front: "Normal IOP range?", back: "10–21 mmHg.", topic_tag: "iop_nct" }] };
 
 async function makeCtx() {
-  // reducedMotion collapses the study card's two chained JS timers — ChargeBeat's
-  // BEAT_MS 1700ms and McqCard's SETTLE_MS 850ms — to 250ms + 850ms. Those 2.55s sat
-  // under an 8s wait for ".flash-mark-got:not([disabled])" (scenario 3), i.e. barely 3x
+  // reducedMotion collapses the card's chained JS timers (Round.tsx: the 900ms drum roll,
+  // the 220ms half-flip and the 850ms settle) to 250ms + 850ms. They sit under an 8s wait
+  // for the Got it key (scenario 3), which at full length was barely 3x
   // headroom on timers Chromium is free to throttle on a page that isn't focused — and
   // this suite churns contexts, so pages lose focus constantly. Forfeit accounting is
   // motion-independent, so nothing under test changes; only the animation budget does.
@@ -96,7 +98,7 @@ async function makeCtx() {
    `flash-pause` renders ONLY on the active-round branch, so stage + pause together are the
    DOM proof that `inStudy` is true. */
 const ROUND_LIVE = () => {
-  const stage = document.querySelector("[data-testid=study-stage]");
+  const stage = document.querySelector("[data-testid=flash-round]");
   if (!stage) return false;
   const r = stage.getBoundingClientRect();
   return r.width > 0 && r.height > 0 && !!document.querySelector("[data-testid=flash-pause]");
@@ -106,8 +108,9 @@ const diagnose = (page) => page.evaluate(() => ({
   path: location.pathname,
   splash: !!document.querySelector("[data-testid=brand-splash]"),   // app chunk never loaded
   spinner: !!document.querySelector(".spinner"),                    // stuck in CheckInGuard
-  root: !!document.querySelector(".flash-root"),
-  stage: !!document.querySelector("[data-testid=study-stage]"),
+  root: !!document.querySelector("[data-testid=flash-stage]"),
+  shell: !!document.querySelector(".gm[data-screen=flashcards]"),
+  stage: !!document.querySelector("[data-testid=flash-round]"),
   pause: !!document.querySelector("[data-testid=flash-pause]"),
   sess: !!sessionStorage.getItem("eyebot_session"),
   text: document.body.innerText.replace(/\s+/g, " ").slice(0, 140),
@@ -229,10 +232,10 @@ await scenario("Pause → Quit → confirm charges exactly one forfeit", async (
 await scenario("Complete the deck → Home charges zero forfeits", async (ctx, count, completeBody) => {
   const page = await enterRound(ctx, count);
   await page.click("[data-testid=flash-reveal]");                 // "Show answer" (free-text card)
-  await page.waitForSelector(".flash-mark-got:not([disabled])", { timeout: 8000 });
-  await page.click(".flash-mark-got");                            // "Got it" → finish (1-card deck) → results
-  await page.waitForSelector("[data-testid=flash-exit]", { timeout: 8000 });
-  await page.click("[data-testid=flash-exit]");                   // Home from the results screen
+  await page.waitForSelector("[data-testid=flash-mark-got]:not([disabled])", { timeout: 8000 });
+  await page.click("[data-testid=flash-mark-got]");                            // "Got it" → finish (1-card deck) → results
+  await page.waitForSelector("[data-testid=flash-done]", { timeout: 8000 });
+  await page.click("[data-testid=flash-done]");                   // DONE at the curtain call
   // Anchor the settle to the event that would carry a stray charge: leaving /flashcards
   // unmounts the screen and fires the pagehide/unmount beacon. Wait for the route to
   // actually change, THEN settle — a flat sleep could assert before the beacon could exist.
@@ -285,7 +288,34 @@ await scenario("⌘K → Homepage mid-round → Keep playing charges zero forfei
   await page.click("[data-testid=flash-leave-cancel]");
   await page.waitForTimeout(500);
   assert.strictEqual(await count(), 0, `expected 0 forfeits on cancel, saw ${await count()}`);
-  assert.ok(await page.locator("[data-testid=study-stage]").count(), "must still be studying after cancel");
+  assert.ok(await page.locator("[data-testid=flash-round]").count(), "must still be studying after cancel");
+});
+
+// 7) The game shell's tab rail is the way out of the stage. Mid-round it asks first, and
+//    only the confirm charges.
+await scenario("A tab pressed mid-round → confirm charges exactly one forfeit", async (ctx, count) => {
+  const page = await enterRound(ctx, count);
+  await page.click('.gm-nav a.gm-tab[href="/homepage"]');
+  await page.waitForSelector("[data-testid=flash-leave-overlay]", { timeout: 5000 });
+  assert.strictEqual(await page.evaluate(() => location.pathname), "/flashcards", "the tab must not navigate before the confirm");
+  assert.strictEqual(await count(), 0, `no charge until confirmed, saw ${await count()}`);
+  await page.click("[data-testid=flash-leave-confirm]");
+  await waitForfeit(count);
+  await page.waitForFunction(() => !location.pathname.startsWith("/flashcards"), null, { timeout: 5000 });
+  await page.waitForTimeout(300);
+  assert.strictEqual(await count(), 1, `expected 1 forfeit after confirming, saw ${await count()}`);
+});
+
+// 8) Before START there is no round: leaving by a tab is free and asks nothing.
+await scenario("Leaving from the deck pick charges zero forfeits", async (ctx, count) => {
+  await ctx.addInitScript(() => sessionStorage.removeItem("eyebot_session"));
+  const page = await ctx.newPage();
+  await page.goto(base + "/flashcards", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("[data-testid=flash-start]", { timeout: 20000 });
+  await page.click('.gm-nav a.gm-tab[href="/homepage"]');
+  await page.waitForFunction(() => !location.pathname.startsWith("/flashcards"), null, { timeout: 10000 });
+  await page.waitForTimeout(400);
+  assert.strictEqual(await count(), 0, `expected 0 forfeits from the deck pick, saw ${await count()}`);
 });
 
 await b.close();

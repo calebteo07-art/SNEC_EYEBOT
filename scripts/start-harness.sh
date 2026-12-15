@@ -6,7 +6,7 @@
 #   → warm dynamic routes (cold first-hit >15s breaks Playwright waits) → assert.
 #
 # Usage:
-#   scripts/start-harness.sh [aurora|station|forfeit|hover|all|list|serve|stop]  (default: all)
+#   scripts/start-harness.sh [aurora|station|forfeit|all|list|serve|stop]  (default: all)
 #   SKIP_BUILD=1 scripts/start-harness.sh aurora    # reuse existing .next build
 #   HARNESS_PORT=3999 scripts/start-harness.sh stop # drive a port other than 3000
 #   scripts/start-harness.sh list                   # what `all` would run (no build/server)
@@ -336,16 +336,11 @@ case "$MODE" in
   # Leave-forfeit behavioural gate: every exit route from an active deck / station charges
   # the flat forfeit exactly once (incl. the Atlas Rail + ⌘K palette, the reported loophole).
   forfeit) run station_forfeit_assert.mjs; run flashcards_forfeit_assert.mjs ;;
-  # Hover-pause: both drifting coverflows freeze under the cursor on the FRONT CARD only.
-  # A live rAF loop writes the drift straight to the DOM, so only a real browser can tell
-  # "held" from "still flowing" — and only this catches the zone quietly growing to the
-  # whole stage (which would stop the ring wherever the mouse rested).
-  hover)   run hover_pause_assert.mjs ;;
   # Everything that gates, discovered — see gated_harnesses() near the top for why this is
   # not a list. The named modes above stay as fast targeted subsets.
   all)     for h in $HARNESSES; do run "$h"; done ;;
   # The one mode that hands the server over: it outlives this script on purpose, so YOU
   # own it now and `stop` is how it ends. Every other mode reaps what it started.
   serve)   echo "server ready at $BASE — it is yours until: scripts/start-harness.sh stop" ;;
-  *)       echo "usage: start-harness.sh [aurora|station|forfeit|hover|all|list|serve|stop]" >&2; exit 2 ;;
+  *)       echo "usage: start-harness.sh [aurora|station|forfeit|all|list|serve|stop]" >&2; exit 2 ;;
 esac

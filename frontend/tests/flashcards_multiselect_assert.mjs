@@ -4,6 +4,9 @@
  * some cases, an option appears selected, but upon submission it is not recorded as
  * selected."
  *
+ * The game-show stage (Flashcards lock 2026-12-15) keeps this gate: its answers are .fc-opt
+ * keys, "picked" is aria-checked="true", and the lamp fills gold with a tick.
+ *
  * Root cause was the CSS cascade — `:hover:not(:disabled)` (0,3,0) outranked `.is-picked`
  * (0,2,0) and both spoke the same violet-border language, so a hovered unpicked tile and
  * a hovered picked tile computed to the SAME border with no ring on either. On touch,
@@ -22,6 +25,7 @@
 import assert from "node:assert";
 import { chromium } from "playwright";
 import { seededContext, student } from "./_mocks.mjs";
+import { installFlash, openRack, start } from "./_flash_fixtures.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const b = await chromium.launch();
@@ -47,45 +51,36 @@ const MULTI_CARD = [{
 /* Reduced motion collapses the entry rise so the options are settled when measured. It
    force-sets opacity/transform only; border, box-shadow and the lamp are untouched. */
 const ctx = await seededContext(b, base, student, undefined, { reducedMotion: "reduce" });
-await ctx.route("**/api/flashcards/generate*", (r) =>
-  r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(MULTI_CARD) }));
-const page = await ctx.newPage();
-await page.goto(base + "/flashcards", { waitUntil: "domcontentloaded" });
-await page.waitForSelector('[data-testid="flash-setup"]', { timeout: 25000 });
-const fan = await page.locator(".fan-stage").boundingBox();
-await page.mouse.click(Math.round(fan.x + fan.width / 2), Math.round(fan.y + fan.height / 2));
-await page.waitForSelector('[data-testid="flash-intro"]', { timeout: 15000 });
-await page.locator('[data-testid="flash-intro-begin"]').click();
-await page.waitForSelector('[data-testid="study-stage"]', { timeout: 15000 });
+await installFlash(ctx, { cards: MULTI_CARD });
+const page = await openRack(ctx, base);
+await start(page);
 await page.waitForSelector('[data-testid="flash-multi"]', { timeout: 8000 });
 await page.waitForFunction(
   () => document.querySelectorAll('[data-testid="flash-option"]').length === 4,
   null, { timeout: 8000 });
 
-/* Transitions OFF for measurement. `.flash-lamp` transitions `all .18s`, and headless
-   Chromium throttles rAF on a page that isn't foregrounded — which freezes a transition
-   mid-flight, so getComputedStyle reports the last PAINTED value rather than the current
-   one. That made the lamp lag a full interaction behind the class: a deselected option
-   still read as violet, and the harness reported the app broken when it was not. Only
-   `transition` is killed, never `animation` — `.flash-option`'s entry keyframe owns its
-   opacity, and stripping it would strand every answer invisible. What is under test is
-   the END state of the cascade, which transitions only delay. */
+/* Transitions OFF for measurement. Headless Chromium throttles rAF on a page that isn't
+   foregrounded, which freezes a transition mid-flight, so getComputedStyle reports the last
+   PAINTED value rather than the current one. That once made the lamp lag a full interaction
+   behind the state, and the harness reported the app broken when it was not. Only
+   `transition` is killed, never `animation`. What is under test is the END state of the
+   cascade, which transitions only delay. */
 await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
 
 const opt = page.locator('[data-testid="flash-option"]');
 
 const raw = () => page.evaluate(() =>
   [...document.querySelectorAll('[data-testid="flash-option"]')].map((el) => {
-    const lamp = getComputedStyle(el.querySelector(".flash-lamp"));
+    const lamp = getComputedStyle(el.querySelector(".fc-lamp"));
     return {
       aria: el.getAttribute("aria-checked") === "true",
       // The lamp is the read: hover styles the TILE and never the lamp, so a lamp-based
       // "looks picked" cannot be faked or erased by a stray hover state.
-      lamp: `${lamp.backgroundColor}|${lamp.color}|${(el.querySelector(".flash-lamp").textContent || "").trim()}`,
+      lamp: `${lamp.backgroundImage}|${lamp.backgroundColor}|${el.querySelector(".fc-lamp svg") ? "tick" : (el.querySelector(".fc-lamp").textContent || "").trim()}`,
     };
   }));
 
-/* `.flash-lamp` transitions (all .18s), so a bare read after a click samples the animation
+/* `.fc-lamp` transitions (all .18s), so a bare read after a click samples the animation
    rather than the state. Anchor on the aria flip — a discrete event that proves React
    committed — and only then let the style settle. "Unchanged for 90ms" alone is not
    enough: before the change has started, it is also unchanged. */
@@ -156,11 +151,11 @@ await check("locking submits exactly the visible selection", async () => {
   const r = await settle([0, 1, 2]);
   const looks = lookPicked(r);
   assert.deepStrictEqual(looks, [0, 1, 2], `expected a, b, c to look picked, saw ${JSON.stringify(looks)}`);
-  await page.locator(".flash-lock.is-armed").click();
-  await page.waitForSelector('[data-testid="flash-payoff"]', { timeout: 10000 });
-  const verdict = await page.locator('[data-testid="flash-payoff"]').getAttribute("class");
-  assert.ok(/is-right/.test(verdict),
-    `selecting exactly the correct set {a,b,c} graded as wrong (payoff class "${verdict}")`);
+  await page.locator('[data-testid="flash-lock"]:not([disabled])').click({ force: true });
+  await page.waitForSelector('[data-testid="flash-verdict"]', { timeout: 10000 });
+  const verdict = await page.locator('[data-testid="flash-verdict"]').getAttribute("data-verdict");
+  assert.strictEqual(verdict, "right",
+    `selecting exactly the correct set {a,b,c} graded as "${verdict}"`);
 });
 
 await ctx.close();

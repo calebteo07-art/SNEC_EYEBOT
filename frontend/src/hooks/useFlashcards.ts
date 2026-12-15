@@ -80,7 +80,12 @@ export function useFlashcardTopics() {
  *  its 5-deck difficulty ladder — or null for the mixed/review no-repeat rotation
  *  across the whole role pool. `n` is the fixed deck length (default 10).
  *  `level` picks an explicit rung (the replay picker); omit it and the server serves
- *  the next uncleared one. */
+ *  the next uncleared one.
+ *
+ *  Query OPTIONS, for `queryClient.fetchQuery`: the stage fetches a deck when START is
+ *  pressed, not when a component mounts. Never fresh from cache: a deck is played once, and
+ *  the next START on the same topic must ask the server, which by then has the next rung to
+ *  serve. (Two STARTs at the same moment still share one request.) */
 export function flashcardsQuery(setKey: string | null, n = 10, level: number | null = null) {
   return {
     queryKey: ["flashcards", setKey ?? "mixed", n, level ?? "next"],
@@ -92,7 +97,7 @@ export function flashcardsQuery(setKey: string | null, n = 10, level: number | n
       if (!res.ok) throw new Error("Failed to load flashcards");
       return res.json();
     },
-    staleTime: 10 * 60_000,
+    staleTime: 0,
   };
 }
 

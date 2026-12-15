@@ -485,14 +485,15 @@ for (const gone of ["/progress", "/summary"]) {
 }
 console.log("PASS: retired /progress and /summary no longer resolve");
 
-// flashcards: "Console" no-submit study loop — a single-answer tap reveals INSTANTLY
-// (no Check/submit button), and on reason cards an OPTIONAL reflection box appears after
-// the reveal and never gates advance. Ends on an X/N results screen.
+// Flashcards, the game-show stage (Flashcards lock 2026-12-15): the deck pick with the
+// curtains shut, START, a round with an answer key a tap and a card that asks for my
+// reason, and the curtain call. What must happen once, and whether every state fits and
+// reads, have their own harnesses (flashcards_stage_assert, flashcards_landscape_assert);
+// this is the screen's place in the app.
 await navCtx.route("**/api/flashcards/check", (r) => r.fulfill(JSON_OK({ score: 88, feedback: "Good reasoning — immediate irrigation limits damage.", mock_mode: true })));
 // topics: the REAL OA/PSA syllabus at production scale — 12 Foundations + 14 Clinical = 26
-// one-per-topic decks (difficulty collapsed; set_key == topic_key), + Mixed = 27 cards. Mocking
-// the true size (not a toy 8) is deliberate: the coverflow must stay readable with one dominant
-// front card at 26+ topics — a small mock hid the prod "crushed slab" regression twice.
+// one-per-topic decks (difficulty collapsed; set_key == topic_key), + the review mix = 27
+// posters. Mocking the true size (not a toy 8) is deliberate: the wall has to hold it.
 await navCtx.route("**/api/flashcards/topics", (r) => r.fulfill(JSON_OK({ sets: [
   ["anatomy_physiology", "Ocular Anatomy & Physiology"], ["microbiology_infection", "Microbiology & Infection Control"],
   ["pharmacology", "Ocular Pharmacology"], ["ocular_emergencies", "Ocular Emergencies"],
@@ -507,337 +508,123 @@ await navCtx.route("**/api/flashcards/topics", (r) => r.fulfill(JSON_OK({ sets: 
   ["pupil_dilation", "Pupil Dilation"], ["colour_vision", "Colour Vision (Ishihara)"],
   ["amsler_macula", "Amsler & Macula"], ["fall_risk", "Fall Risk"],
   ["perioperative", "Pre & Post-Operative Care"], ["abbreviations", "Ophthalmic Abbreviations"],
-// decks_completed cycles 0..5 across the topics so the fan caption renders all three
+// decks_completed cycles 0..5 across the topics so the posters show all three
 // ladder states (untouched / part-way / all 5 cleared), not just one.
 ].map(([topic_key, label], i) => ({ set_key: topic_key, topic_key, label, difficulty: "mixed",
   total: 50, decks_completed: i % 6, deck_count: 5 })) })));
 
 await np.goto(base + "/flashcards", { waitUntil: "domcontentloaded" });
-await np.waitForSelector('[data-testid="flash-setup"]', { timeout: 15000 });
+await np.waitForSelector('[data-testid="flash-start"]', { timeout: 15000 });
 const fcH1 = await np.locator("main h1").count();
 if (fcH1 !== 1) { console.error(`FAIL: flashcards main h1 count = ${fcH1}`); process.exit(1); }
-// immersive: the rail falls away on /flashcards (like the Tutor); exit affordance present.
-if ((await np.locator('[data-testid="flash-exit"]').count()) < 1) { console.error("FAIL: flashcards exit affordance missing"); process.exit(1); }
-// …and "falls away" must mean UNREACHABLE, not merely un-reflowed. This context seeds
-// eyebot_rail_pinned=1 — a real persisted student choice, one click on the edge handle,
-// and the rail's own nav is how you get to /flashcards in the first place. A pinned rail
-// parks at x=0, 248px wide, z-60, opaque; the rail-less canvas draws its own exit control
-// at left:18px — underneath it. `--rail-w → 0` makes the canvas full-bleed but does NOT
-// unpark the rail, so presence-only checks (count/innerText pass on covered elements)
-// never caught this; the click 70 lines below just timed out for 30s instead.
-await np.waitForTimeout(700); // the rail's 0.46s glide must settle before hit-testing
-const exitHit = await np.evaluate(() => {
-  const exit = document.querySelector('[data-testid="flash-exit"]');
-  const r = exit.getBoundingClientRect();
-  const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-  const name = (el) => !el ? "nothing" : el.tagName.toLowerCase() + (el.closest(".aurora-rail") ? " (inside .aurora-rail)" : "");
-  const rail = document.querySelector(".aurora-rail")?.getBoundingClientRect();
-  return { hit: exit === top || exit.contains(top), by: name(top), railX: rail ? Math.round(rail.x) : null, railW: rail ? Math.round(rail.width) : null };
-});
-if (!exitHit.hit) {
-  console.error(`FAIL: flashcards exit control is COVERED — topmost element at its centre is ${exitHit.by}; the rail sits at x=${exitHit.railX} w=${exitHit.railW}. /flashcards is a rail-less surface (docs/design-locks.md): a pinned rail must not park over its canvas.`);
-  process.exit(1);
+// It lives in the game shell now: the tab rail is how you leave, Cards is the tab you are
+// on, and the old rail (with the pin that used to cover this screen's exit) is not mounted.
+const fcShell = await np.evaluate(() => ({
+  screen: document.querySelector(".gm")?.getAttribute("data-screen"),
+  scene: document.querySelector(".gm-scene")?.getAttribute("data-scene"),
+  current: document.querySelector('.gm-nav a[aria-current="page"]')?.getAttribute("href"),
+  oldShell: !!document.querySelector(".aurora-shell"),
+  curtain: document.querySelector('[data-testid="flash-stage"]')?.getAttribute("data-curtain"),
+}));
+if (fcShell.screen !== "flashcards" || fcShell.scene !== "theatre" || fcShell.current !== "/flashcards" || fcShell.oldShell || fcShell.curtain !== "closed") {
+  console.error("FAIL: flashcards is not in the game shell with its theatre and its curtains shut:", JSON.stringify(fcShell)); process.exit(1);
 }
-console.log("PASS: flashcards — rail-less: a pinned rail never covers the exit control");
+console.log("PASS: flashcards — in the game shell: the theatre scene, the Cards tab current, the curtains shut");
 
-// single-step selection: no difficulty/length step — /flashcards lands straight on
-// the auto-rotating topic coverflow (Mixed + the 26 mocked topics) with arrows. One
-// click on any card starts that topic's deck (10 cards, all tiers mixed).
-await np.waitForSelector('[data-testid="flash-fan"]', { timeout: 15000 });
-if ((await np.locator('[data-testid="flash-continue"]').count()) > 0) {
-  console.error("FAIL: the difficulty/length step still exists — selection should be topic-only"); process.exit(1);
+// one step: /flashcards lands straight on the deck pick, the whole syllabus on the wall.
+await np.waitForFunction(() => document.querySelectorAll('[data-testid="flash-poster"]').length > 1, null, { timeout: 15000 });
+const posterCount = await np.locator('[data-testid="flash-poster"]').count();
+if (posterCount !== 27) { console.error(`FAIL: the poster wall should hold 26 topics + the review mix (27), got ${posterCount}`); process.exit(1); }
+// each topic's poster says where I am on its five decks, in all three states.
+const rungs = await np.evaluate(() => [...document.querySelectorAll('[data-testid="flash-poster"] .fc-poster__foot')]
+  .map((el) => (el.textContent || "").trim()));
+const rungSeen = { fresh: rungs.some((x) => /0\/5/.test(x)), climbing: rungs.some((x) => /[1-4]\/5/.test(x)), cleared: rungs.some((x) => /5\/5/.test(x)) };
+if (!rungSeen.fresh || !rungSeen.climbing || !rungSeen.cleared) {
+  console.error("FAIL: the posters do not show all three ladder states (0/5, n/5, 5/5):", JSON.stringify(rungs)); process.exit(1);
 }
-// Every role topic is in the pool (nothing excluded): 26 OA/PSA topics + Mixed = 27 cards, all
-// present in the DOM (the coverflow windows which are VISIBLE, but never drops any from the pool).
-const fanCount = await np.locator('[data-testid="flash-pick"]').count();
-if (fanCount !== 27) { console.error(`FAIL: topic coverflow card count = ${fanCount} (want 27: Mixed + 26 topics)`); process.exit(1); }
-if ((await np.locator('[data-testid="flash-prev"]').count()) < 1) { console.error("FAIL: topic fan pagination arrows missing"); process.exit(1); }
-console.log("PASS: Flashcards — single-step topic fan (Mixed + topics, no difficulty step)");
-// Arcade redesign (2026-07-12): topic cards carry NO race numbers, the pagination DOTS
-// are gone (arrows only), and the selection is de-Mario'd (no "Grand Prix").
-if ((await np.locator('.fan-card-num').count()) !== 0) { console.error("FAIL: topic cards must not show race numbers"); process.exit(1); }
-if ((await np.locator('.fan-dot').count()) !== 0) { console.error("FAIL: topic selection must not show pagination dots"); process.exit(1); }
-const setupTitle = (await np.locator('.flash-setup-title').innerText()).toLowerCase();
-if (/grand prix|mario/.test(setupTitle)) { console.error(`FAIL: selection still uses racing/Mario copy (got '${setupTitle}')`); process.exit(1); }
-console.log("PASS: flashcards — selection de-Mario'd (no numbers, no dots, no 'Grand Prix')");
-// The 5-deck ladder STICKER (2026-07-29): how far up its own ladder the student has climbed
-// rides on a die-cut sticker peeled onto each topic card's TOP-RIGHT corner — it used to be
-// the caption line, and before that a "Foundations"/"Skills" pool label that told a student
-// nothing they could act on. The mock cycles decks_completed 0..5, so all three sticker
-// states must appear. The count must be stated ONCE: never in the caption as well.
-const stickers = await np.evaluate(() => [...document.querySelectorAll('[data-testid="flash-pick"]')]
-  .map((card) => {
-    const s = card.querySelector('[data-testid="fan-sticker"]');
-    const media = card.querySelector(".fan-card-media");
-    if (!s || !media) return null;
-    const r = s.getBoundingClientRect(), m = media.getBoundingClientRect();
-    return { text: s.querySelector(".fan-sticker-num")?.textContent?.trim(),
-      cap: s.querySelector(".fan-sticker-cap")?.textContent?.trim(),
-      state: s.getAttribute("data-state"),
-      // a sticker sits on the card's TOP-RIGHT corner and OVERHANGS it. Only meaningful
-      // on the FRONT card: the neighbours are banked 54° away, so their projected rects
-      // compress and would make this geometry a flaky, meaningless comparison.
-      w: m.width,
-      topRight: r.top < m.top + m.height * 0.25 && r.right > m.left + m.width * 0.75,
-      overhangs: r.right > m.right + 2 && r.top < m.top - 2 };
-  }).filter(Boolean));
-const fanSubs = (await np.locator('[data-testid="flash-pick"] .fan-card-sub').allInnerTexts())
-  .join(" | ").toLowerCase();
-if (/foundations|skills/.test(fanSubs)) {
-  console.error(`FAIL: topic cards still carry the Foundations/Skills pool label (got '${fanSubs}')`); process.exit(1);
-}
-if (/\d\s*\/\s*5|decks/.test(fanSubs)) {
-  console.error(`FAIL: the ladder count must live ONLY on the sticker, not the caption too (got '${fanSubs}')`); process.exit(1);
-}
-if (stickers.length < 20) { console.error(`FAIL: only ${stickers.length} topic cards carry a deck sticker`); process.exit(1); }
-const front = stickers.reduce((a, b) => (b.w > a.w ? b : a));   // the upright, forward card
-if (!front.topRight || !front.overhangs) {
-  console.error(`FAIL: the deck sticker must overhang the card's top-right corner (got ${JSON.stringify(front)})`); process.exit(1);
-}
-if (!stickers.every((s) => /^\d\/5$/.test(s.text) && s.cap === "decks")) {
-  console.error(`FAIL: every sticker must read 'n/5' over a 'decks' label (got ${JSON.stringify(stickers.slice(0, 3))})`); process.exit(1);
-}
-for (const [state, want] of [["fresh", "0/5"], ["climbing", null], ["cleared", "5/5"]]) {
-  const hit = stickers.filter((s) => s.state === state);
-  if (!hit.length) { console.error(`FAIL: no topic card rendered the '${state}' sticker state`); process.exit(1); }
-  if (want && hit.some((s) => s.text !== want)) {
-    console.error(`FAIL: '${state}' stickers must read ${want} (got ${JSON.stringify(hit.map((s) => s.text))})`); process.exit(1);
-  }
-}
-console.log(`PASS: flashcards — ${stickers.length} topic cards wear the n/5 deck sticker on the top-right corner (fresh/climbing/cleared, caption no longer duplicates it)`);
-// Topic pick under FULL MOTION — the real user path. The fan auto-rolls ("river") and
-// each card is a moving, 3D-projected target; a stationary tap must still start a deck.
-// Regression guard for the swallowed-click bug (2026-07-11): cards are pointer-events:
-// none and the pick is resolved at the STAGE against live card rects, so a tap on the
-// drifting coverflow opens the nearest topic. The old per-card onClick fell through to
-// .fan-layout and did nothing — and this went uncaught because the pick was previously
-// only ever exercised AFTER reduced motion froze the fan. Do NOT freeze it here.
-await np.waitForTimeout(700); // let the river reach a steady roll (motion stays ON)
-const fanBox = await np.locator(".fan-stage").boundingBox();
-await np.mouse.click(Math.round(fanBox.x + fanBox.width / 2), Math.round(fanBox.y + fanBox.height / 2));
-// ricoe B5: a topic pick shows an intro card (name + description) BEFORE Q1; Begin
-// drops into the deck. The intro names the topic, so the title must be non-empty.
-await np.waitForSelector('[data-testid="flash-intro"]', { timeout: 15000 });
-if (((await np.locator('[data-testid="flash-intro"] .flash-intro-title').innerText()).trim().length) < 2) {
-  console.error("FAIL: topic intro card is missing its title (ricoe B5)"); process.exit(1);
-}
-// The intro must be ON-SCREEN, not merely attached. Regression (2026-07-11 "blank after a
-// topic pick"): the FlashShell background layers (.flash-engravings / .flash-bg) lost their
-// `position:absolute` in the Grand Prix CSS rewrite, so they rendered IN FLOW, ballooned to
-// ~20000px, and shoved .flash-content ~20000px below the viewport — the intro painted fine
-// but entirely off-screen. waitForSelector/innerText pass on off-screen content, so the old
-// checks never caught it. Assert the intro box actually sits within the viewport.
-const introBox = await np.locator('[data-testid="flash-intro"]').boundingBox();
-const vpH = np.viewportSize().height;
-if (!introBox || introBox.y < -8 || introBox.y > vpH) {
-  console.error(`FAIL: topic intro rendered OFF-SCREEN (top=${introBox?.y}, viewport=${vpH}) — content pushed out of view by in-flow background layers`); process.exit(1);
-}
-console.log("PASS: flashcards — topic intro renders ON-SCREEN (background layers stay out of flow)");
-// Arcade copy (2026-07-12): kicker is no longer "On the grid", the meta counts "questions"
-// not "laps", and the CTA is "Press start", not "Start your engines".
-const introKicker = (await np.locator('.flash-intro-kicker').innerText()).toLowerCase();
-if (/grid/.test(introKicker)) { console.error(`FAIL: intro kicker still racing copy (got '${introKicker}')`); process.exit(1); }
-const introMeta = (await np.locator('.flash-intro-meta').innerText()).toLowerCase();
-if (!/question/.test(introMeta) || /\blap/.test(introMeta)) { console.error(`FAIL: intro meta must count questions, not laps (got '${introMeta}')`); process.exit(1); }
-const introCta = (await np.locator('[data-testid="flash-intro-begin"]').innerText()).toLowerCase();
-if (/engine/.test(introCta)) { console.error(`FAIL: intro CTA still 'start your engines' (got '${introCta}')`); process.exit(1); }
-console.log("PASS: flashcards — arcade intro copy (no grid / laps / engines)");
-// The intro names WHICH rung is about to be played, so "10 questions" is never mistaken
-// for the whole topic. The fan auto-rolls, so whichever card the click landed on decides
-// what's expected: a topic is on the ladder, Mixed is not.
-const introTitle = (await np.locator(".flash-intro-title").innerText()).trim().toLowerCase();
-const introDeck = (await np.locator('[data-testid="flash-intro-deck"]').innerText()).toLowerCase();
-if (introTitle !== "mixed" && !/deck \d of 5/.test(introDeck)) {
-  console.error(`FAIL: the intro must name the ladder rung for topic '${introTitle}' (got '${introDeck}')`); process.exit(1);
-}
-if (introTitle === "mixed" && /deck \d of 5/.test(introDeck)) {
-  console.error("FAIL: the Mixed deck spans topics — it has no rung and must not claim one"); process.exit(1);
-}
-console.log(`PASS: flashcards — the intro names which of the 5 decks is next ('${introDeck}')`);
-if ((await np.locator('[data-testid="study-stage"]').count()) > 0) {
-  console.error("FAIL: study stage shown before the intro's Begin (intro was skipped)"); process.exit(1);
-}
-console.log("PASS: flashcards — FULL-MOTION topic tap opens the intro (stage-resolved pick; ricoe B5)");
-// The intro's top-left control steps BACK to the topic fan, not Home (2026-07-12): the intro
-// is a "which topic?" beat, so its natural back is the picker — routing to /dashboard from
-// here stranded a student who only wanted a different deck. Assert the label reads "Topics"
-// (not "Home"), clicking it re-shows the fan, and we never left /flashcards.
-const introExitLabel = (await np.locator('[data-testid="flash-exit"]').innerText()).trim().toLowerCase();
-if (introExitLabel === "home") { console.error("FAIL: intro back control still labelled 'Home' — it must return to Topics, not the dashboard"); process.exit(1); }
-if (!/topic/.test(introExitLabel)) { console.error(`FAIL: intro back control label = '${introExitLabel}', expected 'Topics'`); process.exit(1); }
-await np.locator('[data-testid="flash-exit"]').click();
-await np.waitForSelector('[data-testid="flash-fan"]', { timeout: 15000 });
-if ((await np.locator('[data-testid="flash-intro"]').count()) > 0) { console.error("FAIL: intro still shown after its back control — did not return to topic selection"); process.exit(1); }
-if (new URL(np.url()).pathname !== "/flashcards") { console.error(`FAIL: intro back navigated away (url=${np.url()}) — must return to the topic fan, not the dashboard`); process.exit(1); }
-console.log("PASS: flashcards — intro back control returns to the topic fan (not Home)");
-// Re-pick a topic to restore the intro for the downstream Begin → study assertions.
-await np.waitForTimeout(700);
-const fanBox2 = await np.locator(".fan-stage").boundingBox();
-await np.mouse.click(Math.round(fanBox2.x + fanBox2.width / 2), Math.round(fanBox2.y + fanBox2.height / 2));
-await np.waitForSelector('[data-testid="flash-intro"]', { timeout: 15000 });
-// Enter the study deck in FULL MOTION (the real user path) and assert the MCQ options
-// actually PAINT. Regression (2026-07-11 "blank card after a topic pick"): a
-// referenced-but-undefined @keyframes flash-rise left .flash-option stranded at its base
-// opacity:0 in full motion, so every answer was invisible — the card body read as blank.
-// Reduced motion HID the bug (it force-sets .flash-option opacity:1), and the harness only
-// ever .click()ed an option (which works even at opacity:0) under reduced motion — so it
-// never caught it. Assert real paint here, motion ON, BEFORE collapsing motion below.
-await np.locator('[data-testid="flash-intro-begin"]').click();
-await np.waitForSelector('[data-testid="study-stage"]', { timeout: 15000 });
+console.log(`PASS: flashcards — one-step deck pick: ${posterCount} posters, each with its n/5 (fresh, climbing, cleared)`);
+
+// START pulls the curtains, in FULL motion, and the answers must actually paint. A
+// referenced-but-undefined keyframe once left every answer at opacity 0 (a blank card);
+// reduced motion hid it, so this runs without it.
+await np.locator('[data-testid="flash-start"]').click({ force: true }); // it pulses for ever: "stable" never comes
+await np.waitForSelector('[data-testid="flash-round"]', { timeout: 15000 });
+if ((await np.getAttribute('[data-testid="flash-stage"]', "data-curtain")) !== "open") { console.error("FAIL: START did not pull the curtains"); process.exit(1); }
 try {
   await np.waitForFunction(() => {
     const els = [...document.querySelectorAll('[data-testid="flash-option"]')];
-    return els.length >= 2 && els.every((el) => parseFloat(getComputedStyle(el).opacity) > 0.9);
-  }, { timeout: 6000 });
+    return els.length === 4 && els.every((el) => { const r = el.getBoundingClientRect(); return getComputedStyle(el).opacity === "1" && r.width > 100 && r.height >= 40; });
+  }, null, { timeout: 8000 });
 } catch {
   const ops = await np.evaluate(() => [...document.querySelectorAll('[data-testid="flash-option"]')].map((el) => getComputedStyle(el).opacity));
-  console.error(`FAIL: flashcards MCQ options never painted in FULL motion (opacities ${JSON.stringify(ops)}) — invisible answers = blank card`); process.exit(1);
+  console.error(`FAIL: flashcards answers never painted in FULL motion (opacities ${JSON.stringify(ops)}) — invisible answers = blank card`); process.exit(1);
 }
-console.log("PASS: flashcards — MCQ options paint (opacity→1) in FULL motion, not invisible");
+console.log("PASS: flashcards — START pulls the curtains and four answer keys paint in FULL motion");
 
-// Declutter (my call, 2026-07-12): a single-select card locks INSTANTLY on tap — no "tap to
-// lock — no submit" hint line, no submit control. The choice tiles fill the card instead.
-if ((await np.locator('.flash-hint').count()) > 0) {
-  console.error("FAIL: study card must not render the tap-to-lock hint text"); process.exit(1);
-}
-console.log("PASS: flashcards — no tap-to-lock hint clutter on the study card");
+// One colour for the four keys (my call, 2026-12-15), and it is the shell's blue, not a
+// warning colour: an answer that looks like an alarm reads as "wrong" before it is pressed.
+const keyFills = await np.evaluate(() => [...document.querySelectorAll('[data-testid="flash-option"] .fc-opt__face')]
+  .map((el) => getComputedStyle(el).backgroundImage));
+if (new Set(keyFills).size !== 1) { console.error("FAIL: the four answer keys are not one colour:", JSON.stringify(keyFills)); process.exit(1); }
+console.log("PASS: flashcards — the four answer keys are one colour");
 
-// Answer buttons are a dark NEUTRAL now (my call, 2026-07-12) — never the old glossy red.
-// The base fill must carry no red-dominant colour; red survives only as the ✗ wrong lock.
-const optRed = await np.evaluate(() => {
-  const el = document.querySelector('[data-testid="flash-option"]');
-  if (!el) return { ok: false, rgbs: "no option" };
-  const cs = getComputedStyle(el);
-  const rgbs = [...(cs.backgroundColor + " " + cs.backgroundImage).matchAll(/rgba?\((\d+),\s*(\d+),\s*(\d+)/g)]
-    .map((m) => [+m[1], +m[2], +m[3]]);
-  const redDom = rgbs.some(([r, g, b]) => r > 150 && r > g * 1.6 && r > b * 1.6);
-  return { ok: !redDom, rgbs };
-});
-if (!optRed.ok) { console.error(`FAIL: unpicked answer buttons must not be red (got ${JSON.stringify(optRed.rgbs)})`); process.exit(1); }
-console.log("PASS: flashcards — answer buttons are neutral, not red");
-
-// Regression (2026-07-12): a WRONG-locked option must stay painted. `.flash-option.is-wrong`
-// sets its own `animation` (the shake), which REPLACES the entry `flash-rise` — without an
-// explicit opacity:1 the option reverts to its base opacity:0 and vanishes (a blank gap where
-// the red ✗ belongs; the shake itself never showed). Same failure class as the flash-rise bug.
-const wrongOpacity = await np.evaluate(() => {
-  const el = document.querySelector('[data-testid="flash-option"]');
-  if (!el) return null;
-  el.classList.add("is-wrong");
-  void el.offsetWidth; // force reflow so the swapped animation takes effect
-  const op = parseFloat(getComputedStyle(el).opacity);
-  el.classList.remove("is-wrong");
-  return op;
-});
-if (wrongOpacity === null || wrongOpacity < 0.9) {
-  console.error(`FAIL: a wrong-locked answer must stay visible in FULL motion (is-wrong opacity ${wrongOpacity})`); process.exit(1);
-}
-console.log("PASS: flashcards — wrong-locked answer stays painted (opacity→1), not a blank gap");
-
-// Now collapse motion for the deterministic study charge/flip path below: a single-answer
-// tap locks an INSTANT verdict on the FRONT face, a beat plays, then the card FLIPS to a
-// full-bleed back face carrying the model answer ("Findings") + a payoff.
-await np.emulateMedia({ reducedMotion: "reduce" });
-
-// Card 1 (plain): tap an option → flip → back face shows "Findings" + payoff. There
-// is NO Check/submit button. Next is held for a short settle, then enables.
-await np.locator('[data-testid="flash-option"]').first().click();
+// A single-answer card has no submit: a tap locks it, the drum rolls, and the board flips
+// to the verdict, what it paid and why. A WRONG lock must stay painted (an option that
+// swaps its animation once went blank where the red cross belongs).
+if ((await np.locator('[data-testid="flash-lock"]').count()) > 0) { console.error("FAIL: a single-answer card must not have a Lock in key"); process.exit(1); }
+await np.locator('[data-testid="flash-option"]').nth(1).click();
 await np.waitForSelector('[data-testid="flash-reveal-back"]', { timeout: 8000 });
-if ((await np.locator('[data-testid="flash-check"]').count()) > 0) {
-  console.error("FAIL: flashcards must not have a Check/submit button"); process.exit(1);
-}
-if ((await np.locator('.flash-compare-label:has-text("Explanation")').count()) < 1) {
-  console.error("FAIL: flashcards model answer not revealed under an 'Explanation' label on the back face"); process.exit(1);
-}
-if ((await np.locator('[data-testid="flash-payoff"]').count()) < 1) {
-  console.error("FAIL: flashcards reveal is missing the gamification payoff"); process.exit(1);
-}
-// Arcade payoff (2026-07-12): a correct reveal shouts "PERFECT!", never the racing "BOOST!".
-const payoffV = (await np.locator('[data-testid="flash-payoff"] .flash-payoff-verdict').innerText()).toLowerCase();
-if (/boost/.test(payoffV) || !/perfect/.test(payoffV)) {
-  console.error(`FAIL: correct reveal must read 'PERFECT', not 'BOOST' (got '${payoffV}')`); process.exit(1);
-}
-if (await np.locator('[data-testid="flash-advance"]').isEnabled()) {
-  console.error("FAIL: Next should be settle-gated immediately after the flip"); process.exit(1);
-}
-console.log("PASS: flashcards — plain tap flips to a full-bleed payoff; Next is settle-gated");
-// Advance is "Next →" / "Finish →" now — never the racing "Next lap →".
-await np.waitForFunction(() => { const b = document.querySelector('[data-testid="flash-advance"]'); return b && !b.disabled; }, { timeout: 4000 });
-const advTxt = (await np.locator('[data-testid="flash-advance"]').innerText()).toLowerCase();
-if (/lap/.test(advTxt)) { console.error(`FAIL: advance button still races ('lap' in '${advTxt}')`); process.exit(1); }
-console.log("PASS: flashcards — advance label de-raced (no 'lap')");
-
-// ── Flashcards is a LIGHT ARCADE world (2026-08-11 — user-directed, supersedes the
-// 2026-07-12 "Dark Arcade" graphite this assertion used to pin). The study card is a light
-// plate on BOTH faces (front = where you answer, back = the payoff + Explanation), so the
-// struck mat outline + hard lip do the ranking a glow used to do. The DIRECTION of this
-// assertion flipped; its job did not — both faces must be the SAME kind of surface, and
-// neither may drift back to a mid-tone that belongs to neither theme.
-// Depth/contrast for the whole world is gated in detail by flashcards_light_assert.mjs.
-const d2 = await np.evaluate(() => {
-  const lum = (c) => { const m = /rgb\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ""); return m ? (+m[1] * 0.299 + +m[2] * 0.587 + +m[3] * 0.114) : null; };
-  const front = document.querySelector(".flash-card .flash-face.is-front");
-  const back = document.querySelector(".flash-card .flash-face.is-back");
-  return {
-    front: front ? getComputedStyle(front).backgroundColor : "",
-    back: back ? getComputedStyle(back).backgroundColor : "",
-    frontLum: front ? lum(getComputedStyle(front).backgroundColor) : null,
-    backLum: back ? lum(getComputedStyle(back).backgroundColor) : null,
-  };
+const wrongSeen = await np.evaluate(() => {
+  const el = document.querySelector('[data-testid="flash-option"][data-verdict="wrong"]');
+  const right = document.querySelector('[data-testid="flash-option"][data-verdict="right"]');
+  return { wrong: el ? getComputedStyle(el).opacity : null, right: right ? getComputedStyle(right).opacity : null,
+    verdict: document.querySelector('[data-testid="flash-verdict"]')?.getAttribute("data-verdict") };
 });
-if (d2.frontLum === null || d2.frontLum < 225) {
-  console.error(`FAIL: study card front face must be a light plate (got '${d2.front}')`); process.exit(1);
+if (wrongSeen.wrong !== "1" || wrongSeen.right !== "1" || wrongSeen.verdict !== "wrong") {
+  console.error("FAIL: a wrong lock must show the wrong pick AND the right answer, both painted:", JSON.stringify(wrongSeen)); process.exit(1);
 }
-if (d2.backLum === null || d2.backLum < 225) {
-  console.error(`FAIL: reveal back face must be a light plate (got '${d2.back}')`); process.exit(1);
+if ((await np.locator('[data-testid="flash-why"]').count()) < 1 || (await np.locator('[data-testid="flash-paid"]').count()) < 1) {
+  console.error("FAIL: the verdict is missing what the card paid or why"); process.exit(1);
 }
-console.log("PASS: flashcards — light arcade study card (front + reveal both light plates)");
+console.log("PASS: flashcards — a tap locks, the board flips to the verdict with its pay and its why; a wrong pick stays painted");
+// NEXT is not live the instant the verdict lands: a double tap on an answer must not skip the why.
+if (await np.locator('[data-testid="flash-advance"]').isEnabled()) {
+  console.error("FAIL: NEXT is live the instant the verdict lands; it must wait out the settle"); process.exit(1);
+}
+await np.waitForSelector('[data-testid="flash-advance"]:not([disabled])', { timeout: 4000 });
+console.log("PASS: flashcards — NEXT waits out the settle");
+await np.locator('[data-testid="flash-advance"]').click({ force: true });
 
-await np.locator('[data-testid="flash-advance"]').click(); // auto-waits out the settle
-
-// Card 2 (requires_explanation): tapping shows the verdict + a reasoning box on the
-// FRONT face (NO model yet, NO Next). Charging the reveal flips to the back face.
-await np.waitForSelector('[data-testid="flash-option"]', { timeout: 8000 });
+// Card 2 asks for my reason: the box comes BEFORE the verdict, and the model answer only
+// after I reveal it.
+await np.waitForSelector('[data-testid="flash-round"][data-phase="ask"]', { timeout: 8000 });
 await np.locator('[data-testid="flash-option"]').first().click();
-// ricoe B3: two correct in a row → the loud, game-phrased combo popup fires (×2). It
-// renders in the same commit as the verdict, so it's present immediately after the tap.
-if ((await np.locator('[data-testid="flash-burst"]').count()) < 1) {
-  console.error("FAIL: the loud combo popup did not fire on a 2× streak (ricoe B3)"); process.exit(1);
-}
-console.log("PASS: flashcards — loud game-phrased combo popup fires on a streak (ricoe B3)");
 await np.waitForSelector('[data-testid="flash-reason"]', { timeout: 8000 });
-// Both faces live in the DOM for the 3D flip, so assert VISIBILITY, not presence:
-// before the flip the back face (model + Next) is display:none under reduced motion
-// (rotated away with backface-hidden in full motion).
-if (await np.locator('.flash-compare-label:has-text("Explanation")').isVisible()) {
-  console.error("FAIL: model answer shown before the learner's reasoning on a reason card"); process.exit(1);
+if ((await np.locator('[data-testid="flash-why"]').count()) > 0 || (await np.locator('[data-testid="flash-verdict"]').count()) > 0) {
+  console.error("FAIL: a reason card showed its verdict or model answer before the reason was in"); process.exit(1);
 }
-if (await np.locator('[data-testid="flash-advance"]').isVisible()) {
-  console.error("FAIL: Next should not be visible until the reveal is charged"); process.exit(1);
+if ((await np.locator('[data-testid="flash-advance"]').count()) > 0) {
+  console.error("FAIL: a reason card offered NEXT before the reveal"); process.exit(1);
 }
 await np.locator('[data-testid="flash-reason"]').fill("Immediate irrigation limits ongoing damage.");
-await np.locator('[data-testid="flash-reveal-model"]').click();
-await np.waitForSelector('.flash-compare-label:has-text("Explanation")', { timeout: 8000 });
-console.log("PASS: flashcards — reason card flips to the model AFTER the learner's explanation");
-await np.locator('[data-testid="flash-advance"]').click(); // auto-waits out the settle
+await np.locator('[data-testid="flash-reveal-model"]').click({ force: true });
+await np.waitForSelector('[data-testid="flash-why"]', { timeout: 8000 });
+console.log("PASS: flashcards — a reason card takes my reason first, then flips to the verdict and the model answer");
+await np.waitForSelector('[data-testid="flash-advance"]:not([disabled])', { timeout: 4000 });
+await np.locator('[data-testid="flash-advance"]').click({ force: true });
 
-await np.emulateMedia({ reducedMotion: "no-preference" });
-
-// Results: instant "X / N correct".
+// the curtain call: X of N.
 await np.waitForSelector('[data-testid="flash-results-score"]', { timeout: 8000 });
-const score = await np.locator('[data-testid="flash-results-score"]').innerText();
-if (!/\d+\s*\/\s*\d+/.test(score)) { console.error(`FAIL: results score missing (got '${score}')`); process.exit(1); }
-console.log("PASS: flashcards — deck ends on an X/N results screen");
-
-// per-topic hue still exposed on .flash-root (unchanged assertion)
-const topicHueVal = await np.evaluate(() => {
-  const root = document.querySelector(".flash-root");
-  return root ? getComputedStyle(root).getPropertyValue("--flash-topic-hue").trim() : "";
-});
-if (!topicHueVal || Number.isNaN(Number(topicHueVal))) {
-  console.error(`FAIL: flashcards --flash-topic-hue missing/NaN (got '${topicHueVal}')`); process.exit(1);
+const score = (await np.locator('[data-testid="flash-results-score"]').innerText()).replace(/\s+/g, "");
+if (!/^1\/2/.test(score)) { console.error(`FAIL: the curtain call should read 1/2, got '${score}'`); process.exit(1); }
+console.log("PASS: flashcards — the deck ends on a curtain call with its X/N");
+// The achievement banner is a modal over the call the first time a deck is cleared.
+for (let i = 0; i < 4; i++) {
+  await np.waitForTimeout(250);
+  const go = np.locator('[data-testid="reward-banner"] button');
+  if (!(await go.count())) break;
+  await go.first().click({ force: true });
 }
-console.log("PASS: flashcards exposes per-topic --flash-topic-hue =", topicHueVal);
 
 // persistence hygiene: the ephemeral flashcards DECK (["flashcards", …]) must NOT be
 // written to the offline cache — it stales SM-2/no-repeat and is the shape-drift that
@@ -868,16 +655,17 @@ if (persistedKeys.some((k) => Array.isArray(k) && k[0] === "flashcards")) {
 }
 console.log("PASS: flashcards — deck NOT persisted; offline cache holds", JSON.stringify(persistedKeys));
 
-// ricoe B4: from the results screen, "New deck" returns to the topic fan (it used to
-// push to /dashboard). Runs last of the study-flow checks, as it leaves the results screen.
-await np.locator('button:has-text("New deck")').click();
-await np.waitForSelector('[data-testid="flash-fan"]', { timeout: 8000 });
+// ricoe B4: from the curtain call, "New deck" returns to the deck pick (it used to push to
+// the dashboard). Runs last of the study-flow checks, as it leaves the curtain call.
+await np.locator('[data-testid="flash-new-deck"]').click({ force: true });
+await np.waitForSelector('[data-testid="flash-start"]', { timeout: 8000 });
 if (new URL(np.url()).pathname !== "/flashcards") { console.error(`FAIL: 'New deck' left /flashcards (${new URL(np.url()).pathname})`); process.exit(1); }
-console.log("PASS: flashcards — 'New deck' returns to the topic fan");
+if ((await np.getAttribute('[data-testid="flash-stage"]', "data-curtain")) !== "closed") { console.error("FAIL: 'New deck' did not shut the curtains"); process.exit(1); }
+console.log("PASS: flashcards — 'New deck' returns to the deck pick with the curtains shut");
 
-// SNEC co-brand: the rail carries the SNEC logo on authenticated screens. Flashcards
-// is immersive (no rail), so return to a rail route before asserting the logo. (Home is in
-// the game shell now; its SNEC lockup is in the profile sheet.)
+// SNEC co-brand: the rail carries the SNEC logo on authenticated screens. Flashcards is
+// in the game shell (no rail), so return to a rail route before asserting the logo. (Home
+// is in the game shell too; its SNEC lockup is in the profile sheet.)
 await np.goto(base + "/cases", { waitUntil: "domcontentloaded" });
 await np.waitForSelector('.aurora-navitem:has-text("Homepage")', { timeout: 15000 });
 if ((await np.locator('.aurora-snec[alt="Singapore National Eye Centre"]').count()) < 1) {
@@ -1031,17 +819,10 @@ for (const r of A11Y_ROUTES) {
   await np.waitForFunction(() => document.querySelectorAll("main h1").length === 1, null, { timeout: 15000, polling: 100 });
   const mains = await np.locator("main").count();
   const h1s = await np.locator("main h1").count();
-  if (r === "/flashcards") {
-    // The immersive route: the Atlas Rail falls away (no <nav>); navigation is a
-    // labelled exit affordance. Demand exactly one main + one h1 + that exit.
-    const back = await np.locator("[data-testid='flash-exit']").count();
-    if (mains !== 1 || h1s !== 1 || back < 1) { console.error(`FAIL: a11y landmarks on ${r} (main=${mains}, h1=${h1s}, back=${back})`); process.exit(1); }
-  } else {
-    const navs = await np.locator("nav").count();
-    if (mains !== 1 || h1s !== 1 || navs < 1) { console.error(`FAIL: a11y landmarks on ${r} (main=${mains}, h1=${h1s}, nav=${navs})`); process.exit(1); }
-  }
+  const navs = await np.locator("nav").count();
+  if (mains !== 1 || h1s !== 1 || navs < 1) { console.error(`FAIL: a11y landmarks on ${r} (main=${mains}, h1=${h1s}, nav=${navs})`); process.exit(1); }
 }
-console.log("PASS: a11y — every route has one main + one h1; a nav everywhere but Flashcards, which has its exit");
+console.log("PASS: a11y — every route has one main + one h1 + a nav");
 await np.setViewportSize({ width: 390, height: 844 });
 for (const r of A11Y_ROUTES) {
   await np.goto(base + r, { waitUntil: "domcontentloaded" });
@@ -1107,26 +888,21 @@ await staleCtx.route("**/api/flashcards/generate**", (r) => r.fulfill(JSON_OK([
   { card_id: "stale1", front: "Normal IOP range?", back: "10-21 mmHg", topic_tag: "iop_nct" },
 ])));
 const stp = await staleCtx.newPage();
-await stp.emulateMedia({ reducedMotion: "reduce" }); // freeze the flowing fan so the pick-click is stable
+await stp.emulateMedia({ reducedMotion: "reduce" });
 const staleErrors = [];
 stp.on("pageerror", (e) => staleErrors.push(String(e)));
 await stp.goto(base + "/flashcards", { waitUntil: "domcontentloaded" });
-await stp.waitForSelector('[data-testid="flash-setup"]', { timeout: 15000 });
-await stp.waitForSelector('[data-testid="flash-fan"]', { timeout: 15000 });
-// Cards are pointer-events:none; the pick is resolved at the stage. The frozen (reduced-
-// motion) fan is parked with Mixed centred, so a tap at the fan centre starts Mixed.
-const stFan = await stp.locator(".fan-stage").boundingBox();
-await stp.mouse.click(Math.round(stFan.x + stFan.width / 2), Math.round(stFan.y + stFan.height / 2));
-// through the pre-deck intro beat (ricoe B5) into the deck…
-await stp.locator('[data-testid="flash-intro-begin"]').click();
-// graceful empty state appears; the study stage and the error boundary never do.
-await stp.waitForSelector(".flash-msg", { timeout: 15000 });
+await stp.waitForSelector('[data-testid="flash-start"]', { timeout: 15000 });
+await stp.locator('[data-testid="flash-start"]').click({ force: true });
+// The deck is filtered to nothing playable: the deck pick says so; the round and the
+// error boundary never appear.
+await stp.waitForSelector('[data-testid="flash-note"]', { timeout: 15000 });
 await stp.waitForTimeout(600); // let any (mis)render settle
 if ((await stp.locator('h2:has-text("Something went wrong")').count()) > 0) {
   console.error("FAIL: stale-shaped flashcard crashed the page (error boundary shown)"); process.exit(1);
 }
-if ((await stp.locator('[data-testid="study-stage"]').count()) > 0) {
-  console.error("FAIL: malformed card reached the study stage instead of being filtered"); process.exit(1);
+if ((await stp.locator('[data-testid="flash-round"]').count()) > 0) {
+  console.error("FAIL: malformed card reached the round instead of being filtered"); process.exit(1);
 }
 if (staleErrors.some((e) => /reading 'map'|reading "map"|\.map/.test(e))) {
   console.error("FAIL: stale-shaped flashcard threw a .map() error:", staleErrors.join(" | ")); process.exit(1);
@@ -1138,9 +914,6 @@ await np.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
 const rv2Tokens = await np.evaluate(() => {
   const cs = getComputedStyle(document.documentElement);
   return {
-    "flash-canvas": cs.getPropertyValue("--flash-canvas").trim(),
-    "flash-card": cs.getPropertyValue("--flash-card").trim(),
-    "flash-ink": cs.getPropertyValue("--flash-ink").trim(),
     "dur-base": cs.getPropertyValue("--dur-base").trim(),
     "ease-out": cs.getPropertyValue("--ease-out").trim(),
   };

@@ -177,7 +177,7 @@ html[data-motion="reduce"] .aurora-navitem[data-active="true"]::before { animati
 .aurora-snec { width: 124px; height: auto; display: block; opacity: 0.82; mix-blend-mode: multiply; }
 
 /* EyeBot + SNEC co-brand lockup (CoBrand.tsx) — on pages that render without a rail
-   (immersive Tutor / Flashcards, daily check-in) so both marks appear everywhere (ricoe E2). */
+   (the daily check-in) so both marks appear everywhere (ricoe E2). */
 .aurora-cobrand { display: inline-flex; align-items: center; gap: 12px; }
 .aurora-cobrand-eb { display: inline-flex; align-items: center; gap: 8px; }
 .aurora-cobrand-wm { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; color: var(--ink); }
@@ -1701,15 +1701,9 @@ html[data-motion="reduce"] .aurora-grade { animation: none !important; }
 /* Typing dots in the OSCE station's two chat panes (text dots). The Tutor's own three-dot
    bounce moved to styles/tutor.css with the rest of that screen. */
 .aurora-typing { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; }
-/* Mobile keeps the immersive canvas edge-to-edge — no bottom bar; each screen owns
-   its own back/exit affordance, and its own complete EyeBot+SNEC lockup (the rail-less
-   branch of the branding lock). Coarse-inclusive: on width alone a 932x430 landscape
-   phone missed this tier and grew a bottom bar that the same phone in portrait does not
-   have — the immersive canvas must be the same canvas in both orientations. */
-
 /* ─── Admin (dark PowerBI-style surface inside the light shell) ────────────
    A self-themed dark scope like .aurora-chat — a coherent dark admin surface
-   that keeps the light rail (NOT added to the immersive list). Phase 3 ships the
+   that keeps the light rail. Phase 3 ships the
    base scope + routed stub; Phase 5 fills the tiles, charts, roster + drill-down. */
 /* CoBrand mascot mark (used by the rail-less-page co-brand lockup) */
 .aurora-cobrand-mark { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; object-position: 50% 42%; display: block; }
@@ -2005,28 +1999,6 @@ html[data-motion="reduce"] .aurora-coach-bubble, html[data-motion="reduce"] .aur
 .console-dark .aurora-bar-label,
 .console-dark .aurora-bar-pct { font-size: 15.7px; }
 .console-dark .aurora-prog-chip { font-size: 14.6px; padding: 6px 13px; }
-@keyframes flame-core {
-  0%, 100% { transform: scaleY(1) scaleX(1); opacity: .92; }
-  40% { transform: scaleY(calc(1 + .22 * var(--wild))) scaleX(.86); opacity: 1; }
-  70% { transform: scaleY(calc(1 - .1 * var(--wild))) scaleX(1.07); opacity: .8; } }
-.liq { display: flex; align-items: flex-end; justify-content: center; gap: 10px; height: 84px; }
-.liq-bar { width: 11px; height: 100%; border-radius: 999px; transform: scaleY(.3); transform-origin: bottom;
-  will-change: transform; background: linear-gradient(180deg, var(--fc-coin-d) 0%, var(--fc-red-d) 55%, var(--fc-blue-d) 100%);
-  animation: liq-wave 1.15s ease-in-out infinite; }
-@keyframes liq-wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
-@media (prefers-reduced-motion: reduce) { .liq-bar { animation: none; transform: scaleY(.62); } }
-html[data-motion="reduce"] .liq-bar { animation: none; transform: scaleY(.62); }
-
-/* ===================================================================
-   Loading spinner (classic ring) — shown while a deck loads
-   =================================================================== */
-
-/* ===================================================================
-   REDUCED MOTION — the flip becomes an instant face swap; nothing streaks.
-   =================================================================== */
-@media (prefers-reduced-motion: reduce) {
-  .fan-stage { animation: none; }
-}
 
 /* ── Station-100 debrief (renders on the dark night consult pane) ── */
 .aurora-s100-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }

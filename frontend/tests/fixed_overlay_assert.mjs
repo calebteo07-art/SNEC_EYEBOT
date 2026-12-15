@@ -91,7 +91,7 @@ for (const route of ROUTES) {
         bad.map((x) => `   .${x.cls} anim=${x.name} transform=${x.transform} fill-mode=${x.fill} (base transform: none)`).join("\n") +
         `\n   Fix: if the 100% keyframe equals the element's natural value for EVERY animated\n` +
         `   property (opacity included), change fill-mode to \`backwards\`. If it does not\n` +
-        `   (e.g. an opacity:0 base like .flash-option), \`both\` is load-bearing — leave it\n` +
+        `   (e.g. an element whose base is opacity:0), \`both\` is load-bearing — leave it\n` +
         `   and portal the fixed descendant out instead.`);
   }
   ok(`${route}: no settled animation leaves a containing-block transform`);

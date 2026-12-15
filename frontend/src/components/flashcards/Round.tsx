@@ -143,7 +143,12 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
     if (!multi) { dispatch({ type: "lock", selected: [i] }); return; }
     setPicks((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]));
   };
+  // Reveal sends my reason for marking once: two presses in one task both see the "reason"
+  // phase, so the latch is a ref. This component is keyed by card, so it resets with the card.
+  const revealed = useRef(false);
   const reveal = () => {
+    if (revealed.current || s.phase !== "reason") return;
+    revealed.current = true;
     const text = reason.trim();
     if (text) onReason(card.id, card.stem, text, card.explanation);
     dispatch({ type: "reveal" });
@@ -192,6 +197,7 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
             return <i key={i} className="fc-bulb" data-state={state}>{state === "right" ? <Tick /> : state === "wrong" ? <Cross /> : null}</i>;
           })}
         </div>
+        <div className="fc-board__in">
         {!back ? (
           <>
             <div className="fc-board__top">
@@ -228,6 +234,7 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
             {card.requiresExplanation && reasonNote && <p className="fc-note" data-testid="flash-reason-note">{reasonNote}</p>}
           </>
         )}
+        </div>
       </section>
 
       <div className="fc-answers" role={multi ? "group" : "radiogroup"} aria-label={multi ? "Answers: select all that apply" : "Answers"}>

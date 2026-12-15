@@ -51,7 +51,7 @@ for (const [path, who] of ROUTES) {
       // matters most there: .cs re-declares --font-sans from scratch, and an undefined
       // --font-*-src would silently drop the whole console to Times.
       // .gm is the game shell (Home since 2026-12-14): it sets its own --ct-font-* chain.
-      await p.waitForSelector(".aurora-shell, .flash-root, .cs-shell, .gm", { timeout: 25000 });
+      await p.waitForSelector(".aurora-shell, .cs-shell, .gm", { timeout: 25000 });
       await p.waitForTimeout(2500);
       const r = await p.evaluate(() => {
         // The fallback resolves to the bare family with NO chain — that exactness is what

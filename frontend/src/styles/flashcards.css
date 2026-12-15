@@ -315,12 +315,17 @@
 
 /* ══ The round: bar, Iris, board, answers, the combo sign, the way forward. ══ */
 .fc-round {
+  /* How tall an answer key is: 76px wherever the stage can stack four of them under the board. */
+  --fc-key: clamp(60px, calc((100dvh - 596px) / 4), 76px);
+  --fc-board-gap: var(--ct-space-3);
   display: grid;
   grid-template-columns: minmax(170px, 1fr) minmax(0, 780px) minmax(170px, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  /* The board takes the height it needs first; the answers take the rest and scroll inside it
+     if a long question leaves them short. The gold key's row is never given up. */
+  grid-template-rows: auto minmax(0, max-content) minmax(0, 1fr) auto;
   gap: var(--ct-space-4) var(--ct-space-5);
   min-height: 0;
-  padding-bottom: calc(var(--fc-floor) - var(--ct-space-7));
+  padding-bottom: calc(var(--fc-pit) + var(--ct-space-5));
 }
 .fc-bar {
   grid-column: 1 / -1;
@@ -356,7 +361,7 @@
   position: relative;
   align-self: start;
   display: grid;
-  gap: var(--ct-space-3);
+  gap: var(--fc-board-gap, var(--ct-space-3));
   min-width: 0;
   margin-top: var(--ct-space-3);
   padding: var(--ct-space-6) var(--ct-space-5) var(--ct-space-5);
@@ -366,6 +371,17 @@
   background: var(--ct-paper);
   box-shadow: 0 0 0 5px var(--fc-gold), 0 0 0 8px var(--gm-ink), 0 15px 0 var(--gm-ink);
   color: var(--ct-ink-900);
+}
+/* In a round the card's two faces sit in a scroller of their own, so a very long question
+   scrolls inside the frame and the bulbs on its top edge are never clipped. */
+.fc-round .fc-board { grid-template-rows: minmax(0, 1fr); max-height: 100%; }
+.fc-board__in {
+  display: grid;
+  align-content: start;
+  gap: var(--fc-board-gap, var(--ct-space-3));
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden auto;
 }
 .fc-pips {
   position: absolute;
@@ -419,10 +435,15 @@
 .fc-answers {
   grid-column: 2;
   grid-row: 3;
-  align-self: start;
   display: grid;
+  align-content: start;
   gap: var(--ct-space-3);
   min-width: 0;
+  min-height: 0;
+  /* Room for a picked key's gold ring inside the scroller. */
+  margin: calc(var(--ct-space-2) * -1);
+  padding: var(--ct-space-2);
+  overflow: hidden auto;
 }
 .fc-opt {
   --opt-hi: var(--ct-brand-400);
@@ -446,7 +467,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--ct-space-3);
-  min-height: 76px;
+  min-height: var(--fc-key, 76px);
   padding: var(--ct-space-2) var(--ct-space-5) var(--ct-space-2) var(--ct-space-3);
   border-radius: inherit;
   background: linear-gradient(in oklab to bottom, var(--opt-hi), var(--opt-lo));
@@ -494,8 +515,8 @@
 .fc-opt[data-verdict="wrong"] { --opt-hi: var(--ct-danger-600); --opt-lo: var(--ct-danger-700); --opt-lip: var(--ct-danger-900); --opt-ink: var(--ct-white); box-shadow: 0 0 0 var(--gm-out) var(--gm-ink); }
 .fc-opt[data-verdict="wrong"] .fc-lamp { background: linear-gradient(in oklab to bottom, var(--ct-danger-50), var(--ct-danger-100)); color: var(--ct-danger-900); }
 .fc-opt[data-verdict="other"] { --opt-hi: var(--fc-plate-hi); --opt-lo: var(--fc-plate); --opt-lip: var(--gm-ink); }
-.fc-opt[data-verdict="other"] .fc-opt__face { min-height: 46px; color: var(--ct-brand-200); transform: translateY(var(--opt-lift)); }
-.fc-opt[data-verdict="other"] .fc-lamp { width: 32px; height: 32px; }
+.fc-opt[data-verdict="other"] .fc-opt__face { min-height: 40px; padding-block: var(--ct-space-1); color: var(--ct-brand-200); font-size: var(--ct-size-16); transform: translateY(var(--opt-lift)); }
+.fc-opt[data-verdict="other"] .fc-lamp { width: 30px; height: 30px; font-size: var(--ct-size-14); }
 .fc-opt[data-verdict="other"] .fc-opt__face::before { opacity: 0; }
 .fc-opt__say { display: block; color: inherit; font: 700 var(--ct-size-12) / 1.2 var(--ct-font-display); letter-spacing: 0.08em; text-transform: uppercase; }
 
@@ -507,7 +528,10 @@
   justify-content: center;
   gap: var(--ct-space-3);
   min-height: 59px;
+  /* An empty foot must never swallow a tap meant for the answer under it. */
+  pointer-events: none;
 }
+.fc-foot > * { pointer-events: auto; }
 .fc-foot .gm-key { min-width: 220px; }
 
 /* Iris, the host: on her mark at stage left, with the one line that says what is happening. */
@@ -625,7 +649,8 @@
 .fc[data-heat="2"] .fc-sign__bulbs .fc-bulb[data-lit="true"] { background: linear-gradient(in oklab to bottom, var(--ct-lumen-100), var(--ct-warning-500)); }
 
 /* The other side of the board: the verdict, what it paid, the answer and why. */
-.fc-board[data-face="back"] { justify-items: center; text-align: center; }
+.fc-board[data-face="back"] { text-align: center; }
+.fc-board[data-face="back"] .fc-board__in { justify-items: center; }
 .fc-verdict {
   display: inline-flex;
   align-items: center;
@@ -859,12 +884,19 @@
   .fc,
   .fc[data-view="rack"] { --fc-side: var(--ct-space-4); padding-top: var(--ct-space-4); }
   .fc[data-view="rack"] { overflow: hidden auto; }
+  /* The round scrolls as one column when a phone is too short for it, and the gold key rides
+     the bottom edge: it spans every row and sticks, with the last row kept clear for it. */
   .fc-round {
+    --fc-key: 64px;
     grid-template-columns: auto auto minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(59px, 1fr);
     gap: var(--ct-space-3);
-    padding-bottom: var(--ct-space-3);
+    margin-inline: calc(var(--ct-space-2) * -1);
+    padding: 0 var(--ct-space-2) var(--ct-space-3);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
   }
+  .fc-round .fc-board { max-height: none; }
   .fc-host { display: none; }
   .fc-bar { grid-column: 1; grid-row: 1; }
   .fc-bar__deck { display: none; }
@@ -899,11 +931,11 @@
   .fc-pips { inset-inline: var(--ct-space-3); gap: clamp(3px, 1.6vw, 12px); }
   .fc-pips .fc-bulb { width: 20px; height: 20px; }
   .fc-stem { font-size: var(--ct-size-19); }
-  .fc-answers { grid-column: 1 / -1; gap: 10px; overflow: hidden auto; padding: var(--gm-out); margin: calc(var(--gm-out) * -1); }
-  .fc-opt__face { min-height: 64px; padding-right: var(--ct-space-4); font-size: var(--ct-size-16); }
+  .fc-answers { grid-column: 1 / -1; gap: 10px; margin: 0; padding: 0; overflow: visible; }
+  .fc-opt__face { padding-right: var(--ct-space-4); font-size: var(--ct-size-16); }
   .fc-lamp { width: 44px; height: 44px; }
   .fc-call .fc-iris { display: none; }
-  .fc-foot { grid-column: 1 / -1; }
+  .fc-round .fc-foot { grid-column: 1 / -1; grid-row: 1 / -1; align-self: end; position: sticky; bottom: var(--ct-space-3); z-index: var(--ct-z-sticky); }
   .fc-foot .gm-key { flex: 1 1 auto; min-width: 0; }
   .fc-why { font-size: var(--ct-size-16); }
 
@@ -932,9 +964,9 @@
   .fc-sign__run { font-size: var(--ct-size-16); }
   .fc-sign__pot { font-size: var(--ct-size-24); }
   .fc-stem { font-size: var(--ct-size-24); }
-  .fc-opt__face { min-height: 76px; font-size: var(--ct-size-19); }
+  .fc-round { --fc-key: 76px; align-content: center; grid-template-rows: auto auto auto 59px; }
+  .fc-opt__face { font-size: var(--ct-size-19); }
   .fc-lamp { width: 48px; height: 48px; }
-  .fc-round,
   .fc-call { align-content: center; grid-template-rows: auto auto auto auto; }
   .fc-posters { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   .fc-tonight { grid-template-columns: 150px minmax(0, 1fr); }
@@ -952,6 +984,8 @@
   .fc,
   .fc[data-view="rack"] { --fc-side: var(--ct-space-3); padding-top: var(--ct-space-2); }
   .fc-round {
+    --fc-key: clamp(42px, calc((100dvh - 192px) / 4), 52px);
+    --fc-board-gap: var(--ct-space-2);
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     gap: var(--ct-space-2) var(--ct-space-4);
@@ -982,13 +1016,13 @@
   .fc-sign__bulbs .fc-bulb { width: 13px; height: 13px; }
   .fc-sign__pot { width: auto; margin: 0; padding: 0; border: 0; font-size: var(--ct-size-16); }
   .fc-sign__pot img { width: 22px; height: 22px; }
-  .fc-board { grid-column: 1; grid-row: 2 / 4; margin-top: var(--ct-space-3); padding: var(--ct-space-5) var(--ct-space-3) var(--ct-space-3); overflow: hidden auto; }
+  .fc-board { grid-column: 1; grid-row: 2 / 4; margin-top: var(--ct-space-4); padding: var(--ct-space-4) var(--ct-space-3) var(--ct-space-3); }
   .fc-pips { inset-inline: var(--ct-space-2); gap: 3px; }
   .fc-pips .fc-bulb { width: 18px; height: 18px; }
   .fc-stem { font-size: var(--ct-size-19); }
   .fc-why { font-size: var(--ct-size-16); }
-  .fc-answers { grid-column: 2; grid-row: 1 / 3; gap: var(--ct-space-2); overflow: hidden auto; padding: var(--gm-out) var(--gm-out) var(--ct-space-2); }
-  .fc-opt__face { min-height: 52px; padding-block: 4px; font-size: var(--ct-size-16); line-height: 1.2; }
+  .fc-answers { grid-column: 2; grid-row: 1 / 3; gap: var(--ct-space-2); }
+  .fc-opt__face { padding-block: 4px; font-size: var(--ct-size-16); line-height: 1.2; }
   .fc-lamp { width: 36px; height: 36px; }
   .fc-foot { grid-column: 2; grid-row: 3; min-height: 51px; }
   .fc-foot .gm-key { flex: 1 1 auto; min-width: 0; }
@@ -1004,7 +1038,8 @@
 
   .fc-call { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); grid-template-rows: minmax(0, 1fr); padding-bottom: var(--ct-space-2); }
   .fc-call .fc-board { grid-column: 1; grid-row: 1; align-self: stretch; margin-top: var(--ct-space-3); overflow: hidden auto; }
-  .fc-call .fc-foot { grid-column: 2; grid-row: 1; flex-direction: column; justify-content: center; }
+  .fc-call .fc-foot { grid-column: 2; grid-row: 1; flex-direction: column; justify-content: center; align-items: stretch; }
+  .fc-call .fc-foot .gm-key { flex: 0 0 auto; }
   .fc-score { font-size: var(--ct-size-44); }
 }
 
@@ -1088,16 +1123,9 @@
 /* The pause and leave dialogs stack their keys. */
 .gm[data-screen="flashcards"] .ct-sheet__actions { display: grid; gap: var(--ct-space-3); }
 
-/* ── A laptop too narrow for three columns: Iris and the sign share the right-hand one. ── */
+/* ── A window too narrow for three columns: narrower curtains, and the deck pick in two. ── */
 @media (max-width: 1180px) and (pointer: fine) and (min-width: 701px) {
   .gm[data-screen="flashcards"] { --fc-drape: 56px; }
-  .fc-round { grid-template-columns: minmax(0, 1fr) 176px; }
-  .fc-round .fc-board,
-  .fc-round .fc-answers,
-  .fc-round .fc-foot { grid-column: 1; }
-  .fc-round .fc-sign { grid-column: 2; grid-row: 2; }
-  .fc-round .fc-iris { grid-column: 2; grid-row: 3 / 5; width: 150px; }
-  .fc-round .fc-say { font-size: var(--ct-size-14); }
   .fc-th__rope,
   .fc-th__prop { display: none; }
   .fc-call { grid-template-columns: 150px minmax(0, 1fr); }
@@ -1106,19 +1134,86 @@
   .fc-rack { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); gap: var(--ct-space-5) var(--ct-space-4); }
   .fc-marquee h2 { font-size: var(--ct-size-32); -webkit-text-stroke-width: 4px; }
 }
-/* ── A short laptop: a lower valance and floor, tighter board, no host on the apron. ── */
-@media (max-height: 800px) and (pointer: fine) and (min-width: 701px) {
+/* Narrow but tall: the board over its answers, with the sign and Iris sharing the right-hand
+   column. The sign spans the board's row and the answers', so it never stretches either. */
+@media (max-width: 1180px) and (pointer: fine) and (min-width: 701px) and (min-height: 840px),
+  (max-width: 1180px) and (pointer: fine) and (min-width: 701px) and (orientation: portrait) {
+  .fc-round { grid-template-columns: minmax(0, 1fr) 176px; }
+  .fc-round .fc-board,
+  .fc-round .fc-answers,
+  .fc-round .fc-foot { grid-column: 1; }
+  .fc-round .fc-sign { grid-column: 2; grid-row: 2 / 4; }
+  .fc-round .fc-iris { grid-column: 2; grid-row: 3 / 5; width: 150px; }
+  .fc-round .fc-say { font-size: var(--ct-size-14); }
+}
+/* ── A stage too short to stack the board on its answers, which is most laptops and a tablet
+      on its side: a lower valance and floor, the board on the left with Iris under it, and
+      the answers on the right under the combo sign laid out as a strip. ── */
+@media (orientation: landscape) and (min-width: 701px) and (max-height: 839px) and (not ((pointer: coarse) and (max-height: 520px))) {
   .gm[data-screen="flashcards"] { --fc-valance: 86px; --fc-floor: 118px; --fc-pit: 34px; --fc-scallop: 52px; }
   .fc { padding-top: var(--ct-space-4); }
-  .fc-round { gap: var(--ct-space-3) var(--ct-space-5); padding-bottom: calc(var(--fc-floor) - var(--ct-space-6)); }
-  .fc-board { gap: var(--ct-space-2); padding: var(--ct-space-5) var(--ct-space-5) var(--ct-space-4); }
-  .fc-stem { font-size: var(--ct-size-19); }
-  .fc-answers { gap: var(--ct-space-2); overflow: hidden auto; padding: var(--gm-out); margin: calc(var(--gm-out) * -1); }
-  .fc-opt__face { min-height: 60px; font-size: var(--ct-size-16); }
-  .fc-lamp { width: 40px; height: 40px; }
+  .fc-th__rope,
+  .fc-th__prop { display: none; }
   .fc-th__crowd { height: calc(var(--fc-pit) + 22px); }
   .fc-th__crowd i { scale: 0.8; transform-origin: 50% 100%; }
-  .fc-iris { width: min(100%, 170px); }
+
+  .fc-round {
+    --fc-key: clamp(48px, calc((100dvh - 356px) / 4), 76px);
+    --fc-board-gap: var(--ct-space-2);
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: var(--ct-space-3) var(--ct-space-5);
+    padding-bottom: calc(var(--fc-pit) + var(--ct-space-3));
+  }
+  .fc-round .fc-bar { grid-column: 1; grid-row: 1; align-self: center; }
+  .fc-round .fc-board { grid-column: 1; grid-row: 2; padding: var(--ct-space-5) var(--ct-space-5) var(--ct-space-4); }
+  .fc-round .fc-stem { font-size: var(--ct-size-19); }
+  .fc-round .fc-answers { grid-column: 2; grid-row: 2 / 4; gap: 10px; }
+  .fc-round .fc-foot { grid-column: 2; grid-row: 4; }
+  .fc-round .fc-foot .gm-key { flex: 1 1 auto; min-width: 0; }
+  .fc-round .fc-sign {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    justify-self: stretch;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: start;
+    gap: var(--ct-space-3);
+    width: auto;
+    margin: 0;
+    padding: 6px var(--ct-space-4) 6px 6px;
+    border-radius: var(--ct-radius-md);
+    box-shadow: 0 4px 0 var(--gm-ink);
+  }
+  .fc-round .fc-sign__name { display: none; }
+  .fc-round .fc-sign__x { width: 84px; min-height: 48px; font-size: var(--ct-size-32); -webkit-text-stroke-width: 3px; }
+  .fc-round .fc-sign__bulbs { gap: 5px; }
+  .fc-round .fc-sign__bulbs .fc-bulb { width: 16px; height: 16px; }
+  .fc-round .fc-sign__run { white-space: nowrap; }
+  .fc-round .fc-sign__pot { width: auto; margin: 0; padding: 0; border: 0; }
+  .fc-round .fc-sign__pot img { width: 28px; height: 28px; }
+  /* Iris stands under the board in whatever height is left, her line beside her. */
+  .fc-round .fc-iris {
+    grid-column: 1;
+    grid-row: 3 / 5;
+    align-self: end;
+    justify-self: start;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    gap: var(--ct-space-4);
+    width: auto;
+    max-width: 100%;
+    height: 100%;
+    max-height: 168px;
+    margin: 0;
+  }
+  .fc-round .fc-iris__pose { grid-column: 1; grid-row: 1; width: auto; height: 100%; min-height: 0; }
+  .fc-round .fc-iris__mark { display: none; }
+  .fc-round .fc-say { grid-column: 2; grid-row: 1; margin: 0; font-size: var(--ct-size-14); text-align: left; }
+  .fc-round .fc-say::after { left: -9px; bottom: 50%; margin: 0 0 -7px; transform: rotate(135deg); }
+
   .fc-host { display: none; }
   .fc-rack { gap: var(--ct-space-5) var(--ct-space-6); padding-bottom: calc(var(--fc-floor) - var(--ct-space-6)); }
   .fc-marquee { padding: var(--ct-space-4) var(--ct-space-4) var(--ct-space-3); }
@@ -1127,6 +1222,11 @@
   .fc-call .fc-board { margin-top: var(--ct-space-4); gap: var(--ct-space-2); }
   .fc-score { font-size: var(--ct-size-44); }
   .fc-coach { font-size: var(--ct-size-16); }
+}
+/* The same stage on its shortest: smaller type on the keys so four still fit. */
+@media (orientation: landscape) and (min-width: 701px) and (max-height: 599px) and (not ((pointer: coarse) and (max-height: 520px))) {
+  .fc-round .fc-opt__face { padding-block: 4px; font-size: var(--ct-size-16); line-height: 1.2; }
+  .fc-round .fc-lamp { width: 40px; height: 40px; }
 }
 /* ── The narrowest phones: the sign keeps its number, bulbs and pot. ── */
 @media (max-width: 359px) {

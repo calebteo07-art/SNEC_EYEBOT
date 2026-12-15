@@ -5,12 +5,9 @@
    /cases, /leaderboard or /admin had NO way to end their session. On a shared
    institutional device that is a real problem, not a cosmetic one.
 
-   /flashcards is deliberately EXCLUDED: it is immersive and rail-less on a phone by design
-   (aurora.css `.aurora-shell-immersive .aurora-rail { display: none }`) — it owns its own
-   exit affordance and its own complete lockup. That exclusion is not taken on trust; part 3
-   asserts it, so if a rail ever appears there (or its lockup disappears) this test says so
-   rather than silently passing. /chat used to be the other immersive route; the Tutor is on
-   the game shell now, so its sign-out is the HUD profile's account sheet (section 6).
+   /chat and /flashcards used to be immersive and rail-less, each with its own exit and its
+   own lockup. Both are on the game shell now, so their sign-out is the HUD profile's account
+   sheet (section 6), the same as Home's.
 
    Run: node frontend/tests/mobile_signout_assert.mjs [base] */
 import { chromium } from "playwright";
@@ -21,12 +18,11 @@ const base = process.argv[2] ?? "http://127.0.0.1:3100";
 const ok = (m) => console.log("PASS:", m);
 const die = (m) => { console.error("FAIL:", m); process.exit(1); };
 const b = await chromium.launch();
-/* Home moved to the game shell (2026-12-14) and the Tutor followed (2026-12-15): their
-   sign-out is the HUD profile's account sheet, asserted in section 6. These are the routes
-   still on the Atlas Rail. */
+/* Home moved to the game shell (2026-12-14), the Tutor and Flashcards followed
+   (2026-12-15): their sign-out is the HUD profile's account sheet, asserted in section 6.
+   These are the routes still on the Atlas Rail. */
 const ROUTES = ["/cases", "/leaderboard"];
-const IMMERSIVE = ["/flashcards"];
-const GAME_SHELL = [["/homepage", "Home"], ["/chat", "Tutor"]];
+const GAME_SHELL = [["/homepage", "Home"], ["/chat", "Tutor"], ["/flashcards", "Flashcards"]];
 
 /* 1. The account button exists and is a real target on every route, at every phone size. */
 for (const v of VIEWPORTS) {
@@ -119,31 +115,8 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
   await ctx.close();
 }
 
-/* 3. The immersive exclusion, asserted rather than assumed: /flashcards is rail-less on a
-      phone AND carries its own complete EyeBot+SNEC lockup. If either half of that stops
-      being true, the route is no longer legitimately exempt. */
-{
-  const ctx = await seededContext(b, base, student, { width: 390, height: 844 }, { hasTouch: true, isMobile: true });
-  for (const route of IMMERSIVE) {
-    const p = await ctx.newPage();
-    await p.goto(base + route, { waitUntil: "domcontentloaded" });
-    await p.waitForTimeout(1800);
-    const r = await p.evaluate(() => {
-      const vis = (el) => { if (!el) return false; const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
-      const rail = document.querySelector(".aurora-rail");
-      return {
-        railShown: !!rail && getComputedStyle(rail).display !== "none",
-        snec: [...document.querySelectorAll(".aurora-snec")].some(vis),
-        eyebot: [...document.querySelectorAll(".aurora-cobrand svg")].some(vis),
-      };
-    });
-    if (r.railShown) die(`${route}: the rail is showing on a phone — it is immersive/rail-less by design; if this is intended it must carry a sign-out`);
-    if (!r.snec || !r.eyebot) die(`${route}: rail-less surface without a complete lockup (snec=${r.snec} eyebot=${r.eyebot}) — a lone mark is never a lockup`);
-    ok(`${route}: rail-less by design and carries its own EyeBot+SNEC lockup`);
-    await p.close();
-  }
-  await ctx.close();
-}
+/* 3. (Was the immersive exclusion for /flashcards. That screen is on the game shell now;
+      see section 6.) */
 
 /* 4. Trainers/admins reach sign-out on their extra destination too. */
 {
@@ -187,7 +160,7 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
 }
 
 console.log("ALL MOBILE-SIGNOUT ASSERTIONS PASSED");
-/* 6. The game shell (Home, the Tutor): the profile is in the HUD at every phone size, it
+/* 6. The game shell (Home, the Tutor, Flashcards): the profile is in the HUD at every phone size, it
       opens the account sheet, Log out is a real 44px target that can be hit, and it signs out. */
 for (const [route] of GAME_SHELL) {
   for (const v of VIEWPORTS) {

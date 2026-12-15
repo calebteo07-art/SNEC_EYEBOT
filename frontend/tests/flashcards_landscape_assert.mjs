@@ -1,82 +1,161 @@
-/* Flashcards topic picker — the two defects the mobile audit is structurally blind to.
+/* Flashcards — everything on the stage can be reached, at every size and both ways up.
  *
- * The audit measures element rects against the VIEWPORT and only horizontally. Neither
- * catches this, because `.flash-content { overflow: hidden }` clips the stage: the cards
- * are simply gone, with no scrollbar and no rect poking past the right edge. Same class
- * of blindness as `.aurora-main-scroll { overflow-x: hidden }` hiding real overflow from
- * `document.scrollWidth`. A clipping ancestor makes a bug invisible to the instrument.
+ * This harness has always guarded the defect the mobile audit is structurally blind to: the
+ * audit measures rects against the VIEWPORT and only sideways, so a clipping ancestor (a
+ * stage with `overflow: hidden`, a grid row that cannot grow) makes content simply vanish
+ * with no scrollbar and nothing poking past the right edge. On the old screen that was the
+ * coverflow's stage on a phone held sideways, hence the file's name.
  *
- * 1. THE STAGE MUST FIT. `.fan-stage` was `clamp(496px, 68dvh, 640px)` — the 496px FLOOR
- *    beats the dvh term on a landscape phone, so a 390px-tall viewport got a 496px stage
- *    and ~52% of every topic card was unreachable. `dvh` cannot save a clamp whose
- *    minimum already exceeds the viewport.
+ * The game-show stage (Flashcards lock 2026-12-15) never scrolls as a whole on a laptop, so
+ * the same class of bug is the one I shipped to myself in the first build of it: below about
+ * 900 px of height the gold NEXT key sat ON the last answer, and on a short phone the fourth
+ * answer was off the bottom with no way to bring it back. So, at thirteen sizes:
  *
- * 2. THE CARD MUST FIT ITS STAGE VERTICALLY. Horizontal spill is deliberate — the stage's
- *    `overflow: hidden` is precisely what makes the coverflow a window onto a wider ring —
- *    but a card taller than its stage is clipped at both ends, which never is.
+ *   1. the deck pick: START and the last poster on the wall can be brought on screen and
+ *      pressed (nothing covers their centre);
+ *   2. a question: every answer key can be pressed, and so can the gold key;
+ *   3. a verdict: NEXT can be pressed, and the right answer can be read with NEXT not on it;
+ *   4. the curtain call: all three keys can be pressed;
+ *   5. with an ordinary question, on every size a student is likely to hold, 1 to 3 need no
+ *      scrolling at all: the four answers and the gold key are simply there.
  *
- * NOT asserted here, deliberately: that CSS and the depth projection agree on the card
- * width. They disagreed badly (JS stepped at 400/560/768/1024, CSS at a single 639px, so
- * across 640-1023px CSS drew a 348px card while the maths placed neighbours for a 326px
- * one, quietly mis-scaling a LOCKED projection). It is fixed at the root instead:
- * CardFanCarousel now MEASURES the laid-out card, so the two cannot desync. Three attempts
- * to assert it from the DOM all produced false positives on intentional design — the ring
- * drifts continuously, and the outermost card sits at gap1 + stepX*over rather than gap1,
- * so neither the largest |x| nor stage containment recovers W. A test that cannot tell the
- * bug from the design is worse than no test; the structural fix is the guard.
+ * It runs every state twice, once with ordinary text and once with the longest question and
+ * options the bank can serve, because the second is what turns a layout that fits into one
+ * that clips.
+ *
+ * Usage (server already warm, see /harness):
+ *   node frontend/tests/flashcards_landscape_assert.mjs http://127.0.0.1:3000
  */
 import { chromium } from "playwright";
 import { student, seededContext } from "./_mocks.mjs";
 import { VIEWPORTS, DESKTOP } from "./_viewports.mjs";
+import { installFlash, openRack, start, deck } from "./_flash_fixtures.mjs";
 
-const base = process.argv[2] ?? "http://127.0.0.1:3100";
+const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const ok = (m) => console.log("PASS:", m);
 const fails = [];
+
+/* `fits` marks the sizes where an ordinary question must need no scrolling. The two left out
+   are an iPhone SE held upright (320x568, where the round is a scrolling column by design)
+   and the lowest sideways phone the craft gate knows (740x360). */
+const SIZES = [
+  ...VIEWPORTS.map((v) => ({ ...v, fits: true })),
+  { ...DESKTOP, fits: true },
+  { tag: "landscape-667", width: 667, height: 375, touch: true, fits: true },
+  { tag: "landscape-740", width: 740, height: 360, touch: true, fits: false },
+  { tag: "portrait-se", width: 320, height: 568, touch: true, fits: false },
+  { tag: "tablet", width: 820, height: 1180, touch: true, fits: true },
+  { tag: "tablet-landscape", width: 1180, height: 820, touch: true, fits: true },
+  { tag: "laptop-720", width: 1280, height: 720, touch: false, fits: true },
+  { tag: "laptop-650", width: 1366, height: 650, touch: false, fits: true },
+  { tag: "laptop-narrow", width: 1024, height: 768, touch: false, fits: true },
+];
+
+/* Can a person press it? Bring it on screen the way a thumb would, then ask the browser what
+   is on top at its centre. An element under the sticky gold key, under the tab bar, or clipped
+   away by an ancestor fails here whatever its rect says. */
+const reach = ({ sel, nth }) => {
+  const list = [...document.querySelectorAll(sel)];
+  const el = nth === "last" ? list.at(-1) : list[nth ?? 0];
+  if (!el) return { sel, missing: true };
+  el.scrollIntoView({ block: "center", inline: "nearest" });
+  const r = el.getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const top = document.elementFromPoint(x, y);
+  const inView = r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1;
+  return {
+    sel, inView, hit: !!top && (top === el || el.contains(top)),
+    by: top && !(top === el || el.contains(top)) ? (top.getAttribute("data-testid") || top.className || top.tagName).toString().slice(0, 40) : null,
+    rect: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)],
+  };
+};
+/* Does the state need scrolling? True when the answers' own scroller or the round has more
+   content than box, or when the gold key's rect crosses an answer key's. */
+const overflow = () => {
+  const over = (s) => { const e = document.querySelector(s); return e ? Math.max(0, e.scrollHeight - e.clientHeight) : 0; };
+  const key = document.querySelector(".fc-foot .gm-key")?.getBoundingClientRect();
+  const crossed = key ? [...document.querySelectorAll(".fc-opt")].filter((o) => {
+    const r = o.getBoundingClientRect();
+    return r.bottom > key.top + 1 && r.top < key.bottom - 1 && r.right > key.left + 1 && r.left < key.right - 1;
+  }).length : 0;
+  return { answers: over(".fc-answers"), round: over(".fc-round"), board: over(".fc-board__in"), crossed, sideways: document.documentElement.scrollWidth - innerWidth };
+};
+
 const b = await chromium.launch();
-
-for (const v of [...VIEWPORTS, DESKTOP]) {
-  const ctx = await seededContext(
-    b, base, student,
-    { width: v.width, height: v.height },
-    v.touch ? { hasTouch: true, isMobile: true } : {},
-  );
-  const p = await ctx.newPage();
-  await p.goto(base + "/flashcards", { waitUntil: "domcontentloaded" });
-  await p.waitForSelector('[data-testid="flash-fan"]', { timeout: 25000 });
-  await p.waitForTimeout(900);
-
-  const m = await p.evaluate(() => {
-    const stage = document.querySelector(".fan-stage");
-    const cards = Array.from(document.querySelectorAll(".fan-card"));
-    const sr = stage.getBoundingClientRect();
-    const cardW = cards.length ? Math.max(...cards.map((c) => c.offsetWidth)) : null;
-    const cardH = cards.length ? Math.max(...cards.map((c) => c.offsetHeight)) : null;
-
-    return {
-      vh: window.innerHeight,
-      stageBottom: Math.round(sr.bottom), stageH: Math.round(sr.height),
-      cardW, cardH,
+for (const v of SIZES) {
+  for (const long of [false, true]) {
+    const name = `${v.tag} ${v.width}x${v.height}${long ? " long text" : ""}`;
+    /* Reduced motion: the layout is the same, and the drum roll and the pulsing keys stop
+       being things this harness has to wait out. */
+    const ctx = await seededContext(b, base, student, { width: v.width, height: v.height },
+      { reducedMotion: "reduce", ...(v.touch ? { hasTouch: true, isMobile: true } : {}) });
+    // Card 1 asks for several answers, so the gold LOCK IN key is on the stage with the answers.
+    const cards = deck(10, {}, { long });
+    cards[0] = { ...cards[0], qtype: "multi", correct: [0, 2] };
+    await installFlash(ctx, { cards });
+    const p = await openRack(ctx, base);
+    const bad = [];
+    const must = (r, what) => {
+      if (r.missing) bad.push(`${what}: not on the page (${r.sel})`);
+      else if (!r.inView) bad.push(`${what}: cannot be brought on screen, rect ${r.rect}`);
+      else if (!r.hit) bad.push(`${what}: covered by ${r.by}`);
     };
-  });
 
-  // 1. the stage must not extend past the fold — a clipping ancestor makes it unreachable
-  if (m.stageBottom > m.vh + 1) {
-    fails.push(`${v.tag} (${v.width}x${v.height}): stage bottom=${m.stageBottom} exceeds viewport ${m.vh} by ${m.stageBottom - m.vh}px — cards clipped and unreachable (.flash-content is overflow:hidden)`);
-  } else {
-    ok(`${v.tag}: stage fits (bottom=${m.stageBottom} <= vh=${m.vh}, h=${m.stageH})`);
+    // 1. the deck pick
+    must(await p.evaluate(reach, { sel: '[data-testid="flash-start"]' }), "START");
+    must(await p.evaluate(reach, { sel: '[data-testid="flash-poster"]', nth: "last" }), "the last poster");
+    const rackOver = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (rackOver > 1) bad.push(`deck pick: the page is ${rackOver}px wider than the screen`);
+
+    // 2. a question that asks for several answers
+    await start(p);
+    await p.waitForSelector('[data-testid="flash-multi"]', { timeout: 10000 });
+    await p.evaluate(() => document.querySelector(".fc-round")?.scrollTo(0, 0));
+    const askFit = await p.evaluate(overflow);
+    for (let i = 0; i < 4; i++) must(await p.evaluate(reach, { sel: ".fc-opt", nth: i }), `answer ${"ABCD"[i]}`);
+    await p.locator(".fc-opt").nth(1).click();
+    must(await p.evaluate(reach, { sel: '[data-testid="flash-lock"]' }), "LOCK IN");
+
+    // 3. the verdict on a wrong lock: the pick and the right answers both stay full size
+    await p.locator('[data-testid="flash-lock"]:not([disabled])').click({ force: true });
+    await p.waitForSelector('[data-testid="flash-advance"]:not([disabled])', { timeout: 10000 });
+    await p.evaluate(() => document.querySelector(".fc-round")?.scrollTo(0, 0));
+    const verdictFit = await p.evaluate(overflow);
+    must(await p.evaluate(reach, { sel: '[data-testid="flash-advance"]' }), "NEXT");
+    must(await p.evaluate(reach, { sel: '.fc-opt[data-verdict="right"]' }), "the right answer");
+    must(await p.evaluate(reach, { sel: '[data-testid="flash-why"]' }), "the explanation");
+
+    if (v.fits && !long) {
+      for (const [state, f] of [["question", askFit], ["verdict", verdictFit]]) {
+        if (f.answers > 1 || f.round > 1 || f.board > 1 || f.crossed) {
+          bad.push(`${state}: an ordinary card does not fit without scrolling (answers +${f.answers}px, round +${f.round}px, board +${f.board}px, gold key over ${f.crossed} answer(s))`);
+        }
+      }
+    }
+    if (askFit.sideways > 1 || verdictFit.sideways > 1) bad.push(`round: the page is wider than the screen (${askFit.sideways}px / ${verdictFit.sideways}px)`);
+
+    // 4. the curtain call (ordinary text only: it has no question text in it)
+    if (!long) {
+      for (let i = 1; i < 10; i++) {
+        await p.locator('[data-testid="flash-advance"]:not([disabled])').click({ force: true });
+        await p.waitForSelector('[data-testid="flash-round"][data-phase="ask"]', { timeout: 10000 });
+        await p.locator(".fc-opt").first().click();
+        await p.waitForSelector('[data-testid="flash-advance"]:not([disabled])', { timeout: 10000 });
+      }
+      await p.locator('[data-testid="flash-advance"]:not([disabled])').click({ force: true });
+      await p.waitForSelector('[data-testid="flash-results"]', { timeout: 10000 });
+      // The achievement banner is a modal over the call the first time a deck is cleared.
+      const go = p.locator('[data-testid="reward-banner"] button');
+      for (let i = 0; i < 3 && (await go.count()); i++) { await go.first().click({ force: true }); await p.waitForTimeout(250); }
+      for (const id of ["flash-new-deck", "flash-drill", "flash-done", "flash-paid-total"]) {
+        must(await p.evaluate(reach, { sel: `[data-testid="${id}"]` }), `curtain call: ${id}`);
+      }
+    }
+
+    if (bad.length) fails.push(...bad.map((m) => `${name}: ${m}`));
+    else ok(`${name}: deck pick, question, verdict${long ? "" : " and curtain call"} all within reach${v.fits && !long ? ", with nothing to scroll" : ""}`);
+    await ctx.close();
   }
-
-  // 2. the card must be small enough for the stage to contain it VERTICALLY. Horizontal
-  //    spill is the design — `.fan-stage { overflow: hidden }` is exactly what makes the
-  //    coverflow a window onto a wider ring — but a card taller than its stage is clipped
-  //    top and bottom, which is never intended.
-  if (m.cardH != null && m.cardH > m.stageH + 1) {
-    fails.push(`${v.tag} (${v.width}x${v.height}): card is ${m.cardH}px tall inside a ${m.stageH}px stage — clipped at both ends`);
-  } else if (m.cardH != null) {
-    ok(`${v.tag}: card ${m.cardW}x${m.cardH} fits its ${m.stageH}px stage`);
-  }
-
-  await ctx.close();
 }
 await b.close();
 
@@ -84,4 +163,4 @@ if (fails.length) {
   console.error("\n" + fails.map((f) => "FAIL: " + f).join("\n"));
   process.exit(1);
 }
-console.log("\nALL FLASHCARDS LANDSCAPE ASSERTIONS PASSED");
+console.log("\nALL FLASHCARDS REACH ASSERTIONS PASSED");
