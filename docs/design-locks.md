@@ -656,64 +656,207 @@ combo counter (Flashcards and the OSCE station, Phases 3–4); the other screens
 shell; the first-run tour's own look (Phase 7); the check-in guard and first-login order; any
 backend change beyond the additive `metric` field.
 
-## Tutor Chat — LOCKED 2026-06-22 (greeting landing added 2026-07-04)
-"Mono + Electric / Live Wire": ivory + charcoal + electric indigo `#5B5BFF`, layout
-unchanged from pre-recolor. Live constellation canvas (ChatField), realistic eye avatar
-under a charging electric ring + blink, OCT trace, charging streaming-bubble borders.
-`.aurora-chat` background must keep a linear-gradient (harness asserts it). No sliding
-scan-sweep (removed, ricoe A1). Reply-bubble avatar = the default Selena mascot, never a
-student's customised avatar (ricoe A3).
-- **The constellation yields to the composer (2026-08-06)**: `ChatField` holds its rAF loop
-  to ~1/4 of wall-clock, charged from the observed frame interval. On any machine that can
-  afford the field nothing changes — it still draws every frame — but where a frame costs
-  more than the page can spare, the canvas drops frames instead of taking the main thread.
-  It is a decoration; it never outranks input. Unbounded, it starved the tutor composer for
-  a full 30s on a GPU-less CI runner. Gated by `frontend/tests/tutor_field_perf_assert.mjs`;
-  do not "restore" a free-running loop to smooth it out on slow hardware.
-- **Greeting landing (ricoe A2)**: `/chat` opens on `TutorLanding` (the empty state) —
-  an ever-changing, learning-humour hello opener with a Gemini-gradient name and cheeky sub, a big
-  centred prompt (reuses `Composer`), and the student's real recent sessions ("Pick up
-  where you left off" cards from `progress.sessions`). Asking / resuming cross-fades
-  (`phase: landing → leaving → chat`, ~460ms) into the thread; the shared constellation
-  canvas bridges the two so it reads as one surface. Gemini accents on the ivory surface.
-  A **waving Selena** greets above the hello — the **same `iris.png` mascot as the Home
-  greeting card**, given a whole-image wave + bob (see the Branding lock; default mascot
-  only, frozen under reduced motion).
-- **Reading type = Manrope (2026-07-11)**: the Tutor/Chat *reading sans* is **Manrope**,
-  scoped to `.aurora-chat` via a local `--font-sans` override — hello, sub, "eyebot" name,
-  bubbles, composer. The monospace accent labels (`--font-mono`, JetBrains Mono) and the
-  electric-indigo `#5B5BFF` identity are unchanged (this refines the *type* criterion only,
-  not the "Mono + Electric" system). (Superseded the brief Figtree reading-sans trial.)
-- **Ever-fresh greeting (2026-07-11)**: the hello **opener** and the cheeky **sub** both
-  rotate from a **learning-humour** bank (`aurora/lib/tutorGreeting.ts`) with **no immediate
-  repeats** (last indices in `localStorage.eyebot_tutor_greet`; 0/0 on first render). The
-  name still renders as the Gemini-gradient `<em>`. Pure + unit-tested
-  (`frontend/tests/tutor_greeting_assert.mjs`, wired into CI).
-- **Sleeker refresh (2026-07-11)**: recent sessions are now **real, reopenable
-  localStorage conversations** (`aurora/lib/tutorSessions.ts`, past 3; the card restores the
-  full thread and continues it under the same id) — replacing the `progress.sessions`
-  metadata cards. When a student has none, the recent block shows **nothing** (the hardcoded
-  STARTERS fallback was removed). The greeting **name** animates as a **fast motion gradient**
-  (frozen under reduced motion). No seeded in-chat AI greeting — the thread's **first bubble
-  is the student's** message. Greeting + chatbox enlarged; recent cards shrunk. *Pending
-  Workstream B*: the landing mascot becomes a brand-new **dancing-Iris Veo loop** (`iris.png`
-  stays the poster/fallback), superseding the waving-Selena treatment in the Branding lock.
-- **Image attachments (2026-08-12)**: this refines the **composer input-modality criterion
-  only** — text-only → **text + up to 3 images**. Everything else in this lock (Manrope,
-  `#5B5BFF`, the constellation canvas, the greeting landing, the reply-avatar rule, the
-  pill's geometry) is unchanged. A **paperclip** in `Composer` (drag-drop and **paste** too —
-  paste is how a screenshot actually arrives), a thumbnail strip with per-item `×`, and one
-  line of helper text. Both the landing and the thread get it: they share **one** `Composer`
-  and **one** selection, so attaching on the landing carries into the thread. All attachment
-  props are **optional** — omit them and the component renders the old text-only composer, so
-  `.aurora-composer`'s locked metrics don't move at rest; the strip and hint mount **outside**
-  the pill and only when something is attached. Send enables on text **or** an image; an image
-  with no typed question sends `IMAGE_ONLY_PROMPT` (client and server substitute the same
-  string). **Nothing is stored** — the client downscales to a 1024px JPEG, the bytes go
-  browser → `/api/chat` → Gemini and are dropped; a reopened thread shows *"N images attached
-  — not saved"* rather than a dead frame, because only `imageCount` persists. Gated by
-  `frontend/tests/tutor_images_assert.mjs` (triage rules) and by `aurora_assert.mjs`, which
-  drives a real file through the real canvas and asserts the actual request body.
+## Tutor (`/chat`), "Iris's classroom" Phase 2 — LOCKED 2026-12-15
+Supersedes **Tutor Chat (LOCKED 2026-06-22, refined through 2026-08-12)**. The old lock's 58
+lines live in git history (`bdf0f7a:docs/design-locks.md`, lines 659–716); its rules that still
+hold are carried below. Built on the Phase 0 foundation as amended by **Full arcade
+(2026-12-14)** above, and on the game shell Home shipped in Phase 1. The foundation lock holds
+my read of the old Tutor: "feels very flat, lacks depth, too basic". The first mock for this
+phase put the chat in Home's room beside Home's console, and I turned it down: "too similar
+to homepage, I want something distinct yet very beautiful and a masterpiece". This brief is
+the second pass: the Tutor gets its own room, its own colour and its own layout.
+
+**Job.** Ask anything about eye care and be taught, not told: the tutor asks before it tells.
+One glance says whose turn it is.
+
+**The one primary action: ASK.** One gold key in the chalk tray, on screen in every state and
+at every size. It hops while there is something to send. Pressed empty it sends nothing and
+puts the cursor in the field. While a reply is on its way it is busy and cannot send twice.
+
+**Direction: Iris's classroom.** Each mode is a room in Iris's clinic. Home is the lobby, warm
+and sunlit, seen from a corner. The Tutor is the classroom, seen face on: one chalkboard as
+wide as the wall, and **the board is the conversation**.
+- **The board.** A slate-green chalkboard in a thick walnut frame with brass screws, a wooden
+  chalk tray along its foot, sticks of chalk and a felt eraser on the ledge. The slate is not
+  flat colour: eraser smudges, the sweep of the last wipe, a fine grain, darker corners.
+- **The tutor writes in chalk.** A reply is white chalk straight on the slate, no bubble, with
+  Iris's portrait beside it. A reply that only asks back (the nudge) is circled in yellow
+  chalk under a "THINK FIRST" tag with a drawn bulb. While that nudge is the newest message a
+  chalk arrow and "Your turn!" point down at the tray, and the field's placeholder reads
+  "Have a go…".
+- **The student sticks notes on it.** Each question is a yellow sticky note slapped onto the
+  board, a little crooked, with a "+5" coin chip beside it.
+- **Before a conversation.** The greeting is written across the board in big chalk, the name
+  in yellow with a chalk squiggle under it. Under it, "Start with one of these": the five
+  starter questions as index cards held by coloured magnets, each with a drawn glyph. Pressing
+  one puts it in the field (it never sends by itself) and ASK starts hopping. Then "Pick up
+  where you left off": up to three notes taped to the board (the question, the tutor's last
+  line, how long ago), each with a RESUME key. With no saved conversation that block is not
+  rendered at all.
+- **Iris.** On a laptop she stands on a stack of books on the ledge, in front of the board,
+  and throws a hard shadow onto it. On a phone she perches on top of the frame and looks down
+  at the lesson. She reacts in a small speech bubble: "Good question!" when a question lands,
+  three dots while a reply is on its way, "Your turn, {name}!" after a nudge. The tutor keeps
+  the name it calls itself, EyeBot; Iris is its face.
+- **The gutter** (laptop): a blue "TUTOR" sign hangs from the frame; under it a chalk doodle
+  of an eye before a conversation, and during one a chalk tally (one stroke a question, struck
+  through at five) with the Lumens this conversation has earned.
+- **The tray is the composer.** Attach key, field, ASK, set into the wood.
+- **Material.** The foundation's toy material on everything that can be picked up or pressed
+  (ink outline, solid lip, gloss), chalk for everything written. Depth comes from four layers
+  (wall, board, things pinned to it, things standing in front of it), and each front layer
+  drops a solid, unblurred shadow on the one behind. No glass, no glow, no gradient text.
+  Fredoka for the greeting, cards, keys and numbers; Atkinson Hyperlegible Next for every
+  reply, note and the field, at 16 px or more; Atkinson Mono for anything code-like. Gold is
+  for Lumens and ASK only.
+- **Colour.** Slate green, walnut and chalk pastels, none of them new tokens: each is a mix of
+  the foundation's (`success` with `ink` for the slate, `warning` with `ink` for the wood,
+  tints of `lumen`, `danger`, `brand` and `success` for chalk, cards and magnets). Measured
+  against the lightest patch of slate: reply text 7.9:1, quiet chalk 5.0:1, labels 4.8:1.
+
+**Layout.** The screen never scrolls as a whole: the lesson scrolls inside the board, and what
+passes under the ledge fades into the slate instead of being cut by it.
+- **Laptop** (fine pointer): game tab rail | the board, wall to wall. Inside it a gutter on
+  the left (sign, doodle or tally, Iris) and the lesson filling the rest. Pennants hang
+  across the wall above.
+- **Phone** (coarse, portrait): HUD; a strip of wall with the pennants and Iris perched on the
+  frame; the board at full width; the tray; game tab bar. The five cards ride one row that
+  scrolls sideways, so the saved notes are on the first screen too. In a conversation the
+  strip gets shorter, Iris's bubble sits beside her and NEW CHAT hangs on the wall at the
+  right, so nothing floats over the lesson.
+- **Phone landscape** (coarse, short): compact left rail; the same board with a narrow gutter
+  (sign, Iris and her bubble); no tally, doodles, books or tray ornaments. Chosen by pointer,
+  orientation and height, never by width, so a 667 px or 740 px phone gets it too.
+- **Tablet**: the phone layout at a larger size; the cards wrap instead of scrolling.
+
+**Motion (every loop compositor-only, ≥ 24 fps at 4× throttle, stopped under reduced motion,
+paused in a hidden tab).**
+- Always on: Iris breathes; the sign sways on its strings; the pennants flutter; chalk dust
+  drifts up off the board; each starter card jiggles in its turn; ASK hops while there is
+  something to send; "Your turn!" bobs; dots bounce while a reply is on its way; a stick of
+  chalk taps at the end of a line still being written (under 3 times a second).
+- **Ask:** the sticky note slaps onto the board, coins fly from it into the HUD Lumens
+  counter, which ticks up by 5; a stroke joins the tally; Iris hops in her groove pose and
+  says "Good question!"; the coin sound plays.
+- **Reply:** it is written onto the board as it streams; when it ends Iris settles and says
+  whose turn it is.
+- **NEW CHAT:** an eraser sweeps the board clean, then the greeting and the cards come back.
+- Under reduced motion every state still changes (text, pose, tally, counter); nothing moves.
+
+**Sound.** On by default (the amendment): the tap on keys and cards, the coin when Lumens
+land. Nothing plays while a reply streams.
+
+**Kept: mechanics and contracts.**
+- `/api/chat` (request, SSE reply) is unchanged. The tutor prompt, the knowledge base and
+  `tools/api/routers/chat.py` are not touched. No test or harness calls a model: each one
+  mocks `/api/chat`.
+- A reply is either a nudge or an answer (`parseReply`). The thread's first item is the
+  student's; there is no seeded AI greeting.
+- +5 Lumens a question (`XP_REWARDS.chatMessage`), granted when it is sent and synced as
+  today. The coin flight, the chip and the tally stroke fire only when the +5 was really
+  granted, never from render.
+- The ever-fresh greeting (`tutorGreeting.ts`: opener and sub, no immediate repeat, last
+  indices in `localStorage.eyebot_tutor_greet`), now chalked on the board, with the name in
+  solid yellow chalk.
+- The five starter questions, word for word, and what pressing one does (it fills the field).
+- Reopenable conversations (`tutorSessions.ts`: the last three, restored whole and continued
+  under the same id).
+- Image attachments: up to three; paperclip, drag-and-drop and paste; a thumbnail strip with
+  a remove key on each; one selection shared by the greeting board and the thread; ASK
+  enables on text or an image; an image with no question sends `IMAGE_ONLY_PROMPT`; nothing
+  is stored, and a reopened thread says "N images attached — not saved".
+- A conversation's end is logged once (`/api/end-session`): on leaving and on switching
+  conversation; a resumed one logs only what was added.
+- A question handed over from another screen (`sessionStorage.eyebot_tutor_seed`) still
+  arrives in the field, ready to send.
+- A failed reply shows the existing fallback message, written on the board; the field keeps
+  working.
+- The portrait beside a reply is the default Iris, never a student's customised Eyecon.
+- Decoration never outranks input. The old constellation earned that rule the hard way (it
+  starved the composer for 30 s on a GPU-less runner); it now covers every idle loop here.
+
+**Changes.**
+- **Retired:** the constellation canvas (`ChatField`), the gradient name, Manrope, the
+  electric-indigo accent, the glass header with the photo eye, and the landing's mascot
+  video.
+- **ASK is always there.** Send used to appear only after typing.
+- **Starters open the board, on every device, and never sit inside a thread.** My 2026-07-17
+  call took the shortcut questions off the phone thread; this keeps that and gives a phone a
+  starting point instead of nothing.
+- **New: NEW CHAT.** It ends the conversation exactly as leaving does (logged once), files it
+  as a note, wipes the board and brings the greeting back.
+- **New: the tally.** A count of this conversation's questions and Lumens, from what was
+  really sent and granted.
+- **No ceremony over an answer.** The first-question achievement used to open its banner on
+  top of the first reply. A reward earned by asking (an achievement, a level-up) now waits
+  until that reply has finished, then opens once.
+- **The way out is the tab rail.** The 32 px back arrow goes; every target is 44 px or more
+  on a coarse pointer.
+- **The field shows focus.** The old composer removed its outline.
+- **Shell.** `/chat` joins the game shell: tab rail or tab bar, HUD, and a new scene,
+  `classroom`, the first one drawn in code.
+- **Deleted:** the Tutor's rules in `aurora.css`, `ChatField`, `TutorLanding`, `FollowupChip`,
+  and the Manrope files once nothing loads them; the deletion list is updated.
+
+**Art.** No generated image and no model call: the wall, the board, the tray, the chalk, the
+cards, the magnets, the books and every doodle and glyph are drawn in code (CSS and inline
+SVG; two SVG filters give a clean stroke its chalk wobble and grain). The eye doodle is a
+plain front view (lids, iris, pupil, a catchlight) with no labels. Reused as is:
+`brand/iris.png`, `brand/poses/wave.webp`, `brand/poses/groove.webp` (Iris reacts with her
+existing art only; no new pose is drawn), `brand/home/lumen-coin.webp`. The Tutor loads none
+of Home's room art.
+
+**States covered.** Arrival with and without saved conversations; a starter in the field;
+sent and waiting; streaming; a nudge is newest (your turn); an answer is newest; a failed
+reply; images attached, being prepared, and refused (too many, unreadable); a resumed thread
+whose images were not saved; a question seeded from another screen; a long thread (the board
+scrolls, the newest message in view); a tally past five; reduced motion; sound off; keyboard
+order (rail → HUD → lesson → NEW CHAT → attach → field → ASK).
+
+**Acceptance criteria.**
+1. Exactly one primary key on `/chat` in every state, ASK, in the DOM and on screen before
+   anything is typed. Pressed empty it sends nothing and focuses the field; with a question,
+   two presses in one frame send one `/api/chat` request.
+2. Whose turn: after a nudge the thread ends with a THINK FIRST ring and "Your turn!", the
+   placeholder is "Have a go…" and Iris's bubble names the student; after an answer none of
+   the three show.
+3. Asking, in the harness with `/api/chat` mocked: the HUD Lumens counter rises by 5 and
+   coins reach it; the tally gains one stroke; Iris shows her groove pose; the first-question
+   reward is not on screen while the reply streams and opens once it ends; a second question
+   opens no second reward.
+4. NEW CHAT posts one `/api/end-session`, files the conversation as a note and returns to the
+   greeting; pressing it again, or then leaving, posts nothing more. RESUME restores the
+   whole thread.
+5. Phone 390×844 (coarse): the greeting, the cards, the first saved note and the tray are
+   above the tab bar at first paint; in a thread the tray and the newest message are on
+   screen; no starter inside a thread on any device; no horizontal page overflow down to
+   320 px. On its side (844×390, 740×360, 667×375): one HUD row, the field and ASK on screen,
+   the lesson at least 300 px wide. Every target is at least 44×44 on a coarse pointer.
+6. Its own place: `/chat` requests none of Home's room art, and every text and background
+   pair on the board measures 4.5:1 or better. The craft gate is green on `/chat` at phone,
+   phone landscape, tablet and laptop with every idle loop running (≥ 24 fps at 4× CPU
+   throttle, compositor-only, nothing flashing more than 3 times a second), and the Tutor's
+   sources pass the source lint and Impeccable. With the loops running at 16× throttle,
+   typing in the field stays within budget of the same page with them stopped. Every kept
+   rule above still has a passing test; the Tutor harnesses are rewritten for the new layout,
+   not dropped; typecheck, build, pytest and CI green on `competition`.
+
+**Carried lessons.** Home's, plus: any text left in the body font pulls Inter onto a migrated
+route; an `aria-label` that differs from the visible words fails axe, so hidden wording goes
+in `.gm-sr`; a pending flag is not a latch, a ref is (the two-taps-in-one-frame bug); the
+gate fails a button whose label wraps, so a card's two lines are authored, not left to the
+browser; hiding a grid child re-flows its auto-placed siblings (the mock's lesson collapsed
+into the gutter on a sideways phone), so every board child names its column; mix colours in
+`oklab`, because `oklch` drags a near-grey partner's hue into the result.
+
+**Out of scope.** The tutor prompt, the knowledge base and every backend route; new Iris
+poses; rendered 3D props for the classroom (the code-drawn ones ship; a generated batch would
+be its own listed, approved change); quest progress inside the Tutor (the "Ask the tutor"
+quest counts a finished conversation, not a question, so a live tracker here would lie;
+aligning the two is backend work for its own change); the combo counter (Flashcards and the
+OSCE station, Phases 3–4); voice input; a history beyond the last three conversations; how a
+reply's text is formatted; the first-run tour's own look (Phase 7). How the tray sits above
+a phone's on-screen keyboard cannot be shown by a harness; I check that by hand on a phone.
 
 ## Virtual Patients / OSCE Station — LOCKED 2026-06-25
 Living Eye selection plate (photoreal cross-section + fundus inset, calibrated pins).
