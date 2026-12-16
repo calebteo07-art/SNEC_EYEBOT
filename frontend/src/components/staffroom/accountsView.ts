@@ -21,7 +21,7 @@ export type Move = "make_trainer" | "make_admin" | "remove";
 export type Filter = "all" | "students" | "staff" | "waiting";
 
 /** A staff row as /api/admin/staff sends it; `builtin` marks the SUPER_ADMIN_EMAIL row
-    (db.get_staff_roster), which offers no moves. */
+    (db.get_staff_roster), which offers no moves. Only an admin's rows carry it. */
 export type StaffIn = StaffRow;
 
 export interface RegisterRow {

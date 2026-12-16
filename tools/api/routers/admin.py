@@ -226,6 +226,10 @@ async def admin_all_staff(current_user: CurrentUser = Depends(require_staff)):
         staff = await db.get_staff_roster()
     except Exception:
         raise HTTPException(status_code=500, detail="Operation failed. Please try again.")
+    # Only Accounts (admin-only) reads `builtin`, so a trainer's rows don't carry it
+    # (my call, 2026-12-16).
+    if current_user["role"] != "admin":
+        staff = [{k: v for k, v in s.items() if k != "builtin"} for s in staff]
     return {"staff": staff}
 
 @router.get("/api/admin/activity")

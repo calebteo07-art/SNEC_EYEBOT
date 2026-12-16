@@ -3939,7 +3939,8 @@ only**, "Student app" (always labelled) and the console's own Sign out. No side 
   admin a trainer (409), with a pytest for each, so a second tab can't get past the page's
   guard. *Refined 2026-12-16 (criterion: the built-in admin has no moves), my call:* the page
   can only honour that if it can tell which row it is, so `/api/admin/staff` marks that row
-  `builtin: true` (read-only, tested; nothing grants on it). *Refined 2026-12-16 (criterion:
+  `builtin: true` for admins only (read-only, tested both ways; nothing grants on it, and a
+  trainer's rows don't carry it). *Refined 2026-12-16 (criterion:
   the server's guards), my call:* removing staff access (`DELETE /api/admin/promote/{email}`),
   which no page sends, refuses your own access and the last admin's the same way (409, tested),
   so a hand-made request can't strand the console without an admin. One person needs a role picked from OA, OT, PSA, Trainer and Admin; nothing is
