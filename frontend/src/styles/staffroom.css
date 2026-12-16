@@ -70,9 +70,10 @@
   min-height: var(--sr-bar-h); display: flex; align-items: flex-end; gap: var(--ct-space-5);
   padding: 0 var(--ct-gutter); background: var(--ct-white); box-shadow: 0 var(--ct-edge-sm) 0 var(--ct-paper-line);
 }
-/* Inside a shadowed material a lip is a border (or, on a chromatic lip, a zero-blur drop-shadow),
-   never a box-shadow: a shadowed thing inside a shadowed thing reads as a card in a card
-   (patients.css does the same). */
+/* Inside a shadowed material a lip is a border, or a zero-blur drop-shadow where a thick or tinted
+   bottom edge meets a radius (a thick single-side border there reads as an accent stripe), never
+   a box-shadow: a shadowed thing inside a shadowed thing reads as a card in a card (patients.css
+   does the same). */
 .sr-plate {
   align-self: center; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px 0 10px;
   border-radius: var(--ct-radius-sm); background: var(--sr-graphite); color: var(--ct-ink-0);

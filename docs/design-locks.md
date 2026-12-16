@@ -3957,9 +3957,10 @@ wall (paper-line with ink), cork (warning-700 into paper), masking tape (lumen-1
 manila (lumen-100 into paper-sunk), ash desk, steel (ink-100/200/400), aluminium (ink-300/500),
 graphite (ink-900) plate and logbook, a brand-900 register cover. Paper cards with a solid tinted
 bottom edge; no blur shadows. *Refined 2026-12-16 (criterion: how an edge is drawn), my call:* a
-material that sits on another material draws its edge as a border, or as a zero-blur drop-shadow
-where the edge is tinted, never as a box-shadow, so the craft gate's Impeccable pass reads no
-card in a card (patients.css does the same). Red only for Priority, failures and a destructive confirm button
+material that sits on another material draws its edge as a thin border, or as a zero-blur
+drop-shadow where a thick or tinted bottom edge meets a radius, never as a box-shadow, so the
+craft gate's Impeccable pass reads no card in a card (patients.css does the same). No one-sided
+accent rule: the staff note is a sunk box, not a stripe. Red only for Priority, failures and a destructive confirm button
 (never a menu item or a row); amber only for Watch; green only for "will be added"; brand blue
 for links and the one primary action per view; **no gold**
 (gold means Lumens). Focus: a 2 px ink ring outside a 2 px white gap, so it shows on cork,

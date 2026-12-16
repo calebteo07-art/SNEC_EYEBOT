@@ -123,8 +123,8 @@
 
 /* ── The staff note, read-only here ──────────────────────────────────────── */
 .sr-folder-note {
-  display: grid; gap: 4px; margin-top: 14px; padding: 12px 14px 12px 11px; border-radius: 6px;
-  background: var(--ct-paper-sunk); border-left: 3px solid var(--ct-ink-400);
+  display: grid; gap: 4px; margin-top: 14px; padding: 12px 14px; border-radius: 6px;
+  background: var(--ct-paper-sunk);
   font-size: var(--ct-size-14); color: var(--ct-ink-900);
 }
 .sr-folder-note-k {
@@ -174,8 +174,8 @@
 /* ── Reports ─────────────────────────────────────────────────────────────── */
 .sr-folder-dl { display: flex; flex-wrap: wrap; gap: 10px; }
 .sr-folder-ai {
-  display: grid; gap: 4px; margin-top: 12px; padding: 12px 14px 12px 11px; border-radius: 6px;
-  background: var(--ct-paper-sunk); border-left: 3px solid var(--ct-ink-400);
+  display: grid; gap: 4px; margin-top: 12px; padding: 12px 14px; border-radius: 6px;
+  background: var(--ct-paper-sunk);
   font-size: var(--ct-size-14); color: var(--ct-ink-900);
 }
 .sr-folder-ai p { margin: 0; overflow-wrap: anywhere; }

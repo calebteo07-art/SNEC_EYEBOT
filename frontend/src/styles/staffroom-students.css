@@ -105,7 +105,7 @@
   position: relative; min-height: 54px; padding: 4px 14px 6px 18px; border-radius: 0 4px 3px 3px;
   background: var(--sr-manila);
   border-top: 2px solid color-mix(in oklch, var(--ct-white) 50%, transparent);
-  border-bottom: 3px solid var(--sr-manila-edge);
+  filter: drop-shadow(0 3px 0 var(--sr-manila-edge));
   font-size: var(--ct-size-16); color: var(--ct-ink-900);
 }
 .sr-st-row::before {
@@ -140,7 +140,7 @@
 .sr-st-k { display: none; }
 
 /* An account not signed in yet: a white folder with a stamp, and no link. */
-.sr-st-row--pend { background: var(--ct-white); border: 1px solid var(--ct-ink-200); border-bottom: 3px solid var(--ct-ink-300); }
+.sr-st-row--pend { background: var(--ct-white); border: 1px solid var(--ct-ink-200); filter: drop-shadow(0 3px 0 var(--ct-ink-300)); }
 .sr-st-row--pend::before { background: var(--ct-white); box-shadow: 0 0 0 1px var(--ct-ink-200); clip-path: inset(-2px -2px 0 -2px); }
 .sr-st-stamp {
   display: inline-block; padding: 1px 7px; border: 2px solid currentColor; border-radius: 4px; white-space: nowrap;
