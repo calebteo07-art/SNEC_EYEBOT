@@ -1154,16 +1154,6 @@ html[data-motion="reduce"] .aurora-coach-bubble, html[data-motion="reduce"] .aur
 .aurora-switch-knob { position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; transition: transform 0.2s; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
 .aurora-switch[data-on="true"] .aurora-switch-knob { transform: translateX(17px); }
 
-/* labelled bars (weak topics, benchmarks) */
-.aurora-bars { display: flex; flex-direction: column; gap: 10px; }
-.aurora-bar-row { display: flex; align-items: center; gap: 12px; }
-.aurora-bar-label { font-size: 13.4px; color: var(--ink-2); flex-shrink: 0; width: 11rem; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.aurora-bar-track { flex: 1; height: 7px; border-radius: 999px; background: rgba(31, 31, 31, 0.08); overflow: hidden; }
-.aurora-bar-fill { height: 100%; border-radius: 999px; background-image: var(--gemini); }
-.aurora-bar-fill[data-weak="true"] { background-image: linear-gradient(100deg, var(--g-rose), var(--g-purple)); }
-.aurora-bar-pct { font-family: var(--font-mono); font-size: 13.4px; color: var(--ink-2); flex-shrink: 0; min-width: 2.8rem; text-align: right; font-variant-numeric: tabular-nums; }
-.aurora-bar-meta { font-size: 12.3px; color: var(--ink-3); flex-shrink: 0; min-width: 4rem; }
-
 /* Touch: enlarge small tap targets to a comfortable hit area. A mouse is precise; a
    fingertip needs ~44px. Visuals are unchanged — only the clickable box grows.
    ── Why `pointer: coarse` and NOT `max-width: 700px` ──
@@ -1208,10 +1198,6 @@ html[data-motion="reduce"] .aurora-coach-bubble, html[data-motion="reduce"] .aur
 .aurora-feed-detail { font-size: 14.6px; color: var(--ink-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aurora-feed-tokens { font-size: 12.3px; color: var(--ink-3); margin-top: 1px; }
 .aurora-feed-time { font-family: var(--font-mono); font-size: 12.3px; color: var(--ink-3); flex-shrink: 0; font-variant-numeric: tabular-nums; }
-
-@media (max-width: 600px) {
-  .aurora-bar-label { width: 7rem; }
-}
 
 /* ════════════════ Control console — dark scope (staff only) ════════════════
    Applied to .aurora-shell.console-dark for admin + supervisor. Re-themes the
@@ -1337,18 +1323,3 @@ html[data-motion="reduce"] .aurora-coach-bubble, html[data-motion="reduce"] .aur
 /* <Eyecon> — raster cutout/tile (or the default iris.png) over an optional CSS backdrop. */
 .eyecon-wrap { display: inline-grid; place-items: center; overflow: hidden; border-radius: 18%; line-height: 0; }
 .eyecon-wrap .eyecon-img { width: 100%; height: 100%; object-fit: contain; display: block; }
-
-/* ═══════════════ Leftover chart chrome ═══════════════
-   All that survives of the .aurora-admin dark scope after the staff console moved to
-   its own .cs theme (aurora/console/console.css): the two rules charts/TrendChart.tsx
-   and charts/BarSeries.tsx still carry. Nothing RENDERS either component — they exist
-   because the frozen view-models cohortAnalyticsView.ts and performanceTrendView.ts
-   import a type from them (`BarRow`, `Series`). Retiring the components means editing
-   a frozen file, so both they and these two rules are deliberately left standing.
-
-   The panel/table/badge/modal/segment families that used to sit here and further down
-   are gone — globally scoped rather than admin-scoped, they outlived the screens that
-   were their only consumers. */
-.aurora-unavail { color: var(--ink-3); font-size: 13px; line-height: 1.6; margin: 0; }
-.aurora-trend { display: block; width: 100%; height: auto; }
-

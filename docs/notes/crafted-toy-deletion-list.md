@@ -105,9 +105,11 @@ Line counts as of 2026-12-14 (frontend/src).
 - [x] `aurora/console/*` (shell, panels, tables, Overview, TopicDetail, discipline context) and
       `aurora/screens/Admin{Roster,StudentDetail,Provisioning,Audit}.tsx`,
       `aurora/components/admin/DivergingBar.tsx`: gone with the staff room.
-- [ ] `aurora/components/charts/{TrendChart,BarSeries}.tsx`: nothing has rendered either since
-      before Phase 8; `cohortAnalyticsView` and `performanceTrendView` still import their row types
-      and `charts_logic.mjs` tests `chartGeometry`, so they go together in one sweep.
+- [x] `aurora/components/charts/{TrendChart,BarSeries}.tsx` and their `.aurora-bar*`,
+      `.aurora-unavail` and `.aurora-trend` rules: gone. `BarRow` and `Series` moved into
+      `cohortAnalyticsView` and `performanceTrendView`; `chartGeometry.ts` stays (`charts_logic.mjs`).
+- [ ] `aurora.css`'s `.console-dark` scope: no element carries the class since the old console
+      went, so every rule in it is dead.
 - [ ] `masteryView.ts` `deltaPct`: it sized DivergingBar; the folder states the delta in words.
 
 ## Already replaced in Phase 0

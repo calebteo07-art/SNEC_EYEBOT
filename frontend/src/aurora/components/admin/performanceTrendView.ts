@@ -8,9 +8,14 @@
    readings, and a truncated window says so out loud. The .tsx is a dumb projection of
    what this returns.
 
-   Both type imports are erased before Node ever resolves them. */
+   The type import is erased before Node ever resolves it. */
 import type { PerformanceTrend, TrendPoint } from "@/hooks/useAdmin";
-import type { Series } from "@/aurora/components/charts/TrendChart";
+
+/** One labelled line: its values (null is a gap), a tone, and the headline figure shown in
+    its legend. Kept here since the old TrendChart component went (Phase 8). */
+export type Series = {
+  values: (number | null)[]; tone: "blue" | "purple" | "green" | "rose"; label: string; readout?: string;
+};
 
 export type MetricKey = "avg_score" | "pass_rate" | "safety_fail_rate";
 

@@ -7,9 +7,18 @@
    their metric — and those are the rules worth pinning in a test. The .tsx below is
    then a dumb projection of what this returns.
 
-   Both type imports are erased before Node ever resolves them. */
-import type { BarRow } from "@/aurora/components/charts/BarSeries";
+   The type import is erased before Node ever resolves it. */
 import type { CohortAnalytics, TopicGroupRow } from "@/hooks/useAdmin";
+
+/** One labelled bar: a label, its segments as fractions of the panel's `max`, a readout.
+    Kept here since the old BarSeries component went (Phase 8); the staff room draws these
+    rows itself. */
+export interface BarRow {
+  label: string;
+  segments: { value: number; tone: "blue" | "purple" | "green" | "rose"; title?: string }[];
+  readout?: string;
+  weak?: boolean;
+}
 
 /** Em-dash for "this metric has no denominator", never "0". A 0% bar or a 0% donut
     reads as measured, catastrophic performance; at ~1 attempt per topic group that
@@ -34,8 +43,8 @@ export interface BarPanel {
       drill-down opens on. `row.label` is a DISPLAY string: weakestPanel decorates it
       with "· limited data", so looking a topic up by it silently failed on every
       low-confidence row, which at SNEC volume is most of them. Carried beside the rows
-      rather than on BarRow itself, because that type lives in the frozen
-      components/charts module. Empty for panels whose rows are not topics. */
+      rather than on BarRow itself, which stays a pure display row. Empty for panels whose
+      rows are not topics. */
   keys: string[];
 }
 
@@ -66,9 +75,8 @@ function weaknessIndex(score: number): number {
     score_100) and flashcard.accuracy (cohort_analytics.flashcard_by_group emits
     db.get_topic_accuracy's `pct`, 0-100 at 1dp) arrive on 0-100; only pass_rate,
     safety_fail_rate and weakness_score are 0-1, and none of those is read out here.
-    The spelled-out "84 of 120" lives in the summary instead: .aurora-bar-label is a
-    fixed 11rem and .aurora-bar-pct is flex-shrink:0, so a long readout eats the very
-    track it annotates. */
+    The spelled-out "84 of 120" lives in the summary instead: a long readout eats the
+    very track it annotates. */
 function scoreReadout(score: number | null, n: number): string {
   return score === null || n <= 0 ? NO_DATA : `${Math.round(score)}% (${n})`;
 }
