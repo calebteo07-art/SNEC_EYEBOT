@@ -77,8 +77,10 @@
 
 /* ── The folders ───────────────────────────────────────────────────────────── */
 .sr-st-table {
-  /* The band column fits the "Not signed in" stamp at its narrowest. */
-  --sr-st-cols: minmax(150px, 2fr) minmax(128px, 1fr) minmax(120px, 1.1fr) minmax(96px, .9fr) minmax(124px, 1.1fr) minmax(80px, .8fr) 18px;
+  /* The band column fits the "Not signed in" stamp at its narrowest; Stations and Recall fit
+     "over 120 answers" on one line. */
+  --sr-st-cols: minmax(150px, 2fr) minmax(128px, 1fr) minmax(120px, 1.1fr) minmax(104px, .9fr) minmax(104px, .9fr)
+    minmax(96px, .9fr) minmax(124px, 1.1fr) minmax(80px, .8fr) 18px;
 }
 .sr-st-table--staff {
   --sr-st-cols: minmax(150px, 2fr) minmax(104px, 1fr) minmax(120px, 1.1fr) minmax(96px, .9fr) minmax(80px, .8fr) 18px;
@@ -138,6 +140,9 @@
 .sr-st-end { grid-column: span 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sr-st-go { flex: none; display: inline-grid; place-items: center; color: var(--ct-ink-700); }
 .sr-st-k { display: none; }
+/* A figure over the count behind it. */
+.sr-st-fig { line-height: 1.25; }
+.sr-st-fig-n { display: block; font-size: var(--ct-size-12); white-space: nowrap; color: var(--ct-ink-800); }
 
 /* An account not signed in yet: a white folder with a stamp, and no link. */
 .sr-st-row--pend { background: var(--ct-white); border: 1px solid var(--ct-ink-200); filter: drop-shadow(0 3px 0 var(--ct-ink-300)); }
@@ -153,7 +158,10 @@
 }
 
 /* ── Narrow: no column headers, so every figure carries its label ──────────── */
-@media (max-width: 960px) {
+/* Eight columns need a laptop's width (about 1185 px, and a desktop scrollbar takes ~17 px of
+   the media query's width): below it, each folder wraps its figures under the name and one
+   select sorts. */
+@media (max-width: 1240px) {
   .sr-st-search { width: auto; flex: 1 1 100%; }
   .sr-st-sort { display: flex; flex: 1 1 100%; max-width: 440px; }
   .sr-st-handle { display: none; }
@@ -170,6 +178,7 @@
   .sr-st-band:empty, .sr-st-go, .sr-st-none { display: none; }
   .sr-st-quiet { display: none; }
   .sr-st-k { display: inline; font-size: var(--ct-size-14); font-weight: 700; color: var(--ct-ink-800); }
+  .sr-st-fig-n { display: inline; font-size: var(--ct-size-14); }
 }
 
 /* ── Coarse pointers: 44 px targets ────────────────────────────────────────── */

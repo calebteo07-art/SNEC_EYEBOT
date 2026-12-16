@@ -175,14 +175,46 @@ async def admin_unapprove_student(email: str, request: Request, current_user: Cu
     )
     return {"ok": True}
 
+# How long the roster waits for its station and recall figures before sending without them.
+_FIGURES_TIMEOUT_S = 8.0
+
+
+def _roster_figures(case_rows: list[dict], card_rows: list[dict]) -> tuple[dict, dict]:
+    """Per-student OSCE metrics and flashcard accuracy over the whole cohort. A full-table
+    pass in Python, so the caller runs it in a thread."""
+    return osce_by_student(case_rows), flashcard_by_student(card_rows)
+
+
+async def _roster_figure_maps() -> tuple[dict | None, dict | None]:
+    """(osce, cards) keyed by student_id, from the shared cohort read. None is "couldn't
+    read", never "nobody has any": cards is None when the flashcard table is unreadable,
+    and both are None when the read fails or outruns _FIGURES_TIMEOUT_S."""
+    async def compute() -> tuple[dict, dict | None]:
+        reads = await get_cohort_reads()
+        osce, cards = await asyncio.to_thread(_roster_figures, reads.case_rows, reads.card_rows)
+        return osce, (cards if reads.flashcard_ok else None)
+    try:
+        return await asyncio.wait_for(compute(), timeout=_FIGURES_TIMEOUT_S)
+    except Exception as exc:
+        audit_log("roster_figures_failed", feature="admin", detail=str(exc) or type(exc).__name__)
+        return None, None
+
+
 @router.get("/api/admin/students")
 async def admin_all_students(current_user: CurrentUser = Depends(require_staff)):
+    """Every signed-in student on the approved list, with each one's station score and
+    recall (my call, 2026-12-16): the same two figures their folder's "Their level" shows,
+    from the same scorers. They decorate the roster and never fail it: an unreadable figure
+    is null, and its count is null too, so the page can tell "couldn't read" (null) from
+    "nothing yet" (0). Within the shared read's 45 s, a just-finished station may not show
+    here yet; the folder reads its own figures fresh."""
     try:
         profiles = await db.get_all_profiles()
         consent = await db.get_all_consent()
         approved_rows = await db.get_all_approved()
     except Exception:
         raise HTTPException(status_code=500, detail="Operation failed. Please try again.")
+    osce, cards = await _roster_figure_maps()
     approved_emails = {r.get("email", "").strip().lower() for r in approved_rows if r.get("email", "").strip()}
     consent_map = {r["student_id"]: r for r in consent}
     # SGT: the streak resolver decides whether a streak has lapsed against the product's
@@ -196,6 +228,8 @@ async def admin_all_students(current_user: CurrentUser = Depends(require_staff))
         full_name = c.get("student_name", "").strip()
         if not email or not full_name or email not in approved_emails:
             continue
+        o = (osce or {}).get(sid) or {}
+        f = (cards or {}).get(sid) or {}
         result.append({
             "student_id": sid,
             "full_name": full_name,
@@ -214,6 +248,10 @@ async def admin_all_students(current_user: CurrentUser = Depends(require_staff))
             "last_active": str(p.get("last_active") or ""),
             "weak_topics": p.get("weak_topics", []) or [],
             "learning_velocity": p.get("learning_velocity", "stable"),
+            "station_score": o.get("avg_score"),
+            "stations_scored": None if osce is None else int(o.get("scored_n") or 0),
+            "recall": f.get("accuracy"),
+            "recall_answers": None if cards is None else int(f.get("n") or 0),
         })
     return {"students": result}
 

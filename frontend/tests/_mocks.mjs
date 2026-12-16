@@ -299,7 +299,7 @@ export async function mockApis(ctx, user) {
       reasons: [{ factor: "flashcard", weight: 40.9, detail: "Flashcard accuracy 57% over 88 answers" }],
       last_active: "", days_inactive: null, weak_topics: [], weak_count: 0 },
   ] })));
-  await ctx.route("**/api/admin/students", (r) => r.fulfill(J({ students: [{ student_id: "S001", full_name: "Test Student", email: "student@snec.com.sg", role: "OA", session_count: 18, streak: 6, last_active: new Date().toISOString(), learning_velocity: "improving" }] })));
+  await ctx.route("**/api/admin/students", (r) => r.fulfill(J({ students: [{ student_id: "S001", full_name: "Test Student", email: "student@snec.com.sg", role: "OA", session_count: 18, streak: 6, last_active: new Date().toISOString(), learning_velocity: "improving", station_score: 78, stations_scored: 2, recall: null, recall_answers: 0 }] })));
   // Admin drill-down. Serves MASTERY (exported below) — the same object aurora_assert.mjs
   // imports, so the two harnesses cannot disagree about what the modal shows. ADMIN_CASES
   // covers BOTH OSCE scoring eras, because the sub-score column reads stored integers whose

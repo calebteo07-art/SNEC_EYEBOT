@@ -71,6 +71,12 @@ export interface RosterRow {
   session_count: number | string; streak: number | string; last_active: string; learning_velocity: string;
   /** Sent by /api/admin/students; optional so a missing list reads as a gap, never as zero. */
   weak_topics?: string[];
+  /** The folder's two "Their level" figures (0-100) and the counts behind them. A count is
+      null when that figure couldn't be read, 0 when there is nothing yet. */
+  station_score?: number | null;
+  stations_scored?: number | null;
+  recall?: number | null;
+  recall_answers?: number | null;
 }
 export function useRoster() {
   return useQuery<RosterRow[]>({

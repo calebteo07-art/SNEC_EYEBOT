@@ -276,6 +276,24 @@ const dead = (status = 503) => (r) => r.fulfill({
         `the cabinet shows ${await rows.count()} student row(s) for a 1-student roster`);
       const href = await page.locator('[data-testid="sr-students-row"] [data-testid="sr-students-link"]').first().getAttribute("href");
       check(href === "/admin/students/S001", `a student's row opens ${href}, not their folder`);
+      // The folder's two "Their level" figures, with the counts behind them.
+      const station = (await page.locator('[data-testid="sr-students-station"]').first().innerText()).replace(/\s+/g, " ").trim();
+      check(station === "78 over 2 stations", `the row's station figure reads "${station}"`);
+      const recall = (await page.locator('[data-testid="sr-students-recall"]').first().innerText()).replace(/\s+/g, " ").trim();
+      check(recall === "— no answers yet", `the row's recall reads "${recall}"`);
+      check((await page.locator('[data-testid="sr-students-figures-failed"]').count()) === 0, "figures that read fine are reported as failed");
+      // A count of null is a read that failed: the page says so instead of showing quiet dashes.
+      await page.route("**/api/admin/students", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ students: [{
+        student_id: "S001", full_name: "Test Student", email: "student@snec.com.sg", role: "OA", session_count: 18, streak: 6,
+        last_active: new Date().toISOString(), station_score: null, stations_scored: null, recall: null, recall_answers: null }] }) }));
+      await page.reload();
+      await settled(page);
+      // The persisted cache repaints the last roster first; the alert follows the refetch.
+      const failed = page.locator('[data-testid="sr-students-figures-failed"]');
+      await failed.waitFor({ timeout: 15000 }).catch(() => {});
+      check((await failed.count()) === 1 && /station scores and recall/.test(await failed.innerText()),
+        "an unreadable figure read shows no alert above the cabinet");
+      await page.unroute("**/api/admin/students");
     }
     if (await boot(page, "/admin/accounts", "accounts")) {
       await settled(page);

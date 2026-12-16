@@ -2,9 +2,9 @@
    no DOM, so tests/staffroom_students_logic.mjs runs it under Node's type stripping.
 
    A folder row shows exactly what /api/admin/students carries: the band (from the at-risk
-   list), last active, sessions, the weak-topic count and the streak. The lock drew station and
-   recall scores with their counts, but that payload has no per-student station or recall
-   figure and the backend stays unchanged, so the row never shows one (my call, 2026-12-16).
+   list), last active, the station score and recall with their counts (the same two figures
+   the folder's "Their level" shows), sessions, the weak-topic count and the streak. A null
+   count means that figure couldn't be read, and the page says so; a 0 means nothing yet.
 
    Three population rules carry the page:
    - Staff are never students. The roster is NOT staff-free (a promoted student keeps their
@@ -75,6 +75,14 @@ export interface StudentRow {
   bandWord: string;
   lastActive: string;
   lastActiveAt: number | null;
+  /** Mean best station score, 0-100; null when there is none or it couldn't be read. */
+  station: number | null;
+  /** Stations behind it: 0 for none yet, null when the figure couldn't be read. */
+  stations: number | null;
+  /** Flashcard accuracy, 0-100; null when there is none or it couldn't be read. */
+  recall: number | null;
+  /** Answers behind it: 0 for none yet, null when the figure couldn't be read. */
+  answers: number | null;
   sessions: number | null;
   /** How many weak topics the profile lists; null when the payload carries none. */
   weak: number | null;
@@ -125,20 +133,23 @@ export interface StaffDrawer {
 
 /* ── Sorting ──────────────────────────────────────────────────────────────── */
 
-export type SortKey = "need" | "name" | "last" | "sessions" | "weak" | "streak";
+export type SortKey = "need" | "name" | "last" | "station" | "recall" | "sessions" | "weak" | "streak";
 export type SortDir = "ascending" | "descending";
 export interface Sort { key: SortKey; dir: SortDir }
 
-export const SORT_KEYS: SortKey[] = ["need", "name", "last", "sessions", "weak", "streak"];
+export const SORT_KEYS: SortKey[] = ["need", "name", "last", "station", "recall", "sessions", "weak", "streak"];
 /** Who needs you first (Priority, then Watch, then the rest), then by name. */
 export const DEFAULT_SORT: Sort = { key: "need", dir: "descending" };
 
-/** A column's first click puts the people who need you on top: the longest away, the fewest
-    sessions, the most weak topics, the shortest streak. A second click reverses it. */
+/** A column's first click puts the people who need you on top: the longest away, the lowest
+    station score and recall, the fewest sessions, the most weak topics, the shortest streak.
+    A second click reverses it. */
 export const FIRST_DIR: Record<SortKey, SortDir> = {
   need: "descending",
   name: "ascending",
   last: "ascending",
+  station: "ascending",
+  recall: "ascending",
   sessions: "ascending",
   weak: "descending",
   streak: "ascending",
@@ -148,6 +159,8 @@ const SORT_LABEL: Record<SortKey, Record<SortDir, string>> = {
   need: { descending: "Needs you first", ascending: "Needs you last" },
   name: { ascending: "Name, A to Z", descending: "Name, Z to A" },
   last: { ascending: "Longest away first", descending: "Most recently active first" },
+  station: { ascending: "Lowest station score first", descending: "Best station score first" },
+  recall: { ascending: "Lowest recall first", descending: "Best recall first" },
   sessions: { ascending: "Fewest sessions first", descending: "Most sessions first" },
   weak: { descending: "Most weak topics first", ascending: "Fewest weak topics first" },
   streak: { ascending: "Shortest streak first", descending: "Longest streak first" },
@@ -196,6 +209,8 @@ function valueOf(r: StudentRow, key: Exclude<SortKey, "name">): number | null {
   switch (key) {
     case "need": return r.band ? BAND_RANK[r.band] : 0;
     case "last": return r.lastActiveAt;
+    case "station": return r.station;
+    case "recall": return r.recall;
     case "sessions": return r.sessions;
     case "weak": return r.weak;
     case "streak": return r.streak;
@@ -231,6 +246,21 @@ export function countLabel(n: number | null): string {
   return n === null ? "—" : String(n);
 }
 
+/** A 0-100 figure as a whole number, as the folder shows it; "—" when there is none. */
+export function scoreLabel(v: number | null): string {
+  return v === null ? "—" : String(Math.round(v));
+}
+
+/** The count under a station score. "" when it couldn't be read: the page says so once. */
+export function stationsLabel(n: number | null): string {
+  return n === null ? "" : n === 0 ? "no stations yet" : `over ${plural(n, "station")}`;
+}
+
+/** The count under a recall figure, the same way. */
+export function answersLabel(n: number | null): string {
+  return n === null ? "" : n === 0 ? "no answers yet" : `over ${plural(n, "answer")}`;
+}
+
 /* ── The cabinet ──────────────────────────────────────────────────────────── */
 
 export interface CabinetInput {
@@ -257,6 +287,9 @@ export interface Cabinet {
   students: number;
   need: number | null;
   notSignedIn: number | null;
+  /** The roster's station or recall figures couldn't be read (a count came back null). */
+  stationsUnread: boolean;
+  recallUnread: boolean;
 }
 
 function matcher(query: string | undefined) {
@@ -296,6 +329,10 @@ export function cabinetView(input: CabinetInput): Cabinet {
       bandWord: band ? bandWord(band) : "",
       lastActive: lastActiveLabel(r.last_active, now),
       lastActiveAt: timeOf(r.last_active),
+      station: num(r.station_score),
+      stations: num(r.stations_scored),
+      recall: num(r.recall),
+      answers: num(r.recall_answers),
       sessions: num(r.session_count),
       weak: Array.isArray(weakRaw) ? weakRaw.filter((t) => typeof t === "string" && t.trim()).length : null,
       streak: num(r.streak),
@@ -361,6 +398,9 @@ export function cabinetView(input: CabinetInput): Cabinet {
     students: drawers.reduce((n, d) => n + d.count, 0),
     need: atRisk ? drawers.reduce((n, d) => n + (d.need ?? 0), 0) : null,
     notSignedIn: approved ? drawers.reduce((n, d) => n + d.notSignedIn, 0) : null,
+    // Only an explicit null: a payload without the fields (an older cache) is no failure.
+    stationsUnread: roster.some((r) => r.stations_scored === null),
+    recallUnread: roster.some((r) => r.recall_answers === null),
   };
 }
 

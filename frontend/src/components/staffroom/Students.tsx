@@ -17,8 +17,8 @@ import { Failed, Freshness } from "./states";
 import { Icon } from "./icons";
 import { plural } from "./format";
 import {
-  cabinetView, countLabel, defaultOpen, drawersWithRows, nextSort, parseSort, sortChoices, sortValue, streakLabel,
-  weakLabel, DEFAULT_SORT,
+  answersLabel, cabinetView, countLabel, defaultOpen, drawersWithRows, nextSort, parseSort, scoreLabel, sortChoices,
+  sortValue, stationsLabel, streakLabel, weakLabel, DEFAULT_SORT,
   type CabinetInput, type Drawer, type PendingRow, type Sort, type SortKey, type StaffDrawer, type StaffPerson, type StudentRow,
 } from "./studentsView.ts";
 
@@ -26,6 +26,8 @@ const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "name", label: "Name" },
   { key: "need", label: "Needs you" },
   { key: "last", label: "Last active" },
+  { key: "station", label: "Stations" },
+  { key: "recall", label: "Recall" },
   { key: "sessions", label: "Sessions" },
   { key: "weak", label: "Weak topics" },
   { key: "streak", label: "Streak" },
@@ -227,6 +229,14 @@ export function Students() {
                 <Failed what="who needs you, so no one below is marked Priority or Watch" onRetry={() => atRisk.refetch()} />
               </div>
             )}
+            {(cab.stationsUnread || cab.recallUnread) && (
+              <div data-testid="sr-students-figures-failed">
+                <Failed
+                  what={`${cab.stationsUnread ? "station scores and recall" : "recall"}, so ${cab.stationsUnread ? "those columns show" : "that column shows"} —`}
+                  onRetry={() => roster.refetch()}
+                />
+              </div>
+            )}
             {failedFirst(approved) && (
               <div data-testid="sr-students-approved-failed">
                 <Failed what="the accounts not signed in yet" onRetry={() => approved.refetch()} />
@@ -347,12 +357,25 @@ function Folder({ r, bandsKnown }: { r: StudentRow; bandsKnown: boolean }) {
           : bandsKnown && <><span className="sr-st-quiet" aria-hidden="true">—</span><span className="sr-vh">Not flagged</span></>}
       </div>
       <div role="cell"><K>Last active</K>{r.lastActive}</div>
+      <Figure label="Stations" value={r.station} count={stationsLabel(r.stations)} testid="sr-students-station" />
+      <Figure label="Recall" value={r.recall} count={answersLabel(r.answers)} testid="sr-students-recall" />
       <div role="cell" className="sr-num"><K>Sessions</K>{countLabel(r.sessions)}</div>
       <div role="cell" className="sr-num">{r.weak === null && <K>Weak topics</K>}{weakLabel(r.weak)}</div>
       <div role="cell" className="sr-num sr-st-end">
         <span><K>Streak</K>{streakLabel(r.streak)}</span>
         <span className="sr-st-go" aria-hidden="true"><Icon name="go" /></span>
       </div>
+    </div>
+  );
+}
+
+/** A 0-100 figure over the count behind it: "78" above "over 2 stations" in the grid, and
+    "Stations 78 over 2 stations" on one line where the headers are hidden. */
+function Figure({ label, value, count, testid }: { label: string; value: number | null; count: string; testid: string }) {
+  return (
+    <div role="cell" className="sr-num sr-st-fig" data-testid={testid}>
+      <K>{label}</K>{value === null ? <Gap /> : scoreLabel(value)}
+      {count && <span className="sr-st-fig-n"> {count}</span>}
     </div>
   );
 }
@@ -364,6 +387,8 @@ function Waiting({ p }: { p: PendingRow }) {
       <div role="rowheader" className="sr-st-nm"><span className="sr-st-pname">{p.name}</span></div>
       <div role="cell" className="sr-st-band"><span className="sr-st-stamp">Not signed in</span></div>
       <div role="cell" className="sr-st-added sr-num">{p.added && `Added ${p.added}`}</div>
+      <div role="cell" className="sr-st-none"><Gap /></div>
+      <div role="cell" className="sr-st-none"><Gap /></div>
       <div role="cell" className="sr-st-none"><Gap /></div>
       <div role="cell" className="sr-st-none"><Gap /></div>
       <div role="cell" className="sr-st-none sr-st-end"><Gap /></div>

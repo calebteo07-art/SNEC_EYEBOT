@@ -24,7 +24,7 @@ export const queryClient = new QueryClient({
  * it, a pre-MCQ flashcards deck ({front,back}, no `options`) cached under the same
  * ["flashcards", …] key was rehydrated and painted by the new MCQ card, whose
  * options.map() white-screened the page (prod incident 2026-06-27). */
-const PERSIST_SCHEMA_VERSION = "10";  // bumped: ["leaderboard",…] gained you_would_be_rank (the hidden viewer's standing)
+const PERSIST_SCHEMA_VERSION = "11";  // bumped: ["admin","roster"] rows gained station_score, stations_scored, recall, recall_answers
 
 /** Which queries are safe to write to the offline cache. The flashcards study DECK
  *  (["flashcards", …]) is deliberately excluded: it's ephemeral per-session content,

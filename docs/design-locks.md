@@ -3865,8 +3865,8 @@ answers a hostile review of the first mock (`.tmp/staff-console/critique.md`).
 
 **Job.** Answer "who needs me" in two minutes, and give the weekly 1:1 a proper page per
 student. Everything the console does today keeps working, and nothing it can't do today is
-added. The backend is unchanged except for the staff-access guards and one read-only flag (see
-Accounts).
+added. The backend is unchanged except for the staff-access guards, one read-only flag, the
+roster's two figures and the import's audit event (see Students, Accounts and Provisioning).
 
 **Place.** The trainers' own room behind Iris's clinic, seen face-on: a cork board, a
 whiteboard, a printout taped to the wall, a steel filing cabinet, a register book, a logbook,
@@ -3904,10 +3904,12 @@ only**, "Student app" (always labelled) and the console's own Sign out. No side 
   OT; the drawers follow the switch) and a Staff drawer, never counted in the cohort. A drawer
   front shows its label, count and "N need you", and opens or closes. Inside, one manila folder
   per student, the name on the folder: band, last active, sessions, weak topics ("3 weak
-  topics") and streak. *Refined 2026-12-16 (criterion: the row's figures), my call:* the mock
-  drew each student's station score and recall with counts, but `/api/admin/students` carries
-  neither and the backend stays unchanged, so the row shows only what the roster sends; the
-  scores live in the folder. Sorting by column header only (`aria-sort`); a phone gets one sort
+  topics") and streak. *Refined 2026-12-16 (criterion: the row's figures), my call:* as the
+  mock drew it, each row also shows the station score and recall over their counts ("78 over 2
+  stations", "no answers yet"), the same two figures as the folder's "Their level", which
+  `/api/admin/students` now carries (staff-only, from the shared cohort read; a figure that
+  can't be read is a dash and the page says so once). Eight columns need a laptop's width, so
+  below 1240 px each folder wraps its figures under the name. Sorting by column header only (`aria-sort`); a phone gets one sort
   select instead, and every figure carries its label inline ("Stations 54 · 4 stations").
   Search and "Only who needs you". An account not signed in yet sits in its drawer as "Not
   signed in", with the date it was added, and counts in no figure, the drawer's count included.

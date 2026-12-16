@@ -13,7 +13,8 @@
      5. the need filter, search (name or email, across drawers), and which drawers open;
      6. every sort key in both directions, gaps after figures, ties by name. */
 import { cabinetView, defaultOpen, drawersWithRows, drawerOf, sortRows, nextSort, sortChoices, sortLabel, parseSort,
-  sortValue, DEFAULT_SORT, FIRST_DIR, SORT_KEYS, weakLabel, streakLabel, countLabel, folderHref } from "../src/components/staffroom/studentsView.ts";
+  sortValue, DEFAULT_SORT, FIRST_DIR, SORT_KEYS, weakLabel, streakLabel, countLabel, folderHref,
+  scoreLabel, stationsLabel, answersLabel } from "../src/components/staffroom/studentsView.ts";
 
 let failures = 0;
 const check = (name, cond, detail = "") => {
@@ -30,11 +31,16 @@ const stu = (id, name, role, extra = {}) => ({
   session_count: 3, streak: 1, last_active: day(1), learning_velocity: "stable", weak_topics: [], ...extra,
 });
 const roster = [
-  stu("a1", "Aidan Foo", "OA", { streak: "21", session_count: "12", last_active: day(0), weak_topics: ["Tonometry"] }),
-  stu("a2", "Nurul Aisyah", " oa ", { streak: 0, session_count: 4, last_active: day(1), weak_topics: ["Visual acuity", "Pupils", "Tonometry"] }),
-  stu("a3", "Farah Iskandar", "Oa", { streak: 6, session_count: 9, last_active: day(5), weak_topics: ["Pupils"] }),
+  stu("a1", "Aidan Foo", "OA", { streak: "21", session_count: "12", last_active: day(0), weak_topics: ["Tonometry"],
+    station_score: 82.5, stations_scored: 4, recall: 91.2, recall_answers: 120 }),
+  stu("a2", "Nurul Aisyah", " oa ", { streak: 0, session_count: 4, last_active: day(1), weak_topics: ["Visual acuity", "Pupils", "Tonometry"],
+    station_score: 48, stations_scored: 2, recall: 55, recall_answers: 40 }),
+  // Read fine, nothing yet: a gap with a count of 0.
+  stu("a3", "Farah Iskandar", "Oa", { streak: 6, session_count: 9, last_active: day(5), weak_topics: ["Pupils"],
+    station_score: null, stations_scored: 0, recall: null, recall_answers: 0 }),
   stu("p1", "Siti Rahmah", "PSA", { streak: 2, session_count: 1, last_active: day(3) }),
-  stu("t1", "Dinesh Kumar", "ot", { streak: 4, session_count: 7, last_active: day(2), weak_topics: ["Lensometry", "OCT"] }),
+  stu("t1", "Dinesh Kumar", "ot", { streak: 4, session_count: 7, last_active: day(2), weak_topics: ["Lensometry", "OCT"],
+    station_score: 70, stations_scored: 3, recall: 60, recall_answers: 10 }),
   stu("t2", "Hafiz Osman", "OT", { streak: null, session_count: "x", last_active: "", weak_topics: undefined }),
   stu("x1", "Rui Tan", "", { streak: 1 }),
   // A promoted student: a trainer now, but their roster row and approved row stay.
@@ -117,6 +123,18 @@ const t2 = drawer(all, "ot").rows.find((r) => r.id === "t2");
 check("unreadable sessions, streak, last active and weak topics are gaps", t2.sessions === null && t2.streak === null && t2.lastActiveAt === null && t2.weak === null && t2.lastActive === "No activity yet");
 const a1 = drawer(all, "oa").rows.find((r) => r.id === "a1");
 check("numeric strings are read as numbers", a1.streak === 21 && a1.sessions === 12 && a1.weak === 1 && a1.lastActive === "Today");
+check("station score and recall come through with their counts", a1.station === 82.5 && a1.stations === 4 && a1.recall === 91.2 && a1.answers === 120);
+const a3 = drawer(all, "oa").rows.find((r) => r.id === "a3");
+check("nothing yet is a gap with a count of 0", a3.station === null && a3.stations === 0 && a3.recall === null && a3.answers === 0);
+check("fields the payload lacks are gaps, counts included", t2.station === null && t2.stations === null && t2.recall === null && t2.answers === null);
+check("the figure words", scoreLabel(82.5) === "83" && scoreLabel(48) === "48" && scoreLabel(0) === "0" && scoreLabel(null) === "—"
+  && stationsLabel(4) === "over 4 stations" && stationsLabel(1) === "over 1 station" && stationsLabel(0) === "no stations yet" && stationsLabel(null) === ""
+  && answersLabel(120) === "over 120 answers" && answersLabel(1) === "over 1 answer" && answersLabel(0) === "no answers yet" && answersLabel(null) === "");
+check("figures read fine: neither column is marked unread", all.stationsUnread === false && all.recallUnread === false);
+const unread = (over) => cabinetView({ ...base, roster: roster.map((r) => ({ ...r, ...over })) });
+check("a failed cohort read (null counts) marks both columns unread", unread({ stations_scored: null, recall_answers: null, station_score: null, recall: null }).stationsUnread === true
+  && unread({ stations_scored: null, recall_answers: null }).recallUnread === true);
+check("an unreadable flashcard table marks recall only", unread({ recall_answers: null, recall: null }).recallUnread === true && unread({ recall_answers: null, recall: null }).stationsUnread === false);
 check("the words: weak topics, streak, counts, gaps", weakLabel(3) === "3 weak topics" && weakLabel(1) === "1 weak topic" && weakLabel(0) === "0 weak topics"
   && weakLabel(null) === "—" && streakLabel(6) === "6 days" && streakLabel(1) === "1 day" && streakLabel(null) === "—" && countLabel(0) === "0" && countLabel(null) === "—");
 
@@ -149,15 +167,19 @@ check("last active descending: most recent first", eq(oa({ key: "last", dir: "de
 check("sessions both ways", eq(oa({ key: "sessions", dir: "ascending" }), ["a2", "a3", "a1"]) && eq(oa({ key: "sessions", dir: "descending" }), ["a1", "a3", "a2"]));
 check("weak topics both ways", eq(oa({ key: "weak", dir: "descending" }), ["a2", "a1", "a3"]) && eq(oa({ key: "weak", dir: "ascending" }), ["a1", "a3", "a2"]));
 check("streak both ways", eq(oa({ key: "streak", dir: "ascending" }), ["a2", "a3", "a1"]) && eq(oa({ key: "streak", dir: "descending" }), ["a1", "a3", "a2"]));
+check("stations both ways, the gap last", eq(oa({ key: "station", dir: "ascending" }), ["a2", "a1", "a3"]) && eq(oa({ key: "station", dir: "descending" }), ["a1", "a2", "a3"]));
+check("recall both ways, the gap last", eq(oa({ key: "recall", dir: "ascending" }), ["a2", "a1", "a3"]) && eq(oa({ key: "recall", dir: "descending" }), ["a1", "a2", "a3"]));
+check("stations and recall start lowest first", FIRST_DIR.station === "ascending" && FIRST_DIR.recall === "ascending"
+  && sortLabel({ key: "station", dir: "ascending" }) === "Lowest station score first" && sortLabel({ key: "recall", dir: "descending" }) === "Best recall first");
 check("ties go by name in either direction", eq(oa({ key: "weak", dir: "descending" }).slice(1), ["a1", "a3"]) && eq(oa({ key: "weak", dir: "ascending" }).slice(0, 2), ["a1", "a3"]));
 const otIds = (sort) => ids(drawer(cabinetView({ ...base, sort }), "ot"));
-for (const key of ["last", "sessions", "weak", "streak"]) {
+for (const key of ["last", "sessions", "weak", "streak", "station", "recall"]) {
   check(`a gap sorts after every figure on ${key}, both ways`, otIds({ key, dir: "ascending" }).at(-1) === "t2" && otIds({ key, dir: "descending" }).at(-1) === "t2");
 }
 const same = [
-  { id: "b", name: "Lee", band: null, weak: 1, sessions: 1, streak: 1, lastActiveAt: 1 },
-  { id: "a", name: "lee", band: null, weak: 1, sessions: 1, streak: 1, lastActiveAt: 1 },
-  { id: "c", name: "Abe", band: null, weak: 1, sessions: 1, streak: 1, lastActiveAt: 1 },
+  { id: "b", name: "Lee", band: null, weak: 1, sessions: 1, streak: 1, lastActiveAt: 1, station: 1, recall: 1 },
+  { id: "a", name: "lee", band: null, weak: 1, sessions: 1, streak: 1, lastActiveAt: 1, station: 1, recall: 1 },
+  { id: "c", name: "Abe", band: null, weak: 1, sessions: 1, streak: 1, lastActiveAt: 1, station: 1, recall: 1 },
 ];
 check("a full tie falls back to name, then id, so the order is stable", SORT_KEYS.filter((k) => k !== "name").every((key) =>
   eq(sortRows(same, { key, dir: "ascending" }).map((r) => r.id), ["c", "a", "b"]) && eq(sortRows(same, { key, dir: "descending" }).map((r) => r.id), ["c", "a", "b"])));

@@ -10,12 +10,23 @@ the console saw a thriving habit for an account that had stopped.
 from datetime import date, timedelta
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tools.api.server import app
 from tools.shared.jwt_utils import create_access_token
+from tools.supervisor.cohort_reads import CohortReads
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _no_cohort_figures():
+    """The roster also reads the shared cohort tables for its station and recall figures;
+    those have their own tests (test_admin_students_figures.py), so here they are empty."""
+    empty = CohortReads(profiles=[], staff_excluded=0, case_rows=[], card_rows=[], flashcard_ok=True)
+    with patch("tools.api.routers.admin.get_cohort_reads", new=AsyncMock(return_value=empty)):
+        yield
 
 _TODAY = date(2026, 8, 19)
 # Last check-in 20 days ago: long lapsed, with no freeze that could cover it.
