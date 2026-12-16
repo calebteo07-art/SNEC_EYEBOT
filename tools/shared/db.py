@@ -559,6 +559,9 @@ async def get_staff_roster() -> list[dict]:
             "session_count": int(p.get("session_count") or 0) if p else 0,
             "streak": int(p.get("streak") or 0) if p else 0,
             "last_active": str(p.get("last_active") or "") if p else "",
+            # The built-in admin has no staff record a role move could change, so the staff
+            # room offers it none (my call, 2026-12-16). Read-only: nothing grants on it.
+            "builtin": bool(super_admin) and email == super_admin,
         })
     # Activated staff first, then pending; each alphabetical by name (falling back to email).
     result.sort(key=lambda r: (r["status"] != "active", (r["full_name"] or r["email"]).lower()))

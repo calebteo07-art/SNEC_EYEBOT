@@ -37,7 +37,11 @@ def _approve_stubs():
 
 
 def test_promote_writes_audit_event():
-    with patch("tools.shared.db.upsert_supervisor", new=AsyncMock()), \
+    # The promote guard reads the caller's consent row and the supervisors table first.
+    with patch("tools.shared.db.get_consent_by_student_id",
+               new=AsyncMock(return_value={"email": "admin@test.com", "student_id": "user_001"})), \
+         patch("tools.shared.db.get_all_supervisors", new=AsyncMock(return_value=[])), \
+         patch("tools.shared.db.upsert_supervisor", new=AsyncMock()), \
          patch("tools.shared.db.insert_audit_event", new=AsyncMock()) as audit:
         r = client.post("/api/admin/promote",
                         json={"email": "Coach@test.com", "new_role": "trainer"},

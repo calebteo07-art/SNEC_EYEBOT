@@ -558,7 +558,10 @@ def test_admin_student_detail_survives_missing_consent_row():
 # ---------------------------------------------------------------------------
 
 def test_admin_promote_trainer_success():
-    with patch("tools.shared.db.upsert_supervisor", new=AsyncMock()) as mock_sup:
+    # The promote guard refuses a caller it can't resolve, and the autouse stub has no row.
+    with patch("tools.shared.db.get_consent_by_student_id",
+               new=AsyncMock(return_value={"email": "admin@test.com"})), \
+         patch("tools.shared.db.upsert_supervisor", new=AsyncMock()) as mock_sup:
         r = client.post(
             "/api/admin/promote",
             json={"email": "staff@test.com", "new_role": "trainer"},

@@ -64,7 +64,11 @@ def test_demote_cap_holds_across_different_emails():
 # ── POST writes: fixed URL, plain @limiter.limit, per-caller cap ─────────────────
 
 def test_promote_is_rate_limited_per_user():
-    with patch("tools.shared.db.upsert_supervisor", new=AsyncMock()), \
+    # The promote guard reads the caller's consent row and the supervisors table first.
+    with patch("tools.shared.db.get_consent_by_student_id",
+               new=AsyncMock(return_value={"email": "admin@test.com"})), \
+         patch("tools.shared.db.get_all_supervisors", new=AsyncMock(return_value=[])), \
+         patch("tools.shared.db.upsert_supervisor", new=AsyncMock()), \
          patch("tools.shared.db.insert_audit_event", new=AsyncMock()):
         statuses = [
             client.post(

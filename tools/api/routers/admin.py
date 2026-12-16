@@ -651,6 +651,34 @@ async def admin_promote(body: PromoteRequest, request: Request, current_user: Cu
     new_role = body.new_role.strip().lower()
     if new_role not in ("trainer", "admin"):
         raise HTTPException(status_code=400, detail="new_role must be 'trainer' or 'admin'")
+    # The console hides these moves, but a second tab can still send them, so the server
+    # refuses too (my call, 2026-12-16). "You" is the JWT sub's consent row, the identity
+    # /api/auth/me gives the page. Login always leaves that row, so one missing or blank is
+    # an anomaly: refuse rather than skip the check.
+    try:
+        _consent = await db.get_consent_by_student_id(current_user["sub"])
+    except Exception:
+        raise HTTPException(status_code=503, detail="Operation failed. Please try again.")
+    caller_email = ((_consent or {}).get("email") or "").strip().lower()
+    if not caller_email:
+        raise HTTPException(status_code=503, detail="Operation failed. Please try again.")
+    if caller_email == email:
+        raise HTTPException(status_code=409, detail="You can't change your own role.")
+    if new_role == "trainer":
+        # With no admin left in supervisors, nobody can grant admin from the console again.
+        # Only "admin" counts, as at login (auth._normalise_staff_role).
+        try:
+            staff = await db.get_all_supervisors()
+        except Exception:
+            raise HTTPException(status_code=503, detail="Operation failed. Please try again.")
+        admins = {(s.get("email") or "").strip().lower() for s in staff
+                  if (s.get("role") or "").strip().lower() == "admin"}
+        admins.discard("")  # a row with no address can't sign in, so it is nobody's admin
+        if email in admins and not admins - {email}:
+            raise HTTPException(
+                status_code=409,
+                detail="There must be at least one admin, so this admin can't be made a trainer.",
+            )
     await db.upsert_supervisor(email, role=new_role)
     # Durable audit: privilege escalation is the #1 thing a compliance review checks.
     await db.insert_audit_event(

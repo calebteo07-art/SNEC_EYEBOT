@@ -237,6 +237,35 @@ async def test_get_staff_roster_joins_profiles_and_flags_pending():
     assert by_email["super@test.com"]["status"] == "pending"
 
 
+
+@pytest.mark.asyncio
+async def test_get_staff_roster_marks_the_built_in_admin():
+    """The staff room offers no role moves on the built-in admin (docs/design-locks.md,
+    "The staff room"): SUPER_ADMIN_EMAIL has no staff record a move could change, so the
+    roster says which row it is. Only that row is builtin, even when a stray supervisors
+    row exists for the same address; with the env unset, no row is."""
+    supervisors = [
+        {"email": "boss@test.com", "role": "admin"},
+        {"email": "Super@test.com", "role": "trainer"},  # a stray row for the built-in admin
+    ]
+    with patch("tools.shared.db.get_all_supervisors", new=AsyncMock(return_value=supervisors)), \
+         patch("tools.shared.db.get_all_consent", new=AsyncMock(return_value=[])), \
+         patch("tools.shared.db.get_all_profiles", new=AsyncMock(return_value=[])), \
+         patch.dict(os.environ, {"SUPER_ADMIN_EMAIL": " SUPER@test.com "}):
+        result = await db.get_staff_roster()
+    by_email = {r["email"]: r for r in result}
+    assert by_email["super@test.com"]["builtin"] is True
+    assert by_email["super@test.com"]["role"] == "admin"
+    assert by_email["boss@test.com"]["builtin"] is False
+
+    with patch("tools.shared.db.get_all_supervisors", new=AsyncMock(return_value=supervisors[:1])), \
+         patch("tools.shared.db.get_all_consent", new=AsyncMock(return_value=[])), \
+         patch("tools.shared.db.get_all_profiles", new=AsyncMock(return_value=[])), \
+         patch.dict(os.environ, {"SUPER_ADMIN_EMAIL": ""}):
+        result = await db.get_staff_roster()
+    assert [r["builtin"] for r in result] == [False]
+
+
 # ── leaderboard read fan-out (hot path — dedup guarantee) ──────────────────────
 
 @pytest.mark.asyncio
