@@ -1662,234 +1662,391 @@ change what a card pays); the leaderboard.
   rule, and every other check of the gate, still runs on all four states.
 
 ## The League (`/leaderboard`), "Sports day" Phase 6 — PROPOSED 2026-12-16
-Not approved and nothing is built. I formed it over five rounds of questions on 2026-12-16;
-the first mock (a friendlier track) was one candidate and this replaces it. Once I approve, it
-supersedes **The League (LOCKED 2026-08-02)** on `competition`: the fifth pass ("STRUCK",
-2026-08-04) and every amendment up to the cohort-wide board (2026-08-08). Each mechanic that
-lock pins is named below as kept or changed. `main` keeps the old screen and the old lock.
-Built on the Phase 0 foundation as amended by **Full arcade (2026-12-14)**. The world map line:
-"Sports-day track: runners in lanes, finish line = promotion zone". Big idea:
-`.tmp/league/big-idea.md`. Mock: `.tmp/league/mock/track.html` (views `race`, `hold`,
-`monday`, `summit`, `loading`, `peek`, `replay`, `result`, `filter`; `&t=` freezes the
-opening), sheet `.tmp/league/league-old-vs-new.png`.
+Not approved and nothing is built. I formed it over five rounds of questions on 2026-12-16.
+The first mock (a friendlier track) was one candidate, and this replaces it. I revised it the
+same day after a fresh adversarial review (`.tmp/league/critique.md`): one finding is declined
+below with its reason, and every other one is fixed here and in the mock.
 
-**What I answered.** A weekly reason to study, aimed at the middle and the bottom of the field.
-After opening it a student should think "I can catch the next one", then go and earn. The old
-screen's faults were that it was a dead end, only the top three mattered, and it read as a
-plain list. The race is **fierce, in every lane**. The first target is the runner just ahead.
-Overtakes since my last visit are called out. In the top three I defend my lead against a
-threat alert. The whole cohort is a results board under the track. Monday replays last week's
-race, then the medal. The gold key goes straight to Flashcards. The voice is a race
-commentator. Monday morning is "all on the blocks, first to score leads". Sound is a whistle
-and a cheer. Motion is big and showy. Phone and laptop are designed equally.
+Once I approve it, it supersedes **The League (LOCKED 2026-08-02)** on `competition`: the
+fifth pass ("STRUCK", 2026-08-04) and every amendment up to the cohort-wide board
+(2026-08-08). Each mechanic that lock pins is named below as kept or changed. `main` keeps the
+old screen and the old lock. Built on the Phase 0 foundation as amended by **Full arcade
+(2026-12-14)**. World map line: "Sports-day track: runners in lanes, finish line = promotion
+zone".
 
-**Job.** Show me the runner I can catch next and how far away they are, then send me to earn
-it.
+The supporting files:
+- Big idea: `.tmp/league/big-idea.md`.
+- Mock: `.tmp/league/mock/track.html`. Views: `race`, `hold`, `safe`, `slip`, `small`,
+  `prism`, `early`, `monday`, `summit`, `loading`, `peek`, `replay`, `prize`, `held`, `filter`.
+  `&t=` freezes the opening.
+- Sheet: `.tmp/league/league-old-vs-new.png`.
+- Fit check: `node .tmp/league/measure.mjs <views> <sizes>`.
+
+**What I answered.**
+- *The goal.* A weekly reason to study, aimed at the middle and the bottom of the field. After
+  opening it, a student should think "I can catch the next one", then go and earn.
+- *What was wrong with the old screen.* It was a dead end, only the top three mattered, and it
+  read as a plain list.
+- *The race.* Fierce, in every lane. The first target is the runner just ahead. Overtakes since
+  my last visit are called out, and in the top three I defend my place against a threat alert.
+- *Around it.* The whole cohort is a results board beside the track. Monday replays last week's
+  race, then gives the result. The gold key goes straight to Flashcards. The voice is a race
+  commentator, and Monday morning is "all on the blocks, first to score leads".
+- *Feel.* Sound is a whistle and a cheer, motion is big and showy, and phone and laptop are
+  designed equally.
+
+**Job.** Show me the runner I can catch next, how far away they are, and roughly how much
+studying that is, then send me to earn it.
 
 **The one primary action: EARN IN CARDS.** One gold key, to `/flashcards`, the fastest way to
 earn: there tonight's deck is already chosen. On a laptop it sits in the heat board beside the
 chase. On a phone it is under the track and sticks above the tab bar
-(`bottom: calc(var(--gm-tabbar) + 8px)`), so it is in reach at every height. Everything else is
-cream or ink, never gold.
+(`bottom: calc(var(--gm-tabbar) + 8px)`), so it is in reach at every height; on a phone under
+760 px tall it is the standard size, not `--lg`.
 
-**Direction: sports day, seen from above.** Home is Iris's sunlit lobby seen from a corner; the
-Tutor is one green chalkboard; Flashcards is a red-curtained stage at night; Check-in is an
-elevated station under a blue sky; the waiting room is a seafoam hall; the consult room is a
-dark blue lane. The League is the only place seen from above, and the only screen where the
-data is the picture. It is a brick-red track on a green field at noon, with bunting, a
-grandstand and the five league flags, and every runner stands where their Lumens put them.
+**Gold** (`lumen-500`) fills only five things: that key, the coin, the zone's paint past the
+line, the cohort's medal 1, and the Solar league's own hue on its chips and flag. Everything
+else is not gold:
+- the multiplier is a flat white chip on the league-tinted head;
+- the chase number is ink;
+- the call's horn is ink on white;
+- the zone banner is ink with gold words.
+
+An overlay (the runner card, the result card) is its own view with its own single key.
+
+**Direction: sports day, seen from above.**
+
+*Why it is its own place.* Every other screen is a room:
+- Home is Iris's sunlit lobby seen from a corner.
+- The Tutor is one green chalkboard.
+- Flashcards is a red-curtained stage at night.
+- Check-in is an elevated station under a blue sky.
+- The waiting room is a seafoam hall.
+- The consult room is a dark blue lane.
+
+The League is the only place seen from above, and the only screen where the data is the
+picture. It is a brick-red track on a green field at noon, with bunting, a grandstand and the
+five league flags, and every runner stands where their Lumens put them.
+
 - **Palette.** `--sd-grass` (success-500 into lumen-500), `--sd-track` (danger-600 into
-  warning-700), white lane lines, a checkered finish. Gold (`lumen-500`) is the zone, the coin
-  and the one key, and nothing else on the track. Every colour is a token or a
-  `color-mix(in oklch, …)` of tokens. There is no sky blue in the scene.
+  warning-700), white lane lines and a checkered finish. Every colour is a token or a
+  `color-mix(in oklch, …)` of tokens. There is no sky blue in the scene, no LED and no
+  split-flap (those are Check-in's).
 - **The track is my league's race.** One lane per runner in my division, in the server's order
-  (`leagueRanks` over the unfiltered read, so a tie keeps the server's name order); the lane
-  number is my rank in my league. At most eight lanes show. From lane 8 up I see lanes 1 to 8;
-  further down, lanes 1 to 3, a fold ("2 more runners in Volt, all on the results board"), the
-  two lanes above me, mine and the two below. My lane is always drawn.
-- **Where a runner stands** is the pure `trackPosition`. Up to the finish line the run-up is
-  scaled to the last runner in the zone; past it, the zone is scaled to the leader. So the last
-  zone runner stands on the line, nobody outside the zone crosses it, and no lane is ahead of
-  the lane above it. The line sits at 78% of the lane on a laptop and 70% on a phone.
-- **The finish line is the promotion cut.** Lanes 1 to `promote_count` are gold past the line,
-  with their tape broken. The kerb banner says "Promotion zone · Top 3 go up to Solar ×1.25"
-  on a laptop and "Promotion zone" on a phone. With `promote_count` 0 there is no line or zone:
-  at the summit the banner says "The top league", and a pool of 1 has no race.
+  (`leagueRanks` over the unfiltered read, so a tie keeps the server's name order). Lane n is
+  rank n in my league.
+- **Which lanes show** is the pure `heatLanes`:
+  - at most 8 lanes, or 6 on a phone under 760 px tall;
+  - kept first: lanes 1 to 3, then my lane, then lanes ±1 and ±2 around mine, then lanes from
+    the top until the limit;
+  - each gap becomes a fold ("1 more runner", and at the foot "1 more runner in Volt, all on
+    the results board"); a fold that hides only runners on 0 says "4 more on the blocks";
+  - **on 0 Lumens**, my neighbours are only the alphabet, so the track keeps lanes 1 to 3, my
+    target (the lowest scorer) and me, and folds the rest.
+- **Where a runner stands** is the pure `trackPosition`. There is one scale for the run-up,
+  from the blocks to the cut at the line: the cut is the last runner in the zone.
+  - A runner in the zone has broken the tape and stands at one spot past the line. Their order
+    is the lane, not a distance, because nothing in the zone is at stake between them.
+  - Nobody outside the zone reaches the line, and no lane is ahead of the lane above it.
+  - **A runner on 0 is on the blocks:** no lane number, "On the blocks" on the plate, never
+    gold, never ranked.
+  - With no line (the top league) the whole lane is drawn to the leader.
+  - The line sits at 78% of the lane on a laptop and 70% on a phone.
+- **The finish line is the promotion cut.** Only a scorer is in the zone: it holds lanes 1 to
+  `min(promote_count, runners above 0)`, gold past the line with the tape broken. The kerb
+  banner (ink, gold words) says "Promotion zone · Top 3 go up to Solar ×1.25" on a laptop and
+  "Promotion zone" on a phone. With `promote_count` 0 there is no line or zone: at the summit
+  the banner says "The top league", and a pool of 1 has no race. Because
+  `promote_count = min(n − 1, 3)`, every pool of 2 or more has at least one runner outside the
+  zone.
 - **Each runner** is the student's own Eyecon (`Eyecon`: their tile, else iris.png) on a plate.
   The plate shows the full roster name (the 2026-07-17 rule), the coin and this week's Lumens,
   and the movement mark (`arrowFor`; "today", because `rank_delta` counts from the day's first
-  read). The plate faces back down the track once the runner is in the zone or past halfway.
-  Pressing a runner opens the runner card: lane, league, role, level, streak, Lumens, overall
-  rank, today's movement and, for anyone ahead of me, "N to pass".
+  read).
+  - The plate trails its runner, pointing back down the track, unless there is no room behind
+    (measured after layout). Then it leads.
+  - The grandstand labels the scale: "Lumens this week".
+  - Dust and confetti draw under the plates.
+  - Pressing a runner opens the runner card: lane, league, role, level, streak, Lumens, overall
+    rank, today's movement and, for anyone ahead of me, "N to pass".
 - **My runner** has an ink lane number, a dashed chalk outline, an ink plate and a YOU pennant
-  (laptop only). Chasing, my lane shows "61 to catch" up to the runner ahead.
+  (laptop only). When I am chasing, a dashed arrow runs in my lane from me to my target's
+  position (or to the line when the target is in the zone).
+  - Its label, "61 to pass", uses the heat board's verb, and shows only where it fits before
+    the line; past the line it would read as the distance to the zone.
+  - When it does not fit, the arrow alone shows the gap, and the heat board carries the number.
 - **The chase: the runner just ahead first.** The big number is the Lumens to pass the runner
   directly ahead, "61 to pass Marcus Tay". It comes from the pure `toPass`: their Lumens minus
-  mine, plus one unless my name sorts first, because the server breaks ties by name. The line
-  under it is the second target: "831 to the top 3 · Solar pays ×1.25". When the runner ahead is
-  the last in the zone it reads "Pass them and you're in the top 3"; when they lead, "Pass them
-  and you lead Prism".
-- **In the top three I defend my lead.** The big number is my cushion, "40 clear of Priya
-  Nair", and my plate wears a shield "+40". **The threat:** when the runner behind is within
-  `LEAGUE_THREAT_GAP` = 60 Lumens (about one round of Cards), a red line fires in the heat
-  board: "Priya Nair is 40 behind you! Hold the line." My shield turns red and her plate says
-  "40 behind". The leader of the league defends against lane 2 the same way.
+  mine, plus one unless my name sorts first (the server breaks ties by name). On 0 the target is
+  the lowest scorer.
+  - When the name is "Student" or appears twice in the pool, the target is "the runner in lane
+    5".
+  - **The second line**, in order:
+    - "Your first Lumen puts you in the top 3", when the zone is not yet full;
+    - "Pass them and you're in the top 3", when the target is the last in the zone;
+    - the gap to the zone, "180 to the top 3 · Solar pays ×1.25", only when it is within three
+      rounds (`3 × LEAGUE_ROUND`);
+    - otherwise, the next runner: "Then Mei Xin Chua, 491 from here".
+  - At the summit: "Pass them and you lead Prism", or "N to take the lead in Prism" under the
+    same three-round rule.
+- **How much study that is.** `LEAGUE_ROUND` = 150 Lumens, a good 10-card round of Cards
+  before the league bonus. I measured it from the rules: 140 for an easy round, 190 medium, 240
+  hard, 20 for all wrong. Iris turns the number into rounds: "One good round of Cards could do
+  it", or "About 7 good rounds of Cards could do it", and past ten, "Every round of Cards closes
+  the gap". It says "could", because the runner ahead may earn too.
+- **In the top three I defend my place.** Nothing is at stake between zone runners, so the
+  cushion is measured against the **first runner outside the zone** (lane `promote_count + 1`):
+  "40 clear of Mei Xin Chua", with "Mei Xin Chua is first outside the top 3" under it. My plate
+  wears a shield, "+40".
+  - **The threat:** when that runner is within `LEAGUE_THREAT_GAP` = `LEAGUE_ROUND` (150, one
+    good round), Iris's line turns red: "Hold the line! Mei Xin Chua is 40 behind you." My shield
+    turns red and her plate says "40 behind".
+  - The leader of a zone measures against the same runner, so lane 1 is never alarmed by lane 2.
+  - The summit's leader has nothing to lose: "N clear of …", never red.
 - **Overtakes since my last visit** come from the pure `overtakes(last, now, me)` over my
-  league's lane order. The device remembers that order (`eyebot_league_seen`: week, division,
-  names). On opening, every swap that involves me is called out: "You passed Jun Hao Lim!" and
-  "Marcus Tay passed you". Good news comes first, then the nearest. At most two show, then
-  "+N more". There is no call on a first visit, in a new week, after a change of division, for
-  a name that appears twice ("Student" included), or when I am not in the order. The order is
-  saved only after the call has shown, and never from a filtered read.
-- **The call** is a white plate with a gold horn, "Since you last looked", and the two pills
-  (green up, red down). On a laptop it sits on the track, over the run-up of the zone lanes,
-  which is empty because zone runners always stand past the line. With fewer than two zone
-  lanes it is a strip above the track; on a phone it is always the strip.
-- **Iris judges and commentates.** She stands in the run-off past the zone, never in my lane,
-  on a plate, on the fold label or below the last lane. She is placed by measuring the final
-  layout, not a frame of the opening, and steps away when there is no room. Her laptop bubble
-  is the commentary: "Lane 6 is coming! 61 to catch them!", "Hold the line! They're on your
-  heels!", "You're in! Keep 330 clear!", "On your marks… first Lumen leads!". She cheers when
-  I am in the zone and safe. Iris is exactly `brand/iris.png` and its poses.
-- **The heat board** is the race card. The head has a rosette with my league's letter, "Volt
-  League" (the h1), the "×1.1 Lumens" badge and the help button, tinted my league's hue (the
-  old arena tint moves here). Under it: "Lane 6 of 9 · #8 of 16 overall" (two labelled ranks, as
-  in the 08-08 amendment), the chase and its second line, and the threat when there is one.
+  league's lane order. The device remembers that order (`eyebot_league_seen` in localStorage:
+  week, division, names); nothing new is stored on the server. On opening, the swaps that
+  involve me are called out, good news first:
+  - at most two "You passed Jun Hao Lim!", then "+N more passed";
+  - **at most one loss**, always with the way back: "Marcus Tay passed you · 61 to take it
+    back";
+  - a swap inside the zone is neutral, never red: "Daniel Ong passed you · still in the top 3";
+  - no call on a first visit, in a new week, after a change of division, for a name that appears
+    twice ("Student" included), or when I am not in the order;
+  - the order is saved only after the call has shown, and never from a filtered read.
+- **The call** is a white plate with an ink megaphone, "Since you last looked", and its pills
+  (green up, red down, neutral swap); it is announced once (`role="status"`).
+  - On a laptop it sits on the track, over the run-up of the zone lanes, which is empty because
+    zone runners stand past the line. With fewer than two zone lanes it is a strip above the
+    track.
+  - On a phone it is a strip above the track, or under it on a phone under 760 px tall, so my
+    lane comes first.
+- **Iris is the commentator, in the heat board.** Iris is exactly `brand/iris.png`.
+  - Her face and one line sit at the foot of the heat board on both devices: "Lane 6 is coming!
+    One good round of Cards could do it." On a phone, a shorter line that never wraps: "One good
+    round of Cards could do it."
+  - With a threat, the line is the red alert.
+  - She is never on the track, so she can never be read as a runner past the line.
+- **The heat board** is the race card.
+  - *Head:* a rosette with my league's letter, "Volt League" (the h1), the "×1.1 Lumens" chip
+    and the help button, tinted my league's hue (the old arena tint moves here). Under 380 px the
+    rosette steps out and the chip stays.
+  - *Then:* "Lane 6 of 9 · #8 of 16 overall" (two labelled ranks, as in the 08-08 amendment;
+    "On the blocks · 2 of 9 have scored" on 0), the chase, the second line, and Iris.
 - **The grandstand** runs along the far side of the track: fans seen from above, with shoulders
-  in the five league hues, heads, and a few pennants. Every seven seconds they do a Mexican
-  wave. The kerb banner hangs from its rail at the finish.
-- **The five leagues** are flagpoles in the infield on a laptop: leagues I have passed fly
-  high, mine flies with "You", the next waits at the foot of its pole marked "Next", and locked
-  ones sit at the foot painted paper with a lock. On a phone they are a road of five chips under
-  the gold key, mine ringed. The multipliers come from `division_multipliers` and are never
-  mirrored on the client.
-- **The week clock** is flip plates on a laptop, "Week ends in 5d 04h · Mon 00:00 SGT"
-  (`msToWeekClose`, `countdownLabel`), not LED, because Check-in and the waiting room have the
-  LEDs. On a phone it is a plate on the lane line, "Ends in 5d 04h".
-- **The results board is the whole cohort**, as the 08-08 amendment made it. Everyone is ranked
-  by this week's Lumens, each row with a league chip, the Lumens, the movement mark, and my row
-  in ink. The cohort's top three wear medals 1, 2 and 3, which claim no promotion. The ↑ mark
-  is the promotion claim, and only my league's zone members get it, because the payload carries
-  no other league's `promote_count`. On a laptop it sits beside the track with its list
-  scrolling inside it; on a phone it comes after the road. The role tabs ("All 16 · OA 7 · OT 5
-  · PSA 3") narrow this board only: the track, heat board, chase, threat and call always come
-  from the unfiltered read. Filtered, the ranks renumber and the medals and ↑ marks go. Medals
-  also need three runners on the board and a week that has started.
+  in the five league hues, heads and a few pennants. After the opening they do one Mexican wave.
+  The kerb banner hangs from its rail at the finish.
+- **The five leagues.**
+  - *Laptop:* flagpoles in the infield. Leagues I have passed fly high, mine flies with "You",
+    the next waits at the foot of its pole marked "Next", and locked ones sit at the foot,
+    painted paper, with a lock. Under 1500 px wide the flags narrow before the clock moves, and
+    never overlap it (asserted).
+  - *Phone:* a road of five chips under the gold key, mine ringed.
+  - *Both:* the multipliers come from `division_multipliers` and are never mirrored on the
+    client.
+- **The week clock** is a race official's stopwatch on a laptop: a round white face with
+  ticks, a crown and a side button, reading "5d 04h · to the tape", with "Ends Mon 00:00 SGT"
+  under it (`msToWeekClose`, `countdownLabel`). On a phone it is a plate on the lane line, "Ends
+  in 5d 04h".
+- **The results board is the whole cohort**, as the 08-08 amendment made it.
+  - *Rows:* everyone ranked by this week's Lumens, each with a league chip, the Lumens and the
+    movement mark, in fixed columns; my row is in ink. There are no promotion marks: that is the
+    track's job, and the board has no other league's `promote_count`.
+  - *Medals:* the cohort's top three wear medals 1, 2 and 3, claiming no promotion, but only on
+    an unfiltered board of three or more runners and only for students above 0. A runner on 0
+    has "–" for a rank.
+  - *Laptop:* the board sits beside the track, and its list opens scrolled to my row.
+  - *Phone:* it comes after the road, showing the top three, a fold, my row and two either side,
+    then "Show all 60".
+  - *Role tabs:* "All 16 · OA 7 · OT 5 · PSA 3" narrow this board only. The track, heat board,
+    chase, threat and call always come from the unfiltered read. Filtered, the ranks renumber,
+    the medals go, and the header reads "OA · this week".
 
-**Monday morning (everyone on 0).** Every runner is crouched on the blocks in the server's
-order, which on a tie is alphabetical, so nothing claims a rank. The meta line reads "9 runners
-in Volt · everyone on 0". There is no lane rank, chase number, gold paint or medal. The heat
-board says "The race is open" and "Your first Lumen puts you in front"; the tape is whole.
+**Monday morning (everyone on 0).**
+- Every runner is crouched on the blocks in the server's order, which on a tie is alphabetical.
+  So nothing claims a rank: no lane numbers, no chase number, no gold, no medals.
+- The heat board says "9 runners in Volt · everyone on 0", "The race is open" and "Your first
+  Lumen puts you in front"; the tape is whole, and the fold says "1 more on the blocks".
+- **Early Monday**, once a few have scored: the scorers take numbered lanes and fill the zone
+  only as far as there are scorers. Everyone else stays on the blocks. On 0 my target is the
+  lowest scorer, and the second line is "Your first Lumen puts you in the top 3".
 
-**The Monday prize-giving: replay, then the medal.** It is still once per student
-(`/api/league/result` and `/seen`, sealed on the server) and on the same two routes
-(`/homepage`, `/leaderboard`).
-- A whistle sounds and last week's real field runs again in about 4 seconds on the same
-  `renderTrack` (`trackPosition` over last week's Lumens). The leaders break the tape, and a
-  commentator line names my finish: "You take 3rd on the line! You're through to Solar!".
-- Skip is always there. Under reduced motion the card shows at once.
-- Then the medal card: a medal on a grass card, "Last week's race", the verdict ("Promoted!",
-  "You placed" at the summit, "You held"), the league chips old → new on a promotion, one line
-  ("Solar pays ×1.25 on every Lumen. The new race is already on."), and "To the track".
-- Confetti in the five league hues comes on a promotion only, and held weeks get none. Nobody
-  is ever demoted, and no copy implies it.
+**The Monday prize-giving.** It is still once per student (`/api/league/result` and `/seen`,
+sealed on the server) and on the same two routes (`/homepage`, `/leaderboard`).
+- **Promoted or placed:** a whistle, then last week's real field runs again in about 4 seconds
+  on the same `renderTrack` (`trackPosition` over last week's Lumens). The leaders break the
+  tape, a commentator line names my finish ("You take 3rd on the line! You're through to
+  Solar!"), then comes the result card. Skip is always there.
+- **Held:** the card comes first, with no replay of finishing low under my own name: "You held
+  Volt · 6th of 9, with 2,840 Lumens · A new race started this morning, and everyone is back on
+  0." "Watch the race" (cream) is there if I want it.
+- **The card** is a grass card with a **rosette** in my league's hue showing my place in my
+  league ("3rd"), never the board's medals. Then the verdict on a white plate ("Promoted!", "You
+  placed" at the summit, "You held Volt"), the league chips old → new on a promotion, one line
+  ("Solar pays ×1.25 on every Lumen. The new race is already on."), and the gold "To the track".
+- Confetti in the five league hues comes on a promotion only. Nobody is ever demoted, and no copy
+  implies it. Under reduced motion the card shows at once.
 
-**Backend: one additive field.** `GET /api/league/result` also returns `field`: my league's
-standings last week. Each row has `name`, `rank_final`, `xp_final`, `outcome`, `is_you` and
-`avatar_config`, sorted by `rank_final`. It is read from the `league_week` rows the rollover
-already writes (`get_league_week_all(last_week)`, filtered to my division then). Names go
-through `_resolved_name`, so staff stay "Student"; hidden students are left out; it is capped
-at `POOL_MAX`. Every failure is still a null result, never a 500. There is no migration and no
-other route changes, and pytest covers it. Everything else is client-side.
-`PERSIST_SCHEMA_VERSION` stays (the result query is not persisted).
+**Backend: one additive field, nothing else.** `GET /api/league/result` also returns `field`:
+the standings last week in the caller's own league.
+- **Rows:** each row is `name`, `rank_final`, `xp_final`, `outcome`, `is_you` and
+  `avatar_config`. That is only what the board already shows: names resolved by
+  `_resolved_name`, as the board does (staff with no roster row and no chosen name read
+  "Student", and an email is never a name), the league, Lumens, rank, Eyecon, and who went up
+  (the zone).
+- **Scope:** only the caller's league and last week, both taken from the JWT `sub`: the caller's
+  own `league_week` row gives the week and the division. There is no parameter; the client
+  cannot ask for another league or week.
+- **Source:** the rows come from those the rollover already writes (`get_league_week_all`),
+  joined to `get_active_leaderboard_profiles` and `get_all_consent`, the board's own reads.
+  Hidden students are left out, the list is sorted by `rank_final`, and it is capped at
+  `POOL_MAX`.
+- **Cost:** it is computed only after the "already seen" check, so ordinary page loads pay
+  nothing.
+- **Failure:** every failure is still a null result (or a result without `field`), never a 500.
+- **Tests first:** pytest is written before the code, one test each for the shape, the order,
+  hidden students left out, staff and email-only names as the board shows them, `is_you`, the
+  scope (another league's and another week's rows never appear, even when they exist), a null
+  result unchanged, and a failed read.
+- No migration and no other route changes. `PERSIST_SCHEMA_VERSION` stays (the result query is
+  not persisted).
 
 **Layout.**
 - *Laptop (701 px and wider).* The game shell's rail and HUD. The infield runs across the top:
-  the heat board (up to 560 px, so the chase fits on one line), the flagpoles and the clock.
-  Below, the race column (the call and the track) and the results board (300 to 360 px). At
-  1440 × 900 nothing scrolls: the last lane ends at 800 px in `race` and 847 px in `hold`. At
-  1366 × 768 the top three, my lane and the call are in view and lanes 7 to 8 are one short
-  scroll down (measured).
-- *Phone upright.* One column: heat board, call, track (40 px lanes), the sticky gold key,
-  the road, the results. At 390 × 844 the first view holds my target, the top three, my lane and
-  the key above the tab bar (the key's bottom is at 768 against the bar at 776). At 360 × 800
-  and 320 × 700 the key sticks and the track scrolls under it. Under 380 px wide the rosette,
-  the multiplier badge and the gap label step out; the road and the heat board still say them.
+  the heat board (up to 560 px), the flagpoles and the stopwatch. Below are the race column (the
+  call and the track) and the results board (300 to 360 px).
+  - At 1440 × 900 the eight lanes fit in view (the last lane ends at 834 px in `race`).
+  - Under 820 px tall the lanes are 54 px, so at 1366 × 768 my lane is in view in every state
+    (measured: at most 745 px).
+- *Phone upright.* One column: the heat board, the call, the track (40 px lanes), the sticky gold
+  key, the road and the results. Under 760 px tall: 38 px lanes, at most 6 of them, the call
+  under the track, a tighter head and the standard key.
+  - **Measured:** my lane, my target, the top three and the gold key are above the tab bar at
+    390 × 844, 390 × 664 (Safari with its toolbars), 360 × 640 and 320 × 700, in `race`,
+    `hold`, `slip`, `prism`, `early` and `monday`.
+  - Under 380 px the rosette steps out; the road and the heat board still say everything.
 - *Phone on its side and tablet.* Not mocked. Proposed: two columns, the heat board and results
   on one side and the race on the other. Built and shot before LOCKED.
 
-**Motion: big and showy, on the compositor.** The opening plays once per visit (never on a
-refetch), and any tap, scroll or key jumps to its end.
+**Motion: big and showy, on the compositor.**
+
+*When it plays.* The full opening plays **once a day, or whenever there is an overtake call**.
+Any other visit gets a 0.4 s settle (the runners fade into place). A refetch never replays
+anything, and any tap, scroll or key jumps to the end.
+
+*The opening:*
 - 0 to 1.2 s: the field sprints from the blocks to its places, kicking up dust. Each runner
   takes 0.8 s, staggered 50 ms by lane, as `translate` in container units (`cqw`) of its lane.
-- 0.95 to 1.65 s: overtakes since my last visit swap lanes, with the runner's body moving as a
-  `transform` by whole lanes.
-- 1.5 s: the call pops, with confetti flung from the ends of "You passed" (DOM pieces, never
-  across the words) and the cheer.
-- 2 to 3.1 s: the camera swoops to my lane and back (`scale` on the lanes inside a clipping
-  frame).
-- Idle: my runner hops, the flags wave, the bunting sways, the broken tape flaps, the
-  grandstand waves every 7 s, and the threat icon throbs (1.4 s, well under three flashes a
-  second).
-- Everything is transform or opacity, at 24 fps or better at 4× throttle on a phone with all of
-  it running. Reduced motion gets the finished picture: the call shows still, with no confetti,
-  swoop, loop or sound.
+- 0.95 to 1.65 s: overtakes since my last visit swap lanes (the runner's body moves by whole
+  lanes as a `transform`).
+- 1.5 s: the call pops, with confetti flung outward from the ends of "You passed" (never across
+  the words) and the cheer.
+- 1.65 s: the chase number lands, once the swaps have.
+- 2 to 3.1 s: the camera moves in on my lane, at most **1.12×**, scaling from the track's left
+  edge so the lane numbers stay in frame, and back.
 
-**Sound.** Two new cues in `lib/sound.ts`, synthesised like the rest with no audio files and a
+*Afterwards:*
+- My runner hops, my league's flag waves, the bunting sways, the broken tape flaps, the
+  grandstand waves once, and the threat icon throbs six times (1.4 s each, well under three
+  flashes a second).
+- **Every idle loop stops** after 10 s, when the track scrolls out of view, and when the tab is
+  hidden.
+
+*Rules:*
+- Everything is transform or opacity.
+- It runs at 24 fps or better at 4× throttle on a phone, measured with the loops running while
+  the board scrolls.
+- Reduced motion gets the finished picture: the call shows still, with no confetti, camera
+  move, loop or sound.
+
+**Sound.** Two new cues in `lib/sound.ts`, synthesised like the rest, with no audio files and a
 peak no louder than `reward`: a `whistle` when the replay starts, and a `cheer` on my overtake
 call and on a promotion. Add the shell's tap on controls. All of it sits under the one Game
 sounds switch and is never the only carrier of meaning.
 
-**States covered.** Chasing, chasing into the zone, holding, holding under threat, leading, the
-summit, Monday morning, a hidden viewer (no runner, chase or call, and no invented position, as
-now), a pool of 1, a first visit (no call), many overtakes ("+N more"), loading (the track drawn
-with empty runners, "Lining up the runners…", no number, zone, "You" or call), an error (the
-error plate and retry only, never a fake board), an empty cohort, a filtered results board, the
-runner card, the help sheet ("How sports day works", not mocked), the replay and the medal.
+**Accessibility.**
+- *Reading order:* the heat board (h1, the ranks, the chase, Iris's line), the key, the call, the
+  track, then the results.
+- *Hidden from screen readers (`aria-hidden`):* the grandstand, bunting, flags' art, dust,
+  confetti, tape and the plates' duplicate text.
+- *The track is one tab stop.* Arrow keys move between runners (roving `tabindex`), and focus
+  starts on mine. Each runner is a named button: "Lane 5, Marcus Tay, 3,210 Lumens this week, 61
+  to pass, up 2 today" or "Rachel Koh, on the blocks".
+- *The results board is the readable list.* Movement is spelled out ("up 2 today", "new this
+  week"); the ▲ glyphs are hidden.
+- *Announcements:* the call is announced once (`role="status"`), and so is a threat.
+- *Sound* is never the only carrier of meaning.
+- *Focus and size:* focus rings are visible on the grass and on ink, and every target is at least
+  44 px on a phone.
+
+**States covered.**
+- *Chasing:* chasing, chasing into the zone, and slipped (passed since the last visit).
+- *Defending:* holding safe, holding under threat, leading, and the summit's leader.
+- *Unusual pools:* a 3-runner pool (two promoted), a crowded 12-runner top league, Monday
+  morning, early Monday, a hidden viewer (no runner, chase or call, and no invented position, as
+  now), and a pool of 1.
+- *Calls:* a first visit (no call) and many overtakes ("+N more passed").
+- *Loading:* the track drawn with as many empty lanes as my last visit had, else 5, "Lining up
+  the runners…", and no number, zone, "You" or call.
+- *Error and empty:* an error (the error plate and retry only, never a fake board) and an empty
+  cohort.
+- *Overlays and filters:* a filtered results board, the runner card, the help sheet ("How sports
+  day works", not mocked), the replay, the promoted card and the held card.
 
 **Kept, each with its test.**
 - The weekly reset, Monday 00:00 SGT: `msToWeekClose`, `countdownLabel` (`league_logic`).
 - The cohort-wide board, a league chip on every row, two labelled ranks (`league_assert`).
 - The five leagues and the payload's multipliers. The five-league hue gate (spread at least
-  210°, and no two within 60° unless 0.15 apart in luminance) is re-measured on the new hues.
+  210°, and no two within 60° unless 0.15 apart in luminance) is re-measured.
 - Promotion and the summit (`promote_count`, `nextDivisionName`, `nextRungPayoff`).
 - `arrowFor`: "New" is not "held".
-- Staff show as "Student" (`_resolved_name`, unchanged).
+- Staff show as the board shows them (`_resolved_name`, unchanged).
 - Zero-Lumen students are included and sorted last; hidden students hold no slot.
 - The ceremony shows once, on the same two routes.
 - The empty, loading and error states.
 
 **Changed.**
-- The podium is deleted; the cohort's top three wear medals on the results board.
-- The row gauge becomes where the runner stands.
-- The per-row gold promotion state becomes the zone on the track plus the ↑ mark.
-- The chase target moves from the line to the runner just ahead (`computeChase` gives way to
-  `toPass` and the new `chase`).
-- The arena tint moves to the heat board's head.
-- The trophy road becomes flagpoles on a laptop and the chip road on a phone.
-- New: the gold key, the overtake call, the threat, the grandstand, the opening sequence, the
-  replay, and the two sounds.
-- A role tab now means two reads: `useLeaderboard()` and `useLeaderboard(role)`. Both query keys
-  exist today.
+- *Deleted:* the podium (the cohort's top three wear medals on the results board), and the
+  row gauge (the runner's position replaces it).
+- *Promotion state:* the per-row gold promotion state becomes the zone on the track.
+- *The chase:* it targets the runner just ahead, then the line or the next runner
+  (`computeChase` gives way to `toPass` and the new `chase`). The cushion and the threat are
+  measured against the first runner out.
+- *Moved:* the arena tint moves to the heat board's head. The trophy road becomes flagpoles on
+  a laptop and the chip road on a phone.
+- *The Monday result:* it becomes a replay and a rosette card (held weeks see the card first).
+- *New:* the gold key, the overtake call, Iris's commentary, the threat, the grandstand, the
+  stopwatch, the opening sequence, and the two sounds.
+- *Reads:* a role tab now means two reads, `useLeaderboard()` and `useLeaderboard(role)`. Both
+  query keys exist today.
+
+**Considered and declined.** The review suggested **fixed lanes all week** (Monday's starting
+order), so that position alone shows rank. I declined it:
+- Ember holds most of a 40 to 60 student cohort, so fixed lanes cannot fit an 8-lane window
+  without reordering the lanes anyway.
+- The runner just ahead could be many lanes away, which breaks the first target.
+- A rank-ordered track is legible; it is the race, not a list, because where each runner stands
+  is drawn to scale and the call shows the overtakes.
 
 **Art.** Everything is drawn in code: the track, lanes, finish, zone, tape, grandstand, poles,
-flags, bunting, clock, medals, rosettes, dust and confetti. The only images are Iris and her
-poses, the students' own Eyecons, the Lumen coin and the shell's HUD art. There is no
-generated art.
+flags, bunting, stopwatch, medals, rosettes, dust and confetti. The only images are Iris and her
+poses, the students' own Eyecons, the Lumen coin and the shell's HUD art. There is no generated
+art.
 
 **Files.**
 - New:
   - `components/league/` (screen, track, heat board, call, results, runner card, help sheet,
-    replay and medal card);
+    replay and result card);
   - `styles/league.css` (scoped `.gm[data-screen="league"]`);
   - `/leaderboard` in `GAME_SCREENS`;
   - the two cues in `lib/sound.ts`;
   - the `field` in `tools/api/routers/student.py`, with its pytest.
 - `league.ts` moves under `components/league/`, keeps its pure functions, and gains
-  `trackPosition`, `heatLanes`, `toPass`, `chase` and `overtakes`.
+  `trackPosition`, `heatLanes`, `toPass`, `chase`, `overtakes`, `LEAGUE_ROUND` and
+  `LEAGUE_THREAT_GAP`.
 - Deleted once built:
   - `aurora/screens/Leaderboard.tsx`;
-  - all eight of `aurora/components/leaderboard/` (the medal card replaces `LeagueResult` in
+  - all eight of `aurora/components/leaderboard/` (the result card replaces `LeagueResult` in
     `AppShell`);
   - `aurora/leaderboard.css` and its `@import` in `styles/index.css`;
   - `tests/_league_shot.mjs`.
@@ -1897,54 +2054,70 @@ generated art.
   and the nav use.
 
 **Acceptance criteria.**
-1. There is one h1, the league name, and exactly one gold key on every view. The key goes to
-   `/flashcards`, and on a phone it never sits under the tab bar.
+1. One h1, the league name, on the screen. Exactly one gold key per view (an overlay is its own
+   view), and on the screen it goes to `/flashcards`. No other gold fill over 24 px except the
+   coin, the zone paint, medal 1 and Solar's chips and flag (asserted). On a phone the key never
+   sits under the tab bar.
 2. The track shows only my league's runners, in the server's order; lane n is the nth of them.
-   There are at most eight lanes, mine is always among them, and the fold says how many are
-   left out.
-3. `trackPosition` never puts a lane ahead of the lane above it. The last zone runner stands on
-   the line, and nobody outside the zone stands past it (`league_logic`).
-4. Gold paints only lanes 1 to `promote_count`, never on an all-zero Monday. With
-   `promote_count` 0 there is no line, zone or zone banner.
-5. The chase is the runner just ahead (`toPass`, with ties going to the name that sorts first),
-   with the top-three gap second. In the zone it is the cushion. Monday shows no number, and a
-   hidden viewer gets no chase (`league_logic`, ties included).
-6. The threat fires only in the zone with a cushion of 60 or less (tested at 59, 60 and 61),
-   and the shield and the chaser's plate agree with it.
+   At most 8 lanes (6 under 760 px tall), mine always among them, and each fold says how many it
+   hides. On 0, the track shows lanes 1 to 3, my target and me (`league_logic`).
+3. `trackPosition` uses one run-up scale. Zone runners stand together past the line, nobody
+   outside the zone reaches it, no lane is ahead of the lane above it, and a runner on 0 is on
+   the blocks (`league_logic`, including a cut on a low score and an early Monday).
+4. The zone holds lanes 1 to `min(promote_count, runners above 0)`, so there is no gold on an
+   all-zero Monday. With `promote_count` 0 there is no line, zone or zone banner. A runner on 0
+   has no lane number and no medal.
+5. The chase is the runner just ahead (`toPass`, ties going to the name that sorts first), or
+   the lowest scorer when I am on 0. The second line follows the order above, under the
+   three-round rule. In the zone the chase is the cushion over the first runner out. Monday shows
+   no number, and a hidden viewer gets no chase (`league_logic`, ties included).
+6. The threat fires only in the zone, against the first runner out, at a cushion of 150 or less
+   (tested at 149, 150 and 151). It never fires between zone runners or at the summit, and the
+   shield and the chaser's plate agree with it.
 7. `overtakes` reports every swap involving me and nothing else. It is silent for duplicate
-   names, an unknown me, a first visit, a new week and a new division; good news comes first
-   and at most two show. The stored order is written after the call shows and never from a
-   filtered read.
-8. Unfiltered, the results board lists `entries.length` rows, each with a league chip. Medals
-   appear only with three or more runners and a started week; ↑ only on my league's zone
-   members. Filtered, the ranks renumber and neither shows.
+   names, an unknown me, a first visit, a new week and a new division. The call shows good news
+   first, at most two gains and one loss, every loss with its way back, and a zone swap as
+   neutral. The stored order is written after the call shows and never from a filtered read.
+8. Unfiltered, the results board lists `entries.length` rows (on a phone, the top three, my
+   neighbourhood and "Show all"), each with a league chip, in fixed columns. Medals appear only
+   with three or more runners and above 0. There are no promotion marks. Filtered, the ranks
+   renumber, the medals go and the header names the role. On a laptop the list opens on my row.
 9. A role tab never changes the track, the heat board, the chase, the threat or the call
    (asserted across tabs).
-10. The clock counts to Monday 00:00 SGT, on a laptop and a phone.
+10. The clock counts to Monday 00:00 SGT, on a laptop and a phone. The flags never overlap the
+    stopwatch from 1280 px up.
 11. An error shows only the error plate. Loading shows no number, zone, "You" or call.
-12. A staff row reads "Student", on the board and in the replay.
-13. At 1440 × 900 the laptop page does not scroll. At 390 × 844 my target, the top three, my lane
-    and the gold key are above the tab bar. 1366 × 768, 360 × 800 and 320 × 700 are measured
-    and recorded.
-14. The five league hues pass the hue gate, and every plate's and pill's text passes AA on its
-    own fill, measured on the text.
+12. A staff row reads as the board shows it, on the board and in the replay.
+13. At 1440 × 900 the eight lanes are in view; at 1366 × 768 my lane is in view in every state.
+    At 390 × 844, 390 × 664, 360 × 640 and 320 × 700, my lane, my target, the top three and the
+    gold key are above the tab bar (asserted in the harness). The gap label never crosses the
+    finish line.
+14. The five league hues pass the hue gate, and every plate's, pill's and chip's text passes AA
+    on its own fill, measured on the text, including the movement marks on my ink row and plate.
 15. Text is 12 px or more. No-wrap labels (lane numbers, chips, the clock, tabs, the key, the
-    pills) leave room for Linux font metrics. Names may wrap or ellipsise, and only data text
-    may carry `data-ct-answer`.
+    pills, Iris's phone line) leave room for Linux font metrics. Names may wrap or ellipsise, and
+    only data text may carry `data-ct-answer`.
 16. The craft gate passes on `race` and `hold` on a laptop, and `race` and `summit` on a phone,
     with `league.css` and `components/league/` in CRAFT_SOURCES. Any Impeccable rule waived is
     named here first.
-17. The opening lasts 3.1 s at most, plays once per visit and is skippable. It is
-    compositor-only, at 24 fps or better at 4× throttle on a phone. Nothing flashes more than
-    three times a second, and reduced motion shows the finished state with no confetti or
-    sound.
-18. Iris never overlaps a plate, my lane, the fold label or the gap label, and is placed from
-    the final layout (asserted by rectangle intersection).
-19. The replay uses the server's `field`, leaves hidden students out, can be skipped, and with
-    reduced motion goes straight to the card. The prize-giving still shows once, on `/homepage`
-    and `/leaderboard` only, and never says anyone went down.
-20. pytest covers `field`: its order and shape, hidden students left out, staff as "Student",
-    `is_you`, a null result unchanged, and no 500 when a read fails.
+17. The full opening plays at most once a day unless there is a call, lasts 3.1 s at most, is
+    skippable, and never scales past 1.12×. It is compositor-only, at 24 fps or better at 4×
+    throttle on a phone with the loops running while scrolling. Idle loops stop after 10 s,
+    off screen and in a hidden tab. Nothing flashes more than three times a second, and reduced
+    motion shows the finished state with no confetti or sound.
+18. Iris appears only in the heat board (and in her poses on the result cards). Her phone line
+    fits one line at 320 px.
+19. The replay uses the server's `field`, leaves hidden students out and can be skipped; a held
+    week opens on the card. With reduced motion it goes straight to the card. The prize-giving
+    still shows once, on `/homepage` and `/leaderboard` only, and never says anyone went down.
+20. pytest covers `field`, written before the code: the shape and order, hidden students left
+    out, names as the board shows them, `is_you`, scope to the caller's own league and week from
+    the JWT (rows from another league or week never appear), a null result unchanged, and no 500
+    when a read fails.
+21. Accessibility: the track is one tab stop with arrow keys, and every runner button's name
+    says lane, name, Lumens and the gap to me. Decoration is `aria-hidden`. The call and the
+    threat are announced once. An axe run on `race`, `hold`, `monday` and the result card finds
+    no serious or critical issue.
 
 **Carried lessons.** The old lock's still apply:
 - Measure text, not boxes.
@@ -1953,13 +2126,18 @@ generated art.
 - A 1.5 px border snaps to 1 px.
 - Sweep the wide-short and narrow-tall viewports.
 
-The mocks added these:
+The mocks and the review added these:
 - An absolutely placed plate shrinks to fit unless it is `max-content`.
 - A label that fits at 390 px ran off the track at 320 px.
-- A phone that hides a laptop element must say it somewhere else (the clock).
-- On a tied Monday the server order is alphabetical, so lanes and medals there would be lies.
+- A phone that hides a laptop element must say it somewhere else.
+- **390 × 844 is a screen, not a viewport:** Safari leaves about 390 × 664, so fit is measured
+  there.
+- On a tied Monday the server order is alphabetical, so lanes, medals and neighbours there
+  would be lies.
+- A threat must be measured where something is at stake.
+- A label past the finish line reads as the distance to the zone.
 - A sticky key must clear the tab bar, not the viewport.
-- Anything measured for placement must be measured on the final layout, not mid-animation.
+- Anything placed by measurement is measured on the final layout, not mid-animation.
 
 **Out of scope.**
 - Every other backend route and the league rules (multipliers, `promote_count`, the rollover,
