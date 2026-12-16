@@ -1,0 +1,179 @@
+/* The staff room: Students, the filing cabinet (docs/design-locks.md, "The staff room"). Shared
+ * materials, the bar, buttons, fields, states and the focus ring live in staffroom.css.
+ *
+ * One steel drawer per discipline; inside, one manila folder per student with its tab on top,
+ * the band as a stripe beside the name. Every word sits on paper or a plate: the drawer label
+ * on its white holder, the column names on a paper strip, the rows on manila or white. The
+ * column headers give way to inline labels and one sort select by WIDTH (960 px and under),
+ * where seven columns no longer fit. */
+
+/* ── Tools: search, the need filter, the narrow-width sort ─────────────────── */
+.sr-st-tools { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.sr-st-search { width: min(100%, 380px); }
+.sr-st-sort { display: none; }
+.sr-st-sort-k {
+  position: absolute; left: 14px; pointer-events: none;
+  font-size: var(--ct-size-16); font-weight: 700; color: var(--ct-ink-800);
+}
+/* The white is the wrapper's, so the "Sort" word sits on the field, not under an opaque select. */
+.sr-field.sr-st-sort { background: var(--ct-white); border-radius: var(--ct-radius-sm); }
+.sr-field.sr-st-sort select {
+  appearance: none; padding: 0 44px 0 58px; cursor: pointer; background-color: transparent;
+  font-weight: 700; color: var(--ct-ink-950); text-overflow: ellipsis;
+}
+.sr-field.sr-st-sort > .sr-st-sort-chev { left: auto; right: 14px; }
+.sr-st-lines { display: grid; gap: 10px; margin-bottom: 16px; }
+.sr-st-lines:empty { display: none; }
+
+/* ── The cabinet and its drawers ───────────────────────────────────────────── */
+.sr-st-cabinet { display: grid; gap: 20px; }
+/* No overflow: hidden here: it would clip the focus ring on the drawer front. */
+.sr-st-drawer {
+  border-radius: 10px; background: var(--sr-steel);
+  box-shadow: inset 0 2px 0 var(--sr-steel-hi), 0 var(--ct-edge-md) 0 var(--sr-steel-edge);
+}
+.sr-st-h { margin: 0; font-size: inherit; font-weight: inherit; }
+.sr-st-front {
+  width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  padding: 12px 18px; border: 0; border-radius: 10px; cursor: pointer; text-align: left;
+  font: inherit; color: var(--ct-ink-900);
+  background: linear-gradient(in oklab to bottom, var(--sr-steel-hi), var(--sr-steel));
+}
+.sr-st-front[aria-expanded="true"] { border-radius: 10px 10px 0 0; --sr-sh: inset 0 -2px 0 var(--sr-steel-edge); }
+.sr-st-front--blank { cursor: default; }
+.sr-st-holder {
+  display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 6px 14px; border-radius: 4px;
+  background: var(--ct-white); box-shadow: inset 0 0 0 2px var(--ct-ink-400);
+}
+.sr-st-holder--blank { width: min(100%, 280px); align-self: stretch; align-items: center; }
+.sr-st-holder--blank .sr-blank-line { width: 100%; }
+.sr-st-label { font-size: var(--ct-size-19); font-weight: 800; line-height: 1.25; color: var(--ct-ink-950); white-space: nowrap; }
+.sr-st-count { font-size: var(--ct-size-14); color: var(--ct-ink-800); white-space: nowrap; }
+/* The drawer pull, centred by the auto margins between the label holder and the state. */
+.sr-st-handle {
+  flex: none; width: 120px; height: 16px; margin: 0 auto; border-radius: 2px 2px 12px 12px;
+  background: var(--ct-ink-400); box-shadow: inset 0 4px 0 var(--ct-ink-600);
+}
+/* The drawer's state rides on its own small white plate: no word sits on the steel. */
+.sr-st-state {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px 6px; margin-left: auto;
+  padding: 4px 10px; border-radius: 4px; background: var(--ct-white); box-shadow: inset 0 0 0 1px var(--ct-ink-300);
+  font-size: var(--ct-size-14); font-weight: 700; color: var(--ct-ink-800);
+}
+.sr-st-state > span { white-space: nowrap; }
+.sr-st-state b { font-weight: 800; color: var(--ct-ink-950); }
+.sr-st-oc { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--ct-ink-900); }
+.sr-st-oc .sr-i { width: 16px; height: 16px; }
+.sr-st-front:hover .sr-st-oc { text-decoration: underline; text-underline-offset: 3px; }
+
+.sr-st-body {
+  padding: 4px 14px 16px; border-radius: 0 0 10px 10px;
+  background: color-mix(in oklab, var(--sr-steel) 70%, var(--ct-ink-300));
+}
+.sr-st-empty {
+  margin: 12px 0 0; padding: 12px 16px; border-radius: 4px; background: var(--ct-paper);
+  font-size: var(--ct-size-16); color: var(--ct-ink-800);
+}
+
+/* ── The folders ───────────────────────────────────────────────────────────── */
+.sr-st-table {
+  /* The band column fits the "Not signed in" stamp at its narrowest. */
+  --sr-st-cols: minmax(150px, 2fr) minmax(128px, 1fr) minmax(120px, 1.1fr) minmax(96px, .9fr) minmax(124px, 1.1fr) minmax(80px, .8fr) 18px;
+}
+.sr-st-table--staff {
+  --sr-st-cols: minmax(150px, 2fr) minmax(104px, 1fr) minmax(120px, 1.1fr) minmax(96px, .9fr) minmax(80px, .8fr) 18px;
+}
+.sr-st-cols, .sr-st-row { display: grid; grid-template-columns: var(--sr-st-cols); gap: 12px; align-items: center; }
+.sr-st-cols {
+  margin-top: 10px; padding: 3px 13px 3px 17px; border-radius: 4px;
+  background: var(--ct-paper); border: 1px solid var(--ct-paper-line);
+}
+.sr-st-sortbtn, .sr-st-colname {
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  font: inherit; font-size: var(--ct-size-12); font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--ct-ink-800);
+}
+.sr-st-sortbtn {
+  min-height: 28px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: 4px; background: none; cursor: pointer;
+}
+.sr-st-sortbtn:hover, [aria-sort] > .sr-st-sortbtn { color: var(--ct-ink-950); }
+.sr-st-sortbtn .sr-i { width: 14px; height: 14px; }
+
+/* The tab on each folder needs the room above it. */
+.sr-st-rows { display: grid; gap: 18px; padding-top: 18px; }
+.sr-st-row {
+  position: relative; min-height: 54px; padding: 4px 14px 6px 18px; border-radius: 0 4px 3px 3px;
+  background: var(--sr-manila);
+  border-top: 2px solid color-mix(in oklch, var(--ct-white) 50%, transparent);
+  border-bottom: 3px solid var(--sr-manila-edge);
+  font-size: var(--ct-size-16); color: var(--ct-ink-900);
+}
+.sr-st-row::before {
+  content: ""; position: absolute; left: 0; top: -12px; width: 132px; max-width: 45%; height: 13px; border-radius: 7px 7px 0 0;
+  background: var(--sr-manila); box-shadow: inset 0 2px 0 color-mix(in oklch, var(--ct-white) 50%, transparent);
+}
+.sr-st-row:has(.sr-st-link:hover) { background: color-mix(in oklch, var(--sr-manila) 70%, var(--ct-white)); }
+.sr-st-row[data-band="high"] { --sr-st-band: var(--ct-danger-600); }
+.sr-st-row[data-band="medium"] { --sr-st-band: var(--ct-warning-500); }
+
+.sr-st-nm { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 800; color: var(--ct-ink-950); }
+/* The band, as a stripe beside the name: red Priority, amber Watch, nothing otherwise. */
+.sr-st-nm::before { content: ""; flex: none; width: 6px; height: 26px; border-radius: 3px; background: var(--sr-st-band, transparent); }
+/* The name is the folder's one link, stretched over the whole folder. */
+.sr-st-link {
+  flex: 1 1 auto; display: flex; align-items: center; min-width: 0; min-height: 28px; border-radius: 2px;
+  color: inherit; text-decoration: none; overflow-wrap: anywhere;
+}
+.sr-st-link::after { content: ""; position: absolute; inset: 0; border-radius: 0 4px 3px 3px; }
+.sr-st-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sr-st-pname { overflow-wrap: anywhere; }
+
+.sr-st-bandword { font-size: var(--ct-size-14); font-weight: 800; white-space: nowrap; }
+.sr-st-row[data-band="high"] .sr-st-bandword { color: var(--ct-danger-700); }
+.sr-st-row[data-band="medium"] .sr-st-bandword { color: var(--ct-warning-900); }
+.sr-st-quiet, .sr-st-gap { color: var(--ct-ink-800); }
+.sr-st-role { font-size: var(--ct-size-14); font-weight: 700; }
+.sr-st-added { font-size: var(--ct-size-14); color: var(--ct-ink-800); }
+/* The last cell also holds the folder's chevron, so a row carries cells and nothing else. */
+.sr-st-end { grid-column: span 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sr-st-go { flex: none; display: inline-grid; place-items: center; color: var(--ct-ink-700); }
+.sr-st-k { display: none; }
+
+/* An account not signed in yet: a white folder with a stamp, and no link. */
+.sr-st-row--pend { background: var(--ct-white); border: 1px solid var(--ct-ink-200); border-bottom: 3px solid var(--ct-ink-300); }
+.sr-st-row--pend::before { background: var(--ct-white); box-shadow: 0 0 0 1px var(--ct-ink-200); clip-path: inset(-2px -2px 0 -2px); }
+.sr-st-stamp {
+  display: inline-block; padding: 1px 7px; border: 2px solid currentColor; border-radius: 4px; white-space: nowrap;
+  font-size: var(--ct-size-12); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ct-ink-800);
+}
+
+/* A drawer slides open: once when it opens, never on the 30 s refetch. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .sr-st-body:not([hidden]) { animation: sr-open var(--ct-dur-move) var(--ct-ease-out) backwards; }
+}
+
+/* ── Narrow: no column headers, so every figure carries its label ──────────── */
+@media (max-width: 960px) {
+  .sr-st-search { width: auto; flex: 1 1 100%; }
+  .sr-st-sort { display: flex; flex: 1 1 100%; max-width: 440px; }
+  .sr-st-handle { display: none; }
+  .sr-st-front { padding: 10px 12px; gap: 8px 12px; }
+  .sr-st-holder { flex: 1 1 auto; padding: 6px 10px; }
+  .sr-st-label { font-size: var(--ct-size-16); white-space: normal; }
+  .sr-st-body { padding: 4px 8px 12px; }
+  .sr-st-colgroup { display: none; }
+  .sr-st-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 10px 12px; }
+  /* Name and band on the first line, the figures wrapping beneath. */
+  .sr-st-row::after { content: ""; order: 1; flex: 0 0 100%; }
+  .sr-st-row > [role="cell"]:not(.sr-st-band):not(.sr-st-role) { order: 2; }
+  .sr-st-nm { flex: 1 1 0; }
+  .sr-st-band:empty, .sr-st-go, .sr-st-none { display: none; }
+  .sr-st-quiet { display: none; }
+  .sr-st-k { display: inline; font-size: var(--ct-size-14); font-weight: 700; color: var(--ct-ink-800); }
+}
+
+/* ── Coarse pointers: 44 px targets ────────────────────────────────────────── */
+@media (pointer: coarse) {
+  .sr-st-sortbtn, .sr-st-link { min-height: 44px; }
+  .sr-st-link { min-width: 44px; }
+}

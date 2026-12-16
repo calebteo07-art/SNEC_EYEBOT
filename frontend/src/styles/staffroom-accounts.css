@@ -1,0 +1,279 @@
+/* The staff room: accounts (docs/design-locks.md, "The staff room"). Shared materials, the bar,
+ * buttons, fields, states and the focus ring live in staffroom.css.
+ *
+ * The register book (a brand-900 cover, one ruled paper leaf with its red margin line) beside
+ * the "Add people" card (a manila header with two index tabs on a white card), then the key tag
+ * a temporary password hangs on. Red only on the destructive confirm button and on failures;
+ * green only for "will be added". Every word sits on paper, manila or white. */
+
+.sr-acc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 28px; align-items: start; }
+
+/* ── The register ────────────────────────────────────────────────────────── */
+.sr-acc-book {
+  min-width: 0; padding: 10px 10px 14px 22px; border-radius: 8px 12px 12px 8px;
+  background: var(--ct-brand-900); box-shadow: 0 var(--ct-edge-md) 0 var(--ct-brand-1000);
+}
+.sr-acc-leaf {
+  position: relative; min-height: 360px; padding: 16px 20px 18px 60px; border-radius: 3px;
+  background-color: var(--ct-paper);
+  background-image: linear-gradient(to right, transparent 44px, var(--sr-margin) 44px 46px, transparent 46px);
+  border: 1px solid var(--ct-paper-line);
+}
+.sr-acc-leafhead { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 10px; }
+.sr-acc-leafhead h2 { margin: 0; font-weight: 800; font-size: var(--ct-size-19); line-height: 1.2; color: var(--ct-ink-950); }
+.sr-acc-search { flex: 0 1 280px; margin-left: auto; }
+
+.sr-acc-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.sr-acc-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0;
+  border-radius: var(--ct-radius-full); background: var(--ct-white); cursor: pointer; white-space: nowrap;
+  font: inherit; font-size: var(--ct-size-14); font-weight: 700; color: var(--ct-ink-800);
+  --sr-sh: inset 0 0 0 1.5px var(--ct-ink-300);
+}
+.sr-acc-chip[aria-pressed="true"] { background: var(--sr-graphite); color: var(--ct-white); --sr-sh: none; }
+
+/* What a write did. The status line stays in the page while empty, so it is announced. */
+.sr-acc-note { margin: 8px 0 0; font-size: var(--ct-size-14); font-weight: 700; color: var(--ct-ink-900); overflow-wrap: anywhere; }
+.sr-acc-note:empty { margin: 0; }
+.sr-acc-err {
+  display: flex; align-items: flex-start; gap: 8px; margin: 8px 0 0; padding: 10px 12px; border-radius: 6px;
+  background: var(--ct-danger-50); color: var(--ct-danger-700); font-size: var(--ct-size-14); font-weight: 700;
+}
+.sr-acc-err p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sr-acc-err .sr-i { margin-top: 1px; }
+.sr-acc-err .sr-linkbtn { padding: 0; }
+.sr-acc-help { margin: 0; font-size: var(--ct-size-14); color: var(--ct-ink-800); }
+
+.sr-acc-table { margin-top: 6px; }
+.sr-acc-cols, .sr-acc-row {
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) 72px 116px 44px; gap: 12px; align-items: center;
+}
+.sr-acc-cols {
+  min-height: 40px; border-bottom: 1.5px solid var(--sr-rule);
+  font-size: var(--ct-size-12); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ct-ink-800);
+}
+.sr-acc-row { position: relative; min-height: 46px; padding: 3px 0; border-bottom: 1px solid var(--sr-rule); font-size: var(--ct-size-16); color: var(--ct-ink-900); }
+.sr-acc-nm { min-width: 0; font-weight: 700; color: var(--ct-ink-950); overflow-wrap: anywhere; }
+.sr-acc-nm small { font-weight: 400; font-size: var(--ct-size-14); color: var(--ct-ink-800); }
+.sr-acc-em { min-width: 0; font-size: var(--ct-size-14); color: var(--ct-ink-800); overflow-wrap: anywhere; }
+.sr-acc-role { font-size: var(--ct-size-14); font-weight: 700; color: var(--ct-ink-800); white-space: nowrap; }
+.sr-acc-st { font-size: var(--ct-size-14); color: var(--ct-ink-800); white-space: nowrap; }
+.sr-acc-st--wait { font-weight: 700; color: var(--ct-warning-900); }
+.sr-acc-act { justify-self: end; }
+
+.sr-acc-more {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 8px;
+  background: none; color: var(--ct-ink-800); cursor: pointer;
+}
+.sr-acc-more:hover, .sr-acc-more[aria-expanded="true"] { background: var(--ct-white); --sr-sh: inset 0 0 0 1.5px var(--ct-ink-300); }
+.sr-acc-more[aria-disabled="true"] { color: var(--ct-ink-600); cursor: progress; }
+
+/* The ⋯ menu hangs under its row (the row is its containing block, so it never runs wider). */
+.sr-acc-pop {
+  position: absolute; z-index: var(--ct-z-overlay); right: 0; top: calc(100% - 2px); width: min(320px, 100%);
+  padding: 8px; border-radius: 10px; background: var(--ct-white);
+  box-shadow: var(--ct-shadow-overlay), 0 0 0 1px var(--ct-ink-200);
+}
+.sr-acc-mh {
+  margin: 0 0 4px; padding: 6px 10px 8px; border-bottom: 1px solid var(--ct-ink-100);
+  font-size: var(--ct-size-14); color: var(--ct-ink-800); overflow-wrap: anywhere;
+}
+.sr-acc-mh b { color: var(--ct-ink-950); }
+.sr-acc-mi {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 10px;
+  width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radius: 6px; background: none; cursor: pointer;
+  font: inherit; font-size: var(--ct-size-16); font-weight: 700; color: var(--ct-ink-900); text-align: left; white-space: nowrap;
+}
+.sr-acc-mi small { font-weight: 400; font-size: var(--ct-size-14); color: var(--ct-ink-800); }
+.sr-acc-mi:hover, .sr-acc-mi:focus { background: var(--ct-paper-sunk); }
+.sr-acc-sep { height: 1px; margin: 4px 0; background: var(--ct-ink-100); }
+
+.sr-acc-empty { margin: 14px 0 0; font-size: var(--ct-size-16); color: var(--ct-ink-800); overflow-wrap: anywhere; }
+.sr-acc-pager { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; padding-top: 10px; font-size: var(--ct-size-14); color: var(--ct-ink-800); }
+.sr-acc-pager .sr-linkbtn { display: inline-flex; align-items: center; gap: 4px; }
+.sr-acc-pager .sr-linkbtn[aria-disabled="true"] { color: var(--ct-ink-600); cursor: default; }
+
+/* Loading: the leaf's rows, blank. */
+.sr-acc-blank { display: grid; gap: 14px; padding-top: 12px; }
+.sr-acc-blankrow {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px;
+  padding-bottom: 14px; border-bottom: 1px solid var(--sr-rule);
+}
+
+/* ── The confirm dialogs ─────────────────────────────────────────────────── */
+.sr-acc-dlg {
+  width: min(460px, calc(100% - 32px)); max-width: none; max-height: calc(100% - 32px); overflow: auto;
+  padding: 0; border: 0; border-radius: 12px; background: var(--ct-white); color: var(--ct-ink-900);
+  box-shadow: var(--ct-shadow-overlay), 0 0 0 1px var(--ct-ink-200);
+}
+.sr-acc-dlg::backdrop { background: color-mix(in oklab, var(--ct-ink-950) 45%, transparent); }
+.sr-acc-dlg-in { padding: 20px 22px 18px; }
+.sr-acc-dlg h2 { margin: 0 0 8px; font-size: var(--ct-size-19); font-weight: 800; line-height: 1.25; color: var(--ct-ink-950); overflow-wrap: anywhere; }
+.sr-acc-dlg-em { margin: 0 0 8px; font-size: var(--ct-size-16); color: var(--ct-ink-900); overflow-wrap: anywhere; }
+.sr-acc-dlg ul { margin: 0 0 16px; padding-left: 20px; font-size: var(--ct-size-16); color: var(--ct-ink-900); }
+.sr-acc-dlg li + li { margin-top: 4px; }
+.sr-acc-acts { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+/* The person's name may wrap inside the confirm button; the verb never does. */
+.sr-acc-go { height: auto; min-height: 40px; max-width: 100%; padding-block: 8px; }
+.sr-acc-go [data-ct-answer] { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+
+/* ── Add people ──────────────────────────────────────────────────────────── */
+.sr-acc-side { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.sr-acc-card {
+  min-width: 0; border-radius: 10px; background: var(--ct-white);
+  box-shadow: 0 0 0 1px var(--ct-paper-line), 0 var(--ct-edge-md) 0 var(--ct-paper-line);
+}
+.sr-acc-cardhead { padding: 14px 18px 0; border-radius: 10px 10px 0 0; background: var(--sr-manila); }
+.sr-acc-cardhead h2 { margin: 0 0 10px; font-size: var(--ct-size-19); font-weight: 800; line-height: 1.2; color: var(--ct-ink-950); }
+.sr-acc-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.sr-acc-tab {
+  height: 38px; padding: 0 14px; border: 0; border-radius: 10px 10px 0 0; background: none; cursor: pointer;
+  font: inherit; font-size: var(--ct-size-14); font-weight: 700; color: var(--ct-ink-800); white-space: nowrap;
+}
+.sr-acc-tab:hover { color: var(--ct-ink-950); }
+.sr-acc-tab[aria-selected="true"] { background: var(--ct-white); color: var(--ct-ink-950); }
+.sr-acc-body { display: grid; gap: 12px; padding: 16px 18px 18px; min-width: 0; }
+.sr-acc-body[hidden] { display: none; }
+
+.sr-acc-form, .sr-acc-csv, .sr-acc-preview { display: grid; gap: 12px; min-width: 0; }
+.sr-acc-lab { display: grid; gap: 6px; font-size: var(--ct-size-14); font-weight: 700; color: var(--ct-ink-800); }
+.sr-acc-inp {
+  width: 100%; min-width: 0; height: 44px; padding: 0 12px; border: 0; border-radius: var(--ct-radius-sm);
+  background: var(--ct-white); font: inherit; font-size: var(--ct-size-16); font-weight: 400; color: var(--ct-ink-950);
+  --sr-sh: inset 0 0 0 1.5px var(--ct-ink-300);
+}
+.sr-acc-inp::placeholder { color: var(--ct-ink-700); }
+.sr-acc-inp[aria-invalid="true"] { --sr-sh: inset 0 0 0 2px var(--ct-danger-600); }
+
+.sr-acc-roles { min-width: 0; margin: 0; padding: 0; border: 0; }
+.sr-acc-roles legend { padding: 0; margin-bottom: 6px; }
+.sr-acc-radios { display: flex; gap: 8px; flex-wrap: wrap; }
+/* A pressed choice shows a filled dot and a heavier edge, never colour alone. */
+.sr-acc-radio {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 0; cursor: pointer;
+  border-radius: var(--ct-radius-sm); background: var(--ct-white); white-space: nowrap;
+  font: inherit; font-size: var(--ct-size-16); font-weight: 700; color: var(--ct-ink-900);
+  --sr-sh: inset 0 0 0 1.5px var(--ct-ink-300);
+}
+.sr-acc-radio::before {
+  content: ""; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--ct-white);
+  box-shadow: inset 0 0 0 2px var(--ct-ink-700);
+}
+.sr-acc-radio[aria-pressed="true"] { background: var(--ct-paper-sunk); --sr-sh: inset 0 0 0 2px var(--ct-ink-900); }
+.sr-acc-radio[aria-pressed="true"]::before { background: var(--ct-ink-900); box-shadow: inset 0 0 0 2px var(--ct-ink-900), inset 0 0 0 4px var(--ct-white); }
+
+.sr-acc-submit { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sr-acc-submit .sr-btn[aria-disabled="true"] { cursor: progress; }
+.sr-acc-note-ok { margin: 0; font-size: var(--ct-size-14); font-weight: 700; color: var(--ct-ink-900); overflow-wrap: anywhere; }
+
+/* A class CSV */
+.sr-acc-drop {
+  display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; padding: 16px; border-radius: var(--ct-radius-sm);
+  background: var(--ct-paper-sunk); border: 1.5px dashed var(--ct-ink-400);
+}
+.sr-acc-file {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px;
+  border-radius: var(--ct-radius-sm); box-shadow: inset 0 0 0 1.5px var(--ct-ink-300);
+}
+.sr-acc-file > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; color: var(--ct-ink-950); }
+.sr-acc-pv { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 12px; border-radius: 8px; font-size: var(--ct-size-14); font-weight: 700; }
+.sr-acc-pv b { min-width: 22px; font-size: var(--ct-size-19); }
+.sr-acc-pv--add { background: var(--ct-success-50); color: var(--ct-success-700); }
+.sr-acc-pv--skip { background: var(--ct-ink-50); color: var(--ct-ink-800); }
+.sr-acc-pv--bad { background: var(--ct-danger-50); color: var(--ct-danger-700); }
+.sr-acc-pvlist { display: grid; gap: 2px; margin: 0; padding: 0 12px 2px; list-style: none; font-size: var(--ct-size-14); color: var(--ct-ink-800); overflow-wrap: anywhere; }
+.sr-acc-mini {
+  width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; border-radius: 8px;
+  font-size: var(--ct-size-14); box-shadow: inset 0 0 0 1px var(--ct-ink-200);
+}
+.sr-acc-mini th, .sr-acc-mini td {
+  padding: 6px 10px; border-top: 1px solid var(--ct-ink-100); text-align: left; vertical-align: top;
+  color: var(--ct-ink-900); overflow-wrap: anywhere;
+}
+.sr-acc-mini thead th {
+  border-top: 0; background: var(--ct-paper-sunk);
+  font-size: var(--ct-size-12); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ct-ink-800);
+}
+.sr-acc-mini thead th:first-child { width: 38%; border-top-left-radius: 8px; }
+.sr-acc-mini thead th:last-child { width: 64px; border-top-right-radius: 8px; }
+.sr-acc-more-rows { color: var(--ct-ink-800); }
+.sr-acc-result { display: grid; gap: 6px; padding: 10px 12px; border-radius: 8px; background: var(--ct-ink-50); }
+
+/* ── The key tag a temporary password hangs on ───────────────────────────── */
+.sr-acc-keytag {
+  position: relative; min-width: 0; margin-left: 14px; padding: 14px 16px 14px 34px; border-radius: 6px 14px 14px 6px;
+  background: var(--sr-manila); box-shadow: 0 var(--ct-edge-sm) 0 var(--sr-manila-edge);
+}
+.sr-acc-keytag::before {
+  content: ""; position: absolute; left: 12px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%;
+  background: var(--sr-wall); box-shadow: inset 0 0 0 2px var(--sr-manila-edge);
+}
+.sr-acc-creds::before { top: 26px; }
+.sr-acc-k { margin: 0; font-size: var(--ct-size-14); font-weight: 700; color: var(--ct-ink-900); }
+.sr-acc-keytag .sr-acc-help { margin-top: 2px; }
+.sr-acc-why { overflow-wrap: anywhere; }
+.sr-acc-pw { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.sr-acc-pwtext { margin-right: 4px; font-size: var(--ct-size-24); font-weight: 700; letter-spacing: .12em; color: var(--ct-ink-950); overflow-wrap: anywhere; }
+.sr-acc-credlist { display: grid; margin: 4px 0 8px; padding: 0; list-style: none; }
+.sr-acc-cred {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 0;
+  border-top: 1px solid color-mix(in oklch, var(--sr-manila-edge) 45%, var(--sr-manila));
+}
+.sr-acc-who { display: grid; gap: 1px; flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.sr-acc-who b { font-size: var(--ct-size-14); color: var(--ct-ink-950); }
+.sr-acc-cred-em { font-size: var(--ct-size-14); color: var(--ct-ink-800); }
+.sr-acc-sent { display: inline-flex; align-items: center; gap: 4px; font-size: var(--ct-size-12); font-weight: 700; color: var(--ct-ink-800); }
+.sr-acc-sent .sr-i { width: 14px; height: 14px; }
+.sr-acc-sent--bad { color: var(--ct-danger-700); }
+.sr-acc-cred-pw { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.sr-acc-cred .sr-acc-pwtext { font-size: var(--ct-size-16); letter-spacing: .08em; }
+
+/* ── Narrow screens: reflow by width ─────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .sr-acc { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .sr-acc { gap: 20px; }
+  .sr-acc-book { margin: 0 -8px; padding: 6px; }
+  .sr-acc-leaf { min-height: 0; padding: 14px 12px; background-image: none; }
+  .sr-acc-search { flex: 1 1 100%; margin-left: 0; }
+  /* The column heads stay for a screen reader; each row says what it is by its layout. */
+  .sr-acc-cols {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .sr-acc-cols .sr-vh { position: static; } /* already hidden by its row; a second clip box is a clip in a clip */
+  .sr-acc-row {
+    grid-template-columns: auto minmax(0, 1fr) 44px; grid-template-areas: "nm nm act" "em em act" "role st act";
+    gap: 2px 12px; padding: 8px 0;
+  }
+  .sr-acc-nm { grid-area: nm; }
+  .sr-acc-em { grid-area: em; }
+  .sr-acc-role { grid-area: role; }
+  .sr-acc-st { grid-area: st; }
+  .sr-acc-act { grid-area: act; align-self: start; }
+  .sr-acc-mi small { font-size: var(--ct-size-12); }
+  .sr-acc-cardhead { padding: 12px 14px 0; }
+  .sr-acc-tab { padding: 0 12px; }
+  .sr-acc-body { padding: 14px; }
+  .sr-acc-keytag { margin-left: 0; }
+}
+
+/* ── Coarse pointers: 44px targets ───────────────────────────────────────── */
+@media (pointer: coarse) {
+  .sr-acc-chip, .sr-acc-tab { height: 44px; }
+  .sr-acc-more { width: 44px; height: 44px; }
+  .sr-acc-radio { height: 44px; }
+  .sr-acc-go { min-height: 44px; }
+  .sr-acc-mi { min-height: 48px; }
+}
+
+/* ── Motion: once, when something opens ──────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .sr-acc-book,
+  html:not([data-motion="reduce"]) .sr-acc-side { animation: sr-open var(--ct-dur-move) var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .sr-acc-side { animation-delay: 60ms; }
+  html:not([data-motion="reduce"]) .sr-acc-keytag { animation: sr-settle var(--ct-dur-move) var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .sr-acc-pop,
+  html:not([data-motion="reduce"]) .sr-acc-dlg[open] { animation: sr-open var(--ct-dur-quick) var(--ct-ease-out) backwards; }
+}

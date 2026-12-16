@@ -1,11 +1,8 @@
 "use client";
 import dynamic from "next/dynamic";
 
-const AdminRoster = dynamic(
-  () => import("@/aurora/screens/AdminRoster").then((m) => m.AdminRoster),
-  { ssr: false },
-);
+const Students = dynamic(() => import("@/components/staffroom/Students").then((m) => m.Students), { ssr: false });
 
 export default function Page() {
-  return <AdminRoster />;
+  return <Students />;
 }

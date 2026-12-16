@@ -69,6 +69,8 @@ export function useAtRisk() {
 export interface RosterRow {
   student_id: string; full_name: string; email: string; role: string;
   session_count: number | string; streak: number | string; last_active: string; learning_velocity: string;
+  /** Sent by /api/admin/students; optional so a missing list reads as a gap, never as zero. */
+  weak_topics?: string[];
 }
 export function useRoster() {
   return useQuery<RosterRow[]>({
@@ -82,6 +84,9 @@ export interface StaffRow {
   student_id: string; full_name: string; email: string;
   role: "trainer" | "admin"; status: "active" | "pending";
   session_count: number; streak: number; last_active: string;
+  /** The built-in admin (SUPER_ADMIN_EMAIL): no staff record, so no role moves. Optional so
+      a response persisted before 2026-12-16 reads as "not the built-in admin". */
+  builtin?: boolean;
 }
 /** Trainers + admins for the Staff section. Separate from useRoster so student
     cohort/at-risk/benchmark numbers stay student-only. Includes not-yet-activated
@@ -164,7 +169,9 @@ export function useStudentDetail(id: string | null) {
   return useQuery<StudentDetail | null>({
     queryKey: ["admin", "student", id],
     enabled: !!id,
-    queryFn: () => getJSON<StudentDetail | null>(`/api/admin/student/${id}/detail`),
+    // Encoded: the id now comes from the folder's URL, and a "/" or "?" in it must not
+    // re-aim the request at another endpoint.
+    queryFn: () => getJSON<StudentDetail | null>(`/api/admin/student/${encodeURIComponent(id ?? "")}/detail`),
     ...LIVE,
   });
 }

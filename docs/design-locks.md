@@ -3852,7 +3852,193 @@ reduced-motion gated, via `@/fx/confetti`).
 - **Out of scope (still)**: weekly *history*/standings archive. (Promotion leagues and
   rank-movement arrows shipped — migration 016 and the daily `rank_prev` snapshot.)
 
-## Staff Console (`/admin`) — LOCKED 2026-08-03 (supersedes the dark Analytics surface below)
+## Staff console (`/admin`), "The staff room" Phase 8 — LOCKED 2026-12-16
+Replaces the 2026-08-03 Staff Console lock below on `competition` (`main` keeps it). Approved
+2026-12-16 as drawn in revision 2, with the one `admin_promote` guard and no extras (idle sign-out,
+a "spoke to them" mark, removing staff access and the CSV audit/password fixes stay out).
+Brief: five question rounds, every answer my call (2026-12-16): the console is for **trainers,
+daily**; it serves four jobs (spot who needs help, see the cohort's weak topics, prepare for one
+student, manage accounts); the old one fails on all four counts I picked (generic SaaS look, too
+much text, hard to act on, the cramped student modal); **laptop first, phone works**. Revision 2
+answers a hostile review of the first mock (`.tmp/staff-console/critique.md`).
+
+**Job.** Answer "who needs me" in two minutes, and give the weekly 1:1 a proper page per
+student. Everything the console does today keeps working, and nothing it can't do today is
+added. The backend is unchanged except for one guard and one read-only flag (see Accounts).
+
+**Place.** The trainers' own room behind Iris's clinic, seen face-on: a cork board, a
+whiteboard, a printout taped to the wall, a steel filing cabinet, a register book, a logbook,
+and one manila folder per student. Calm: the room is drawn around the edges and **every word
+sits on paper or a plate, never on cork, wood or steel**. No game shell, HUD, rail, toy keys,
+sound or loops. Iris's iris-ring logo heads the printout; Iris herself (`iris.png`, untouched)
+appears only on the empty board.
+
+**Navigation.** One white top bar: a graphite "Staff room" plate, then the parts as folder tabs
+(the active tab is manila and joins the page): **Today · Students · Topics**, and for
+`role === "admin"` only **Accounts · Audit**. Today's tab carries the Priority count in ink.
+On the right: the discipline switch (All · OA & PSA · OT) **on Today, Students and Topics
+only**, "Student app" (always labelled) and the console's own Sign out. No side nav.
+
+**The parts.**
+- **Today** (`/admin`): the date, the cohort size, "updated hh:mm". Then:
+  - **The cork board** (left, dominant): "Who needs you · N · K priority". One white card per
+    flagged student (the endpoint returns only `high` and `medium`), at most **eight**, two
+    across, **numbered** in the risk model's order. A card is taped on, with its band as the
+    left edge: red **Priority** (`high`) or amber **Watch** (`medium`), word and colour, never
+    a deadline. It holds the name, discipline and band word; `reasons[0].detail` **word for
+    word** as the evidence; the other reasons' details after "Also:"; and "Next", a step from a
+    **fixed map of `reasons[0].factor`**, in ink. No 0–100 score. The whole card is the link to
+    the folder. Then "N more to watch · K priority", which opens Students with "Only who needs
+    you" on. On a phone the board shows the first four, and the rest go into that line.
+  - **The whiteboard** (right): "Teach next", the three weakest **confident** topic groups from
+    `rankTopics`, each with its most-missed step quoted, how many students missed it, and the
+    counts behind the rates. Low-confidence groups are listed, unranked, under "Not enough data
+    yet". "All topics, last 30 days" opens Topics.
+  - **The printout** (under the whiteboard): three figures, each with its count and window
+    (active this week, of N, 7 days; station pass rate, 38 of 61, 30 days; safety fails, 30
+    days), then one 30-day trend, one series at a time (average · pass rate), on a fitted
+    axis, with the end value labelled and the `window.trajectory` sentence under it.
+- **Students** (`/admin/students`): the filing cabinet, one steel drawer per discipline (OA, PSA,
+  OT; the drawers follow the switch) and a Staff drawer, never counted in the cohort. A drawer
+  front shows its label, count and "N need you", and opens or closes. Inside, one manila folder
+  per student, the name on the folder: band, last active, sessions, weak topics ("3 weak
+  topics") and streak. *Refined 2026-12-16 (criterion: the row's figures), my call:* the mock
+  drew each student's station score and recall with counts, but `/api/admin/students` carries
+  neither and the backend stays unchanged, so the row shows only what the roster sends; the
+  scores live in the folder. Sorting by column header only (`aria-sort`); a phone gets one sort
+  select instead, and every figure carries its label inline ("Stations 54 · 4 stations").
+  Search and "Only who needs you". An account not signed in yet sits in its drawer as "Not
+  signed in", with the date it was added, and counts in no figure, the drawer's count included.
+- **A student's folder** (`/admin/students/[id]`, its own page): a manila folder open on an ash
+  desk, tabs on its edge: **Summary · Stations · Topics · Sessions · Notes** (they wrap on a
+  phone, never clip). Summary, left page: name, band, discipline, four facts, the staff note
+  with Edit, then "What to do": **every** `rankFindings` finding as claim, evidence and "Next",
+  most important first, a safety-critical claim marked SAFETY. Right page: "Their level", three
+  0–100 scales (stations, recall, retention), each the student's number and dot with the
+  cohort tick and a sentence ("7 below the cohort (61, from 22 peers)"); a scale with no cohort
+  says so. Station scores per attempt (filled = passed, hollow = not) against a **labelled pass
+  line at 60** (`OSCE_PASS_MARK`), each dot with its value, and the trajectory. Days active each
+  week for five weeks, the current week "so far". The student report, the OSCE dossier and the
+  on-demand AI summary, with one line: reports hold student data (delete them after printing on
+  a shared computer) and the summary is AI-written (check it before sharing).
+- **Topics** (`/admin/topics`): the whiteboard at full size, 30 or 90 days: every confident group
+  ranked with stations passed (count and a thin bar), safety fails and recall with counts, and
+  its most-missed step; thin groups unranked beneath. On a phone each figure carries its label
+  inline. The groups' counts add up to the Today printout's. Beside it, the AI cohort summary exactly
+  as it loads today (hidden when empty, labelled as AI-written) and the most-missed steps.
+- **Accounts** (admin): the register book (students and staff together: name, email, role,
+  status; filters All · Students · Staff · Not signed in; search; pages) and an "Add people"
+  card. The moves are exactly today's, moved onto each row's ⋯ menu, which names the current
+  role: on a student, make trainer, make admin (confirmed) and **Remove account…**, which
+  confirms with the person's name and what follows (no sign-in, gone from the lists, records
+  kept, re-adding restores access); on a trainer, make admin (confirmed); on an admin, make
+  trainer. Staff access is never removed here (today's console can't either). Your own row
+  and the built-in admin (`SUPER_ADMIN_EMAIL`, which has no staff record) have no moves. The
+  one backend change: `admin_promote` refuses to change your own role or to make the last
+  admin a trainer (409), with a pytest for each, so a second tab can't get past the page's
+  guard. *Refined 2026-12-16 (criterion: the built-in admin has no moves), my call:* the page
+  can only honour that if it can tell which row it is, so `/api/admin/staff` marks that row
+  `builtin: true` (read-only, tested; nothing grants on it). One person needs a role picked from OA, OT, PSA, Trainer and Admin; nothing is
+  preselected, and Admin asks you to confirm. A class CSV shows a preview
+  before anything is written: the first five parsed rows and the rest as a count; existing
+  accounts in full, with a role that differs from the file named; addresses repeated in the
+  file; unreadable rows by number. When a one-person email fails, the temp password shows
+  **once**, masked, with Show, Copy and Done, on a key tag. After an import, every new
+  account's temp password shows once, as today, in one masked list that says whether each
+  email went, with Copy per row and one Done.
+- **Audit** (admin): the logbook. One plain sentence per event, grouped by day (weekday, date,
+  count), Singapore time; failures in red with an icon and the words. Filters are index tabs on
+  the page's top edge (Everything · Sign-ins · Security · Roles; the chosen one joins the page),
+  search in the book's header; a line opens its raw record in place. Beside it the tally, scoped honestly: "In these 200
+  events, from 2 to 16 December".
+
+**Materials and colour** (every value a `color-mix()` of the token families, no raw hex): greige
+wall (paper-line with ink), cork (warning-700 into paper), masking tape (lumen-100, translucent),
+manila (lumen-100 into paper-sunk), ash desk, steel (ink-100/200/400), aluminium (ink-300/500),
+graphite (ink-900) plate and logbook, a brand-900 register cover. Paper cards with a solid tinted
+bottom edge; no blur shadows. *Refined 2026-12-16 (criterion: how an edge is drawn), my call:* a
+material that sits on another material draws its edge as a border, or as a zero-blur drop-shadow
+where the edge is tinted, never as a box-shadow, so the craft gate's Impeccable pass reads no
+card in a card (patients.css does the same). Red only for Priority, failures and a destructive confirm button
+(never a menu item or a row); amber only for Watch; green only for "will be added"; brand blue
+for links and the one primary action per view; **no gold**
+(gold means Lumens). Focus: a 2 px ink ring outside a 2 px white gap, so it shows on cork,
+graphite and navy alike. Text meets AA on the material it sits on: paper, manila and the
+white plates carry ink-700 or darker; cork, wood, steel and graphite carry no running text.
+
+**Type.** Atkinson Hyperlegible Next for every title, line and figure (proportional at display
+sizes, tabular in columns); Fredoka only on the "Staff room" plate, so the room never speaks in
+the students' game voice. Atkinson Mono only for audit times, the raw audit record, IPs and the
+temp password. **No text under 12 px anywhere, charts included**: a chart is drawn at its
+rendered width, never scaled by a viewBox.
+
+**Words.** A colleague's note: short, direct, every rate with its count ("3 of 4") and every
+figure with its window, no jargon ("weakness index" and "risk score" leave the screen).
+Clinical step names quoted exactly. No helper captions where a label will do.
+
+**Motion.** Only when something opens: the cards settle onto the board once per route mount (not
+on the 30 s refetch), the folder opens, a drawer slides. Reduced motion: none of it. No sound.
+
+**States, true to the room.** Loading: blank cards and folders in place. A failed first read:
+that object says it couldn't load, with Retry, never a 0 and never "Nobody needs you". A failed
+refresh after a good read keeps the data and says "Couldn't refresh since 09:41 · Retry" in the
+header. The empty board (Iris and "Nobody needs you right now") only on a successful read with
+zero rows.
+
+**Acceptance criteria (refine by naming the one you change).**
+- `/admin/*` renders exactly one `<main>`, one `<h1>`, one top-bar `<nav>`, and **zero** game
+  shell, HUD or rail nodes; the console's own Sign out works.
+- Role gates in pairs: a trainer sees no Accounts/Audit tab **and** a typed `/admin/accounts` or
+  `/admin/audit` URL re-guards; a student is bounced from every `/admin` route;
+  `require_staff` / `require_admin` unchanged on the server.
+- The board's N equals the at-risk list's length and K its `high` count; cards ≤ 8, in the
+  list's order, numbered; the remainder is "N more · K priority"; each card's evidence equals
+  `reasons[0].detail` and its "Also" the rest; the factor map is total over the risk model's
+  factor names (a test enumerates them) and an unknown factor falls back to a neutral step,
+  never a blank.
+- A failed read is a failure and a null is a gap: gate content on `isSuccess`; a null trend
+  bucket draws no point and breaks the line; an isolated point still gets a dot; the window's
+  figures come from `window`, never `points[last]`; every chart has a hover/focus readout and a
+  table view.
+- Thin data is never ranked: low-confidence topic groups and too-few-attempt scores are shown,
+  marked and sorted last.
+- Discipline: cohort analytics and the trend follow the switch; the board follows it by matching
+  each flagged student's role on the roster (if the roster read fails, the board shows everyone
+  and wears "All disciplines"); every other figure that can't follow wears "All disciplines"
+  when a discipline is chosen. Mark, never hide.
+- Scales stay as the endpoints send them: trend rates 0–100, topic-group rates 0–1. Accounts not
+  signed in yet count in no denominator.
+- The folder reads `build_student_insight()` through `/detail`; `rankFindings` decides the
+  findings, all shown; peers are counted by `peers_n`; the attempts ledger loads only on a
+  download click; the Notes draft survives the 30 s poll (seeded once per student).
+- Provisioning: an address that already has an account (student or staff) is never reset; the
+  CSV preview is advice, the server's dedupe is the rule; a role must be picked; the temp
+  password lives in component state only (never in the persisted query cache) and clears on
+  Done, on leaving the page and after 5 minutes; granting admin needs a confirm; your own row
+  and the built-in admin offer no moves; the server refuses changing your own role or making
+  the last admin a trainer (409, tested); no move removes staff access.
+- Names through `displayName()`; staff never inflate cohort figures; removed students vanish
+  from every list.
+- The craft gate on every `/admin` route at all four viewports; control labels never wrap
+  (data text may, `data-ct-answer`); the layout reflows **by width** down to 320 px (WCAG
+  1.4.10), and `(pointer: coarse)` decides only target size (44 px) and hover; no clipped tab
+  at any width; at 390 px every figure shows its label and every bar fill has width; charts
+  stay dependency-free SVG; AA contrast on every badge and stamp.
+
+**Unlike everything else.** The old console: gradient hero, coloured stat cards, side nav,
+modal → people first, a top bar, a page per student. The student screens are game places
+(Home's lobby, the Tutor's dark chalkboard with its pinned cards and chalk tray, the dark crimson
+stage, the outdoor MRT gate, the seafoam waiting room with its band-topped patient cards, the
+dark consult room, the sports track, the night door, the lilac wardrobe); the staff room is the
+only still, light, indoor office, in cork, manila, steel and graphite, its cards taped at one
+corner (never pinned at the top centre), banded on the side (never the top), with no tray or
+chalk.
+
+**Mock and research.** Static mock, MOCK data only: `.tmp/staff-console/` in the worktree
+(`compare.html` sets old beside new). Prior art: teacher dashboards that give one next action
+per flagged student and counts beside rates were the ones teachers acted on.
+
+## Staff Console (`/admin`) — LOCKED 2026-08-03 (supersedes the dark Analytics surface below) · SUPERSEDED on `competition` 2026-12-16 by "The staff room" above; `main` keeps it
 **Direction** (set 2026-08-02): `/admin` is a **full-bleed light
 staff console** — "Aurora Command, light" — that **leaves the student shell entirely**.
 It is the surface SNEC leadership is shown, so it optimises for demo impact first and

@@ -1,0 +1,265 @@
+/* The staff room, the staff console (docs/design-locks.md, "The staff room", locked
+ * 2026-12-16). The trainers' own room behind Iris's clinic, seen face-on: cork, manila, steel,
+ * aluminium, graphite and paper. Every colour is a --ct- token or a color-mix() of them; no
+ * blur shadows, only solid tinted edges. Every word sits on paper or a plate.
+ *
+ * This file holds the room itself (materials, the top bar, the page frame, buttons, fields,
+ * states, the chart layer and the focus ring). Each part has its own file beside it:
+ * staffroom-today.css, -students.css, -folder.css, -topics.css, -accounts.css, -audit.css.
+ *
+ * Layout reflows by WIDTH (WCAG 1.4.10, down to 320 px); (pointer: coarse) decides only
+ * target size and hover. Motion is transform and opacity, once when something opens, and
+ * none at all under reduced motion. */
+
+.sr {
+  --sr-wall: color-mix(in oklab, var(--ct-paper-line) 68%, var(--ct-ink-300));
+  --sr-wall-hi: color-mix(in oklab, var(--sr-wall) 60%, var(--ct-paper));
+  --sr-wall-lo: color-mix(in oklab, var(--sr-wall) 88%, var(--ct-ink-500));
+  --sr-cork: color-mix(in oklch, var(--ct-warning-700) 46%, var(--ct-paper-sunk));
+  --sr-cork-dk: color-mix(in oklch, var(--ct-warning-900) 42%, var(--sr-cork));
+  --sr-cork-lt: color-mix(in oklch, var(--ct-paper) 34%, var(--sr-cork));
+  --sr-manila: color-mix(in oklch, var(--ct-lumen-100) 46%, var(--ct-paper-sunk));
+  --sr-manila-dk: color-mix(in oklch, var(--ct-warning-700) 26%, var(--sr-manila));
+  --sr-manila-edge: color-mix(in oklch, var(--ct-warning-900) 30%, var(--sr-manila));
+  --sr-tape: color-mix(in oklab, var(--ct-lumen-100) 62%, transparent);
+  --sr-tape-edge: color-mix(in oklab, var(--ct-warning-700) 16%, transparent);
+  --sr-ash: color-mix(in oklch, var(--ct-warning-500) 24%, var(--ct-paper));
+  --sr-ash-dk: color-mix(in oklch, var(--ct-warning-700) 34%, var(--sr-ash));
+  --sr-desk: color-mix(in oklab, var(--ct-ink-300) 46%, var(--sr-ash-dk));
+  --sr-desk-grain: color-mix(in oklab, var(--ct-ink-600) 30%, var(--sr-desk));
+  --sr-steel: var(--ct-ink-200);
+  --sr-steel-hi: var(--ct-ink-100);
+  --sr-steel-edge: var(--ct-ink-400);
+  --sr-alu: var(--ct-ink-300);
+  --sr-alu-edge: var(--ct-ink-500);
+  --sr-rule: color-mix(in oklch, var(--ct-brand-200) 55%, var(--ct-white));
+  --sr-margin: color-mix(in oklch, var(--ct-danger-500) 45%, var(--ct-white));
+  --sr-graphite: var(--ct-ink-900);
+  --sr-bar-h: 64px;
+
+  min-height: 100dvh;
+  font-family: var(--ct-font-text);
+  font-size: var(--ct-size-16);
+  line-height: var(--ct-leading-body);
+  color: var(--ct-ink-900);
+  background: var(--sr-wall);
+  -webkit-font-smoothing: antialiased;
+}
+.sr h1, .sr h2, .sr h3 { font-family: var(--ct-font-text); }
+.sr-num { font-variant-numeric: tabular-nums; }
+.sr-mono { font-family: var(--ct-font-code); font-variant-numeric: slashed-zero tabular-nums; }
+.sr-i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sr-vh {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* The focus ring: a 2px ink ring outside a 2px white gap, so it shows on cork, graphite and
+ * navy alike. A focusable element keeps its resting shadow in --sr-sh (never in box-shadow
+ * directly), so the ring adds the white gap without dropping the element's edge or band. */
+.sr :where(a[href], button, input, select, textarea, summary, [tabindex]) { box-shadow: var(--sr-sh, none); }
+.sr :where(a[href], button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ct-ink-950);
+  outline-offset: 2px;
+  box-shadow: var(--sr-sh, 0 0 0 0 transparent), 0 0 0 2px var(--ct-white);
+}
+
+/* ── The top bar ─────────────────────────────────────────────────────────── */
+.sr-bar {
+  position: relative; z-index: var(--ct-z-nav);
+  min-height: var(--sr-bar-h); display: flex; align-items: flex-end; gap: var(--ct-space-5);
+  padding: 0 var(--ct-gutter); background: var(--ct-white); box-shadow: 0 var(--ct-edge-sm) 0 var(--ct-paper-line);
+}
+/* Inside a shadowed material a lip is a border (or, on a chromatic lip, a zero-blur drop-shadow),
+   never a box-shadow: a shadowed thing inside a shadowed thing reads as a card in a card
+   (patients.css does the same). */
+.sr-plate {
+  align-self: center; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px 0 10px;
+  border-radius: var(--ct-radius-sm); background: var(--sr-graphite); color: var(--ct-ink-0);
+  border-bottom: var(--ct-edge-sm) solid var(--ct-ink-950);
+  font-family: var(--ct-font-display); font-weight: 600; font-size: var(--ct-size-16); white-space: nowrap;
+}
+.sr-plate svg { flex: none; }
+.sr-tabs { display: flex; align-items: flex-end; gap: 2px; align-self: stretch; }
+.sr-tab {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 8px;
+  height: 44px; padding: 0 18px; white-space: nowrap; align-self: flex-end;
+  font-weight: 700; font-size: var(--ct-size-16); color: var(--ct-ink-700); text-decoration: none; border-radius: 12px 12px 0 0;
+}
+.sr-tab:hover { color: var(--ct-ink-950); }
+.sr-tab[aria-current="page"] {
+  color: var(--ct-ink-950); background: var(--sr-manila);
+  --sr-sh: inset 0 2px 0 var(--ct-white), 0 0 0 1px var(--sr-manila-dk);
+}
+.sr-tab[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 5px; background: var(--sr-manila); }
+.sr-tab-count {
+  font-size: var(--ct-size-12); font-weight: 700; line-height: 1; padding: var(--ct-space-1) 7px; border-radius: var(--ct-radius-full);
+  background: var(--sr-graphite); color: var(--ct-white);
+}
+.sr-tab-sep { width: 1px; height: 22px; background: var(--ct-paper-line); align-self: center; margin: 0 6px; }
+.sr-bar-right { margin-left: auto; align-self: center; display: flex; align-items: center; gap: var(--ct-space-3); }
+
+/* The discipline switch. The bar's copy shows on a wide screen; the page's copy on a narrow one. */
+.sr-seg {
+  display: flex; padding: 3px; gap: 2px; border-radius: var(--ct-radius-full);
+  background: var(--ct-paper-sunk); border: 1px solid var(--ct-paper-line); width: max-content;
+}
+.sr-seg button {
+  font: inherit; font-size: var(--ct-size-14); font-weight: 700; color: var(--ct-ink-700); border: 0; background: none;
+  height: 32px; padding: 0 14px; border-radius: var(--ct-radius-full); white-space: nowrap; cursor: pointer;
+}
+.sr-seg button[aria-pressed="true"] {
+  background: var(--ct-white); color: var(--ct-ink-950);
+  --sr-sh: 0 2px 0 var(--ct-paper-line), 0 0 0 1px var(--ct-paper-line);
+}
+.sr-phone-seg { display: none; }
+.sr-allmark {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 4px; white-space: nowrap;
+  font-size: var(--ct-size-12); font-weight: 700; color: var(--ct-ink-800); background: var(--ct-paper-sunk);
+  box-shadow: inset 0 0 0 1px var(--ct-ink-300);
+}
+
+/* ── Buttons and links ───────────────────────────────────────────────────── */
+.sr-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px;
+  border-radius: var(--ct-radius-sm); font: inherit; font-weight: 700; font-size: var(--ct-size-16); line-height: 1.2;
+  white-space: nowrap; text-decoration: none; cursor: pointer; border: 0;
+  color: var(--ct-ink-900); background: var(--ct-white);
+  --sr-sh: inset 0 0 0 1.5px var(--ct-ink-300), 0 var(--ct-edge-sm) 0 var(--ct-ink-300);
+}
+.sr-btn:disabled { cursor: not-allowed; color: var(--ct-ink-600); }
+.sr-btn--ghost { --sr-sh: none; background: none; color: var(--ct-ink-700); padding: 0 10px; }
+.sr-btn--ghost:hover { color: var(--ct-ink-950); }
+.sr-btn--primary { background: var(--ct-brand-600); color: var(--ct-white); --sr-sh: 0 var(--ct-edge-sm) 0 var(--ct-brand-800); }
+.sr-btn--danger { background: var(--ct-danger-600); color: var(--ct-white); --sr-sh: 0 var(--ct-edge-sm) 0 var(--ct-danger-700); }
+.sr-btn--sm { height: 34px; padding: 0 12px; font-size: var(--ct-size-14); }
+.sr-link {
+  color: var(--ct-brand-700); font-weight: 700; text-decoration: none;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 24px;
+}
+.sr-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sr-linkbtn {
+  font: inherit; font-weight: 700; color: var(--ct-brand-700); background: none; border: 0; padding: 0 4px;
+  min-height: 24px; cursor: pointer; white-space: nowrap;
+}
+
+/* ── Fields ──────────────────────────────────────────────────────────────── */
+/* <label class="sr-field"><Icon name="search"/><span class="sr-vh">Search</span><input …/></label>:
+ * the input is the box, so the shared focus ring lands on the element that has focus. */
+.sr-field { position: relative; display: flex; align-items: center; min-width: 0; }
+.sr-field > .sr-i { position: absolute; left: 14px; color: var(--ct-ink-700); pointer-events: none; }
+.sr-field input, .sr-field select {
+  width: 100%; min-width: 0; height: 44px; padding: 0 14px 0 42px; border: 0; border-radius: var(--ct-radius-sm);
+  background: var(--ct-white); font: inherit; font-size: var(--ct-size-16); color: var(--ct-ink-950);
+  --sr-sh: inset 0 0 0 1.5px var(--ct-ink-300);
+}
+.sr-field select { padding-left: 14px; }
+.sr-field input::placeholder { color: var(--ct-ink-700); }
+.sr-toggle {
+  display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: var(--ct-radius-sm);
+  background: var(--ct-white); font: inherit; font-size: var(--ct-size-16); font-weight: 700; color: var(--ct-ink-900);
+  white-space: nowrap; cursor: pointer; border: 0;
+  --sr-sh: inset 0 0 0 1.5px var(--ct-ink-300);
+}
+.sr-toggle .sr-box { width: 18px; height: 18px; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--ct-ink-700); display: grid; place-items: center; }
+.sr-toggle[aria-pressed="true"] .sr-box { background: var(--sr-graphite); box-shadow: none; }
+.sr-toggle[aria-pressed="true"] .sr-box::after { content: ""; width: 9px; height: 5px; border: 2px solid var(--ct-white); border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
+
+/* ── The page frame ──────────────────────────────────────────────────────── */
+.sr-main { display: block; min-height: calc(100dvh - var(--sr-bar-h)); }
+/* A reading measure for every paragraph in the room; a part can still set its own. */
+:where(.sr-main) p { max-inline-size: 58ch; }
+.sr-wall {
+  min-height: calc(100dvh - var(--sr-bar-h));
+  background:
+    radial-gradient(ellipse 70% 60% at 12% 0%, color-mix(in oklab, var(--ct-paper) 55%, transparent), transparent 70%),
+    linear-gradient(in oklab to bottom, var(--sr-wall-hi), var(--sr-wall) 30%, var(--sr-wall) 80%, var(--sr-wall-lo));
+}
+.sr-page { max-width: var(--ct-max-wide); margin: 0 auto; padding: 16px var(--ct-gutter) var(--ct-space-6); }
+.sr-head { display: flex; align-items: baseline; gap: 6px var(--ct-space-4); margin-bottom: 14px; flex-wrap: wrap; }
+.sr-head h1 { font-weight: 800; font-size: var(--ct-size-32); line-height: 1.15; margin: 0; color: var(--ct-ink-950); letter-spacing: -.01em; }
+.sr-meta { font-size: var(--ct-size-14); color: var(--ct-ink-800); }
+/* The header sits on the wall, so it carries a paper slip behind its words. */
+.sr-head .sr-meta, .sr-head .sr-fresh { background: color-mix(in oklab, var(--ct-paper) 80%, transparent); padding: 5px 8px; border-radius: 4px; }
+
+/* ── States ──────────────────────────────────────────────────────────────── */
+.sr-failed {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 16px; border-radius: 6px;
+  background: var(--ct-white); color: var(--ct-danger-700); font-size: var(--ct-size-16); font-weight: 700;
+  box-shadow: inset 4px 0 0 var(--ct-danger-600), 0 0 0 1px var(--ct-ink-200);
+}
+.sr-failed .sr-btn { margin-left: auto; }
+.sr-fresh { font-size: var(--ct-size-14); color: var(--ct-ink-800); white-space: nowrap; }
+.sr-fresh--stale { color: var(--ct-danger-700); font-weight: 700; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; white-space: normal; }
+/* Loading: blank paper in place of what is coming, no spinner. */
+.sr-blank { background: var(--ct-white); border-radius: 3px; opacity: .72; }
+.sr-blank-line { height: 12px; border-radius: 6px; background: var(--ct-ink-100); }
+
+/* ── Charts: drawn at rendered width; a hover/focus readout and a table view. ── */
+.sr-chart { position: relative; min-width: 0; }
+.sr-chart svg { display: block; overflow: visible; }
+.sr-chart svg:focus-visible { outline: 2px solid var(--ct-ink-950); outline-offset: 2px; }
+.sr-chart-tip {
+  position: absolute; z-index: var(--ct-z-raised); pointer-events: none; transform: translate(-50%, calc(-100% - 10px));
+  left: var(--tip-x, 0); top: var(--tip-y, 0);
+  padding: 6px 10px; border-radius: 6px; background: var(--sr-graphite); color: var(--ct-white);
+  font-size: var(--ct-size-14); font-weight: 700; white-space: nowrap;
+}
+.sr-chart-tip[data-edge="start"] { transform: translate(-12px, calc(-100% - 10px)); }
+.sr-chart-tip[data-edge="end"] { transform: translate(calc(-100% + 12px), calc(-100% - 10px)); }
+.sr-chart-foot { display: flex; justify-content: flex-end; }
+.sr-chart text { font-family: var(--ct-font-text); font-size: var(--ct-size-12); fill: var(--ct-ink-800); }
+.sr-chart .sr-c-value { font-size: var(--ct-size-14); font-weight: 800; fill: var(--ct-ink-950); }
+.sr-chart .sr-c-passlab { font-weight: 700; fill: var(--ct-ink-900); }
+.sr-c-grid { stroke: var(--ct-ink-100); stroke-width: 1; }
+.sr-c-grid--dash { stroke-dasharray: 3 4; }
+.sr-c-base { stroke: var(--ct-ink-300); stroke-width: 1; }
+.sr-c-line { fill: none; stroke: var(--ct-brand-600); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.sr-c-cross { stroke: var(--ct-ink-400); stroke-width: 1; stroke-dasharray: 2 3; }
+.sr-c-dot { fill: var(--ct-brand-600); stroke: var(--ct-white); stroke-width: 2; }
+.sr-c-dot--big { stroke-width: 2.5; }
+.sr-c-hollow { fill: var(--ct-white); stroke: var(--ct-ink-800); stroke-width: 2.5; }
+.sr-c-track { stroke: var(--ct-ink-200); stroke-width: 6; stroke-linecap: round; }
+.sr-c-tick { stroke: var(--ct-ink-800); stroke-width: 2; }
+.sr-c-pass { stroke: var(--ct-ink-700); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.sr-c-bar { fill: var(--ct-brand-600); }
+.sr-chart-table { width: 100%; border-collapse: collapse; font-size: var(--ct-size-14); }
+.sr-chart-table th, .sr-chart-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--ct-ink-100); }
+.sr-chart-table th { font-size: var(--ct-size-12); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ct-ink-800); }
+.sr-chart-table td { color: var(--ct-ink-900); font-variant-numeric: tabular-nums; }
+
+/* Something opening: cards settle onto the board, the folder opens, a drawer slides. Each part
+ * applies these inside @media (prefers-reduced-motion: no-preference) and
+ * html:not([data-motion="reduce"]), so reduced motion gets none of it. */
+@keyframes sr-settle { from { opacity: 0; transform: translateY(-6px) rotate(-.6deg); } to { opacity: 1; transform: none; } }
+@keyframes sr-open { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ── Narrow screens: reflow by width ─────────────────────────────────────── */
+@media (max-width: 1180px) {
+  .sr { --sr-bar-h: 116px; }
+  .sr-bar { flex-wrap: wrap; align-items: center; padding-top: 10px; row-gap: 8px; }
+  .sr-tabs { order: 3; flex: 1 1 100%; }
+}
+@media (max-width: 700px) {
+  .sr { --sr-bar-h: 112px; }
+  .sr-bar { padding: 10px 16px 0; gap: 8px; }
+  .sr-bar-seg { display: none; }
+  .sr-bar-right { gap: 4px; }
+  .sr-bar-right .sr-btn { padding: 0 8px; font-size: var(--ct-size-14); }
+  .sr-bar-right .sr-i { display: none; }
+  .sr-plate { padding: 0 12px 0 8px; }
+  .sr-tabs { margin: 0 -16px; padding: 0 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 0; }
+  .sr-tab { height: 46px; padding: 0 4px; font-size: var(--ct-size-14); gap: 5px; }
+  .sr-tab-sep { display: none; }
+  .sr-page { padding: 16px 16px 32px; }
+  .sr-head h1 { font-size: var(--ct-size-24); }
+  .sr-phone-seg { display: flex; margin-bottom: 14px; }
+}
+
+/* ── Coarse pointers: 44px targets, no hover-only meaning ────────────────── */
+@media (pointer: coarse) {
+  .sr-btn, .sr-btn--sm, .sr-seg button, .sr-tab { min-height: 44px; }
+  .sr-seg button { height: 44px; }
+  .sr-link, .sr-linkbtn { min-height: 44px; min-width: 44px; }
+}
+

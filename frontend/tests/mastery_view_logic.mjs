@@ -58,8 +58,8 @@ check("solo cohort says there is no cohort", ret.cohortLabel.toLowerCase().inclu
 check("solo cohort has no delta and no tone", ret.deltaLabel === "—" && ret.tone === "none");
 
 // --- the bar --------------------------------------------------------------
-// deltaPct sizes DivergingBar and nothing else asserts it, yet the component exists only
-// because BarSeries cannot draw a signed delta. It must be the MAGNITUDE — direction lives
+// deltaPct sized the old console's DivergingBar (deleted 2026-12-16: the staff room states the
+// delta in words) and is kept for any signed-delta bar. It must be the MAGNITUDE — direction lives
 // in `tone` — so a negative would size the bar backwards, and an unclamped one overflow it.
 check("bar size is the delta magnitude", osce.deltaPct === 45);
 check("a below-cohort bar is sized positive, not negative", (() => {

@@ -58,12 +58,12 @@ export const TOUR_STEPS: TourStep[] = [
   { id: "leaderboard", route: "/leaderboard", target: '[data-testid="tier-band"]', fallback: '[data-testid="leaderboard-root"]',
     title: "The League \u{1F3C6}",
     body: "Five divisions, Ember up to Prism. This week's Lumens set your rank, and finishing high enough promotes you — each division above pays a bigger multiplier on everything you earn." },
-  // .cs-shell, not the deleted .aurora-admin. A tour step whose target never matches
+  // The staff room's board, not the deleted .cs-shell. A tour step whose target never matches
   // falls through to a centred card with no spotlight, which reads as a broken step
   // rather than an absent one.
-  { id: "admin", route: "/admin", target: ".cs-shell", fallback: '[data-testid="cs-hero"]',
-    title: "Your cohort insights \u{1F4CA}",
-    body: "As a trainer you also get the staff console here — track how your students are progressing." },
+  { id: "admin", route: "/admin", target: '[data-testid="sr-today-board"]', fallback: '[data-testid="sr-room"]',
+    title: "Your staff room \u{1F4CA}",
+    body: "As a trainer you also get the staff room here: who needs you today, where the cohort is weakest, and a folder for each student." },
   { id: "finish", route: "/homepage", target: null, confetti: true,
     title: "Tour complete! \u{1F389}",
     body: "Two quick things and you're in: build your Eyecon, then light your first streak." },

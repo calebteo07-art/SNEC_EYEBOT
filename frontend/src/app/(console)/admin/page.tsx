@@ -1,11 +1,8 @@
 "use client";
 import dynamic from "next/dynamic";
 
-const Overview = dynamic(
-  () => import("@/aurora/console/Overview").then((m) => m.Overview),
-  { ssr: false },
-);
+const Today = dynamic(() => import("@/components/staffroom/Today").then((m) => m.Today), { ssr: false });
 
 export default function Page() {
-  return <Overview />;
+  return <Today />;
 }

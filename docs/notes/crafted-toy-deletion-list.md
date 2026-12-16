@@ -22,7 +22,7 @@ Line counts as of 2026-12-14 (frontend/src).
 
 ## Fonts (go with the screens that use them)
 - [ ] `Inter` (`--font-sans-src`): app-wide body until every screen migrates
-- [ ] `JetBrains_Mono` (`--font-mono-src`): ~85 `var(--font-mono)` refs in aurora/console/eyebot CSS
+- [ ] `JetBrains_Mono` (`--font-mono-src`): 53 `var(--font-mono)` refs in aurora/eyebot CSS (the console's went in Phase 8)
 - [ ] `Outfit` (`--font-outfit`): login only (Phase 7)
 - [ ] `Bricolage_Grotesque` (`--font-bricolage-src`): League, Studio (Phases 6, 7). Home stopped using it in Phase 1.
 - [ ] `Manrope` (`--font-manrope-src`): Studio (Phase 7). The Tutor stopped using it in Phase 2,
@@ -75,7 +75,7 @@ Line counts as of 2026-12-14 (frontend/src).
 - [ ] `aurora/studio.css` (350), `aurora/eyecon.css` (14), `aurora/brand-mascot.css` (60): Studio, Phase 7
 - [ ] `aurora/tour/tour.css` (51): onboarding, Phase 7
 - [ ] `styles/eyebot.css` (1,304 lines, ~83% dead): login, Phase 7
-- [ ] `aurora/console/console.css` (435): staff console, Phase 8
+- [x] `aurora/console/console.css` (435): staff console, Phase 8. Gone with the staff room.
 - [ ] `aurora/motion.css` (113), `fx/fx.css` (110): when the last Reveal/fx consumer is gone
 - [ ] `aurora/breakpoints.css` (45, documentation only)
 
@@ -100,6 +100,15 @@ Line counts as of 2026-12-14 (frontend/src).
 ## Freed by Patients, not deleted yet
 - [ ] `aurora/media.ts` `PLATE.flashScene` (`flashcards-scene.png`) has no consumer; it was an
       orphan before Patients, so it goes with the Flashcards lane's own sweep
+
+## Freed by Phase 8 (the staff room), not deleted yet
+- [x] `aurora/console/*` (shell, panels, tables, Overview, TopicDetail, discipline context) and
+      `aurora/screens/Admin{Roster,StudentDetail,Provisioning,Audit}.tsx`,
+      `aurora/components/admin/DivergingBar.tsx`: gone with the staff room.
+- [ ] `aurora/components/charts/{TrendChart,BarSeries}.tsx`: nothing has rendered either since
+      before Phase 8; `cohortAnalyticsView` and `performanceTrendView` still import their row types
+      and `charts_logic.mjs` tests `chartGeometry`, so they go together in one sweep.
+- [ ] `masteryView.ts` `deltaPct`: it sized DivergingBar; the folder states the delta in words.
 
 ## Already replaced in Phase 0
 - [x] `public/manifest.json`: "EyeQ" + gold `#8C6D3F` + forced portrait → EyeBot, paper canvas, PNG icons

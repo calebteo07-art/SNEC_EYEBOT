@@ -1,7 +1,8 @@
 "use client";
-/* The console route group. Providers (QueryClient + Auth) come from the ROOT layout,
-   so this group simply omits AppShell — that is the whole point: no Atlas Rail, no
-   student chrome, and the console owns its own <main>. */
+/* The staff room's route group (docs/design-locks.md, "The staff room"). Providers (QueryClient
+   and Auth) come from the ROOT layout, so this group simply omits AppShell: no game shell, no
+   rail, no HUD, and the room owns its own <main>. AdminGuard bounces anyone who is not a
+   trainer or an admin; require_staff and require_admin are the real gates on the server. */
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 
@@ -9,15 +10,15 @@ const AdminGuard = dynamic(
   () => import("@/screens/AdminGuard").then((m) => m.AdminGuard),
   { ssr: false },
 );
-const ConsoleShell = dynamic(
-  () => import("@/aurora/console/ConsoleShell").then((m) => m.ConsoleShell),
+const StaffRoom = dynamic(
+  () => import("@/components/staffroom/Shell").then((m) => m.StaffRoom),
   { ssr: false },
 );
 
 export default function ConsoleLayout({ children }: { children: ReactNode }) {
   return (
     <AdminGuard>
-      <ConsoleShell>{children}</ConsoleShell>
+      <StaffRoom>{children}</StaffRoom>
     </AdminGuard>
   );
 }

@@ -128,7 +128,7 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
   // .aurora-rail-account. The console carries its OWN sign-out — the point of this
   // assertion is that the control exists and is reachable, not which shell drew it.
   const r = await p.evaluate(() => {
-    const btn = document.querySelector(".aurora-rail-account, [data-testid=cs-signout]");
+    const btn = document.querySelector(".aurora-rail-account, [data-testid=sr-signout]");
     if (!btn) return { missing: true };
     const b = btn.getBoundingClientRect();
     return { w: b.width, h: b.height };

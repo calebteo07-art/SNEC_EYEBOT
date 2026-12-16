@@ -17,7 +17,7 @@
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { J, progress, student, seededContext, sgtToday, streakDetailFor, weekdaysBefore } from "./_mocks.mjs";
+import { J, progress, student, admin, seededContext, sgtToday, streakDetailFor, weekdaysBefore } from "./_mocks.mjs";
 import { impeccableBrowserBundle } from "./_impeccable.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
@@ -191,10 +191,19 @@ CRAFT_STATES.push({
     await page.waitForTimeout(1400); // the lanes swing, the train rolls in: audit the resting state
   },
 });
-const SCREENS = [...CRAFT_ROUTES.map((route) => (route === "/flashcards" ? { route, init: FLASH_PIN } : { route })), ...CRAFT_STATES];
+/* The staff room (docs/design-locks.md, "The staff room", 2026-12-16): every /admin route, as an
+   admin so Accounts and Audit render, waiting until the room has read its data. */
+const roomReady = async (page) => {
+  await page.waitForSelector('[data-testid="sr-room"] main h1', { timeout: 20000 });
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 20000 });
+};
+const STAFF_ROOM = ["/admin", "/admin/students", "/admin/students/S001", "/admin/topics", "/admin/accounts", "/admin/audit"]
+  .map((route) => ({ route, user: admin, enter: roomReady }));
+const SCREENS = [...CRAFT_ROUTES.map((route) => (route === "/flashcards" ? { route, init: FLASH_PIN } : { route })), ...CRAFT_STATES, ...STAFF_ROOM];
 const METADATA_ROUTES = [
   "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001/talk", "/flashcards",
-  "/leaderboard", "/studio", "/admin", "/admin/students", "/admin/accounts", "/admin/audit", "/craft",
+  "/leaderboard", "/studio", "/admin", "/admin/students", "/admin/students/S001", "/admin/topics",
+  "/admin/accounts", "/admin/audit", "/craft",
 ];
 const VIEWPORTS = [
   { tag: "phone", width: 390, height: 844, coarse: true },
@@ -236,11 +245,11 @@ check(distinct.size === METADATA_ROUTES.length, "every route has its own <title>
 
 /* ── 2. The per-viewport audit. ── */
 const b = await chromium.launch();
-for (const { route, state, enter, init, setup } of SCREENS) {
+for (const { route, state, enter, init, setup, user } of SCREENS) {
   const name = state ? `${route} (${state})` : route;
   for (const vp of VIEWPORTS) {
     const at = `${name} @ ${vp.tag}`;
-    const ctx = await seededContext(b, base, student, { width: vp.width, height: vp.height },
+    const ctx = await seededContext(b, base, user ?? student, { width: vp.width, height: vp.height },
       vp.coarse ? { hasTouch: true, isMobile: true } : {});
     if (init) await ctx.addInitScript(init);
     if (setup) await setup(ctx);
@@ -415,7 +424,7 @@ for (const { route, state, enter, init, setup } of SCREENS) {
   }
 
   // Reduced motion: the idle loop stops entirely.
-  const ctx = await seededContext(b, base, student, { width: 390, height: 844 }, { reducedMotion: "reduce", hasTouch: true, isMobile: true });
+  const ctx = await seededContext(b, base, user ?? student, { width: 390, height: 844 }, { reducedMotion: "reduce", hasTouch: true, isMobile: true });
   if (init) await ctx.addInitScript(init);
   if (setup) await setup(ctx);
   const page = await ctx.newPage();

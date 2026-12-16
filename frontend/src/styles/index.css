@@ -14,7 +14,6 @@
 @import './eyebot.css';
 @import './gemini-gradients.css';
 @import '../fx/fx.css';
-@import "../aurora/console/console.css";
 /* Crafted toy (2026-12-14): the new token file and component layer. Last, so a tie with a
    legacy rule goes to the new system; every name is --ct-/ct- prefixed, so nothing collides. */
 @import "./tokens.crafted.css";
@@ -27,6 +26,14 @@
 @import "./checkin.css";
 @import "./flashcards.css";
 @import "./waiting.css";
+/* The staff room (/admin), "The staff room" lock 2026-12-16: the room, then one file per part. */
+@import "./staffroom.css";
+@import "./staffroom-today.css";
+@import "./staffroom-students.css";
+@import "./staffroom-folder.css";
+@import "./staffroom-topics.css";
+@import "./staffroom-accounts.css";
+@import "./staffroom-audit.css";
 
 /* Host styles previously inlined in the Vite index.html */
 html, body { height: 100%; margin: 0; }

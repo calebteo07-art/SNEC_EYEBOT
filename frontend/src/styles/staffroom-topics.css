@@ -1,0 +1,119 @@
+/* The staff room: topics (docs/design-locks.md, "The staff room"). Shared materials, the bar,
+ * buttons, fields, states and the focus ring live in staffroom.css.
+ *
+ * The whiteboard at full size: an aluminium frame round a white face, one row per topic
+ * group. A wide board reads as a table under column headers; a narrow one (a container
+ * query, so it follows the board's own width, WCAG 1.4.10) stacks each figure under the
+ * topic with its label inline. Beside it, two printouts taped to the wall. No motion here:
+ * nothing on this page opens. */
+
+.sr-tp-window { margin-left: auto; align-self: center; }
+
+.sr-tp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.sr-tp-side {
+  display: grid; gap: 24px; align-items: start; min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+@media (min-width: 1240px) {
+  .sr-tp { grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; }
+  .sr-tp-side { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── The whiteboard ──────────────────────────────────────────────────────── */
+.sr-tp-wb {
+  min-width: 0; padding: 8px; border-radius: 8px; background: var(--sr-alu);
+  box-shadow: inset 0 1.5px 0 var(--ct-ink-100), 0 var(--ct-edge-sm) 0 var(--sr-alu-edge);
+}
+.sr-tp-face {
+  container-type: inline-size;
+  border-radius: 3px; padding: 15px 21px 13px;
+  background: linear-gradient(in oklch 160deg, var(--ct-white), var(--ct-ink-0) 60%, color-mix(in oklch, var(--ct-ink-50) 70%, var(--ct-white)));
+  border: 1px solid var(--ct-ink-200);
+}
+.sr-tp-face h2 { margin: 0 0 4px; font-weight: 800; font-size: var(--ct-size-24); line-height: 1.2; color: var(--ct-brand-700); }
+.sr-tp-total { margin: 0 0 4px; font-size: var(--ct-size-16); font-weight: 700; color: var(--ct-ink-900); }
+.sr-tp-source { margin: 0 0 4px; font-size: var(--ct-size-14); color: var(--ct-ink-800); }
+.sr-tp-none { margin: 10px 0; font-size: var(--ct-size-14); color: var(--ct-ink-800); }
+.sr-tp-pool { margin: 18px 0 0; font-size: var(--ct-size-19); font-weight: 800; line-height: 1.3; color: var(--ct-ink-950); }
+
+.sr-tp-cols, .sr-tp-row {
+  display: grid; align-items: center; column-gap: 14px;
+  grid-template-columns: 34px minmax(150px, 1.3fr) minmax(160px, 1fr) 100px 140px;
+}
+.sr-tp-cols {
+  margin-top: 8px; padding: 8px 0; border-bottom: 1.5px solid var(--ct-ink-200);
+  font-size: var(--ct-size-12); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ct-ink-800);
+}
+.sr-tp-list { margin: 0; padding: 0; list-style: none; }
+.sr-tp-row { padding: 12px 0; border-bottom: 1.5px solid var(--ct-ink-100); font-size: var(--ct-size-16); color: var(--ct-ink-900); }
+.sr-tp-rank {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 800; font-size: var(--ct-size-14); color: var(--ct-ink-900); box-shadow: inset 0 0 0 2px var(--ct-ink-800);
+}
+.sr-tp-row[data-thin] .sr-tp-rank { box-shadow: none; color: var(--ct-ink-700); }
+.sr-tp-name { min-width: 0; }
+.sr-tp-name :is(h3, h4) { margin: 0; font-size: var(--ct-size-16); font-weight: 800; line-height: 1.3; color: var(--ct-ink-950); }
+.sr-tp-miss { margin: 2px 0 0; font-size: var(--ct-size-14); color: var(--ct-ink-800); overflow-wrap: anywhere; }
+.sr-tp-fig { min-width: 0; }
+.sr-tp-fig small { font-size: var(--ct-size-14); color: var(--ct-ink-800); }
+/* A figure's label: read out everywhere, shown only where the column headers are gone. */
+.sr-tp-k {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.sr-tp-track { display: block; height: 8px; margin-top: 4px; max-width: 240px; border-radius: 4px; background: var(--ct-ink-100); overflow: hidden; }
+.sr-tp-fill { display: block; width: var(--w, 0%); height: 100%; border-radius: 4px; background: var(--ct-brand-600); }
+
+.sr-tp-thin-h {
+  margin: 14px 0 0; padding-top: 10px; border-top: 1.5px dashed var(--ct-ink-200);
+  font-size: var(--ct-size-14); color: var(--ct-ink-800);
+}
+.sr-tp-thin-h b { font-weight: 800; color: var(--ct-ink-950); }
+
+/* A narrow board: one column of figures, each with its label inline. */
+@container (max-width: 679px) {
+  .sr-tp-cols { display: none; }
+  .sr-tp-row { grid-template-columns: 34px minmax(0, 1fr); column-gap: 10px; row-gap: 6px; align-items: start; }
+  .sr-tp-row > :nth-child(n+3) { grid-column: 2; }
+  .sr-tp-k {
+    position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal;
+    font-weight: 700; color: var(--ct-ink-800);
+  }
+  .sr-tp-track { max-width: none; }
+}
+
+/* ── The printouts beside it ─────────────────────────────────────────────── */
+.sr-tp-sheet {
+  position: relative; min-width: 0; padding: 16px 18px 12px; border-radius: 2px; background: var(--ct-white);
+  box-shadow: 0 0 0 1px var(--ct-paper-line), 0 var(--ct-edge-sm) 0 color-mix(in oklab, var(--sr-wall-lo) 70%, var(--ct-ink-400));
+}
+.sr-tp-sheet::before {
+  content: ""; position: absolute; top: -10px; left: 50%; width: 76px; height: 20px; margin-left: -38px;
+  background: var(--sr-tape); transform: rotate(2deg); box-shadow: inset 0 0 0 1px var(--sr-tape-edge);
+}
+.sr-tp-lh { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding-bottom: 10px; border-bottom: 1.5px solid var(--ct-ink-100); }
+.sr-tp-lh h2 { margin: 0; font-size: var(--ct-size-16); font-weight: 800; color: var(--ct-ink-950); }
+.sr-tp-when { margin-left: auto; font-size: var(--ct-size-14); color: var(--ct-ink-800); white-space: nowrap; }
+.sr-tp-ai { margin: 10px 0; font-size: var(--ct-size-16); color: var(--ct-ink-900); white-space: pre-line; overflow-wrap: anywhere; }
+.sr-tp-warn { margin: 0; font-size: var(--ct-size-14); color: var(--ct-ink-800); }
+.sr-tp-steps { margin: 4px 0 0; padding: 0; list-style: none; }
+.sr-tp-steps li {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0;
+  border-top: 1.5px solid var(--ct-ink-100); font-size: var(--ct-size-14); color: var(--ct-ink-900);
+}
+.sr-tp-steps li:first-child { border-top: 0; }
+.sr-tp-step { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.sr-tp-grp { font-size: var(--ct-size-12); color: var(--ct-ink-800); }
+.sr-tp-steps b { font-weight: 800; white-space: nowrap; color: var(--ct-ink-950); }
+
+/* Loading: blank lines on the board, no spinner. */
+.sr-tp-blank { display: grid; gap: 18px; padding: 14px 0 6px; }
+.sr-tp-blank-row { display: grid; gap: 8px; }
+.sr-tp-blank-row .sr-blank-line:last-child { width: 60%; }
+
+@media (max-width: 700px) {
+  .sr-tp-wb { margin: 0 -8px; padding: 6px; }
+  .sr-tp-face { padding: 14px 14px 10px; }
+  .sr-tp-face h2 { font-size: var(--ct-size-19); }
+  .sr-tp-sheet { padding: 16px 14px 10px; }
+}
