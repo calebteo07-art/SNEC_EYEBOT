@@ -697,6 +697,38 @@ try {
     for (let i = 0; i < 3; i++) { await finishVoice(page); await page.waitForTimeout(80); }
     await waitFloor(page, "you");
     check((await forfeits()) === 0 && await waitFor(async () => (await sp(page)).listening, 3000), "staying is free, and the consult carries on listening");
+    // Esc is the student's own close, so it is a Stay too. A Sheet reports only the closes the
+    // student makes, and this one has to reach the consult, or the mic stays held behind a
+    // sheet that is gone.
+    await press(page, "leave-key");
+    await page.waitForSelector(`dialog[open] ${T("leave-sheet")}`, { timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 5000 }).catch(() => {});
+    check((await page.locator("dialog[open]").count()) === 0 && (await forfeits()) === 0 && page.url().endsWith(TALK)
+      && await waitFor(async () => (await sp(page)).listening, 3000), "Esc on the leave sheet is a free Stay, and the consult listens again");
+    // The chart is a sheet of its own: Esc closes it, and CHART opens it again. Above 1000px
+    // the clipboard stands beside the room and CHART is hidden, so this is a narrower window.
+    await page.setViewportSize({ width: 900, height: 700 });
+    await page.locator(T("chart-key")).waitFor({ state: "visible", timeout: 5000 });
+    // Esc closes the dialog at once and its close event lands a task later; the chart's body
+    // empties only once the room's state has heard it, so that is what this waits for.
+    const chartState = () => page.evaluate(() => {
+      const d = [...document.querySelectorAll("dialog")].find((x) => x.querySelector(".ct-sheet__title")?.textContent === "Chart");
+      return d ? { open: d.open, filled: (d.querySelector(".ct-sheet__body")?.childElementCount ?? 0) > 0 } : null;
+    });
+    await press(page, "chart-key");
+    await page.waitForSelector("dialog[open] .ct-sheet__body > *", { timeout: 5000 }).catch(() => {});
+    const opened = await chartState();
+    await page.keyboard.press("Escape");
+    const cleared = await waitFor(async () => { const c = await chartState(); return !!c && !c.open && !c.filled; }, 5000);
+    await press(page, "chart-key");
+    const again = await waitFor(async () => { const c = await chartState(); return !!c && c.open && c.filled; }, 5000);
+    check(opened?.open && opened.filled && cleared && again, "Esc closes the chart and clears it, and CHART opens it again",
+      JSON.stringify({ opened, cleared, again }));
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 5000 }).catch(() => {});
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await waitFloor(page, "you");
     await hear(page, "Thank you.");
     await waitFloor(page, "patient");
     await press(page, "leave-key");

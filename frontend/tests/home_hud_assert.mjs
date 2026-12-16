@@ -21,6 +21,8 @@
      9. A LEVEL-UP IS A CEREMONY, ONCE. Crossing a level opens the app-wide reward dialog,
         which names the level and rank in words; it closes, stays closed, and a reload on
         the same level replays nothing. Reduced motion still announces it, without motion.
+    10. THE HUD SHEETS CLOSE WHEN THE STUDENT SAYS SO. Esc, the close button and the backdrop
+        each close the profile or the streak, and the same button opens it again.
 
    ⚠ AN EMPTY SWEEP READS GREEN, so every count below is asserted against an exact number,
    never "no offenders" over a selector that might match nothing.
@@ -181,6 +183,36 @@ try {
     check(menu.every((n) => n === 1), "the profile opens Edit Eyecon, the sound switch, Change password and Log out", menu.join(","));
     const menuAt = await offCentre(p);
     check(centred(menuAt), "the account sheet opens in the middle of the screen", JSON.stringify(menuAt));
+
+    // The profile and the streak share one piece of HUD state. A Sheet's onClose reports only
+    // the student's own close (Esc, the close button, the backdrop), and each of those must
+    // still clear that state: a close that never reaches the HUD leaves it set, and then the
+    // same button opens nothing.
+    const sheets = () => p.evaluate(() =>
+      [...document.querySelectorAll("dialog[open]")].map((d) => d.querySelector(".ct-sheet__title")?.textContent ?? "?"));
+    const settle = (want) => p.waitForFunction((w) => JSON.stringify([...document.querySelectorAll("dialog[open]")]
+      .map((d) => d.querySelector(".ct-sheet__title")?.textContent ?? "?")) === w, JSON.stringify(want), { timeout: 4000 }).catch(() => {});
+    await p.locator("dialog[open] .ct-sheet__close").click();
+    await settle([]);
+    await p.locator('[data-testid="hud-profile"]').click();
+    await settle(["Your profile"]);
+    check(JSON.stringify(await sheets()) === '["Your profile"]', "the close button closes the profile, and the profile opens again", JSON.stringify(await sheets()));
+    await p.mouse.click(4, 4); // the backdrop
+    await settle([]);
+    await p.locator('[data-testid="hud-streak"]').click();
+    await settle(["Your streak"]);
+    check(JSON.stringify(await sheets()) === '["Your streak"]', "a tap on the backdrop closes the profile, and the streak opens alone", JSON.stringify(await sheets()));
+    // Esc closes the dialog at once and its close event lands a task later. The streak sheet
+    // empties its body only once the HUD has heard that close, so that is what this waits for.
+    await p.keyboard.press("Escape");
+    const heard = await p.waitForFunction(() => {
+      const d = [...document.querySelectorAll("dialog")].find((x) => x.querySelector(".ct-sheet__title")?.textContent === "Your streak");
+      return !!d && !d.open && d.querySelector(".ct-sheet__body")?.childElementCount === 0;
+    }, null, { timeout: 4000 }).then(() => true, () => false);
+    await p.locator('[data-testid="hud-streak"]').click();
+    await settle(["Your streak"]);
+    check(heard && JSON.stringify(await sheets()) === '["Your streak"]', "Esc closes the streak and the HUD hears it, and the streak opens again",
+      `${heard ? "heard" : "never heard"} ${JSON.stringify(await sheets())}`);
     await ctx.close();
   }
 

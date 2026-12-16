@@ -287,9 +287,9 @@ export function FlashcardsScreen() {
   const newStar = payout.state === "paid" && !!meta.key && meta.served > 0 && !meta.drill;
   const leaving = dialog !== null && typeof dialog === "object";
   const confirm = dialog === "switch" || dialog === "quit" || leaving;
-  // A Sheet is a native <dialog>, and its close event fires on every close, including the one
-  // that happens when the pause sheet hands over to a confirm. Each sheet clears only its own
-  // dialog, or Switch deck and Quit would be undone the moment they open their confirm.
+  // The pause sheet hands over to a confirm by changing `dialog`. Sheet reports only a close I
+  // ask for, and each sheet clears only its own dialog besides, so Switch deck and Quit keep
+  // their confirm even if one of those two ever slips.
   const closePause = () => setDialog((d) => (d === "pause" ? null : d));
   const closeConfirm = () => setDialog((d) => (d === "switch" || d === "quit" || (d !== null && typeof d === "object") ? null : d));
 

@@ -16,6 +16,8 @@
      6. ⌘K palette → Homepage → Keep playing      ⇒ 0 forfeits  (cancel is free, stays in the round)
      7. A tab in the game shell → confirm         ⇒ 1 forfeit   (the way out is a tab now, and it asks first)
      8. START never pressed → a tab               ⇒ 0 forfeits  (before a round leaving is free)
+     9. Pause → Switch deck / Quit hands over     ⇒ 0 forfeits  (the confirm is the one open sheet
+        and stays open; Esc on it returns to the round)
 */
 import assert from "node:assert";
 import { chromium } from "playwright";
@@ -316,6 +318,31 @@ await scenario("Leaving from the deck pick charges zero forfeits", async (ctx, c
   await page.waitForFunction(() => !location.pathname.startsWith("/flashcards"), null, { timeout: 10000 });
   await page.waitForTimeout(400);
   assert.strictEqual(await count(), 0, `expected 0 forfeits from the deck pick, saw ${await count()}`);
+});
+
+// 9) The pause sheet hands over to its confirm. A native <dialog> fires `close` on every close,
+//    and the pause sheet's own close once cleared the confirm as it opened, so Switch deck and
+//    Quit did nothing. The confirm must be the one open sheet, still open after the close event
+//    has had time to land, and Esc on it (the student's own close) goes back to the round.
+const openSheets = (page) => page.evaluate(() =>
+  [...document.querySelectorAll("dialog[open]")].map((d) => d.querySelector(".ct-sheet__title")?.textContent ?? "?"));
+await scenario("Pause → Switch deck / Quit hands over to its confirm, and Esc goes back to the round", async (ctx, count) => {
+  const page = await enterRound(ctx, count);
+  for (const [key, title] of [["flash-switch", "Switch deck?"], ["flash-quit", "Quit the round?"]]) {
+    await page.click("[data-testid=flash-pause]");
+    await page.waitForFunction(() => !!document.querySelector("dialog[open] [data-testid=flash-switch]"), null, { timeout: 5000 });
+    await page.click(`[data-testid=${key}]`);
+    await page.waitForFunction((t) => [...document.querySelectorAll("dialog[open] .ct-sheet__title")].some((h) => h.textContent === t),
+      title, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(400); // the pause sheet's close event lands in here
+    assert.deepStrictEqual(await openSheets(page), [title], `after ${key} only the "${title}" confirm may be open`);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 5000 }).catch(() => {});
+    assert.deepStrictEqual(await openSheets(page), [], `Esc on "${title}" must close it`);
+    assert.ok(await page.evaluate(ROUND_LIVE), `Esc on "${title}" must leave the round in play`);
+  }
+  await page.waitForTimeout(300);
+  assert.strictEqual(await count(), 0, `opening and closing a confirm charges nothing, saw ${await count()}`);
 });
 
 await b.close();
