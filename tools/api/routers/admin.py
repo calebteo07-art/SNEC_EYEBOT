@@ -644,6 +644,38 @@ async def admin_cohort_analytics(request: Request, discipline: str = "all", days
     return payload
 
 
+# The staff-access writes refuse your own access and the last admin (my call, 2026-12-16).
+# The staff room hides those moves, but a second tab or a hand-made request can still send
+# them, so the server says no too. Both reads fail closed: a guard that can't read never
+# lets the write through.
+
+async def _caller_email(current_user: CurrentUser) -> str:
+    """The caller's email: the JWT sub's consent row, the identity /api/auth/me gives the
+    page. Login always leaves that row, so one missing or blank is an anomaly: refuse
+    rather than skip the check."""
+    try:
+        consent = await db.get_consent_by_student_id(current_user["sub"])
+    except Exception:
+        raise HTTPException(status_code=503, detail="Operation failed. Please try again.")
+    email = ((consent or {}).get("email") or "").strip().lower()
+    if not email:
+        raise HTTPException(status_code=503, detail="Operation failed. Please try again.")
+    return email
+
+
+async def _admin_emails() -> set[str]:
+    """Who holds admin in `supervisors`. With none left, nobody can grant admin from the
+    console again. Only "admin" counts, as at login (auth._normalise_staff_role)."""
+    try:
+        staff = await db.get_all_supervisors()
+    except Exception:
+        raise HTTPException(status_code=503, detail="Operation failed. Please try again.")
+    admins = {(s.get("email") or "").strip().lower() for s in staff
+              if (s.get("role") or "").strip().lower() == "admin"}
+    admins.discard("")  # a row with no address can't sign in, so it is nobody's admin
+    return admins
+
+
 @router.post("/api/admin/promote")
 @limiter.limit("20/minute")
 async def admin_promote(body: PromoteRequest, request: Request, current_user: CurrentUser = Depends(require_admin)):
@@ -651,29 +683,10 @@ async def admin_promote(body: PromoteRequest, request: Request, current_user: Cu
     new_role = body.new_role.strip().lower()
     if new_role not in ("trainer", "admin"):
         raise HTTPException(status_code=400, detail="new_role must be 'trainer' or 'admin'")
-    # The console hides these moves, but a second tab can still send them, so the server
-    # refuses too (my call, 2026-12-16). "You" is the JWT sub's consent row, the identity
-    # /api/auth/me gives the page. Login always leaves that row, so one missing or blank is
-    # an anomaly: refuse rather than skip the check.
-    try:
-        _consent = await db.get_consent_by_student_id(current_user["sub"])
-    except Exception:
-        raise HTTPException(status_code=503, detail="Operation failed. Please try again.")
-    caller_email = ((_consent or {}).get("email") or "").strip().lower()
-    if not caller_email:
-        raise HTTPException(status_code=503, detail="Operation failed. Please try again.")
-    if caller_email == email:
+    if await _caller_email(current_user) == email:
         raise HTTPException(status_code=409, detail="You can't change your own role.")
     if new_role == "trainer":
-        # With no admin left in supervisors, nobody can grant admin from the console again.
-        # Only "admin" counts, as at login (auth._normalise_staff_role).
-        try:
-            staff = await db.get_all_supervisors()
-        except Exception:
-            raise HTTPException(status_code=503, detail="Operation failed. Please try again.")
-        admins = {(s.get("email") or "").strip().lower() for s in staff
-                  if (s.get("role") or "").strip().lower() == "admin"}
-        admins.discard("")  # a row with no address can't sign in, so it is nobody's admin
+        admins = await _admin_emails()
         if email in admins and not admins - {email}:
             raise HTTPException(
                 status_code=409,
@@ -691,11 +704,20 @@ async def admin_promote(body: PromoteRequest, request: Request, current_user: Cu
 # shared_limit (fixed scope): same {email}-in-path rationale as admin_unapprove_student above.
 @limiter.shared_limit("20/minute", scope="admin_demote")
 async def admin_demote(email: str, request: Request, current_user: CurrentUser = Depends(require_admin)):
-    await db.delete_supervisor(email.lower())
+    email = email.strip().lower()
+    if await _caller_email(current_user) == email:
+        raise HTTPException(status_code=409, detail="You can't remove your own access.")
+    admins = await _admin_emails()
+    if email in admins and not admins - {email}:
+        raise HTTPException(
+            status_code=409,
+            detail="There must be at least one admin, so this admin's access can't be removed.",
+        )
+    await db.delete_supervisor(email)
     # Durable audit: revoking admin/trainer rights is a hard delete with no other record.
     await db.insert_audit_event(
         action="demote", actor=current_user["sub"],
-        target=email.lower(), ip=_client_ip(request),
+        target=email, ip=_client_ip(request),
     )
     return {"ok": True}
 

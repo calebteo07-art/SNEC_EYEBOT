@@ -3864,7 +3864,8 @@ answers a hostile review of the first mock (`.tmp/staff-console/critique.md`).
 
 **Job.** Answer "who needs me" in two minutes, and give the weekly 1:1 a proper page per
 student. Everything the console does today keeps working, and nothing it can't do today is
-added. The backend is unchanged except for one guard and one read-only flag (see Accounts).
+added. The backend is unchanged except for the staff-access guards and one read-only flag (see
+Accounts).
 
 **Place.** The trainers' own room behind Iris's clinic, seen face-on: a cork board, a
 whiteboard, a printout taped to the wall, a steel filing cabinet, a register book, a logbook,
@@ -3938,7 +3939,10 @@ only**, "Student app" (always labelled) and the console's own Sign out. No side 
   admin a trainer (409), with a pytest for each, so a second tab can't get past the page's
   guard. *Refined 2026-12-16 (criterion: the built-in admin has no moves), my call:* the page
   can only honour that if it can tell which row it is, so `/api/admin/staff` marks that row
-  `builtin: true` (read-only, tested; nothing grants on it). One person needs a role picked from OA, OT, PSA, Trainer and Admin; nothing is
+  `builtin: true` (read-only, tested; nothing grants on it). *Refined 2026-12-16 (criterion:
+  the server's guards), my call:* removing staff access (`DELETE /api/admin/promote/{email}`),
+  which no page sends, refuses your own access and the last admin's the same way (409, tested),
+  so a hand-made request can't strand the console without an admin. One person needs a role picked from OA, OT, PSA, Trainer and Admin; nothing is
   preselected, and Admin asks you to confirm. A class CSV shows a preview
   before anything is written: the first five parsed rows and the rest as a count; existing
   accounts in full, with a role that differs from the file named; addresses repeated in the
@@ -4017,7 +4021,8 @@ zero rows.
   password lives in component state only (never in the persisted query cache) and clears on
   Done, on leaving the page and after 5 minutes; granting admin needs a confirm; your own row
   and the built-in admin offer no moves; the server refuses changing your own role or making
-  the last admin a trainer (409, tested); no move removes staff access.
+  the last admin a trainer, and removing your own access or the last admin's (409, tested); no
+  move removes staff access.
 - Names through `displayName()`; staff never inflate cohort figures; removed students vanish
   from every list.
 - The craft gate on every `/admin` route at all four viewports; control labels never wrap

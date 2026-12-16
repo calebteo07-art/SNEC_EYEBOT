@@ -48,7 +48,11 @@ def test_unapprove_cap_holds_across_different_emails():
 
 def test_demote_cap_holds_across_different_emails():
     cookie = _admin_cookie("admin_demote_rl")
-    with patch("tools.shared.db.delete_supervisor", new=AsyncMock(return_value=None)), \
+    # The remove guard reads the caller's consent row and the supervisors table first.
+    with patch("tools.shared.db.get_consent_by_student_id",
+               new=AsyncMock(return_value={"email": "admin@test.com"})), \
+         patch("tools.shared.db.get_all_supervisors", new=AsyncMock(return_value=[])), \
+         patch("tools.shared.db.delete_supervisor", new=AsyncMock(return_value=None)), \
          patch("tools.shared.db.insert_audit_event", new=AsyncMock(return_value=None)):
         statuses = [
             client.delete(f"/api/admin/promote/user{i}@example.com", cookies=cookie).status_code

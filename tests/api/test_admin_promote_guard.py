@@ -1,13 +1,18 @@
-"""POST /api/admin/promote refuses two role changes no admin should be able to make.
+"""The two staff-access writes refuse the changes no admin should be able to make.
 
+POST /api/admin/promote:
 1. Your own role. The console hides the moves on your own row, but a second tab (or a
    stale page) can still send the request, so the server has to say no too. "You" is the
    consent row of the JWT sub, never anything in the body.
 2. The last admin made a trainer. With no admin left in `supervisors`, nobody can grant
    admin again from the console.
 
-Both are 409s with words an admin reads in the console. A read the guard depends on
-failing is a 503 and no write: the guard never fails open.
+DELETE /api/admin/promote/{email} (removing staff access), the same two rules:
+3. Your own access, and the last admin's. No page sends this request any more, but a
+   hand-made one still can.
+
+All are 409s with words an admin can read. A read the guard depends on failing is a 503
+and no write: the guard never fails open.
 """
 from unittest.mock import AsyncMock, patch
 
@@ -23,6 +28,8 @@ CALLER_SUB = "admin_promote_guard"
 CALLER_EMAIL = "me@test.com"
 OWN_ROLE = "You can't change your own role."
 LAST_ADMIN = "There must be at least one admin, so this admin can't be made a trainer."
+OWN_ACCESS = "You can't remove your own access."
+LAST_ADMIN_REMOVED = "There must be at least one admin, so this admin's access can't be removed."
 GENERIC = "Operation failed. Please try again."
 
 
@@ -33,6 +40,10 @@ def _cookie() -> dict:
 def _promote(email: str, new_role: str):
     return client.post("/api/admin/promote", json={"email": email, "new_role": new_role},
                        cookies=_cookie())
+
+
+def _remove(path_email: str):
+    return client.delete(f"/api/admin/promote/{path_email}", cookies=_cookie())
 
 
 @pytest.fixture(autouse=True)
@@ -49,12 +60,18 @@ def db():
          ])) as supervisors, \
          patch("tools.shared.db.get_supervisor", new=AsyncMock(return_value=None)), \
          patch("tools.shared.db.upsert_supervisor", new=AsyncMock()) as upsert, \
+         patch("tools.shared.db.delete_supervisor", new=AsyncMock()) as delete, \
          patch("tools.shared.db.insert_audit_event", new=AsyncMock()) as audit:
-        yield {"consent": consent, "supervisors": supervisors, "upsert": upsert, "audit": audit}
+        yield {"consent": consent, "supervisors": supervisors, "upsert": upsert,
+               "delete": delete, "audit": audit}
 
 
 def _promote_audited(audit: AsyncMock) -> bool:
     return any(c.kwargs.get("action") == "promote" for c in audit.await_args_list)
+
+
+def _demote_audited(audit: AsyncMock) -> bool:
+    return any(c.kwargs.get("action") == "demote" for c in audit.await_args_list)
 
 
 # ── 1. your own role ─────────────────────────────────────────────────────────
@@ -169,3 +186,90 @@ def test_invalid_role_is_still_a_400_before_any_read(db):
     db["consent"].assert_not_awaited()
     db["supervisors"].assert_not_awaited()
     db["upsert"].assert_not_awaited()
+
+
+# ── 3. removing staff access (DELETE /api/admin/promote/{email}) ─────────────
+
+@pytest.mark.parametrize("path_email", ["ME@Test.com", "%20me@test.com%20"])
+def test_removing_your_own_access_is_refused(db, path_email):
+    # Case and padding in the path must not slip past the comparison.
+    r = _remove(path_email)
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"] == OWN_ACCESS
+    db["delete"].assert_not_awaited()
+    assert not _demote_audited(db["audit"])
+
+
+def test_remove_resolves_you_from_the_jwt_sub(db):
+    db["consent"].return_value = {"student_id": CALLER_SUB, "email": " Me@Test.COM "}
+    r = _remove("me@test.com")
+    assert r.status_code == 409, r.text
+    db["consent"].assert_awaited_once_with(CALLER_SUB)
+    db["delete"].assert_not_awaited()
+
+
+@pytest.mark.parametrize("consent", [None, {"student_id": CALLER_SUB, "email": ""}])
+def test_remove_with_an_unresolvable_caller_fails_closed(db, consent):
+    db["consent"].return_value = consent
+    r = _remove("coach@test.com")
+    assert r.status_code == 503, r.text
+    assert r.json()["detail"] == GENERIC
+    db["delete"].assert_not_awaited()
+    assert not _demote_audited(db["audit"])
+
+
+def test_remove_caller_identity_read_failure_is_503_and_no_write(db):
+    db["consent"].side_effect = RuntimeError("supabase down")
+    r = _remove("coach@test.com")
+    assert r.status_code == 503, r.text
+    assert r.json()["detail"] == GENERIC
+    db["delete"].assert_not_awaited()
+    assert not _demote_audited(db["audit"])
+
+
+def test_removing_the_only_admin_is_refused(db):
+    db["supervisors"].return_value = [
+        {"email": "Boss@Test.com", "role": "admin"},
+        {"email": "coach@test.com", "role": "trainer"},
+        {"email": "old@test.com", "role": "supervisor"},  # signs in as a trainer
+        {"email": "", "role": "admin"},                    # no address, no sign-in
+    ]
+    r = _remove("boss@test.com")
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"] == LAST_ADMIN_REMOVED
+    db["delete"].assert_not_awaited()
+    assert not _demote_audited(db["audit"])
+
+
+def test_removing_an_admin_when_another_admin_exists_succeeds(db):
+    r = _remove("%20Boss@test.com%20")
+    assert r.status_code == 200, r.text
+    db["delete"].assert_awaited_once_with("boss@test.com")
+    kw = db["audit"].call_args.kwargs
+    assert kw["action"] == "demote"
+    assert kw["actor"] == CALLER_SUB
+    assert kw["target"] == "boss@test.com"
+
+
+def test_removing_a_trainer_still_succeeds(db):
+    r = _remove("Coach@test.com")
+    assert r.status_code == 200, r.text
+    db["delete"].assert_awaited_once_with("coach@test.com")
+    assert _demote_audited(db["audit"])
+
+
+def test_removing_a_trainer_alone_in_the_table_is_not_a_last_admin_case(db):
+    db["supervisors"].return_value = [{"email": "coach@test.com", "role": "trainer"}]
+    r = _remove("coach@test.com")
+    assert r.status_code == 200, r.text
+    db["delete"].assert_awaited_once_with("coach@test.com")
+
+
+def test_remove_admin_count_read_failure_is_503_and_no_write(db):
+    # The guard can't tell an admin from a trainer without the table, so it refuses both.
+    db["supervisors"].side_effect = RuntimeError("supabase down")
+    r = _remove("coach@test.com")
+    assert r.status_code == 503, r.text
+    assert r.json()["detail"] == GENERIC
+    db["delete"].assert_not_awaited()
+    assert not _demote_audited(db["audit"])
