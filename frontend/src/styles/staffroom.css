@@ -260,7 +260,7 @@
 /* ── Coarse pointers: 44px targets, no hover-only meaning ────────────────── */
 @media (pointer: coarse) {
   .sr-btn, .sr-btn--sm, .sr-seg button, .sr-tab { min-height: 44px; }
-  .sr-seg button { height: 44px; }
+  .sr-seg button { height: 44px; min-width: 44px; }
   .sr-link, .sr-linkbtn { min-height: 44px; min-width: 44px; }
 }
 
