@@ -1258,7 +1258,6 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
     # the roster CSV looks new and gets re-provisioned — overwriting the password they
     # already use (the same clobber guarded in admin_approve_student).
     staff_emails = {(s.get("email") or "").strip().lower() for s in await db.get_all_supervisors()}
-    imported, skipped = 0, 0
     errors = []
     credentials = []
 
@@ -1269,66 +1268,74 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
     except Exception:
         admin_email = current_user["sub"]
 
-    for i, row in enumerate(reader, start=2):
-        full_name = (row.get("full_name") or "").strip()
-        email = (row.get("email") or "").strip().lower()
-        role = (row.get("role") or "").strip().upper()
+    # Counted from the two lists rather than kept as tallies, so the audit below is right
+    # even when a row raises partway.
+    try:
+        for i, row in enumerate(reader, start=2):
+            full_name = (row.get("full_name") or "").strip()
+            email = (row.get("email") or "").strip().lower()
+            role = (row.get("role") or "").strip().upper()
 
-        if not full_name:
-            errors.append({"row": i, "reason": "missing full_name"})
-            skipped += 1
-            continue
-        if not email or not _EMAIL_RE.match(email):
-            errors.append({"row": i, "reason": "invalid email"})
-            skipped += 1
-            continue
-        if role not in _VALID_ROLES:
-            errors.append({"row": i, "reason": f"role must be OA, OT, or PSA (got {role!r})"})
-            skipped += 1
-            continue
-        if email in existing:
-            errors.append({"row": i, "reason": f"{email} already approved"})
-            skipped += 1
-            continue
-        if email in staff_emails:
-            errors.append({"row": i, "reason": f"{email} already has a staff account"})
-            skipped += 1
-            continue
+            if not full_name:
+                errors.append({"row": i, "reason": "missing full_name"})
+                continue
+            if not email or not _EMAIL_RE.match(email):
+                errors.append({"row": i, "reason": "invalid email"})
+                continue
+            if role not in _VALID_ROLES:
+                errors.append({"row": i, "reason": f"role must be OA, OT, or PSA (got {role!r})"})
+                continue
+            if email in existing:
+                errors.append({"row": i, "reason": f"{email} already approved"})
+                continue
+            if email in staff_emails:
+                errors.append({"row": i, "reason": f"{email} already has a staff account"})
+                continue
 
-        plain_pw = generate_password()
-        pw_hash = await asyncio.to_thread(hash_password, plain_pw)
+            plain_pw = generate_password()
+            pw_hash = await asyncio.to_thread(hash_password, plain_pw)
 
-        await db.upsert_approved(
-            email,
-            full_name=full_name,
-            role=role,
-            added_by=admin_email,
-            added_at=datetime.now(timezone.utc).isoformat(),
-        )
-        await seed_student_name(email, full_name)  # name authoritative before first login
-        try:
-            await db.upsert_auth(email, pw_hash, must_change=True)
-        except Exception:
-            errors.append({"row": i, "reason": "password setup failed"})
-            skipped += 1
-            continue
-        existing.add(email)
-
-        email_sent = False
-        email_error = ""
-        try:
-            # Off the event loop (blocking SMTP) — see admin_approve_student.
-            await asyncio.to_thread(
-                _send_email,
-                to=email,
-                subject="Your EyeBot account is ready",
-                html=_account_ready_html(full_name, email, plain_pw),
+            await db.upsert_approved(
+                email,
+                full_name=full_name,
+                role=role,
+                added_by=admin_email,
+                added_at=datetime.now(timezone.utc).isoformat(),
             )
-            email_sent = True
-        except Exception as exc:
-            email_error = str(exc)
+            await seed_student_name(email, full_name)  # name authoritative before first login
+            try:
+                await db.upsert_auth(email, pw_hash, must_change=True)
+            except Exception:
+                errors.append({"row": i, "reason": "password setup failed"})
+                continue
+            existing.add(email)
 
-        credentials.append({"full_name": full_name, "email": email, "password": plain_pw, "email_sent": email_sent, "email_error": email_error})
-        imported += 1
+            email_sent = False
+            email_error = ""
+            try:
+                # Off the event loop (blocking SMTP) — see admin_approve_student.
+                await asyncio.to_thread(
+                    _send_email,
+                    to=email,
+                    subject="Your EyeBot account is ready",
+                    html=_account_ready_html(full_name, email, plain_pw),
+                )
+                email_sent = True
+            except Exception as exc:
+                email_error = str(exc)
+
+            credentials.append({"full_name": full_name, "email": email, "password": plain_pw, "email_sent": email_sent, "email_error": email_error})
+    finally:
+        imported = len(credentials)
+        skipped = len(errors)
+        emails_failed = sum(1 for c in credentials if not c["email_sent"])
+        # Durable audit, one event per import (my call, 2026-12-16): who imported, and the
+        # counts. Never a password, and never the rows: the accounts it made are in the
+        # roster. In a finally, so an import that dies partway still records what it did.
+        await db.insert_audit_event(
+            action="import_csv", actor=current_user["sub"],
+            detail=f"imported={imported} skipped={skipped} emails_failed={emails_failed}",
+            ip=_client_ip(request),
+        )
 
     return {"imported": imported, "skipped": skipped, "errors": errors, "credentials": credentials}

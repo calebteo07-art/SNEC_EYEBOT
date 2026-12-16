@@ -7,9 +7,10 @@
      actor   the email on the auth routes (login_*, reset_*); the JWT sub, a student_id UUID,
              everywhere else; "system" for the league jobs.
      target  an email (approve, create_staff, promote, demote, unapprove, password_change), a
-             student_id UUID (the two folder faults), or "".
+             student_id UUID (the two folder faults), or "" (import_csv among others).
      detail  "role=OA" / "role=TRAINER" (approve, create_staff), "role=trainer" (promote,
-             login_success), a fixed reason on the failures, an exception text on the faults.
+             login_success), "imported=2 skipped=1 emails_failed=1" (import_csv), a fixed
+             reason on the failures, an exception text on the faults.
      feature "auth", "admin", "guardrail" (tutor), "guardrail_case" (patient chat),
              "guardrail_action" (a station's action note), "avatar", "gamification".
    A UUID becomes the person's name when the roster or staff list knows it; an address stays
@@ -27,7 +28,9 @@ export const SIGN_IN_ACTIONS = [
 /** Something refused or caught: the security signals. */
 export const SECURITY_ACTIONS = ["login_failed", "login_denied", "reset_failed", "input_blocked", "output_flagged"] as const;
 /** Who has an account, and with which role. */
-export const ROLE_ACTIONS = ["approve_student", "create_staff", "promote", "demote", "unapprove_student"] as const;
+export const ROLE_ACTIONS = [
+  "approve_student", "create_staff", "import_csv", "promote", "demote", "unapprove_student",
+] as const;
 /** The app failing at its own job; written to the same table, shown under Everything only. */
 export const FAULT_ACTIONS = [
   "mastery_block_failed", "student_insight_failed", "avatar_read_error",
@@ -117,6 +120,21 @@ function reason(detail: string | null | undefined): Seg[] {
   return d ? [{ text: `: ${REASONS[d] ?? d}` }] : [];
 }
 
+/** ": 2 accounts added, 1 row skipped, 1 email didn’t send" from upload-csv's detail; a zero
+    skip or a zero failure says nothing, and an unreadable detail adds nothing at all. */
+function importCounts(detail: string | null | undefined): string[] {
+  const n = (k: string) => {
+    const m = new RegExp(`${k}=(\\d+)`).exec(detail ?? "");
+    return m ? Number(m[1]) : null;
+  };
+  const added = n("imported"), skipped = n("skipped"), failed = n("emails_failed");
+  if (added === null) return [];
+  const parts = [added === 0 ? "no accounts added" : `${plural(added, "account")} added`];
+  if (skipped) parts.push(`${plural(skipped, "row")} skipped`);
+  if (failed) parts.push(`${plural(failed, "email")} didn’t send`);
+  return [`: ${parts.join(", ")}`];
+}
+
 const BLOCKER: Record<string, string> = {
   guardrail: "The tutor",
   guardrail_case: "The patient chat",
@@ -149,6 +167,7 @@ export function sentence(e: AuditEvent, names?: NameBook): Seg[] {
       return role === "a trainer" || role === "an admin" ? s(A, " made ", T, ` ${role}`) : s(A, " changed ", T, "’s role");
     case "demote": return s(A, " removed ", T, "’s staff access");
     case "unapprove_student": return s(A, " removed ", T, "’s account");
+    case "import_csv": return s(A, " imported a class list", ...importCounts(e.detail));
     case "input_blocked": {
       const by = BLOCKER[e.feature];
       return by ? s(`${by} blocked a message from `, A) : s("A message from ", A, " was blocked");

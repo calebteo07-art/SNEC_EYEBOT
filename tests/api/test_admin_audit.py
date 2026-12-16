@@ -121,3 +121,74 @@ def test_approve_staff_audits_as_create_staff():
     assert kw["action"] == "create_staff"
     assert kw["target"] == "coach@test.com"
     assert "trainer" in kw["detail"].lower()   # handler uppercases the role code
+
+
+# ── CSV import: one event per import, counts only, never a password ─────────────
+
+_CSV = (b"full_name,email,role\n"
+        b"Ann Lee,ann@test.com,OA\n"
+        b"Ben Tan,ben@test.com,OT\n"
+        b",nobody@test.com,OA\n")
+_PW = "Pw-Secret-123"
+
+
+def _import_stubs(**over):
+    stubs = dict(
+        get_all_approved=AsyncMock(return_value=[]),
+        get_all_supervisors=AsyncMock(return_value=[]),
+        get_consent_by_student_id=AsyncMock(return_value={"email": "admin@test.com", "student_id": "user_001"}),
+        upsert_approved=AsyncMock(),
+        upsert_auth=AsyncMock(),
+    )
+    stubs.update(over)
+    return patch.multiple("tools.shared.db", **stubs)
+
+
+def _upload():
+    return client.post("/api/admin/upload-csv", files={"file": ("class.csv", _CSV, "text/csv")},
+                       cookies=_admin())
+
+
+def test_csv_import_writes_one_audit_event_with_counts_and_no_password():
+    # Ann's email goes, Ben's fails, the third row has no name.
+    with _import_stubs(), \
+         patch("tools.api.routers.admin.seed_student_name", new=AsyncMock()), \
+         patch("tools.api.routers.admin.hash_password", return_value="hash"), \
+         patch("tools.api.routers.admin.generate_password", return_value=_PW), \
+         patch("tools.shared.gmail_sender.send_email", side_effect=[None, Exception("gmail down")]), \
+         patch("tools.shared.db.insert_audit_event", new=AsyncMock()) as audit:
+        r = _upload()
+    assert r.status_code == 200, r.text
+    assert r.json()["imported"] == 2 and r.json()["skipped"] == 1
+    audit.assert_awaited_once()
+    kw = audit.call_args.kwargs
+    assert kw["action"] == "import_csv"
+    assert kw["actor"] == "user_001"            # JWT sub, never the file
+    assert kw["detail"] == "imported=2 skipped=1 emails_failed=1"
+    assert _PW not in repr(audit.call_args)
+
+
+def test_csv_import_that_adds_nobody_is_still_recorded():
+    with _import_stubs(get_all_approved=AsyncMock(return_value=[
+            {"email": "ann@test.com"}, {"email": "ben@test.com"}])), \
+         patch("tools.shared.db.insert_audit_event", new=AsyncMock()) as audit:
+        r = _upload()
+    assert r.status_code == 200, r.text
+    assert audit.call_args.kwargs["detail"] == "imported=0 skipped=3 emails_failed=0"
+
+
+def test_csv_import_that_crashes_partway_still_records_what_it_did():
+    # Ann's account is made; Ben's approved-row write blows up, so the request fails.
+    with _import_stubs(upsert_approved=AsyncMock(side_effect=[None, RuntimeError("db down")])), \
+         patch("tools.api.routers.admin.seed_student_name", new=AsyncMock()), \
+         patch("tools.api.routers.admin.hash_password", return_value="hash"), \
+         patch("tools.api.routers.admin.generate_password", return_value=_PW), \
+         patch("tools.shared.gmail_sender.send_email", return_value=None), \
+         patch("tools.shared.db.insert_audit_event", new=AsyncMock()) as audit:
+        crash_client = TestClient(app, raise_server_exceptions=False)
+        r = crash_client.post("/api/admin/upload-csv",
+                              files={"file": ("class.csv", _CSV, "text/csv")}, cookies=_admin())
+    assert r.status_code == 500
+    audit.assert_awaited_once()
+    assert audit.call_args.kwargs["detail"] == "imported=1 skipped=0 emails_failed=0"
+    assert _PW not in repr(audit.call_args)

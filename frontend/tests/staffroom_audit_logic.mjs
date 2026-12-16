@@ -96,6 +96,14 @@ test("the sentences read as a colleague would say them", () => {
   assert.equal(line(ev("create_staff", { actor: ADMIN, target: "c@x.sg", detail: "role=TRAINER" })), "Admin One added c@x.sg as a trainer");
   assert.equal(line(ev("demote", { actor: ADMIN, target: "c@x.sg" })), "Admin One removed c@x.sg’s staff access");
   assert.equal(line(ev("unapprove_student", { actor: ADMIN, target: "old@x.sg" })), "Admin One removed old@x.sg’s account");
+  // One event per class import, counts only (admin.py upload-csv).
+  assert.equal(line(ev("import_csv", { actor: ADMIN, detail: "imported=2 skipped=1 emails_failed=1" })),
+    "Admin One imported a class list: 2 accounts added, 1 row skipped, 1 email didn’t send");
+  assert.equal(line(ev("import_csv", { actor: ADMIN, detail: "imported=12 skipped=0 emails_failed=0" })),
+    "Admin One imported a class list: 12 accounts added");
+  assert.equal(line(ev("import_csv", { actor: ADMIN, detail: "imported=0 skipped=3 emails_failed=0" })),
+    "Admin One imported a class list: no accounts added, 3 rows skipped");
+  assert.equal(line(ev("import_csv", { actor: ADMIN, detail: "" })), "Admin One imported a class list");
   assert.equal(line(ev("input_blocked", { actor: STUDENT, feature: "guardrail", detail: "reason=injection" })), "The tutor blocked a message from Ryan Teo");
   assert.equal(line(ev("input_blocked", { actor: STUDENT, feature: "guardrail_case" })), "The patient chat blocked a message from Ryan Teo");
   assert.equal(line(ev("input_blocked", { actor: STUDENT, feature: "guardrail_action" })), "The station blocked a message from Ryan Teo");
@@ -141,7 +149,7 @@ test("filters: Sign-ins, Security and Roles map exactly; Everything is everythin
   assert.deepEqual(FILTERS.map((f) => f.label), ["Everything", "Sign-ins", "Security", "Roles"]);
   assert.deepEqual([...SIGN_IN_ACTIONS].sort(), ["login_denied", "login_failed", "login_success", "password_change", "reset_completed", "reset_failed", "reset_requested"]);
   assert.deepEqual([...SECURITY_ACTIONS].sort(), ["input_blocked", "login_denied", "login_failed", "output_flagged", "reset_failed"]);
-  assert.deepEqual([...ROLE_ACTIONS].sort(), ["approve_student", "create_staff", "demote", "promote", "unapprove_student"]);
+  assert.deepEqual([...ROLE_ACTIONS].sort(), ["approve_student", "create_staff", "demote", "import_csv", "promote", "unapprove_student"]);
   for (const a of KNOWN_ACTIONS) assert.ok(inFilter(ev(a), "all"));
   assert.ok(inFilter(ev("login_failed"), "signins") && inFilter(ev("login_failed"), "security"), "a failed sign-in is both");
   assert.ok(!inFilter(ev("login_success"), "security"));

@@ -3855,7 +3855,8 @@ reduced-motion gated, via `@/fx/confetti`).
 ## Staff console (`/admin`), "The staff room" Phase 8 — LOCKED 2026-12-16
 Replaces the 2026-08-03 Staff Console lock below on `competition` (`main` keeps it). Approved
 2026-12-16 as drawn in revision 2, with the one `admin_promote` guard and no extras (idle sign-out,
-a "spoke to them" mark, removing staff access and the CSV audit/password fixes stay out).
+a "spoke to them" mark and removing staff access stay out; the follow-ups that came
+after are marked as refinements below).
 Brief: five question rounds, every answer my call (2026-12-16): the console is for **trainers,
 daily**; it serves four jobs (spot who needs help, see the cohort's weak topics, prepare for one
 student, manage accounts); the old one fails on all four counts I picked (generic SaaS look, too
@@ -3950,7 +3951,11 @@ only**, "Student app" (always labelled) and the console's own Sign out. No side 
   file; unreadable rows by number. When a one-person email fails, the temp password shows
   **once**, masked, with Show, Copy and Done, on a key tag. After an import, every new
   account's temp password shows once, as today, in one masked list that says whether each
-  email went, with Copy per row and one Done.
+  email went, with Copy per row and one Done. *Refined 2026-12-16 (criterion: what an import
+  leaves behind), my call:* each import writes one audit event, the admin and the counts
+  (added, skipped, emails that failed), never a password or a row, and the Audit page reads it
+  under Roles ("imported a class list: 12 accounts added, 1 row skipped"). The passwords in the
+  import's reply stay: for a student whose email failed, that list is how they get one.
 - **Audit** (admin): the logbook. One plain sentence per event, grouped by day (weekday, date,
   count), Singapore time; failures in red with an icon and the words. Filters are index tabs on
   the page's top edge (Everything · Sign-ins · Security · Roles; the chosen one joins the page),
