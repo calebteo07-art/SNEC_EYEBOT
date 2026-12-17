@@ -345,3 +345,48 @@ def test_a_failed_field_read_returns_the_result_without_field(fail):
     assert "field" not in body and "pool_final" not in body
     assert set(body) == RESULT_KEYS
     assert body["outcome"] == "held" and body["rank_final"] == 6
+
+
+# ── One consent read per request ──────────────────────────────────────────────
+
+def test_the_result_reads_the_consent_table_once():
+    """The board helper and the name map both need `student_consent`. The route used to read
+    it twice per request, once inside get_active_leaderboard_profiles and once for the names.
+    Here the helper runs for real over faked base tables, so a second scan shows up as a
+    second await, and the body must match the one the faked-helper tests pin."""
+    approved = [{"email": f"{c['student_id']}@snec.test"} for c in CONSENT]
+    consent = [c | {"email": f"{c['student_id']}@snec.test"} for c in CONSENT]
+    base = {
+        "get_all_profiles": AsyncMock(return_value=PROFILES),
+        "get_all_approved": AsyncMock(return_value=approved),
+        "get_all_consent": AsyncMock(return_value=consent),
+        "get_all_supervisors": AsyncMock(return_value=[]),
+    }
+
+    async def one_row(student_id, week_start):
+        return next((r for r in LEAGUE_WEEK
+                     if r["student_id"] == student_id and r["week_start"] == week_start), None)
+
+    async def week_rows(week_start):
+        return [r for r in LEAGUE_WEEK if r["week_start"] == week_start]
+
+    with ExitStack() as stack:
+        stack.enter_context(patch("tools.shared.clock.app_week_start", return_value=WEEK))
+        stack.enter_context(patch("tools.shared.db.super_admin_email", return_value=""))
+        stack.enter_context(patch("tools.shared.db.get_league_week",
+                                  new=AsyncMock(side_effect=one_row)))
+        stack.enter_context(patch("tools.shared.db.get_league_week_all",
+                                  new=AsyncMock(side_effect=week_rows)))
+        stack.enter_context(patch("tools.shared.db.get_profile",
+                                  new=AsyncMock(return_value={})))
+        for name, fake in base.items():
+            stack.enter_context(patch(f"tools.shared.db.{name}", new=fake))
+        r = client.get("/api/league/result", cookies=_cookies("me"))
+
+    assert r.status_code == 200
+    assert base["get_all_consent"].await_count == 1, (
+        f"consent scanned {base['get_all_consent'].await_count}x")
+    assert base["get_all_profiles"].await_count == 1
+    body = r.json()
+    assert body == get_result()[0].json()
+    assert body["field"] == EXPECTED_FIELD and body["pool_final"] == 8

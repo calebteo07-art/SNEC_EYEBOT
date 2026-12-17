@@ -456,7 +456,7 @@ async def get_active_profiles() -> list[dict]:
     return [p for p in profiles if str(p.get("student_id")) in active_ids]
 
 
-async def get_active_leaderboard_profiles() -> list[dict]:
+async def get_active_leaderboard_profiles(consent: list[dict] | None = None) -> list[dict]:
     """Profiles eligible for the cohort leaderboard: every active student (exactly as
     get_active_profiles) PLUS staff — trainers and admins (a supervisors row, or the
     SUPER_ADMIN_EMAIL, which is staff without a supervisors row) — matched via their
@@ -467,10 +467,14 @@ async def get_active_leaderboard_profiles() -> list[dict]:
     This is the busiest read endpoint, so the base tables are scanned ONCE and reused for
     both halves — the active-student filter (inlined from get_active_profiles) and the
     staff join — rather than calling get_active_profiles (which re-reads profiles+consent)
-    and reading them again here."""
+    and reading them again here.
+
+    A caller that needs `student_consent` for itself (the names) passes the rows it already
+    read as `consent`, so the request scans that table once rather than twice."""
     profiles = await get_all_profiles()
     approved = await get_all_approved()
-    consent = await get_all_consent()
+    if consent is None:
+        consent = await get_all_consent()
     # Active students: consent email still present in approved_students (mirrors
     # get_active_profiles exactly — revoked/unmatched profiles drop, fail closed).
     approved_emails = {

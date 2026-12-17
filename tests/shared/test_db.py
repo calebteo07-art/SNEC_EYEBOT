@@ -290,6 +290,25 @@ async def test_get_active_leaderboard_profiles_reads_each_table_once():
 
 
 @pytest.mark.asyncio
+async def test_get_active_leaderboard_profiles_reuses_a_consent_read_it_is_handed():
+    """A caller that already holds `student_consent` (the Monday result needs it for names)
+    hands it in, and the helper must not scan the table again. Same output either way."""
+    rows = [{"student_id": "s1", "email": "a@test.com", "student_name": "Ann"},
+            {"student_id": "s2", "email": "gone@test.com", "student_name": "Rick"}]
+    consent = AsyncMock(return_value=rows)
+    with patch("tools.shared.db.get_all_profiles",
+               new=AsyncMock(return_value=[{"student_id": "s1"}, {"student_id": "s2"}])), \
+         patch("tools.shared.db.get_all_approved", new=AsyncMock(return_value=[{"email": "a@test.com"}])), \
+         patch("tools.shared.db.get_all_consent", new=consent), \
+         patch("tools.shared.db.get_all_supervisors", new=AsyncMock(return_value=[])):
+        handed = await db.get_active_leaderboard_profiles(consent=rows)
+        assert consent.await_count == 0
+        read = await db.get_active_leaderboard_profiles()
+        assert consent.await_count == 1
+    assert handed == read == [{"student_id": "s1"}]
+
+
+@pytest.mark.asyncio
 async def test_get_active_leaderboard_profiles_combines_active_students_and_staff():
     """Output guard across the dedup refactor: active students (consent email still in
     approved_students) PLUS staff (supervisors + super-admin, matched via consent email),

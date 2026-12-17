@@ -808,11 +808,16 @@ async def league_result(request: Request, current_user: CurrentUser = Depends(ge
     # own, so names and visibility match it by construction. Both keys land together or not
     # at all, so a card never pairs a league size with no field. A failure drops the replay,
     # never the ceremony.
+    # Consent is read once and handed to the board helper, which would otherwise scan the
+    # same table again for its own join.
+    async def cohort() -> tuple[list[dict], list[dict]]:
+        consent = await db.get_all_consent()
+        return await db.get_active_leaderboard_profiles(consent=consent), consent
+
     try:
-        sealed, profiles, consent = await asyncio.wait_for(asyncio.gather(
+        sealed, (profiles, consent) = await asyncio.wait_for(asyncio.gather(
             db.get_league_week_all(last_week),
-            db.get_active_leaderboard_profiles(),
-            db.get_all_consent(),
+            cohort(),
         ), timeout=_FIELD_TIMEOUT_S)
         names = {r["student_id"]: (r.get("student_name") or "") for r in consent}
         result.update(final_standings(sealed, profiles, names,
