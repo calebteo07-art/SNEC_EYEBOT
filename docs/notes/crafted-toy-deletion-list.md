@@ -24,10 +24,10 @@ Line counts as of 2026-12-14 (frontend/src).
 - [ ] `Inter` (`--font-sans-src`): app-wide body until every screen migrates
 - [ ] `JetBrains_Mono` (`--font-mono-src`): 53 `var(--font-mono)` refs in aurora/eyebot CSS (the console's went in Phase 8)
 - [ ] `Outfit` (`--font-outfit`): login only (Phase 7)
-- [ ] `Bricolage_Grotesque` (`--font-bricolage-src`): Studio (Phase 7). Home stopped using it in
-      Phase 1 and the League in Phase 6.
-- [ ] `Manrope` (`--font-manrope-src`): Studio (Phase 7). The Tutor stopped using it in Phase 2,
-      but `aurora/studio.css` pins it for the Studio's body text, so it stays loaded until then.
+- [x] `Bricolage_Grotesque` (`--font-bricolage-src`): went with the Studio (Phase 7,
+      2026-12-17), its last user. Home stopped using it in Phase 1 and the League in Phase 6.
+- [x] `Manrope` (`--font-manrope-src`): went with `aurora/studio.css` when the Studio moved to
+      Player Select (2026-12-17). The Tutor had stopped using it in Phase 2.
 
 ## Screen stylesheets (each goes with its screen)
 - [x] `aurora/home.css` (1,806 lines): Home, Phase 1 (2026-12-15). With it went
@@ -79,7 +79,12 @@ Line counts as of 2026-12-14 (frontend/src).
       script. The rules it kept moved to `components/league/league.ts`. The League is
       `components/league/` and `styles/league.css` now. `hooks/useLeaderboard.ts`,
       `aurora/lib/tiers.ts` and the `brand/tiers/` art stay: the nav, Home and the waiting room read them.
-- [ ] `aurora/studio.css` (350), `aurora/eyecon.css` (14), `aurora/brand-mascot.css` (60): Studio, Phase 7
+- [x] `aurora/studio.css` (350): the Studio, Phase 7 (2026-12-17, Player Select; `styles/studio.css`
+      now). With it went `aurora/screens/EyeconStudio.tsx` and the `(shell)/studio` route: the
+      Studio lives in `(auth)/studio`, outside the shell, like the check-in.
+- [ ] `aurora/eyecon.css` (14): NOT the Studio's. It lays out `<Eyecon>`'s composite, which the
+      Studio still draws for a pre-preset look; it goes when the composite does.
+- [ ] `aurora/brand-mascot.css` (60): NOT the Studio's. `BrandSplash` uses it; it goes with that.
 - [ ] `aurora/tour/tour.css` (51): onboarding, Phase 7
 - [ ] `styles/eyebot.css` (1,304 lines, ~83% dead): login, Phase 7
 - [x] `aurora/console/console.css` (435): staff console, Phase 8. Gone with the staff room.
@@ -92,7 +97,10 @@ Line counts as of 2026-12-14 (frontend/src).
 - [x] `aurora/lib/hoverPause.ts` is down to one consumer (the flashcards fan); it goes in Phase 3. Gone in Phase 3.
 - [ ] `public/media/loops/greeting-crew.mp4` + `.jpg`: Home no longer plays the picnic loop
 - [ ] `aurora/AppShell.tsx` Atlas Rail branch, `AtlasRail`, `BrandSplash`: when the last screen joins
-      `components/game/screens.ts`
+      `components/game/screens.ts`. **Now unreachable** (2026-12-17): the Studio was the rail's
+      last route and left the shell for `(auth)/studio`, so every `(shell)` route is a game
+      screen and none renders the rail or the light splash. `aurora_assert.mjs` no longer drives
+      them. They go in one sweep with `aurora/brand-mascot.css` and the rail rules in `aurora.css`.
 
 ## Freed by Phase 2 (Tutor), not deleted yet
 - [ ] `public/media/loops/tutor-mascot.mp4`: the old landing's mascot loop; nothing plays it now

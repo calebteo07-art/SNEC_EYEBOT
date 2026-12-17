@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Inter, JetBrains_Mono, Outfit, Playfair_Display, Bricolage_Grotesque, Manrope, Bungee } from "next/font/google";
+import { Inter, JetBrains_Mono, Outfit, Playfair_Display, Bungee } from "next/font/google";
 import localFont from "next/font/local";
 import "@/styles/index.css";
 import { Providers } from "./providers";
@@ -36,23 +36,6 @@ const flourish = Playfair_Display({
   style: ["normal", "italic"],
   subsets: ["latin"],
   variable: "--font-flourish",
-  display: "swap",
-});
-/* Warm, characterful display face for the redesigned home (greeting, tile titles,
-   big streak/stat numerals). Loaded here so it's available app-wide via the var. */
-const homeDisplay = Bricolage_Grotesque({
-  weight: ["500", "600", "700", "800"],
-  subsets: ["latin"],
-  variable: "--font-bricolage-src",
-  display: "swap",
-});
-/* Manrope — the Eyecon Studio's body sans (studio.css pins it). It was the old Tutor's
-   reading face too; the Tutor is on the three Crafted toy faces now, so Manrope goes the
-   day the Studio migrates. */
-const manrope = Manrope({
-  weight: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-  variable: "--font-manrope-src",
   display: "swap",
 });
 /* Bungee — loud arcade signage face for the Leaderboard hero (title + filter chips), the
@@ -145,7 +128,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${mono.variable} ${display.variable} ${flourish.variable} ${homeDisplay.variable} ${manrope.variable} ${arcade.variable} ${ctDisplay.variable} ${ctText.variable} ${ctCode.variable}`}
+      className={`${sans.variable} ${mono.variable} ${display.variable} ${flourish.variable} ${arcade.variable} ${ctDisplay.variable} ${ctText.variable} ${ctCode.variable}`}
       data-motion=""
     >
       <body>

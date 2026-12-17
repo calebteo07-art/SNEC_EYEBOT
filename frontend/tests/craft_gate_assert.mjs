@@ -23,7 +23,7 @@ import { routeLeague, seedLeague } from "./_league_fixtures.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const CANARY = process.env.CRAFT_GATE_CANARY === "1";
-const CRAFT_ROUTES = ["/craft", "/homepage", "/chat", "/cases", "/cases/C001/talk", "/flashcards", "/leaderboard"];
+const CRAFT_ROUTES = ["/craft", "/homepage", "/chat", "/cases", "/cases/C001/talk", "/flashcards", "/leaderboard", "/studio"];
 /* The League (docs/design-locks.md, "Starlane Duel", AC16): race at every size, hold on a laptop,
    monday and ember on a phone. Each board is the approved mock's (_league_fixtures.mjs), and
    today's opening is marked as played, so the audit is of the settled screen and never of the

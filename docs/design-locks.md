@@ -189,8 +189,8 @@ Kept verbatim from the original app (explicit user preference). Do not restyle.
 mark** (refreshed with the rest of the app) — still mono ink on the light card, no colour
 or brand chrome added, so "verbatim/minimal" holds. The photoreal Living-Eye hero is unchanged.
 
-## Eyecon Studio (`/studio`), "Player Select" — PROPOSED 2026-12-16
-Proposed on 2026-12-16 and revised on 2026-12-17; not approved yet.
+## Eyecon Studio (`/studio`), "Player Select" — LOCKED 2026-12-17
+Proposed on 2026-12-16, revised on 2026-12-17, and approved by me for the build on 2026-12-17.
 
 How it got here:
 - My answers in four question rounds first became a pastel "wardrobe and mirror" mock, which I
@@ -254,12 +254,15 @@ gloss, a 3 px ink outline and a deep solid lip. Light is drawn as hard-edged sha
 glow or glass blur. **No sunburst, halftone or speed stripes** (my call: tacky).
 - **The bay.**
   - **The painted layer.** A painted backdrop (see **Art**): the bay wall in the deep blues, with
-    seams and rivets, the round aperture bay door behind the look, and the deck. It is one image
-    per orientation, under the code-drawn layers. Until it exists, a code-drawn bay stands in.
-    The deck is drawn as a flat 2D perspective, never a 3D-transformed layer.
-  - **On top.** Hard-edged emissive light bands (`brand-300`/`400`), a hard-edged light cone onto
-    the stage (no ceiling fixture), and a lit band that splits the stage from the roster on a
-    diagonal.
+    seams and rivets, the round aperture bay door behind the look, the ceiling lamp, and the
+    deck. `bay-wide` hangs behind the split and the upright stage band; `bay-tall` behind a phone
+    on its side. It is hung so its door stands behind the look, covers the stage with margin at
+    every size (no edge ever shows), and sits under a flat 28% `brand-1000` veil so the look and
+    the banner stay crisp. The roster keeps its code-drawn wall. The deck is painted flat, never
+    a 3D-transformed layer.
+  - **On top.** A lit band that splits the stage from the roster on a diagonal. The code-drawn
+    light cone stays only on a phone on its side, where it falls straight from the painted lamp;
+    beside `bay-wide`'s lamp it read as a second light, so I dropped it there (2026-12-17).
 - **The stage** (the left of the screen on a laptop, the top on an upright phone).
   - The looked-at tile stands large on a stacked-ring turntable with a contact shadow.
   - On every pick the look scans in: a bright bar sweeps down, revealing the new tile behind it.
@@ -297,8 +300,9 @@ glow or glass blur. **No sunburst, halftone or speed stripes** (my call: tacky).
   - **The worn look:** a WEARING badge (`success-700` fill) and a green tick.
   - **Keyboard focus:** a second ring outside the cursor (`brand-200` with an ink edge, following
     the chamfer), so a picked-and-focused slot always looks different from a picked one.
-  - **Tabs:** the tab holding the worn look wears a green tick. Each tab's accessible name carries
-    its marks ("Hats, 23 looks, trying on Crown, wearing Lab coat").
+  - **Tabs:** the tab holding the worn look wears a green tick. Each tab's accessible name is its
+    visible text plus its marks, built from content, never an `aria-label` ("Hats 23 looks, trying
+    on Crown, wearing Lab coat"), so what is seen is what is said (WCAG 2.5.3).
   - **Name tags** never change.
 - **Colour means one thing each.** Blue is your pick: the P1 cursor, its tag and TRYING ON (my
   call: red means a wrong answer on Check-in and Flashcards). Green is wearing; gold is the one
@@ -322,7 +326,7 @@ glow or glass blur. **No sunburst, halftone or speed stripes** (my call: tacky).
 | Worn look is not a tile; opens on Outfits (`composite`) | the default or axis composite via `<Eyecon>` | WEARING · Your current look | per the rows above | as above |
 | Loading (`loading`) | an empty turntable | — | aria-disabled | — ("Loading looks…" in the console) |
 | Saving (`saving`) | the pick | unchanged | SAVING…, pressed | unchanged |
-| Saved (`saved`) | LOCKED IN beat, Iris cheers | WEARING · *name* | — | "That's the one! Looking good." |
+| Saved (`saved`) | LOCKED IN beat, Iris cheers | a LOCKED IN stamp in place of the chips · *name* | LOCKED IN | "That's the one! Looking good." |
 | Save failed (`error`, `editerror`) | the pick | TRYING ON · *name* | TRY AGAIN | "Hmm, that didn't save. Try again?" |
 
 Editing opens on the worn look's group; first login opens on Outfits. Where the roster scrolls
@@ -501,12 +505,12 @@ Under reduced motion it is one static frame: LOCKED IN, the cheer, the door clos
 - **A pick's cost:** it changes only the stage and the two affected slots, never re-rendering the
   roster.
 - **The roll** and **the save beat:** as above.
-- **Idle** (Full arcade allows it): exactly three loops. The turntable's outer ring turns, the
-  door's arcs turn slowly, and the gold key's shine runs. The look itself never bobs. Nothing
-  flashes more than 3 times a second.
+- **Idle** (Full arcade allows it): exactly two loops. The turntable's outer ring turns, and the
+  gold key's shine runs. (The code-drawn door's turning arcs went with the code-drawn door.)
+  The look itself never bobs. Nothing flashes more than 3 times a second.
 
 **Art.**
-- **The painted backdrop.** Batch `studio-bay-1`: two images, `bay-wide` (16:9, laptop) and
+- **The painted backdrop.** Batch `studio-bay-1` (approved and generated 2026-12-17, one call each): two images, `bay-wide` (16:9, laptop) and
   `bay-tall` (9:16, phone), by `tools/brand/generate_studio_art.py` on `gemini-3.1-flash-image`
   with `iris.png` as the style anchor, as Home's lobby was made. It is generated only after I
   approve the listed prompts (`--estimate`). It holds no text and no characters, and leaves the
@@ -520,8 +524,11 @@ Under reduced motion it is one static frame: LOCKED IN, the cheer, the door clos
 - The backdrops in `public/brand/studio/`.
 - The 256 px slot set in `public/avatar/tiles-256/`, made by a resize script in `tools/`.
 - The route moves to `app/(auth)/studio/`.
-- `aurora/screens/EyeconStudio.tsx` and `aurora/studio.css` are deleted once nothing imports them,
-  and the deletion list is ticked.
+- `aurora/screens/EyeconStudio.tsx`, `aurora/studio.css` and the Manrope font are deleted, and
+  the deletion list is ticked.
+- `useSaveAvatar({ holdGate: true })` and `commitAvatar`: the new look goes into the cache on
+  save, but `customized` (what the onboarding gate reads) flips at the hand-off, so a first
+  login's save beat plays on /studio instead of the gate leaving mid-beat.
 - The new files join `CRAFT_SOURCES`.
 
 **Acceptance criteria.**
@@ -539,7 +546,9 @@ Under reduced motion it is one static frame: LOCKED IN, the cheer, the door clos
    - The sticky tabs, the mini portrait and Iris's bar line appear exactly when the stage is out
      of view.
    - The save error is inside the bar.
-3. **`eyecon_assert.mjs` is rewritten, not dropped.**
+3. **`studio_assert.mjs` holds the screen; `eyecon_assert.mjs` keeps the gate around it.** The
+   old harness's gate, tour-order, edit-anytime, Home, League and logout checks stay in
+   `eyecon_assert.mjs`, with its Studio selectors moved to the new roster. The screen's own:
    - The groups hold exactly their tiles: 19, 23, 15 and 26 = 83, matching `PORTRAIT_TILES`.
    - A pick updates the stage, the banner and `#say`.
    - The gold key carries `aria-disabled="true"` while there is nothing to save, and pressing it

@@ -1,13 +1,13 @@
-/* Sign-out must be reachable on every RAIL-BEARING route on a phone.
+/* Sign-out must be reachable on every route on a phone.
 
-   `.aurora-rail-foot { display: none }` at <=860px hid the profile AND the sign-out, and
-   the only other logout (EyeconMenu) is rendered solely by Dashboard.tsx — so a trainee on
-   /cases, /leaderboard or /admin had NO way to end their session. On a shared
+   `.aurora-rail-foot { display: none }` at <=860px once hid the profile AND the sign-out, so a
+   trainee on /cases, /leaderboard or /admin had NO way to end their session. On a shared
    institutional device that is a real problem, not a cosmetic one.
 
-   /chat and /flashcards used to be immersive and rail-less, each with its own exit and its
-   own lockup. Both are on the game shell now, so their sign-out is the HUD profile's account
-   sheet (section 6), the same as Home's.
+   Every student route is in the game shell now: the sign-out is the HUD profile's account
+   sheet (section 1). The Studio, the Atlas Rail's last route, left the shell for (auth)/studio
+   on 2026-12-17; its way out is the Back key to Home (section 4), except on the first-login
+   gate, where Save is the only exit by design (studio_assert.mjs holds that).
 
    Run: node frontend/tests/mobile_signout_assert.mjs [base] */
 import { chromium } from "playwright";
@@ -18,155 +18,23 @@ const base = process.argv[2] ?? "http://127.0.0.1:3100";
 const ok = (m) => console.log("PASS:", m);
 const die = (m) => { console.error("FAIL:", m); process.exit(1); };
 const b = await chromium.launch();
-/* Home moved to the game shell (2026-12-14), and the Tutor, Flashcards and Patients followed
-   (2026-12-15): their sign-out is the HUD profile's account sheet, asserted in section 6.
-   The League followed on 2026-12-16; the Studio is the last student route on the Atlas Rail. */
-const ROUTES = ["/studio"];
 const GAME_SHELL = [["/homepage", "Home"], ["/chat", "Tutor"], ["/flashcards", "Flashcards"], ["/cases", "Patients"], ["/leaderboard", "League"]];
 
-/* 1. The account button exists and is a real target on every route, at every phone size. */
-for (const v of VIEWPORTS) {
-  const ctx = await seededContext(b, base, student, { width: v.width, height: v.height }, { hasTouch: true, isMobile: true });
-  for (const route of ROUTES) {
-    const p = await ctx.newPage();
-    await p.goto(base + route, { waitUntil: "domcontentloaded" });
-    // The shell mounts about 1.5 s after DOMContentLoaded under `next dev`; wait for the rail.
-    await p.waitForSelector(".aurora-rail", { state: "attached", timeout: 20000 }).catch(() => {});
-    await p.waitForTimeout(1400);
-    const r = await p.evaluate(() => {
-      const btn = document.querySelector(".aurora-rail-account");
-      if (!btn) return { missing: true };
-      const b = btn.getBoundingClientRect();
-      const cs = getComputedStyle(btn);
-      // Nothing may sit on top of it: the bar is the topmost chrome.
-      const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
-      return {
-        w: b.width, h: b.height, x: b.x, right: b.right, bottom: b.bottom,
-        vw: window.innerWidth, vh: window.innerHeight,
-        display: cs.display, name: btn.getAttribute("aria-label"),
-        covered: !(hit === btn || btn.contains(hit)),
-      };
-    });
-    if (r.missing) die(`${v.tag} ${route}: no .aurora-rail-account — no sign-out reachable on a phone`);
-    if (r.display === "none") die(`${v.tag} ${route}: account button is display:none`);
-    if (r.w < 44 || r.h < 44) die(`${v.tag} ${route}: account button ${r.w}x${r.h} — under the 44px touch minimum`);
-    if (r.right > r.vw + 1 || r.x < -1 || r.bottom > r.vh + 1) die(`${v.tag} ${route}: account button clipped (x=${r.x} right=${r.right} bottom=${r.bottom})`);
-    if (r.covered) die(`${v.tag} ${route}: account button is covered by another element`);
-    if (!r.name) die(`${v.tag} ${route}: account button has no accessible name`);
-    await p.close();
-  }
-  ok(`${v.tag}: account button present, >=44x44 and unobstructed on all ${ROUTES.length} routes`);
-  await ctx.close();
-}
+const openSheet = async (p) => {
+  await p.waitForSelector('[data-testid="hud-profile"]', { timeout: 15000 });
+  await p.waitForTimeout(800);
+  await p.click('[data-testid="hud-profile"]');
+  await p.waitForSelector('[data-testid="menu-logout"]', { timeout: 6000 });
+  await p.waitForTimeout(500); // the sheet's rise
+};
+const logoutRect = (p) => p.evaluate(() => {
+  const so = document.querySelector('[data-testid="menu-logout"]');
+  const ob = so.getBoundingClientRect();
+  const mid = document.elementFromPoint(ob.left + ob.width / 2, ob.top + ob.height / 2);
+  return { w: ob.width, h: ob.height, hittable: !!(mid && (mid === so || so.contains(mid))) };
+});
 
-/* 2. It really signs out — the sheet opens, Sign out is a real target, and it logs out. */
-for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
-  const ctx = await seededContext(b, base, who.u, { width: 390, height: 844 }, { hasTouch: true, isMobile: true });
-  const p = await ctx.newPage();
-  await p.goto(base + "/studio", { waitUntil: "domcontentloaded" });
-  // The shell mounts about 1.5 s after DOMContentLoaded under `next dev`; wait for the rail.
-  await p.waitForSelector(".aurora-rail", { state: "attached", timeout: 20000 }).catch(() => {});
-  await p.waitForTimeout(1400);
-
-  // The sheet is always in the DOM (it IS .aurora-rail-foot); CSS decides if it shows.
-  const closed = await p.evaluate(() => getComputedStyle(document.querySelector(".aurora-rail-foot")).display);
-  if (closed !== "none") die(`${who.n}: the account sheet is showing (display=${closed}) before it is tapped`);
-
-  await p.click(".aurora-rail-account");
-  await p.waitForTimeout(400);
-
-  const sheet = await p.evaluate(() => {
-    const s = document.querySelector(".aurora-rail-foot");
-    if (getComputedStyle(s).display === "none") return { missing: true };
-    const sb = s.getBoundingClientRect();
-    const so = [...s.querySelectorAll("button")].find((el) => /sign out/i.test(el.textContent || ""));
-    const ob = so?.getBoundingClientRect();
-    // Rects ignore clipping, so hit-test: .aurora-rail-night sets overflow:hidden and
-    // would clip a non-fixed sheet while the rect still read fine.
-    const mid = so ? document.elementFromPoint(ob.x + ob.width / 2, ob.y + ob.height / 2) : null;
-    return {
-      x: sb.x, right: sb.right, top: sb.top, bottom: sb.bottom,
-      vw: window.innerWidth, vh: window.innerHeight,
-      signout: so ? { w: ob.width, h: ob.height, top: ob.top, bottom: ob.bottom } : null,
-      signoutHittable: !!(mid && (mid === so || so.contains(mid))),
-      // The lockup the rail-foot used to carry.
-      hasSnec: !!s.querySelector(".aurora-snec"),
-      hasEyebotMark: !!s.querySelector(".aurora-rail-lockup svg"),
-    };
-  });
-  if (sheet.missing) die(`${who.n}: tapping the account button did not open the sheet`);
-  if (!sheet.signoutHittable) die(`${who.n}: Sign out is not hit-testable — the sheet is clipped (overflow:hidden on the rail)`);
-  if (sheet.x < -1 || sheet.right > sheet.vw + 1 || sheet.top < -1 || sheet.bottom > sheet.vh + 1)
-    die(`${who.n}: sheet is off-screen (x=${sheet.x} right=${sheet.right} top=${sheet.top} bottom=${sheet.bottom} vw=${sheet.vw} vh=${sheet.vh})`);
-  if (!sheet.signout) die(`${who.n}: sheet has no Sign out control`);
-  if (sheet.signout.h < 44) die(`${who.n}: Sign out is ${sheet.signout.w}x${sheet.signout.h} — under the 44px touch minimum`);
-  if (!sheet.hasSnec) die(`${who.n}: sheet carries no SNEC mark — the rail-foot lockup was not restored`);
-  if (!sheet.hasEyebotMark) die(`${who.n}: sheet carries no EyeBot mark — a lone SNEC mark is never a lockup`);
-
-  // Esc must close it (the app's popover convention).
-  await p.keyboard.press("Escape");
-  await p.waitForTimeout(250);
-  if (await p.evaluate(() => getComputedStyle(document.querySelector(".aurora-rail-foot")).display) !== "none") die(`${who.n}: Esc did not close the sheet`);
-
-  // And it must actually log out.
-  await p.click(".aurora-rail-account");
-  await p.waitForTimeout(300);
-  await p.evaluate(() => [...document.querySelectorAll(".aurora-rail-foot button")].find((el) => /sign out/i.test(el.textContent || "")).click());
-  await p.waitForTimeout(900);
-  const gone = await p.evaluate(() => !localStorage.getItem("eyebot_user_v1"));
-  if (!gone) die(`${who.n}: Sign out did not clear the session`);
-  ok(`${who.n}: sheet opens, carries the EyeBot+SNEC lockup, Esc closes, Sign out (${sheet.signout.w.toFixed(0)}x${sheet.signout.h.toFixed(0)}) clears the session`);
-  await ctx.close();
-}
-
-/* 3. (Was the immersive exclusion for /flashcards. That screen is on the game shell now;
-      see section 6.) */
-
-/* 4. Trainers/admins reach sign-out on their extra destination too. */
-{
-  const ctx = await seededContext(b, base, admin, { width: 390, height: 844 }, { hasTouch: true, isMobile: true });
-  const p = await ctx.newPage();
-  await p.goto(base + "/admin", { waitUntil: "domcontentloaded" });
-  await p.waitForTimeout(1600);
-  // /admin left the student shell, so there is no Atlas Rail here and no
-  // .aurora-rail-account. The console carries its OWN sign-out — the point of this
-  // assertion is that the control exists and is reachable, not which shell drew it.
-  const r = await p.evaluate(() => {
-    const btn = document.querySelector(".aurora-rail-account, [data-testid=sr-signout]");
-    if (!btn) return { missing: true };
-    const b = btn.getBoundingClientRect();
-    return { w: b.width, h: b.height };
-  });
-  if (r.missing || r.w < 44 || r.h < 44) die(`admin /admin: sign-out control ${r.missing ? "absent" : `${r.w}x${r.h}`}`);
-  ok(`admin /admin: sign-out control ${r.w}x${r.h}`);
-  await ctx.close();
-}
-
-/* 5. Desktop must be untouched: the rail-foot keeps its own profile + sign-out, and the
-      mobile account button must not appear. */
-{
-  const ctx = await seededContext(b, base, student, { width: 1440, height: 900 });
-  const p = await ctx.newPage();
-  await p.goto(base + "/studio", { waitUntil: "domcontentloaded" });
-  // The shell mounts about 1.5 s after DOMContentLoaded under `next dev`; wait for the rail.
-  await p.waitForSelector(".aurora-rail", { state: "attached", timeout: 20000 }).catch(() => {});
-  await p.waitForTimeout(1200);
-  const r = await p.evaluate(() => ({
-    foot: getComputedStyle(document.querySelector(".aurora-rail-foot")).display,
-    signout: !!document.querySelector(".aurora-signout"),
-    profile: !!document.querySelector(".aurora-profile"),
-    snec: !!document.querySelector(".aurora-rail-foot .aurora-snec"),
-    account: getComputedStyle(document.querySelector(".aurora-rail-account")).display,
-  }));
-  if (r.foot === "none") die("desktop: .aurora-rail-foot is hidden — desktop regressed");
-  if (!r.signout || !r.profile || !r.snec) die(`desktop: rail-foot lost content (signout=${r.signout} profile=${r.profile} snec=${r.snec})`);
-  if (r.account !== "none") die(`desktop: the mobile account button is visible (display=${r.account}) — desktop regressed`);
-  ok("desktop 1440x900: rail-foot keeps profile + sign out + SNEC; mobile account button hidden");
-  await ctx.close();
-}
-
-console.log("ALL MOBILE-SIGNOUT ASSERTIONS PASSED");
-/* 6. The game shell (Home, the Tutor, Flashcards, Patients, the League): the profile is in the HUD at every phone size, it
+/* 1. The game shell (Home, the Tutor, Flashcards, Patients, the League): the profile is in the HUD at every phone size, it
       opens the account sheet, Log out is a real 44px target that can be hit, and it signs out. */
 for (const [route] of GAME_SHELL) {
   for (const v of VIEWPORTS) {
@@ -212,4 +80,79 @@ for (const [route, name] of GAME_SHELL) {
   await ctx.close();
 }
 
+/* 2. Trainers/admins reach sign-out on their extra destination too. */
+{
+  const ctx = await seededContext(b, base, admin, { width: 390, height: 844 }, { hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  await p.goto(base + "/admin", { waitUntil: "domcontentloaded" });
+  await p.waitForTimeout(1600);
+  // /admin left the student shell, so there is no Atlas Rail here and no
+  // .aurora-rail-account. The console carries its OWN sign-out — the point of this
+  // assertion is that the control exists and is reachable, not which shell drew it.
+  const r = await p.evaluate(() => {
+    const btn = document.querySelector(".aurora-rail-account, [data-testid=sr-signout]");
+    if (!btn) return { missing: true };
+    const b = btn.getBoundingClientRect();
+    return { w: b.width, h: b.height };
+  });
+  if (r.missing || r.w < 44 || r.h < 44) die(`admin /admin: sign-out control ${r.missing ? "absent" : `${r.w}x${r.h}`}`);
+  ok(`admin /admin: sign-out control ${r.w}x${r.h}`);
+  await ctx.close();
+}
+
+/* 3. Both roles, upright and on a desktop: Esc closes the sheet without signing out, and Log
+      out is a real target that ends the session. */
+for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
+  for (const v of [{ tag: "portrait", width: 390, height: 844, touch: true }, { tag: "desktop", width: 1440, height: 900, touch: false }]) {
+    const tag = `${who.n} ${v.tag}`;
+    const ctx = await seededContext(b, base, who.u, { width: v.width, height: v.height }, v.touch ? { hasTouch: true, isMobile: true } : {});
+    const p = await ctx.newPage();
+    await p.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
+    await openSheet(p);
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(600);
+    if (await p.locator('[data-testid="menu-logout"]').isVisible()) die(`${tag}: Esc did not close the account sheet`);
+    if (!(await p.evaluate(() => !!localStorage.getItem("eyebot_user_v1")))) die(`${tag}: Esc signed out`);
+    await p.click('[data-testid="hud-profile"]');
+    await p.waitForSelector('[data-testid="menu-logout"]', { timeout: 6000 });
+    await p.waitForTimeout(500);
+    const out = await logoutRect(p);
+    if (!out.hittable) die(`${tag}: Log out is not hit-testable in the account sheet`);
+    if (out.h < 44) die(`${tag}: Log out is ${out.w}x${out.h} — under the 44px touch minimum`);
+    await p.click('[data-testid="menu-logout"]');
+    await p.waitForTimeout(900);
+    if (!(await p.evaluate(() => !localStorage.getItem("eyebot_user_v1")))) die(`${tag}: Log out did not clear the session`);
+    ok(`${tag}: Esc closes the sheet and keeps the session; Log out (${out.w.toFixed(0)}x${out.h.toFixed(0)}) is hittable and clears it`);
+    await ctx.close();
+  }
+}
+
+/* 4. The Studio is outside the shell, so its way out is the Back key to Home, where the HUD
+      profile is: a real target, on screen and on top, at every phone size. */
+for (const v of VIEWPORTS) {
+  const ctx = await seededContext(b, base, student, { width: v.width, height: v.height }, { hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  await p.goto(base + "/studio", { waitUntil: "domcontentloaded" });
+  await p.waitForSelector(".ps-back", { timeout: 15000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  const r = await p.evaluate(() => {
+    const a = document.querySelector(".ps-back");
+    if (!a) return null;
+    const bb = a.getBoundingClientRect();
+    const hit = document.elementFromPoint(bb.left + bb.width / 2, bb.top + bb.height / 2);
+    return { w: bb.width, h: bb.height, x: bb.x, top: bb.top, right: bb.right, bottom: bb.bottom,
+      vw: innerWidth, vh: innerHeight, href: new URL(a.href, location.href).pathname,
+      covered: !(hit && (hit === a || a.contains(hit))) };
+  });
+  if (!r) die(`${v.tag} /studio: no Back key — no way out of the Studio on a phone`);
+  if (r.href !== "/homepage") die(`${v.tag} /studio: the Back key goes to ${r.href}, not Home`);
+  if (r.w < 44 || r.h < 44) die(`${v.tag} /studio: the Back key is ${r.w}x${r.h} — under the 44px touch minimum`);
+  if (r.x < -1 || r.top < -1 || r.right > r.vw + 1 || r.bottom > r.vh + 1) die(`${v.tag} /studio: the Back key is clipped (${r.x},${r.top} → ${r.right},${r.bottom})`);
+  if (r.covered) die(`${v.tag} /studio: the Back key is covered by another element`);
+  if ((await p.getByRole("link", { name: "Back", exact: true }).count()) !== 1) die(`${v.tag} /studio: the Back key has no accessible name "Back"`);
+  ok(`${v.tag} /studio: the Back key to Home is a real target (${r.w.toFixed(0)}x${r.h.toFixed(0)}), on screen and on top`);
+  await ctx.close();
+}
+
+console.log("ALL MOBILE-SIGNOUT ASSERTIONS PASSED");
 await b.close();

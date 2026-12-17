@@ -30,6 +30,8 @@ export const CRAFT_SOURCES = [
   "src/styles/staffroom-topics.css",
   "src/styles/staffroom-accounts.css",
   "src/styles/staffroom-audit.css",
+  "src/components/studio",
+  "src/styles/studio.css",
   "src/lib/speech.ts",
   "src/aurora/rewards/RewardBanner.tsx",
   "src/lib/sound.ts",
