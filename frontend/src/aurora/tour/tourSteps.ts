@@ -55,9 +55,9 @@ export const TOUR_STEPS: TourStep[] = [
   { id: "flashcards", route: "/flashcards", target: '[data-testid="flash-tonight"]', fallback: '[data-testid="flash-rack"]',
     title: "Tonight's deck ⚡",
     body: "Ten questions a round, scored the moment you answer. Keep the combo alive and the pot grows, and every card shows you why." },
-  { id: "leaderboard", route: "/leaderboard", target: '[data-testid="tier-band"]', fallback: '[data-testid="leaderboard-root"]',
+  { id: "leaderboard", route: "/leaderboard", target: '[data-testid="league-duel"]', fallback: '[data-testid="league-root"]',
     title: "The League \u{1F3C6}",
-    body: "Five divisions, Ember up to Prism. This week's Lumens set your rank, and finishing high enough promotes you — each division above pays a bigger multiplier on everything you earn." },
+    body: "Five leagues, Ember up to Prism. Every Lumen this week races you against the student just ahead; finish past the warp line and you move up a league, where every Lumen pays more." },
   // The staff room's board, not the deleted .cs-shell. A tour step whose target never matches
   // falls through to a centred card with no spotlight, which reads as a broken step
   // rather than an absent one.

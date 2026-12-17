@@ -36,9 +36,15 @@ const PERSIST_SCHEMA_VERSION = "11";  // bumped: ["admin","roster"] rows gained 
  *  cache paints yesterday's three quest titles and a chest that reads unclaimed, for
  *  one frame before the refetch lands. Correct-looking and wrong is the worst kind.
  *  No PERSIST_SCHEMA_VERSION bump: a key that is never persisted cannot be rehydrated,
- *  and no existing persisted shape changed. */
+ *  and no existing persisted shape changed.
+ *
+ *  ["league-result"] is the Monday ceremony, and the server alone decides whether it shows:
+ *  a rehydrated copy could open a ceremony already burned on another device. It also carries
+ *  last week's field (classmates' names and faces), which has no business on disk. No bump
+ *  either: no persisted shape changed, and a copy stored before this rule is read back at most
+ *  once, then the mount's own refetch (staleTime 0) replaces it and the next write drops it. */
 export function shouldPersistQueryKey(queryKey: readonly unknown[]): boolean {
-  return queryKey[0] !== "flashcards" && queryKey[0] !== "home";
+  return queryKey[0] !== "flashcards" && queryKey[0] !== "home" && queryKey[0] !== "league-result";
 }
 
 /* Persistence is browser-only — this module is also evaluated during server

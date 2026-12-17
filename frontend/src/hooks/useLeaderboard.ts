@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AvatarConfig } from "@/aurora/avatar/axes.generated";
+import type { FieldRow } from "@/components/league/league.ts";
 
 /** One ranked row. `avatar_config` drives the client-side composited <Eyecon>. `name`
  *  is the student's full roster name (a self-chosen display name only fills in for staff,
@@ -89,6 +90,13 @@ export interface LeagueResult {
   xp_final: number;
   from_division_name: string;
   to_division_name: string;
+  /** Last week's final standings in my own league, for the Monday replay (Starlane Duel lock).
+   *  Hidden students are left out. Absent from an older server or after a failed read, and then
+   *  there is no replay: the card comes on its own. */
+  field?: FieldRow[];
+  /** My league's size when it closed: the card's "6th of 9". Counted before hidden students are
+   *  dropped from `field`, so it is never `field.length`. Sent with `field` or not at all. */
+  pool_final?: number;
 }
 
 /** The Monday ceremony. The server decides whether there is anything to show — it returns

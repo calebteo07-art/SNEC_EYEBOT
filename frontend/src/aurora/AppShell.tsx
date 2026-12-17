@@ -11,7 +11,7 @@ import { useReducedMotion } from "@/aurora/motion";
 import { syncStreakFromBackend } from "@/lib/legacy/gamification";
 import { AtlasRail } from "./components/AtlasRail";
 import { CommandPalette, type Destination } from "./components/CommandPalette";
-import { LeagueResult } from "./components/leaderboard/LeagueResult";
+import { LeagueCeremony } from "@/components/league/Ceremony.tsx";
 import { RouteReveal } from "@/fx/Reveal";
 import { GameShell } from "@/components/game/GameShell.tsx";
 import { gameScreen } from "@/components/game/screens.ts";
@@ -84,7 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <>
         <GameShell scene={game.scene} screen={game.screen}>{children}</GameShell>
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} destinations={destinations} />
-        <LeagueResult enabled={!!user && CEREMONY_ROUTES.includes(pathname)} />
+        <LeagueCeremony enabled={!!user && CEREMONY_ROUTES.includes(pathname)} />
       </>
     );
   }
@@ -98,7 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="aurora-main-scroll"><RouteReveal>{children}</RouteReveal></div>
       </main>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} destinations={destinations} />
-      <LeagueResult enabled={!!user && CEREMONY_ROUTES.includes(pathname)} />
+      <LeagueCeremony enabled={!!user && CEREMONY_ROUTES.includes(pathname)} />
     </div>
   );
 }

@@ -172,37 +172,49 @@ async function studentCtx(customized) {
   // avatar_config: the composited Eyecon is canonical now, so the board must render the
   // config-driven composite and IGNORE the stale portrait (regression: it used to win).
   const STALE_PORTRAIT = "https://cdn.example/stale-retired-portrait.webp";
+  // The three share one league (Volt), so each is a ship in a lane, a row in the cohort, and
+  // Aisha is my rival in the duel: every League surface that draws an Eyecon gets one of them.
+  const LEAGUE = { division: 2, rank_delta: null };
   await ctx.route("**/api/leaderboard*", (r) => r.fulfill(J({
     entries: [
-      { rank: 1, name: "Aisha R.", role: "OT", xp: 12480, level: 24, streak_days: 31, avatar_config: { topper: "crown", background: "galaxy" }, portrait_url: STALE_PORTRAIT, is_you: false },
-      { rank: 2, name: "You", role: "OA", xp: 7660, level: 17, streak_days: 9, avatar_config: { background: "peach" }, portrait_url: null, is_you: true },
+      { rank: 1, name: "Aisha R.", role: "OT", xp: 12480, xp_total: 40000, level: 24, streak_days: 31, avatar_config: { topper: "crown", background: "galaxy" }, portrait_url: STALE_PORTRAIT, is_you: false, ...LEAGUE },
+      { rank: 2, name: "You", role: "OA", xp: 7660, xp_total: 24000, level: 17, streak_days: 9, avatar_config: { background: "peach" }, portrait_url: null, is_you: true, ...LEAGUE },
       // A brand-new, never-customized account (null avatar_config) — must render the polished
       // default mascot, NOT the misregistered axis composite that looked distorted on the board.
-      { rank: 3, name: "New Grad", role: "OA", xp: 0, level: 1, streak_days: 0, avatar_config: null, portrait_url: null, is_you: false },
+      { rank: 3, name: "New Grad", role: "OA", xp: 0, xp_total: 0, level: 1, streak_days: 0, avatar_config: null, portrait_url: null, is_you: false, ...LEAGUE },
     ],
-    you_hidden: false, display_name: null, roles: ["OA", "OT"],
+    you_hidden: false, display_name: null, you_would_be_rank: null, roles: ["OA", "OT"],
+    division: 2, division_name: "Volt", division_multiplier: 1.1, division_multipliers: [1, 1.1, 1.25, 1.5, 2],
+    pool_size: 3, promote_count: 2,
   })));
   const p = await ctx.newPage();
   await p.goto(`${BASE}/leaderboard`, { waitUntil: "networkidle" });
-  // Three entries exactly fills the podium, so this board has a full stage and an EMPTY
-  // ladder — wait for either surface or the portraits below are read before they paint.
-  await p.waitForSelector(".pod-face, .lg-row", { timeout: 12000 }).catch(() => {});
+  // Every face is read once the screen is at rest (the once-a-day opening flies the ships in).
+  await p.waitForSelector('[data-testid="league-root"][data-phase="settled"]', { timeout: 20000 }).catch(() => {});
   if ((await p.locator('[data-testid="edit-selena"]').count()) === 0) ok("leaderboard — no legacy edit-selena control");
   else fail("leaderboard — an edit-selena control still exists");
-  if ((await p.locator("text=Edit Selena").count()) === 0 && (await p.locator("text=Edit Eyecon").count()) === 0) ok("leaderboard — no 'Edit Eyecon/Selena' copy");
-  else fail("leaderboard — 'Edit' Eyecon/Selena copy still present");
+  // The League is on the game shell now, whose account sheet carries "Edit Eyecon" on every
+  // tab (section F holds Home to it). What must stay gone is an edit control on the board.
+  const board = p.locator('[data-testid="league-root"]');
+  if ((await board.count()) === 1 && (await board.locator("text=Edit Selena").count()) === 0 && (await board.locator("text=Edit Eyecon").count()) === 0) {
+    ok("leaderboard — no 'Edit Eyecon/Selena' copy on the board");
+  } else fail("leaderboard — 'Edit' Eyecon/Selena copy still present on the board (or the board never rendered)");
 
   // Task 6 + regression: rank-1 has topper:"crown" AND a stale portrait_url. The <Eyecon>
   // composite must render the crown topper overlay layer from avatar_config, and must NOT
   // fall back to the stale retired portrait image.
-  // BOTH portrait surfaces, because the top three moved back onto a stage on 2026-08-04 and
-  // this fixture is exactly three students — every portrait here is a `.pod-face`, and a
-  // `.lg-face`-only selector would find nothing and fail for the wrong reason. Keeping both
-  // also means a future rebalance of the split cannot silently empty this check.
-  const srcs = await p.locator(".pod-face .eyecon-layer, .lg-face .eyecon-layer").evaluateAll(
-    (els) => els.map((e) => e.getAttribute("src")),
-  );
-  if (!srcs.length) fail("leaderboard — no Eyecon portraits rendered on either the stage or the ladder");
+  // Every surface the League draws a face on: the duel's pilots, the lane tags, the ships'
+  // ports and the cohort rows. Each is checked to have painted, so a surface that silently
+  // stops drawing faces cannot hide behind the others.
+  const SURFACES = { pilots: ".du-pilot", "lane tags": ".du-tag__face", ships: ".du-ship__port", "cohort rows": ".du-row__face" };
+  const srcs = [];
+  for (const [name, sel] of Object.entries(SURFACES)) {
+    const got = await p.locator(`${sel} .eyecon-layer`).evaluateAll((els) => els.map((e) => e.getAttribute("src")));
+    if (got.length) ok(`leaderboard — the ${name} draw Eyecons`);
+    else fail(`leaderboard — the ${name} (${sel}) draw no Eyecon`);
+    srcs.push(...got);
+  }
+  if (!srcs.length) fail("leaderboard — no Eyecon portraits rendered on any League surface");
   if (srcs.some((s) => (s ?? "").includes("/avatar/overlay/topper/crown.webp"))) {
     ok("leaderboard — Eyecon composite renders the customized topper layer from avatar_config");
   } else {

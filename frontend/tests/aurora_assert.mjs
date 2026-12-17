@@ -116,8 +116,9 @@ const chunkDelay = async (r) => {
 };
 await np.route("**/_next/static/chunks/**", chunkDelay);
 // Home has moved to the game shell and loads on the game's own dark screen (asserted just
-// below); every route that has not migrated keeps the light brand splash.
-await np.goto(base + "/leaderboard", { waitUntil: "commit" });
+// below); every route that has not migrated keeps the light brand splash. The Studio is the
+// last student route on the Atlas Rail (the League moved to the game shell on 2026-12-16).
+await np.goto(base + "/studio", { waitUntil: "commit" });
 const splash = np.locator('[data-testid="brand-splash"]');
 try {
   await splash.waitFor({ state: "attached", timeout: 8000 });
@@ -140,7 +141,7 @@ try {
   process.exit(1);
 }
 await np.unroute("**/_next/static/chunks/**", chunkDelay);
-await np.goto(base + "/leaderboard", { waitUntil: "domcontentloaded" });
+await np.goto(base + "/studio", { waitUntil: "domcontentloaded" });
 // wait for the rail to actually populate (first dev compile can be slow)
 await np.waitForSelector('.aurora-navitem:has-text("Homepage")', { timeout: 15000 });
 if ((await np.locator('[data-testid="aurora-logo"]').count()) < 1) { console.error("FAIL: EyeBot logo not rendered in the rail"); process.exit(1); }
@@ -569,10 +570,11 @@ if (new URL(np.url()).pathname !== "/flashcards") { console.error(`FAIL: 'New de
 if ((await np.getAttribute('[data-testid="flash-stage"]', "data-curtain")) !== "closed") { console.error("FAIL: 'New deck' did not shut the curtains"); process.exit(1); }
 console.log("PASS: flashcards — 'New deck' returns to the deck pick with the curtains shut");
 
-// SNEC co-brand: the rail carries the SNEC logo on authenticated screens. Flashcards and
-// Patients are in the game shell (no rail), so return to a rail route before asserting the
-// logo. (Home is in the game shell too; its SNEC lockup is in the profile sheet.)
-await np.goto(base + "/leaderboard", { waitUntil: "domcontentloaded" });
+// SNEC co-brand: the rail carries the SNEC logo on authenticated screens. Flashcards, Patients
+// and the League are in the game shell (no rail), so return to the Studio, the last rail route,
+// before asserting the logo. (Home is in the game shell too; its SNEC lockup is in the profile
+// sheet.)
+await np.goto(base + "/studio", { waitUntil: "domcontentloaded" });
 await np.waitForSelector('.aurora-navitem:has-text("Homepage")', { timeout: 15000 });
 if ((await np.locator('.aurora-snec[alt="Singapore National Eye Centre"]').count()) < 1) {
   console.error("FAIL: SNEC logo missing from the Atlas Rail"); process.exit(1);
@@ -604,13 +606,15 @@ if ((await np.locator('[data-testid="hud-profile"] .eyecon-wrap, [data-testid="h
 }
 console.log("PASS: Home — the stage is always the brand Iris; the student's Eyecon is the HUD portrait");
 
-// Leaderboard — "The League": the tier band + a PODIUM holding ranks 1-3 + the ranked board
-// holding rank 4 down. (The podium was deleted on 2026-08-03 and restored on 2026-08-04 by
-// request; `lb-row` therefore counts LB_ROWS.length - 3, not LB_ROWS.length.)
+// Leaderboard — "Starlane Duel" (docs/design-locks.md, The League Phase 6, 2026-12-16): the duel
+// against the student just ahead, every ship in its lane, and the whole cohort beside it. Its
+// own gate is league_assert.mjs; this is the structure the rest of the app leans on: every
+// student is on the board, mine is marked, each face is the composited Eyecon, the week's
+// countdown is there and the role filter narrows the cohort.
 // Everyone-by-default: the hide-self switch and
 // nickname field were removed on request (2026-08-02), so there is no opt-out UI left to
 // verify here. The GET mock honours ?role= so the filter stays a real behavioral verify.
-// `xp` is now the WEEKLY score (ranking key); `xp_total` is lifetime XP (tier ring).
+// `xp` is now the WEEKLY score (ranking key); `xp_total` is lifetime XP.
 // `avatar_config` must carry REAL customization to exercise the config-driven Eyecon: since
 // b3f57e4 a config whose look axes are all default renders the iris.png mascot, and
 // `background` is only the backdrop — not a look axis — so the old `{ background: … }`-only
@@ -640,55 +644,55 @@ await navCtx.route("**/api/leaderboard**", (r) => {
 // swallow every click below. Its own gate is league_assert.mjs.
 await navCtx.route("**/api/league/result", (r) => r.fulfill(JSON_OK({ result: null })));
 await np.goto(base + "/leaderboard", { waitUntil: "domcontentloaded" });
-await np.waitForSelector('[data-testid="lb-row"]', { timeout: 15000 });
+// This context has no "opening played today" memory, so the once-a-day opening runs first;
+// everything below is read off the screen at rest.
+await np.waitForSelector('[data-testid="league-root"][data-phase="settled"]', { timeout: 30000 });
 const lbH1 = await np.locator("main h1").count();
 if (lbH1 !== 1) { console.error(`FAIL: leaderboard main h1 count = ${lbH1}`); process.exit(1); }
-if ((await np.locator('[data-testid="tier-band"]').count()) !== 1) { console.error("FAIL: leaderboard did not render the tier band"); process.exit(1); }
-// Ranks 1-3 stand on the stage; the ladder holds the remaining 4. Both halves are asserted,
-// because "3 + 4" is the only statement that catches either one silently going to zero.
-if ((await np.locator('[data-testid="podium-slot"]').count()) !== 3) { console.error("FAIL: leaderboard did not render a 3-place podium"); process.exit(1); }
-if ((await np.locator('[data-testid="lb-row"]').count()) !== LB_ROWS.length - 3) { console.error(`FAIL: expected ${LB_ROWS.length - 3} ranks as rows below the podium`); process.exit(1); }
-if ((await np.locator('[data-testid="leaderboard-root"] .eyecon-layer[src^="/avatar/"]').count()) < 1) {
+// Every student is on the board twice over: a lane each in my league's race (all 7 fit a
+// laptop's nine) and a row each in the cohort. Both are asserted, so neither can go to zero
+// unnoticed behind the other.
+const lbLanes = await np.locator('[data-testid="league-lane"]').count();
+const lbRows = await np.locator('[data-testid="cohort-row"]').count();
+if (lbLanes !== LB_ROWS.length || lbRows !== LB_ROWS.length) {
+  console.error(`FAIL: expected ${LB_ROWS.length} lanes and ${LB_ROWS.length} cohort rows, got ${lbLanes} and ${lbRows}`); process.exit(1);
+}
+if ((await np.locator('[data-testid="league-root"] .eyecon-layer[src^="/avatar/"]').count()) < 1) {
   console.error("FAIL: leaderboard did not render any student's composited Eyecon (config-driven /avatar layer)"); process.exit(1);
 }
-if ((await np.locator('[data-testid="leaderboard-root"] .eyecon-layer[src^="data:"]').count()) !== 0) {
+if ((await np.locator('[data-testid="league-root"] .eyecon-layer[src^="data:"]').count()) !== 0) {
   console.error("FAIL: leaderboard still renders a retired portrait_url instead of the composite"); process.exit(1);
 }
-const youRow = np.locator('[data-testid="lb-row"][data-you]');
-if ((await youRow.count()) !== 1 || !(await youRow.innerText()).includes("You")) {
-  console.error("FAIL: current user's row not highlighted on the leaderboard"); process.exit(1);
+const youRow = np.locator('[data-testid="cohort-row"][data-you]');
+if ((await youRow.count()) !== 1 || !(await youRow.innerText()).includes("You")
+  || (await np.locator('[data-testid="league-lane"][aria-current="true"][data-kind="you"]').count()) !== 1) {
+  console.error("FAIL: current user's row and lane not marked on the leaderboard"); process.exit(1);
 }
-// The chase — the viewer is rank 4 with the top 3 promoting, so it must state the climb.
-const lbChase = np.locator('[data-testid="chase"]');
-if ((await lbChase.count()) !== 1 || !/promotion zone/i.test(await lbChase.innerText())) {
-  console.error("FAIL: leaderboard chase stat not showing the gap to the promotion zone"); process.exit(1);
+// The chase: I am 4th with the top 3 going up, so my rival is 3rd and my league card says that
+// passing them takes me over the warp line.
+const lbRival = await np.locator('[data-testid="league-rival"]').getAttribute("aria-label");
+const lbThen = await np.locator('[data-testid="league-card"] .du-mission__then').innerText().catch(() => "");
+if (lbRival !== "Priya N.'s card" || !/warp line/i.test(lbThen)) {
+  console.error(`FAIL: leaderboard chase not aimed at the student just ahead (rival=${lbRival}, card="${lbThen}")`); process.exit(1);
 }
 // Weekly league: the countdown tells students when the race closes (Monday, SGT).
-const lbReset = np.locator('[data-testid="lb-reset"]');
-if ((await lbReset.count()) !== 1 || !/closes in/i.test(await lbReset.innerText())) {
-  console.error("FAIL: leaderboard week-close countdown ([data-testid=lb-reset]) missing"); process.exit(1);
+const lbClock = np.locator('[data-testid="league-clock"]');
+if ((await lbClock.count()) !== 1 || !/^(\d+d \d{2}h|\d+h \d{2}m|\d+m)$/.test(await lbClock.locator("b").innerText())
+  || !/Ends Mon/i.test(await lbClock.innerText())) {
+  console.error(`FAIL: leaderboard week-close countdown ([data-testid=league-clock]) missing (${await lbClock.innerText().catch(() => "")})`); process.exit(1);
 }
 if ((await np.locator('[data-testid="edit-selena"]').count()) !== 0) { console.error("FAIL: a legacy Edit-Eyecon control still exists on the leaderboard"); process.exit(1); }
-console.log("PASS: Leaderboard — tier band, ranked board, chase stat, you-row highlight, composited Eyecon (portrait_url ignored)");
+console.log("PASS: Leaderboard — every student in a lane and a cohort row, me marked, the chase, the countdown, composited Eyecons (portrait_url ignored)");
 
-/* Role filter narrows the board AND withholds the podium (a filtered view's top three are
-   the best three of that role, not ranks 1-2-3 of the division). Filtered on OA — 3 of the 7
-   — deliberately, NOT on OT: OT is 4 of 7, which is exactly the unfiltered row count once the
-   podium takes three out of the ladder, so an OT assertion would pass before the click landed
-   and test nothing. The count is asserted as podium + rows together for the same reason. */
-await np.locator('.lb-filter .lb-chip:has-text("OA")').click();
-await np.waitForFunction(() => {
-  const n = { slots: document.querySelectorAll('[data-testid="podium-slot"]').length,
-              rows: document.querySelectorAll('[data-testid="lb-row"]').length };
-  return n.slots === 0 && n.rows === 3;
-}, { timeout: 8000 });
-console.log("PASS: Leaderboard — role filter narrows the board and withholds the podium");
-await np.locator('.lb-filter .lb-chip:has-text("All")').click();
-await np.waitForFunction(() => {
-  const n = { slots: document.querySelectorAll('[data-testid="podium-slot"]').length,
-              rows: document.querySelectorAll('[data-testid="lb-row"]').length };
-  return n.slots === 3 && n.rows === 4;
-}, { timeout: 8000 });
+/* The role filter narrows the cohort and nothing else: the lanes are my league's race, which a
+   tab never changes. Filtered on OA — 3 of the 7 — so the narrowed count cannot be mistaken
+   for the full one, and the lanes are counted in the same breath. */
+await np.locator('[data-testid="cohort-tab"]').filter({ hasText: /^OA\b/ }).click();
+await np.waitForFunction((n) => document.querySelectorAll('[data-testid="cohort-row"]').length === 3
+  && document.querySelectorAll('[data-testid="league-lane"]').length === n, LB_ROWS.length, { timeout: 8000 });
+console.log("PASS: Leaderboard — the role filter narrows the cohort and leaves the race alone");
+await np.locator('[data-testid="cohort-tab"]').filter({ hasText: /^All\b/ }).click();
+await np.waitForFunction((n) => document.querySelectorAll('[data-testid="cohort-row"]').length === n, LB_ROWS.length, { timeout: 8000 });
 
 await np.setViewportSize({ width: 390, height: 844 });
 await np.waitForTimeout(250);
@@ -711,7 +715,8 @@ console.log("PASS: Daily check-in renders the four gate lanes with one h1");
 // no horizontal overflow at 390px.
 // /profile was retired with the Eyecon rename and now 404s → the app bounces it to
 // /dashboard, so this sweep was silently measuring /dashboard TWICE and calling it coverage.
-// /leaderboard is a real shell route (rail + one h1), which is what this slot meant to be.
+// /leaderboard is a real shell route (the game shell's tab rail + one h1), which is what this
+// slot meant to be.
 const A11Y_ROUTES = ["/homepage", "/chat", "/cases", "/flashcards", "/leaderboard"];
 await np.setViewportSize({ width: 1440, height: 900 });
 for (const r of A11Y_ROUTES) {

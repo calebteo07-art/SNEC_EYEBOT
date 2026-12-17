@@ -1,0 +1,975 @@
+/* The League (/leaderboard), "Starlane Duel" (docs/design-locks.md, Phase 6). One cockpit
+ * display: the duel with the student just ahead on top, Iris on comms in the middle, every ship
+ * in its lane below; my league card and the whole cohort beside it. Hard light only: flat
+ * strokes and stepped zero-blur rings, never a blurred glow.
+ *
+ * Scoping: the palette and the shell overrides sit under .gm[data-screen="league"]; the Monday
+ * ceremony (.du-cer) also opens over /homepage, so it carries the same palette itself. The .du-*
+ * classes are this screen's own and need no scope. */
+
+/* ══ The palette ══ */
+.gm[data-screen="league"],
+.du-cer {
+  --lb-ink: var(--ct-brand-1000);
+  --fx-night: color-mix(in oklch, var(--ct-brand-1000) 50%, var(--ct-danger-900));
+  --fx-deep: color-mix(in oklch, var(--ct-brand-1000) 34%, var(--ct-danger-900));
+  --fx-dusk: color-mix(in oklch, var(--ct-brand-900) 40%, var(--ct-danger-700));
+  --fx-plate: color-mix(in oklch, var(--ct-brand-1000) 58%, var(--ct-danger-900));
+  --fx-plate-hi: color-mix(in oklch, var(--ct-brand-950) 52%, var(--ct-danger-900));
+  /* P1 is always the player blue, whatever the league, as in a fighting game. The league's own
+     hue lives on its badge, the road, the cohort's chips and the result card, so it never
+     collides with the rival's magenta, the threat's red or the zone's gold. */
+  --lb-hue: var(--ct-brand-400);
+  --lb-hue-lo: var(--ct-brand-700);
+  --lb-hue-hi: color-mix(in oklch, var(--ct-brand-400) 45%, var(--ct-white));
+  --fx-rival: color-mix(in oklch, var(--ct-danger-500) 64%, var(--ct-brand-400));
+  --fx-rival-hi: color-mix(in oklch, var(--fx-rival) 50%, var(--ct-white));
+  --fx-rival-lo: color-mix(in oklch, var(--ct-danger-700) 60%, var(--ct-brand-900));
+  /* A cool tint, not a grey: grey type on the violet reads as washed out. */
+  --fx-dim: color-mix(in oklch, var(--ct-ink-300) 70%, var(--ct-brand-200));
+  --gm-ring: var(--ct-white);
+  color: var(--ct-ink-0);
+}
+.gm[data-screen="league"] { background: var(--fx-night); }
+:is(.gm[data-screen="league"], .du-cer) [data-tier], .du-cer[data-tier] { --lb-hue-hi: color-mix(in oklch, var(--lb-hue) 45%, var(--ct-white)); }
+:is(.gm[data-screen="league"], .du-cer) [data-tier="ember"], .du-cer[data-tier="ember"] { --lb-hue: color-mix(in oklch, var(--ct-danger-500) 70%, var(--ct-warning-500)); --lb-hue-lo: var(--ct-danger-700); }
+:is(.gm[data-screen="league"], .du-cer) [data-tier="volt"], .du-cer[data-tier="volt"] { --lb-hue: var(--ct-brand-400); --lb-hue-lo: var(--ct-brand-700); }
+:is(.gm[data-screen="league"], .du-cer) [data-tier="solar"], .du-cer[data-tier="solar"] { --lb-hue: var(--ct-lumen-500); --lb-hue-lo: var(--ct-lumen-700); }
+:is(.gm[data-screen="league"], .du-cer) [data-tier="nova"], .du-cer[data-tier="nova"] { --lb-hue: color-mix(in oklch, var(--ct-brand-400) 58%, var(--ct-danger-500)); --lb-hue-lo: color-mix(in oklch, var(--ct-brand-800) 58%, var(--ct-danger-700)); }
+:is(.gm[data-screen="league"], .du-cer) [data-tier="prism"], .du-cer[data-tier="prism"] { --lb-hue: color-mix(in oklch, var(--ct-success-500) 62%, var(--ct-brand-300)); --lb-hue-lo: color-mix(in oklch, var(--ct-success-700) 62%, var(--ct-brand-700)); }
+
+/* The night: one painted layer (Scene renders only the art for it). */
+.gm-scene[data-scene="night"] .gm-scene__art {
+  background:
+    radial-gradient(circle at 20% 30%, var(--ct-white) 0 1px, transparent 1.6px) 0 0 / 140px 150px,
+    radial-gradient(circle at 70% 80%, var(--ct-brand-200) 0 1.3px, transparent 1.9px) 0 0 / 230px 190px,
+    radial-gradient(circle at 45% 55%, var(--ct-white) 0 0.9px, transparent 1.3px) 0 0 / 90px 110px,
+    linear-gradient(in oklch to bottom, var(--fx-night), var(--fx-deep) 70%, var(--fx-dusk));
+}
+.gm[data-screen="league"] .gm-hud { background: var(--fx-night); }
+:is(.gm[data-screen="league"], .du-cer) .gm-key__label svg { width: 22px; height: 22px; flex: none; }
+:is(.gm[data-screen="league"], .du-cer) .gm-key--gold .gm-key__label svg { stroke: var(--lb-ink); }
+
+.du { display: grid; grid-template-columns: minmax(0, 1fr) 352px; align-items: start; gap: 24px; }
+.du-go { width: 100%; }
+
+/* A student's face: their own Eyecon, whatever size the box around it is. Eyecon sizes itself
+   inline, so the box pins it from outside instead of overriding it. */
+.du-face { position: relative; display: block; flex: none; }
+.du-face > .eyecon-wrap {
+  position: absolute;
+  inset: 0;
+  display: block;
+  min-width: 100%;
+  max-width: 100%;
+  min-height: 100%;
+  max-height: 100%;
+  border-radius: 0;
+}
+
+/* ══ The cockpit display ══ */
+.du-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 3px solid var(--lb-hue-hi);
+  border-radius: 26px;
+  background: var(--fx-night);
+  box-shadow: 0 6px 0 var(--lb-hue-lo), 0 0 0 8px color-mix(in oklch, var(--lb-hue) 14%, transparent), 0 0 0 16px color-mix(in oklch, var(--lb-hue) 6%, transparent);
+}
+@supports (corner-shape: bevel) {
+  :is(.gm[data-screen="league"], .du-cer) :is(.du-panel, .du-mission, .du-cohort, .du-clock, .du-badge, .du-plate) { corner-shape: bevel; }
+}
+
+/* ── 1 · The duel ── */
+.du-duel { position: relative; isolation: isolate; height: 272px; overflow: hidden; }
+/* The panel's screen-reader lines (1 px, clipped) sit mid-box, not at its edge, where Impeccable's
+   flush-text rule would count them as type set against the border. Nothing on screen moves. */
+.du-panel .gm-sr { top: 50%; left: 50%; }
+.du-half { position: absolute; inset: 0; }
+.du-half[data-side="you"] {
+  clip-path: polygon(0 0, 55% 0, 45% 100%, 0 100%);
+  background:
+    radial-gradient(circle at 26% 64%, color-mix(in oklch, var(--lb-hue) 46%, transparent) 0 17%, color-mix(in oklch, var(--lb-hue) 24%, transparent) 17% 27%, color-mix(in oklch, var(--lb-hue) 10%, transparent) 27% 38%, transparent 38%),
+    linear-gradient(in oklch 150deg, var(--lb-hue-lo), color-mix(in oklch, var(--lb-hue-lo) 45%, var(--fx-night)) 80%);
+}
+.du-half[data-side="them"] {
+  clip-path: polygon(55% 0, 100% 0, 100% 100%, 45% 100%);
+  background:
+    radial-gradient(circle at 74% 64%, color-mix(in oklch, var(--fx-rival) 46%, transparent) 0 17%, color-mix(in oklch, var(--fx-rival) 24%, transparent) 17% 27%, color-mix(in oklch, var(--fx-rival) 10%, transparent) 27% 38%, transparent 38%),
+    linear-gradient(in oklch 210deg, var(--fx-rival-lo), color-mix(in oklch, var(--fx-rival-lo) 45%, var(--fx-night)) 80%);
+}
+/* Halftone dots that fade toward the seam. */
+.du-half::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, color-mix(in oklch, var(--ct-white) 20%, transparent) 0 1.5px, transparent 1.9px) 0 0 / 11px 11px;
+}
+.du-half[data-side="you"]::before { -webkit-mask: linear-gradient(105deg, black 0 8%, transparent 34%); mask: linear-gradient(105deg, black 0 8%, transparent 34%); }
+.du-half[data-side="them"]::before { -webkit-mask: linear-gradient(255deg, black 0 8%, transparent 34%); mask: linear-gradient(255deg, black 0 8%, transparent 34%); }
+/* Action lines rush in from the edges toward the clash. */
+.du-lines {
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(from 2deg at 50% 52%, color-mix(in oklch, var(--ct-white) 13%, transparent) 0 1.1deg, transparent 1.1deg 8deg);
+  -webkit-mask: radial-gradient(ellipse 62% 78% at 50% 52%, transparent 0 74%, black 75%);
+  mask: radial-gradient(ellipse 62% 78% at 50% 52%, transparent 0 74%, black 75%);
+}
+/* The seam's box is only the band the diagonal crosses (44.3% to 55.7% of the duel), so nothing
+   reads it as a white plate behind the HUD; the points are the same line in that band's units. */
+.du-seam { position: absolute; z-index: calc(var(--ct-z-raised) + 1); inset: 0 44.3%; background: var(--ct-white); clip-path: polygon(87.72% 0, 100% 0, 12.28% 100%, 0 100%); }
+.du-seam::after { content: ""; position: absolute; inset: 0; background: var(--ct-lumen-500); clip-path: polygon(92.54% 0, 95.18% 0, 7.46% 100%, 4.82% 100%); }
+/* The pilots stand in hover rings: the ring's back half behind them, its front arc in front. */
+.du-pilot { position: absolute; z-index: calc(var(--ct-z-raised) + 2); bottom: -2px; width: 232px; transform: translateX(-50%); }
+.du-pilot[data-side="you"] { left: 25%; --ring: var(--lb-hue); --ring-hi: var(--lb-hue-hi); }
+.du-pilot[data-side="them"] { left: 75%; --ring: var(--fx-rival); --ring-hi: var(--fx-rival-hi); }
+.du-pilot > .du-face { width: 100%; aspect-ratio: 1; clip-path: inset(0 0 15.5% 0); }
+.du-pilot[data-side="them"] > .du-face { transform: scaleX(-1); }
+.du-pilot::before, .du-pilot::after {
+  content: "";
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  bottom: 7%;
+  height: 15%;
+  border-radius: 50%;
+}
+/* A targeting ring, not a lit pedestal: a stroke, a dashed inner track and stepped outer rings. */
+.du-pilot::before {
+  z-index: calc(var(--ct-z-base) - 1);
+  border: 3px solid var(--ring-hi);
+  background: color-mix(in oklch, var(--ring) 14%, transparent);
+  box-shadow: 0 0 0 5px color-mix(in oklch, var(--ring) 22%, transparent), 0 0 0 11px color-mix(in oklch, var(--ring) 8%, transparent);
+  outline: 2px dashed color-mix(in oklch, var(--ring-hi) 70%, transparent);
+  outline-offset: -11px;
+}
+.du-pilot::after { border: 0 solid var(--ring-hi); border-bottom-width: 7px; box-shadow: 0 4px 0 var(--lb-ink); clip-path: inset(50% -10px -12px); }
+.du-corner { position: absolute; z-index: calc(var(--ct-z-raised) + 4); width: 16px; height: 16px; border: 0 solid color-mix(in oklch, var(--ct-white) 75%, transparent); }
+.du-corner[data-c="tl"] { top: 9px; left: 9px; border-width: 3px 0 0 3px; }
+.du-corner[data-c="tr"] { top: 9px; right: 9px; border-width: 3px 3px 0 0; }
+.du-corner[data-c="bl"] { bottom: 9px; left: 9px; border-width: 0 0 3px 3px; }
+.du-corner[data-c="br"] { bottom: 9px; right: 9px; border-width: 0 3px 3px 0; }
+/* The fighting-game HUD: names on the bars, segmented Lumens bars, the week as the round clock. */
+.du-hud { position: absolute; z-index: calc(var(--ct-z-raised) + 4); inset: 18px 28px auto; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 14px; }
+/* One column that may shrink: an auto track would grow to a long name and push the P tag under the clock. */
+.du-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; min-width: 0; }
+.du-bar__who { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0; }
+.du-bar__who b { overflow: hidden; font: 700 var(--ct-size-19) / 1.1 var(--ct-font-display); white-space: nowrap; text-overflow: ellipsis; }
+.du-bar__who span { flex: none; font: 700 var(--ct-size-12) / 1 var(--ct-font-code); letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; color: var(--lb-hue-hi); }
+.du-bar[data-side="them"] { justify-items: end; }
+.du-bar[data-side="them"] .du-bar__who { flex-direction: row-reverse; }
+.du-bar[data-side="them"] .du-bar__who span { color: var(--fx-rival-hi); }
+.du-bar__track { position: relative; display: block; width: 100%; height: 20px; overflow: hidden; border: 3px solid var(--ct-white); background: var(--lb-ink); box-shadow: 0 3px 0 var(--lb-ink); transform: skewX(-20deg); }
+.du-bar[data-side="them"] .du-bar__track { transform: skewX(20deg); }
+.du-bar__track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--v) * 100%);
+  background: linear-gradient(to bottom, var(--lb-hue-hi) 0 40%, var(--lb-hue) 40%);
+  -webkit-mask: repeating-linear-gradient(to right, black 0 13px, transparent 13px 16px);
+  mask: repeating-linear-gradient(to right, black 0 13px, transparent 13px 16px);
+}
+.du-bar[data-side="them"] .du-bar__track i { inset: 0 0 0 auto; background: linear-gradient(to bottom, var(--fx-rival-hi) 0 40%, var(--fx-rival) 40%); -webkit-mask-position: right; mask-position: right; }
+.du-bar__xp { font: 700 var(--ct-size-16) / 1 var(--ct-font-code); }
+.du-bar__xp small { font: 700 var(--ct-size-12) / 1 var(--ct-font-code); color: var(--fx-dim); }
+.du-clock { display: grid; justify-items: center; margin: 0; padding: 6px 14px 7px; border: 3px solid var(--lb-ink); border-radius: 10px; background: var(--ct-white); color: var(--lb-ink); box-shadow: 0 4px 0 var(--lb-ink); }
+.du-clock b { font: 700 var(--ct-size-24) / 1 var(--ct-font-code); white-space: nowrap; }
+.du-clock > span { font: 700 var(--ct-size-12) / 1.3 var(--ct-font-code); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.du-vs {
+  position: absolute;
+  z-index: calc(var(--ct-z-raised) + 5);
+  left: 50%;
+  top: 54%;
+  display: flex;
+  margin: 0;
+  transform: translate(-50%, -50%) rotate(-10deg);
+  font: 700 calc(var(--ct-size-16) * 6.25) / 0.8 var(--ct-font-display);
+  color: var(--ct-white);
+  -webkit-text-stroke: 7px var(--lb-ink);
+  paint-order: stroke fill;
+  text-shadow: -5px 0 0 var(--lb-hue), 5px 0 0 var(--fx-rival), 0 9px 0 var(--lb-ink);
+}
+.du-vs span:last-child { margin-left: -4px; transform: translateY(12px); }
+.du-gap {
+  position: absolute;
+  z-index: calc(var(--ct-z-raised) + 5);
+  left: 50%;
+  bottom: 16px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 3px 14px 5px;
+  border: 3px solid var(--lb-ink);
+  border-radius: 4px;
+  background: var(--ct-lumen-500);
+  color: var(--lb-ink);
+  transform: translateX(-50%) rotate(-4deg);
+  white-space: nowrap;
+}
+.du-gap b { font: 700 var(--ct-size-32) / 1 var(--ct-font-display); }
+.du-gap span { font: 700 var(--ct-size-14) / 1 var(--ct-font-code); letter-spacing: 0.08em; text-transform: uppercase; }
+.du-gap svg { align-self: center; width: 22px; height: 22px; flex: none; }
+.du-gap[data-kind="hold"] { background: var(--lb-hue); }
+.du-gap[data-threat] { background: repeating-linear-gradient(-45deg, var(--ct-danger-600) 0 7px, var(--ct-danger-700) 7px 14px); color: var(--ct-white); }
+.du-duel__them { position: absolute; z-index: calc(var(--ct-z-raised) + 6); inset: 0 0 0 50%; border: 0; background: transparent; cursor: pointer; }
+.du-duel__them:focus-visible { outline-offset: -6px; }
+@media (hover: hover) { .du-duel__them:hover { background: color-mix(in oklch, var(--ct-white) 5%, transparent); } }
+/* The open slot on Monday: a mystery challenger, the first to score. */
+.du-pilot[data-open] > .du-face { filter: brightness(0) drop-shadow(3px 0 0 var(--fx-rival-hi)) drop-shadow(-3px 0 0 var(--fx-rival-hi)) drop-shadow(0 3px 0 var(--fx-rival-hi)) drop-shadow(0 -3px 0 var(--fx-rival-hi)); }
+.du-pilot__q { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); font: 700 calc(var(--ct-size-16) * 6) / 1 var(--ct-font-display); color: var(--ct-white); -webkit-text-stroke: 6px var(--lb-ink); paint-order: stroke fill; text-shadow: 0 6px 0 var(--lb-ink); }
+.du-duel[data-loading] .du-bar__who b { display: block; width: 60%; height: 20px; border-radius: 6px; background: color-mix(in oklch, var(--ct-white) 14%, transparent); }
+
+/* ── 2 · Comms: Iris calls the race ── */
+.du-comms {
+  position: relative;
+  z-index: calc(var(--ct-z-raised) + 1);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 8px 16px 8px 0;
+  border-block: 3px solid var(--lb-ink);
+  /* Comms is a deck of the panel, not a card on it: its top light is painted, not a shadow. */
+  background: linear-gradient(var(--du-comms-line, color-mix(in oklch, var(--lb-hue) 55%, transparent)) 0 2px, transparent 2px), var(--fx-plate-hi);
+}
+.du-comms__tag {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  /* Physical, not margin-block: in a vertical writing mode the block axis is horizontal, which
+     pushed the strip off the panel's edge and clipped its letters. */
+  margin: -8px 0;
+  padding: 8px 6px;
+  background: var(--lb-hue);
+  color: var(--lb-ink);
+  font: 700 var(--ct-size-12) / 1 var(--ct-font-code);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.du-comms__iris { position: relative; flex: none; width: 42px; height: 42px; border: 2px solid var(--ct-white); border-radius: 50%; background: var(--ct-brand-100); box-shadow: 0 0 0 3px color-mix(in oklch, var(--lb-hue) 45%, transparent), 0 0 0 7px color-mix(in oklch, var(--lb-hue) 16%, transparent); }
+.du-comms__iris img { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.du-comms p { flex: 1; min-width: 0; margin: 0; font: 400 var(--ct-size-16) / 1.3 var(--ct-font-text); }
+.du-comms p b { font-weight: 700; }
+.du-comms p b[data-tone="down"] { color: var(--fx-rival-hi); }
+.du-comms p b[data-tone="up"] { color: color-mix(in oklch, var(--ct-success-500) 60%, var(--ct-white)); }
+.du-comms[data-threat] { --du-comms-line: var(--ct-danger-500); }
+.du-comms[data-threat] .du-comms__tag { background: var(--ct-danger-500); color: var(--lb-ink); }
+.du-comms[data-threat] .du-comms__iris { border-color: var(--ct-danger-500); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ct-danger-500) 50%, transparent), 0 0 0 7px color-mix(in oklch, var(--ct-danger-500) 18%, transparent); }
+.du-comms[data-threat] p { font-weight: 700; }
+.du-comms__alert { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--lb-ink); border-radius: 50%; background: var(--ct-danger-500); color: var(--ct-white); }
+.du-comms__alert svg { width: 12px; height: 12px; }
+
+/* ── 3 · The starlane ── */
+.du-lanes {
+  --row: 40px;
+  --tag: 280px;
+  --padL: 14px;
+  --gapT: 14px;
+  --padR: 24px;
+  --shipw: 84px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 12px 0 14px;
+  background: var(--fx-night);
+}
+/* The star field, over the run only: never the name column or the head. Its box is the list's,
+   from where the name column ends, and it clips the layer that drifts, so only a transform ever
+   moves. 1870 px is a whole number of both tiles, so the drift loops without a seam. */
+.du-field { position: relative; }
+.du-stars {
+  position: absolute;
+  z-index: calc(var(--ct-z-base) - 1);
+  inset: 0 0 0 calc(var(--padL) + var(--tag) + var(--gapT) / 2);
+  overflow: hidden;
+}
+.du-stars::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% + 1870px);
+  background:
+    radial-gradient(circle at 20% 30%, var(--ct-white) 0 1px, transparent 1.6px) 0 0 / 110px 70px,
+    radial-gradient(circle at 70% 70%, var(--ct-brand-200) 0 1.2px, transparent 1.8px) 0 0 / 170px 120px;
+}
+.du-lanes__head { position: relative; display: flex; align-items: center; gap: 10px; height: 26px; margin: 0 0 8px; padding: 0 var(--padR) 0 var(--padL); }
+.du-lanes__title { padding: 3px 8px; border: 2px solid var(--lb-hue-hi); border-radius: 4px; color: var(--lb-hue-hi); font: 700 var(--ct-size-12) / 1 var(--ct-font-code); letter-spacing: 0.16em; text-transform: uppercase; }
+.du-lanes__sub { font: 700 var(--ct-size-14) / 1 var(--ct-font-display); color: var(--fx-dim); white-space: nowrap; }
+.du-warptag {
+  position: absolute;
+  top: 0;
+  left: calc(var(--padL) + var(--tag) + var(--gapT) + max((100% - var(--padL) - var(--tag) - var(--gapT) - var(--padR)) * var(--w), var(--shipw) + 8px));
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border: 2px solid var(--ct-lumen-500);
+  border-radius: 6px;
+  background: var(--fx-night);
+  color: var(--ct-lumen-500);
+  font: 700 var(--ct-size-12) / 1.2 var(--ct-font-code);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.du-warptag[data-near] { transform: translateX(-4px); }
+.du-warptag[data-top] { left: auto; right: var(--padR); transform: none; border-color: var(--lb-hue-hi); background: var(--fx-plate-hi); color: var(--lb-hue-hi); }
+.du-list { position: relative; display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.du-lane { position: relative; display: grid; grid-template-columns: var(--tag) minmax(0, 1fr); align-items: center; gap: var(--gapT); height: var(--row); padding: 0 var(--padR) 0 var(--padL); }
+.du-lane[data-kind="you"] { z-index: calc(var(--ct-z-raised) + 1); background: linear-gradient(to right, color-mix(in oklch, var(--lb-hue) 36%, transparent), color-mix(in oklch, var(--lb-hue) 10%, transparent) 75%, transparent); }
+.du-lane[data-kind="rival"] { background: linear-gradient(to right, color-mix(in oklch, var(--fx-rival) 32%, transparent), color-mix(in oklch, var(--fx-rival) 8%, transparent) 75%, transparent); }
+/* The name column reads, it is not pressed: flat on the night, except my own pill. */
+.du-tag {
+  position: relative;
+  z-index: calc(var(--ct-z-raised) + 1);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: calc(var(--row) - 6px);
+  overflow: hidden;
+  padding-right: 10px;
+  border-radius: 8px;
+}
+.du-tag__pos { align-self: stretch; flex: none; display: grid; place-items: center; width: 30px; border-radius: 6px; background: color-mix(in oklch, var(--ct-white) 12%, transparent); font: 700 var(--ct-size-16) / 1 var(--ct-font-display); }
+.du-tag__face { width: 30px; height: 30px; }
+.du-tag__nm { flex: 1; min-width: 0; overflow: hidden; font: 700 var(--ct-size-16) / 1.2 var(--ct-font-display); white-space: nowrap; text-overflow: ellipsis; }
+.du-tag__xp { flex: none; font: 700 var(--ct-size-14) / 1 var(--ct-font-code); color: var(--fx-dim); }
+.du-tag__you { flex: none; padding: 1px 4px; border-radius: 4px; background: var(--lb-ink); color: var(--ct-white); font: 700 var(--ct-size-12) / 1.2 var(--ct-font-code); font-style: normal; text-transform: uppercase; }
+.du-lane[data-kind="zone"] .du-tag__pos { background: var(--ct-lumen-500); color: var(--lb-ink); }
+.du-lane[data-kind="you"] .du-tag { background: var(--lb-hue); color: var(--lb-ink); }
+.du-lane[data-kind="you"] .du-tag__pos { background: var(--ct-white); }
+.du-lane[data-kind="you"] .du-tag__xp { color: var(--lb-ink); }
+.du-lane[data-kind="rival"] .du-tag__pos { background: var(--fx-rival); color: var(--lb-ink); }
+.du-lane[data-kind="rival"] .du-tag__xp { color: var(--fx-rival-hi); }
+.du-lane[data-empty]:not([data-kind="you"]) .du-tag__nm { color: var(--fx-dim); }
+.du-lane[data-skel] .du-tag { background: color-mix(in oklch, var(--ct-white) 8%, transparent); }
+.du-lane[data-skel] .du-run::before, .du-lane[data-skel] .du-run::after { display: none; }
+/* The "VS" pin joins my lane to my rival's when they are side by side. */
+.du-vsmark {
+  position: absolute;
+  z-index: calc(var(--ct-z-raised) + 3);
+  top: -14px;
+  left: calc(var(--padL) + var(--tag) - 18px);
+  display: grid;
+  place-items: center;
+  height: 24px;
+  padding: 0 7px;
+  border: 2px solid var(--ct-white);
+  border-radius: 6px;
+  background: linear-gradient(115deg, var(--lb-hue-lo) 0 50%, var(--fx-rival-lo) 50%);
+  color: var(--ct-white);
+  box-shadow: 0 3px 0 var(--lb-ink);
+  font: 700 var(--ct-size-14) / 1 var(--ct-font-display);
+  font-style: normal;
+  transform: rotate(-8deg);
+}
+.du-vsmark[data-at="bottom"] { top: auto; bottom: -14px; }
+.du-run {
+  position: relative;
+  height: 100%;
+  clip-path: inset(-14px -40px -14px 0);
+  background:
+    linear-gradient(to bottom, transparent calc(50% - 1px), color-mix(in oklch, var(--lb-hue) 26%, transparent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    repeating-linear-gradient(to right, color-mix(in oklch, var(--lb-hue) 10%, transparent) 0 1px, transparent 1px 10%);
+}
+/* The warp line, and the gold zone past it where the top P streak out. */
+.du-run::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: max(calc(var(--w) * 100%), calc(var(--shipw) + 8px));
+  right: calc(-1 * var(--padR));
+  margin-left: -3px;
+  background:
+    repeating-linear-gradient(to bottom, var(--ct-lumen-500) 0 7px, transparent 7px 11px) 0 0 / 6px 100% no-repeat,
+    linear-gradient(135deg, transparent 0 40%, color-mix(in oklch, var(--ct-lumen-500) 8%, transparent) 40% 60%, transparent 60%) 14px 0 / 18px 50% repeat-x,
+    linear-gradient(45deg, transparent 0 40%, color-mix(in oklch, var(--ct-lumen-500) 8%, transparent) 40% 60%, transparent 60%) 14px 100% / 18px 50% repeat-x,
+    color-mix(in oklch, var(--ct-lumen-500) 7%, transparent);
+}
+.du-lanes[data-top] .du-run::before { display: none; }
+/* The grid: where every ship starts the week. */
+.du-run::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: calc(var(--shipw) + 3px);
+  width: 3px;
+  background: repeating-linear-gradient(to bottom, color-mix(in oklch, var(--ct-white) 40%, transparent) 0 3px, transparent 3px 6px);
+}
+.du-fly { position: absolute; inset: 0; }
+.du-trail {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: max(calc(var(--p) * 100% - var(--shipw) * 0.67), 0px);
+  height: 12px;
+  border-radius: 6px;
+  transform: translateY(-50%);
+  background: linear-gradient(to right, transparent 0 6%, color-mix(in oklch, var(--trail) 22%, transparent) 6% 36%, color-mix(in oklch, var(--trail) 52%, transparent) 36% 68%, var(--trail-hi) 68%);
+  -webkit-mask: linear-gradient(to bottom, black 0 2px, transparent 2px 4px, black 4px 8px, transparent 8px 10px, black 10px);
+  mask: linear-gradient(to bottom, black 0 2px, transparent 2px 4px, black 4px 8px, transparent 8px 10px, black 10px);
+}
+.du-lane[data-empty] .du-trail { display: none; }
+.du-lane { --trail: var(--ct-ink-300); --trail-hi: var(--ct-ink-100); }
+.du-lane[data-kind="you"] { --trail: var(--lb-hue); --trail-hi: var(--lb-hue-hi); }
+.du-lane[data-kind="rival"] { --trail: var(--fx-rival); --trail-hi: var(--fx-rival-hi); }
+.du-lane[data-kind="zone"] { --trail: var(--ct-ink-200); --trail-hi: var(--ct-white); }
+/* The intercept course: the dashed slot my ship has to reach. */
+.du-ghost {
+  position: absolute;
+  top: 50%;
+  left: calc(max(calc(var(--p) * 100%), var(--shipw)) + 6px);
+  width: max(calc(var(--to) * 100% - max(calc(var(--p) * 100%), var(--shipw)) - var(--shipw) * 0.74), 0px);
+  height: 16px;
+  border: 2px dashed var(--lb-hue-hi);
+  border-radius: 4px;
+  transform: translateY(-50%);
+  background: repeating-linear-gradient(135deg, color-mix(in oklch, var(--lb-hue) 45%, transparent) 0 3px, transparent 3px 7px);
+}
+.du-ghost[hidden] { display: none; }
+.du-ship { position: absolute; z-index: var(--ct-z-raised); top: 50%; left: max(calc(var(--p) * 100%), var(--shipw)); width: var(--shipw); transform: translate(-100%, -50%); }
+/* A ship past the line is wholly past it, even while the line still sits at the grid. */
+.du-lane[data-zone] .du-ship { left: max(calc(var(--p) * 100%), calc(var(--shipw) * 2 + 12px)); }
+.du-ship__svg { display: block; width: 100%; overflow: visible; --body: var(--ct-ink-200); --body-lo: var(--ct-ink-500); }
+.du-ship__svg[data-kind="you"] { --body: var(--lb-hue); --body-lo: var(--lb-hue-lo); }
+.du-ship__svg[data-kind="rival"] { --body: var(--fx-rival); --body-lo: var(--fx-rival-lo); }
+.du-ship__svg[data-kind="zone"] { --body: var(--ct-ink-100); --body-lo: var(--ct-ink-400); }
+.du-ship__svg[data-kind="zone"] .s-port-rim { stroke: var(--ct-lumen-500); stroke-width: 4; }
+/* The porthole: the pilot's own Eyecon (an HTML layer, so a composited face shows too), inside
+   the rim, which is drawn over it. Its box is the rim's inner circle (r 10.5 at 92,24 of 140×48);
+   the face spills past it by the mock's 28-unit image, and the circle clips it. */
+.du-ship__port { position: absolute; left: 58.214%; top: 28.125%; width: 15%; height: 43.75%; overflow: hidden; border-radius: 50%; }
+.du-ship__port > .du-face { position: absolute; left: -16.667%; top: -21.429%; width: 133.333%; height: 133.333%; }
+.du-ship__rim { position: absolute; inset: 0; height: 100%; }
+.s-flame2 { fill: var(--lb-hue-hi); }
+.du-ship__svg[data-kind="zone"] .s-flame2 { fill: var(--ct-lumen-500); }
+.du-ship__svg[data-kind="rival"] .s-flame2 { fill: var(--fx-rival-hi); }
+.s-flame { fill: var(--ct-white); }
+.du-lane[data-empty] .s-flame, .du-lane[data-empty] .s-flame2 { display: none; }
+.s-fin { fill: var(--body-lo); stroke: var(--lb-ink); stroke-width: 3; stroke-linejoin: round; }
+.s-body { fill: var(--body); stroke: var(--lb-ink); stroke-width: 3.5; stroke-linejoin: round; }
+.s-stripe { fill: var(--ct-white); }
+.s-nose { fill: var(--body-lo); }
+.s-port { fill: var(--ct-brand-100); stroke: var(--lb-ink); stroke-width: 3; }
+.s-port-rim { fill: none; stroke: var(--lb-ink); stroke-width: 2.5; }
+.du-lock { position: absolute; inset: -9px -8px -9px 14px; }
+.du-lock b { position: absolute; width: 11px; height: 11px; border: 0 solid var(--fx-rival-hi); }
+.du-lane[data-threat] .du-lock b { border-color: var(--ct-danger-500); }
+.du-lock b:nth-child(1) { top: 0; left: 0; border-width: 3px 0 0 3px; }
+.du-lock b:nth-child(2) { top: 0; right: 0; border-width: 3px 3px 0 0; }
+.du-lock b:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 3px 3px; }
+.du-lock b:nth-child(4) { bottom: 0; right: 0; border-width: 0 3px 3px 0; }
+.du-fold { display: flex; align-items: center; gap: 10px; height: 24px; padding: 0 var(--padR) 0 calc(var(--padL) + 8px); }
+.du-fold span { font: 700 var(--ct-size-12) / 1 var(--ct-font-code); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fx-dim); white-space: nowrap; }
+.du-fold::after { content: ""; flex: 1; height: 2px; background: repeating-linear-gradient(to right, color-mix(in oklch, var(--ct-white) 22%, transparent) 0 6px, transparent 6px 12px); }
+
+/* ══ Beside the display ══ */
+.du-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
+.du-mission, .du-cohort, .du-plate {
+  padding: 16px;
+  border: 2px solid var(--lb-hue-hi);
+  border-radius: 18px;
+  background: var(--fx-plate);
+  box-shadow: 0 5px 0 var(--lb-hue-lo), 0 0 0 6px color-mix(in oklch, var(--lb-hue) 14%, transparent);
+}
+.du-mission { display: grid; gap: 12px; }
+.du-mission p { margin: 0; }
+.du-mission__head { display: flex; align-items: center; gap: 10px; }
+.du-mission__head h2 { flex: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 0; font: 700 var(--ct-size-32) / 1 var(--ct-font-display); }
+.du-mission__head h2 span { font: 700 var(--ct-size-12) / 1 var(--ct-font-code); letter-spacing: 0.14em; text-transform: uppercase; color: var(--lb-hue-hi); }
+.du-badge { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 2px solid var(--ct-white); border-radius: 10px; background: var(--lb-hue); box-shadow: 0 3px 0 var(--lb-hue-lo); color: var(--lb-ink); font: 700 var(--ct-size-19) / 1 var(--ct-font-display); }
+.du-badge:not([data-tier]) { border-color: var(--ct-ink-500); background: var(--fx-plate-hi); box-shadow: none; }
+.du-mult { display: flex; flex-direction: column; align-items: center; flex: none; padding: 4px 10px 5px; border-radius: 10px; background: var(--ct-white); box-shadow: 0 3px 0 var(--lb-hue-lo); color: var(--lb-ink); font: 700 var(--ct-size-19) / 1 var(--ct-font-display); }
+.du-mult small { font: 700 var(--ct-size-12) / 1.1 var(--ct-font-code); letter-spacing: 0.06em; text-transform: uppercase; }
+.du-help { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 2px solid var(--lb-hue-hi); border-radius: 50%; background: transparent; color: var(--lb-hue-hi); font: 700 var(--ct-size-16) / 1 var(--ct-font-display); cursor: pointer; }
+.du-mission__rank { font: 400 var(--ct-size-14) / 1.3 var(--ct-font-text); color: var(--fx-dim); }
+.du-mission__rank b { font: 700 var(--ct-size-24) / 1 var(--ct-font-display); color: var(--ct-white); }
+.du-mission__then { font: 400 var(--ct-size-14) / 1.4 var(--ct-font-text); color: var(--fx-dim); }
+/* The five leagues, low to high. */
+.du-road { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 10px 0 0; list-style: none; }
+.du-road li { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 2px 5px; border: 2px solid var(--ct-ink-600); border-radius: 8px; color: var(--fx-dim); }
+.du-road b { font: 700 var(--ct-size-14) / 1 var(--ct-font-display); }
+.du-road li > span:not(.gm-sr) { font: 700 var(--ct-size-12) / 1 var(--ct-font-code); }
+.du-road i { position: absolute; top: -10px; padding: 1px 5px; border-radius: 4px; background: var(--ct-white); color: var(--lb-ink); font: 700 var(--ct-size-12) / 1.1 var(--ct-font-code); font-style: normal; letter-spacing: 0.06em; text-transform: uppercase; }
+.du-road [data-state="past"] { border-color: var(--lb-hue-lo); color: var(--lb-hue-hi); }
+.du-road [data-state="now"] { border-color: var(--ct-white); background: var(--lb-hue); color: var(--lb-ink); box-shadow: 0 3px 0 var(--lb-hue-lo); }
+.du-road [data-state="next"] { border-style: dashed; border-color: var(--lb-hue-hi); color: var(--ct-white); }
+.du-road [data-state="next"] i { background: var(--lb-hue); }
+.du-calls { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.du-calls li { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 5px; border: 2px solid var(--ct-ink-300); border-radius: 8px; background: var(--fx-plate-hi); font: 700 var(--ct-size-14) / 1.2 var(--ct-font-text); white-space: nowrap; }
+.du-calls svg { width: 16px; height: 16px; flex: none; }
+.du-calls [data-dir="up"] { border-color: var(--ct-success-500); }
+.du-calls [data-dir="up"] svg { color: var(--ct-success-500); }
+.du-calls [data-dir="down"] { border-color: var(--ct-danger-500); }
+.du-calls [data-dir="down"] svg { color: var(--ct-danger-500); }
+.du-calls--comms { flex: none; flex-wrap: nowrap; }
+.du-cohort { display: grid; gap: 10px; }
+.du-cohort__head { display: flex; align-items: baseline; justify-content: space-between; }
+.du-cohort__head h2 { margin: 0; font: 700 var(--ct-size-19) / 1.1 var(--ct-font-display); }
+.du-cohort__head span { font: 700 var(--ct-size-12) / 1 var(--ct-font-code); letter-spacing: 0.12em; text-transform: uppercase; color: var(--lb-hue-hi); }
+.du-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 12px; background: var(--fx-plate-hi); }
+.du-tabs button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--fx-dim); font: 700 var(--ct-size-14) / 1 var(--ct-font-display); white-space: nowrap; cursor: pointer; }
+.du-tabs button span { font: 700 var(--ct-size-12) / 1 var(--ct-font-code); }
+.du-tabs [aria-selected="true"] { background: var(--lb-hue); color: var(--lb-ink); box-shadow: 0 2px 0 var(--lb-hue-lo); }
+/* A finger gets 44 px in every layout, not only the phone's: a tablet on its side runs the
+   laptop's card and tabs. */
+@media (pointer: coarse) {
+  .du-help { width: 44px; height: 44px; }
+  .du-tabs button { min-height: 44px; }
+}
+.du-res { position: relative; display: grid; gap: 4px; max-height: 392px; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; scrollbar-color: var(--lb-hue-lo) transparent; }
+.du-row { display: grid; grid-template-columns: 36px 32px minmax(0, 1fr) auto 30px; grid-template-rows: auto auto; column-gap: 8px; align-items: center; width: 100%; min-height: 44px; padding: 4px 8px 4px 6px; border: 0; border-radius: 10px; background: var(--fx-plate-hi); color: inherit; text-align: left; cursor: pointer; }
+.du-row:focus-visible { outline-offset: -3px; }
+.du-row[data-you] { background: var(--lb-hue); color: var(--lb-ink); }
+.du-res__rk, .du-medal { grid-row: 1 / span 2; justify-self: center; font: 700 var(--ct-size-16) / 1 var(--ct-font-display); }
+.du-medal { display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid var(--lb-ink); border-radius: 50%; color: var(--lb-ink); box-shadow: 0 2px 0 var(--lb-ink); }
+.du-medal[data-place="1"] { background: var(--ct-lumen-500); }
+.du-medal[data-place="2"] { background: var(--ct-ink-100); }
+.du-medal[data-place="3"] { background: color-mix(in oklch, var(--ct-warning-500) 55%, var(--ct-danger-700)); }
+.du-row__face { grid-row: 1 / span 2; width: 32px; height: 32px; }
+.du-row__nm { display: flex; align-items: center; gap: 6px; min-width: 0; font: 700 var(--ct-size-14) / 1.2 var(--ct-font-display); }
+.du-row__nm > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.du-row__you { flex: none; padding: 1px 5px; border-radius: 4px; background: var(--lb-ink); color: var(--ct-white); font: 700 var(--ct-size-12) / 1.1 var(--ct-font-code); font-style: normal; text-transform: uppercase; }
+.du-row__lg { grid-column: 3; font: 700 var(--ct-size-12) / 1.2 var(--ct-font-code); letter-spacing: 0.06em; text-transform: uppercase; color: var(--lb-hue-hi); }
+.du-row[data-you] .du-row__lg { color: var(--lb-ink); }
+.du-row__xp { grid-column: 4; grid-row: 1 / span 2; font: 700 var(--ct-size-14) / 1 var(--ct-font-code); }
+.du-mv { grid-column: 5; grid-row: 1 / span 2; justify-self: end; font: 700 var(--ct-size-12) / 1 var(--ct-font-code); }
+.du-mark { display: inline-block; width: 0.62em; height: 0.62em; margin-right: 1px; vertical-align: 0.02em; }
+.du-sheet__stats .du-mark { width: 0.7em; height: 0.7em; vertical-align: 0.04em; }
+.du-mark--to { width: 1em; height: 0.84em; margin: 0 0.1em; vertical-align: -0.06em; }
+.du-mv[data-dir="up"] { color: color-mix(in oklch, var(--ct-success-500) 70%, var(--ct-white)); }
+.du-mv[data-dir="down"] { color: color-mix(in oklch, var(--ct-danger-500) 60%, var(--ct-white)); }
+.du-mv[data-dir="flat"] { color: var(--fx-dim); }
+.du-mv[data-dir="new"] { padding: 3px 4px; border-radius: 4px; background: var(--ct-brand-100); color: var(--lb-ink); }
+.du-row[data-you] .du-mv { color: var(--lb-ink); }
+.du-res__fold { text-align: center; color: var(--fx-dim); font: 700 var(--ct-size-14) / 1 var(--ct-font-code); }
+.du-cohort__wait { margin: 0; padding: 20px 0; text-align: center; color: var(--fx-dim); font: 700 var(--ct-size-14) / 1.3 var(--ct-font-text); }
+.du-res__all { width: 100%; }
+
+/* An error or an empty cohort: words on a plate, one way forward. Never a fake board. */
+.du-plate { grid-column: 1 / -1; justify-self: center; width: min(560px, 100%); }
+.du-plate .ct-state { padding-block: 8px; }
+.du-plate .ct-state__title { color: var(--ct-white); }
+.du-plate .ct-state__body { color: var(--ct-ink-100); }
+.du-plate .ct-state__glyph { color: var(--ct-ink-200); }
+.du-plate .ct-state--error .ct-state__glyph { color: color-mix(in oklch, var(--ct-danger-500) 60%, var(--ct-white)); }
+
+/* ══ Overlays: a student's card, the help sheet, the weekly result, the replay ══ */
+/* A student's card and the help sheet ride the craft Sheet (focus trap, Esc, the backdrop, the
+   focus handed back) in the night's dress. */
+.gm[data-screen="league"] .ct-sheet {
+  border: 3px solid var(--lb-hue-hi);
+  border-radius: 24px;
+  background: var(--fx-plate);
+  color: var(--ct-ink-0);
+  box-shadow: 0 6px 0 var(--lb-hue-lo), 0 0 0 8px color-mix(in oklch, var(--lb-hue) 14%, transparent);
+}
+.gm[data-screen="league"] .ct-sheet::backdrop { background: color-mix(in oklch, color-mix(in oklch, var(--ct-brand-1000) 50%, var(--ct-danger-900)) 82%, transparent); }
+.gm[data-screen="league"] .ct-sheet__title { color: var(--ct-white); font: 700 var(--ct-size-24) / 1.1 var(--ct-font-display); }
+.gm[data-screen="league"] .ct-sheet__close { color: var(--ct-white); }
+@media (hover: hover) and (pointer: fine) {
+  .gm[data-screen="league"] .ct-sheet__close:hover { background: color-mix(in oklch, var(--ct-white) 12%, transparent); }
+}
+.du-help-sheet { display: grid; gap: 12px; }
+.du-help-sheet p { margin: 0; color: var(--ct-ink-100); font: 400 var(--ct-size-16) / 1.45 var(--ct-font-text); }
+.du-help-sheet b { color: var(--ct-white); }
+.du-help-sheet .du-road { padding-top: 14px; }
+/* The student's card: the fighter card. Its stage sits in the sheet's top band and the name
+   follows it, so the sheet makes room on top and the stage is laid into that room. */
+.gm[data-screen="league"] .ct-sheet:has(> .ct-sheet__body > .du-sheet) {
+  --stage: 196px;
+  width: min(440px, calc(100% - 32px));
+  padding-top: var(--stage);
+  overflow-x: hidden;
+  border-color: var(--fx-rival-hi);
+  box-shadow: 0 6px 0 var(--fx-rival-lo), 0 0 0 8px color-mix(in oklch, var(--fx-rival) 14%, transparent);
+  text-align: center;
+}
+.ct-sheet:has(> .ct-sheet__body > .du-sheet) .ct-sheet__head { justify-content: center; padding: 14px 20px 0; }
+.ct-sheet:has(> .ct-sheet__body > .du-sheet) .ct-sheet__title { font-size: var(--ct-size-32); }
+/* The card closes on its cream Close key, Esc and the backdrop; the sheet's own X would sit on
+   the rival's portrait, so the card goes without it, as drawn. */
+.ct-sheet:has(> .ct-sheet__body > .du-sheet) .ct-sheet__close { display: none; }
+.ct-sheet:has(> .ct-sheet__body > .du-sheet) .ct-sheet__body { padding: 8px 20px 0; }
+.ct-sheet:has(> .ct-sheet__body > .du-sheet) .ct-sheet__actions { justify-content: center; padding: 14px 20px 20px; }
+.du-sheet { display: grid; justify-items: center; gap: 8px; }
+.du-sheet p { margin: 0; }
+.du-sheet__stage { position: absolute; top: 0; left: 0; right: 0; height: var(--stage); overflow: hidden; box-shadow: inset 0 -3px 0 var(--lb-ink); }
+.du-sheet__stage .du-half { clip-path: none; }
+.du-sheet__stage .du-pilot[data-side] { left: 50%; width: 220px; }
+.du-sheet__slot { position: absolute; z-index: calc(var(--ct-z-raised) + 4); top: 14px; left: 14px; padding: 3px 8px; border: 2px solid var(--lb-ink); border-radius: 6px; background: var(--ct-white); color: var(--lb-ink); font: 700 var(--ct-size-12) / 1.2 var(--ct-font-code); letter-spacing: 0.08em; text-transform: uppercase; }
+.du-sheet__meta { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 8px; color: var(--fx-dim); font: 400 var(--ct-size-14) / 1.3 var(--ct-font-text); }
+.du-sheet__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.du-sheet__stats > span { display: grid; gap: 4px; padding: 8px; border-radius: 10px; background: var(--fx-plate-hi); color: var(--fx-dim); font: 400 var(--ct-size-12) / 1.2 var(--ct-font-text); }
+.du-sheet__stats b { color: var(--ct-white); font: 700 var(--ct-size-24) / 1 var(--ct-font-display); }
+.du-sheet__gap { font: 400 var(--ct-size-16) / 1.3 var(--ct-font-text); }
+.du-sheet__gap b { color: var(--ct-lumen-500); font: 700 var(--ct-size-24) / 1 var(--ct-font-display); }
+
+/* The Monday ceremony: one native dialog, the replay (full screen) or the result card. It also
+   opens over /homepage, so it brings its own type and focus ring. */
+.du-cer {
+  font: 400 var(--ct-size-16) / var(--ct-leading-body) var(--ct-font-text);
+  -webkit-font-smoothing: antialiased;
+}
+.du-cer :focus-visible { outline: 3px solid var(--ct-white); outline-offset: 3px; }
+:where(.du-cer) p { margin: 0; }
+.du-cer::backdrop { background: color-mix(in oklch, color-mix(in oklch, var(--ct-brand-1000) 50%, var(--ct-danger-900)) 82%, transparent); }
+.du-result {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  overflow: hidden auto;
+  padding: 18px 20px 20px;
+  border: 3px solid var(--lb-hue-hi);
+  border-radius: 24px;
+  background: var(--fx-plate);
+  box-shadow: 0 6px 0 var(--lb-hue-lo), 0 0 0 8px color-mix(in oklch, var(--lb-hue) 14%, transparent);
+  text-align: center;
+}
+.du-result[open] { display: grid; justify-items: center; gap: 10px; }
+.du-result__eyebrow { font: 700 var(--ct-size-12) / 1.2 var(--ct-font-code); letter-spacing: 0.14em; text-transform: uppercase; color: var(--lb-hue-hi); }
+.du-result__stage { position: relative; width: calc(100% + 40px); height: 210px; margin-top: -6px; overflow: hidden; }
+.du-result__burst {
+  position: absolute;
+  inset: -40%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in oklch, var(--lb-hue) 30%, transparent) 0 7deg, transparent 7deg 18deg);
+  -webkit-mask: radial-gradient(circle, black 0 30%, transparent 62%);
+  mask: radial-gradient(circle, black 0 30%, transparent 62%);
+}
+.du-result[data-kind="held"] .du-result__burst { opacity: 0.5; }
+.du-result__stage .du-pilot[data-side] { left: 50%; width: 220px; }
+.du-result__stamp {
+  position: relative;
+  z-index: calc(var(--ct-z-raised) + 5);
+  margin-top: -34px;
+  font: 700 calc(var(--ct-size-16) * 3.5) / 1 var(--ct-font-display);
+  color: var(--ct-white);
+  -webkit-text-stroke: 7px var(--lb-ink);
+  paint-order: stroke fill;
+  text-shadow: -4px 0 0 var(--lb-hue), 4px 0 0 var(--lb-hue-lo), 0 8px 0 var(--lb-ink);
+  text-transform: uppercase;
+  transform: rotate(-5deg);
+}
+.du-cer .du-result__stamp { margin-top: -34px; }
+.du-result__line { color: var(--fx-dim); font: 400 var(--ct-size-16) / 1.3 var(--ct-font-text); }
+.du-result__line b { color: var(--ct-white); }
+.du-result__move { display: flex; align-items: center; gap: 8px; font: 700 var(--ct-size-19) / 1 var(--ct-font-display); }
+.du-result__move [data-tier] { padding: 5px 12px; border: 2px solid var(--ct-white); border-radius: 8px; background: var(--lb-hue); color: var(--lb-ink); box-shadow: 0 3px 0 var(--lb-hue-lo); }
+.du-result__next { max-width: 34ch; color: var(--ct-ink-100); font: 400 var(--ct-size-16) / 1.4 var(--ct-font-text); }
+.du-result__keys { display: grid; gap: 10px; width: 100%; padding-top: 4px; }
+.du-result__keys > .gm-key { width: 100%; }
+.du-replay {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  overflow-y: auto;
+  padding: 24px max(var(--gm-pad, 24px), 24px);
+  border: 0;
+  background: var(--fx-night);
+}
+.du-replay[open] { display: grid; grid-template-rows: auto auto; align-content: start; gap: 18px; }
+.du-replay__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: min(1100px, 100%); margin-inline: auto; }
+.du-replay__eyebrow { display: flex; align-items: center; gap: 10px; margin: 0; font: 700 var(--ct-size-24) / 1.1 var(--ct-font-display); }
+.du-replay__eyebrow i { padding: 3px 8px; border-radius: 6px; background: var(--ct-danger-500); color: var(--ct-white); font: 700 var(--ct-size-12) / 1.2 var(--ct-font-code); font-style: normal; letter-spacing: 0.14em; text-transform: uppercase; }
+.du-panel--replay { width: min(1100px, 100%); margin-inline: auto; }
+.du-panel--replay .du-comms { border-top: 0; padding-left: 16px; }
+.du-panel--replay .du-comms__tag { display: none; }
+
+/* A short laptop screen: a lower duel, so my lane still shows. */
+@media (pointer: fine) and (min-width: 701px) and (max-height: 820px) {
+  .du-duel { height: 220px; }
+  .du-lanes { --row: 38px; }
+  .du-pilot { width: 196px; }
+  .du-vs { font-size: calc(var(--ct-size-16) * 5.25); }
+}
+
+/* ══ One column at laptop sizes: 701 to 1239 px wide and not a phone (a tablet on its side, a
+   small laptop window). Beside the card the starlane's run drops under 360 px below 1240 px (it
+   was 158 px at 1024), so the panel takes the whole width and the card, with the key, and the
+   cohort share the row below it when both fit. The key stays in the card: held at the foot of a
+   768 px tablet it would sit on my own lane. ══ */
+@media (min-width: 701px) and (max-width: 1239px) and (pointer: fine), (min-width: 701px) and (max-width: 1239px) and (pointer: coarse) and (orientation: landscape) and (min-height: 521px) {
+  .du { grid-template-columns: minmax(0, 1fr); }
+  .du-side { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
+  /* The chips sit under Iris's line, so her line never narrows to make room for them. */
+  .du-comms:has(> .du-calls--comms) { display: grid; grid-template-columns: auto auto minmax(0, 1fr); row-gap: 6px; }
+  .du-comms:has(> .du-calls--comms) > :is(.du-comms__tag, .du-comms__iris) { grid-row: 1 / span 2; }
+  .du-comms:has(> .du-calls--comms) > .du-comms__iris { align-self: center; }
+  .du-comms:has(> .du-calls--comms) > .du-calls--comms { grid-column: 3; flex-wrap: wrap; }
+  /* Centred on the line, the tag runs off the panel's right edge below about 960 px. */
+  .du-warptag { left: auto; right: var(--padR); transform: none; }
+}
+/* A narrow laptop window: the duel's name and P tag stack and the pilots come down to the phone's
+   size, as on a phone, so nothing runs under the clock or behind a pilot. */
+@media (min-width: 701px) and (max-width: 919px) and (pointer: fine) {
+  .du-pilot { width: 172px; }
+  .du-bar__who { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .du-bar[data-side="them"] .du-bar__who { flex-direction: column; align-items: flex-end; }
+  .du-bar__who b { max-width: 100%; }
+}
+
+/* ══ Phone upright (the shell's own query, game.css) ══ */
+@media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
+  .du { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .du-panel { margin-inline: calc(-1 * var(--gm-pad)); border-width: 3px 0; border-radius: 0; box-shadow: 0 6px 0 var(--lb-hue-lo); }
+  .du-go--stick { position: sticky; z-index: calc(var(--ct-z-raised) + 5); bottom: calc(var(--gm-tabbar, 68px) + 8px); }
+  .du-duel { height: 250px; }
+  .du-pilot { width: 172px; }
+  .du-pilot[data-side="you"] { left: 24%; }
+  .du-pilot[data-side="them"] { left: 76%; }
+  .du-pilot__q { font-size: calc(var(--ct-size-16) * 4.5); }
+  .du-hud { inset: 14px 14px auto; gap: 8px; }
+  .du-bar { gap: 4px; }
+  .du-bar__who { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .du-bar[data-side="them"] .du-bar__who { flex-direction: column; align-items: flex-end; }
+  .du-bar__who b { max-width: 100%; font-size: var(--ct-size-16); }
+  .du-bar__track { height: 15px; border-width: 2px; }
+  .du-bar__track i { -webkit-mask-size: 11px 100%; mask-size: 11px 100%; }
+  .du-bar__xp { font-size: var(--ct-size-14); }
+  .du-clock { padding: 4px 8px 5px; }
+  .du-clock b { font-size: var(--ct-size-16); }
+  .du-clock__sgt { display: none; }
+  .du-vs { top: 58%; font-size: calc(var(--ct-size-16) * 4.375); -webkit-text-stroke-width: 6px; text-shadow: -4px 0 0 var(--lb-hue), 4px 0 0 var(--fx-rival), 0 7px 0 var(--lb-ink); }
+  .du-gap { bottom: 10px; padding: 2px 10px 4px; }
+  .du-gap b { font-size: var(--ct-size-24); }
+  .du-gap span { font-size: var(--ct-size-12); }
+  .du-gap svg { width: 18px; height: 18px; }
+  .du-corner { display: none; }
+  .du-comms { gap: 10px; min-height: 54px; padding: 7px 12px; }
+  .du-comms__iris { width: 36px; height: 36px; }
+  .du-comms p { font-size: var(--ct-size-14); }
+  .du-comms__tag { display: none; }
+  .du-lanes { --row: 36px; --tag: 138px; --padL: 8px; --gapT: 8px; --padR: 14px; --shipw: 54px; padding: 10px 0 12px; }
+  .du-lanes__head { height: 24px; margin-bottom: 6px; }
+  .du-lanes__sub { display: none; }
+  .du-warptag { left: auto; right: var(--padR); transform: none; padding: 3px 8px; }
+  /* "Only ship in Nova · nobody moves up" needs the whole row on a phone. */
+  .du-lanes__head:has(.du-warptag[data-solo]) .du-lanes__title { display: none; }
+  .du-tag { gap: 6px; padding-right: 6px; }
+  .du-tag__pos { order: -2; width: 22px; font-size: var(--ct-size-14); }
+  /* My lane trades its Eyecon (it is in my ship's porthole) for a YOU tag. */
+  .du-lane[data-kind="you"] .du-tag__face { display: none; }
+  .du-tag__you { order: -1; padding-inline: 3px; }
+  .du-tag__face { width: 26px; height: 26px; }
+  .du-tag__nm { font-size: var(--ct-size-14); }
+  .du-tag__xp { display: none; }
+  .du-vsmark { top: -12px; left: calc(var(--padL) + var(--tag) - 14px); height: 20px; padding: 0 5px; font-size: var(--ct-size-12); }
+  .du-vsmark[data-at="bottom"] { top: auto; bottom: -12px; }
+  .du-trail { height: 10px; }
+  .du-ghost { height: 12px; }
+  .du-lock { inset: -6px -5px -6px 8px; }
+  .du-side { gap: 14px; }
+  .du-mission .du-mission__head h2 { font-size: var(--ct-size-24); }
+  .du-res { max-height: none; overflow: visible; }
+  .gm[data-screen="league"] .ct-sheet:has(> .ct-sheet__body > .du-sheet) {
+    width: 100%;
+    margin: auto 0 0;
+    border-width: 3px 3px 0;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .du-replay[open] { align-content: center; padding: 16px 0; }
+  .du-replay__top { padding-inline: 16px; }
+  .du-replay__eyebrow { font-size: var(--ct-size-19); }
+  .du-panel--replay { margin-inline: 0; border-width: 3px 0; border-radius: 0; }
+  .du-result { width: min(440px, calc(100% - 24px)); }
+  .du-result__stamp { font-size: calc(var(--ct-size-16) * 3); -webkit-text-stroke-width: 6px; }
+}
+/* A 320 px phone: the card's head drops the small "League" word so badge, name, multiplier and
+   the 44 px help key still fit in one row. */
+@media (max-width: 379px) { .du-of, .du-lanes__title, .du-mission__head h2 span { display: none; } }
+
+/* A phone on its side (not mocked; the lock's proposal): the duel and comms in one column, the
+   lanes in the other, and my league card beside the cohort below. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .du { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .du-panel:has(.du-duel) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto auto 1fr; }
+  .du-duel { grid-column: 1; grid-row: 1; height: 178px; }
+  .du-panel > .du-comms { grid-column: 1; grid-row: 2; border-bottom: 0; }
+  .du-panel:has(.du-duel) > .du-lanes { grid-column: 2; grid-row: 1 / span 3; background: linear-gradient(to right, var(--lb-ink) 0 3px, transparent 3px), var(--fx-night); }
+  .du-pilot { width: 128px; }
+  .du-pilot__q { font-size: calc(var(--ct-size-16) * 4); }
+  .du-hud { inset: 12px 12px auto; gap: 8px; }
+  .du-bar__who { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .du-bar[data-side="them"] .du-bar__who { flex-direction: column; align-items: flex-end; }
+  .du-bar__who b { max-width: 100%; font-size: var(--ct-size-16); }
+  .du-bar__track { height: 14px; border-width: 2px; }
+  .du-bar__xp { font-size: var(--ct-size-14); }
+  .du-bar__xp small { display: none; }
+  .du-clock { padding: 4px 8px 5px; }
+  .du-clock b { font-size: var(--ct-size-16); }
+  .du-clock__sgt { display: none; }
+  .du-vs { top: 60%; font-size: calc(var(--ct-size-16) * 4); -webkit-text-stroke-width: 6px; text-shadow: -4px 0 0 var(--lb-hue), 4px 0 0 var(--fx-rival), 0 7px 0 var(--lb-ink); }
+  .du-gap { bottom: 8px; padding: 2px 10px 4px; }
+  .du-gap b { font-size: var(--ct-size-24); }
+  .du-corner { display: none; }
+  .du-comms { flex-wrap: wrap; align-content: center; gap: 8px 10px; padding: 7px 12px; }
+  .du-comms__iris { width: 36px; height: 36px; }
+  .du-comms p { flex: 1 1 0; min-width: 0; font-size: var(--ct-size-14); }
+  /* The key waits under the duel's column, held to the foot of the screen (the tab bar is a
+     rail here), so it never sits on the lanes. 46.5% is that column: 1fr of 2.15fr. */
+  .du-go--stick { position: sticky; z-index: calc(var(--ct-z-raised) + 5); bottom: 8px; justify-self: start; width: 46.5%; margin-top: -8px; }
+  .gm[data-screen="league"] .ct-sheet:has(> .ct-sheet__body > .du-sheet) {
+    --stage: 120px;
+    width: min(520px, 100%);
+    max-height: calc(100dvh - 8px);
+    margin: auto auto 0;
+    border-width: 3px 3px 0;
+    border-radius: 24px 24px 0 0;
+  }
+  .du-sheet__stage .du-pilot[data-side] { width: 132px; }
+  .du-comms__tag { display: none; }
+  .du-calls--comms { flex-wrap: wrap; flex-basis: 100%; }
+  .du-lanes { --row: 32px; --tag: 150px; --padL: 8px; --gapT: 8px; --padR: 14px; --shipw: 54px; padding: 10px 0 12px; }
+  .du-lanes__sub { display: none; }
+  .du-warptag { left: auto; right: var(--padR); transform: none; padding: 3px 8px; }
+  .du-tag { gap: 6px; padding-right: 6px; }
+  .du-tag__pos { width: 22px; font-size: var(--ct-size-14); }
+  .du-tag__face { width: 24px; height: 24px; }
+  .du-tag__nm { font-size: var(--ct-size-14); }
+  .du-tag__xp { display: none; }
+  .du-vsmark { left: calc(var(--padL) + var(--tag) - 14px); height: 20px; padding: 0 5px; font-size: var(--ct-size-12); }
+  .du-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .du-res { max-height: none; overflow: visible; }
+}
+
+/* A short phone (a real browser's toolbars): a tighter duel so the top 3 still clear the key. */
+.du[data-short] .du-duel { height: 146px; }
+.du[data-short] .du-pilot { width: 106px; }
+.du[data-short] .du-bar__who b { font-size: var(--ct-size-14); }
+.du[data-short] .du-bar__track { height: 12px; }
+.du[data-short] .du-bar__xp { font-size: var(--ct-size-12); }
+.du[data-short] .du-clock b { font-size: var(--ct-size-14); }
+.du[data-short] .du-pilot__q { font-size: calc(var(--ct-size-16) * 3.5); }
+.du[data-short] .du-hud { inset: 10px 10px auto; }
+.du[data-short] .du-bar__xp small { display: none; }
+.du[data-short] .du-vs { top: 66%; font-size: calc(var(--ct-size-16) * 2.875); -webkit-text-stroke-width: 5px; text-shadow: -3px 0 0 var(--lb-hue), 3px 0 0 var(--fx-rival), 0 5px 0 var(--lb-ink); }
+.du[data-short] .du-gap { bottom: 7px; padding: 1px 8px 3px; }
+.du[data-short] .du-gap b { font-size: var(--ct-size-19); }
+.du[data-short] .du-comms { min-height: 44px; padding-block: 3px; }
+.du[data-short] .du-comms__iris { width: 32px; height: 32px; }
+.du[data-short] .du-lanes { --row: 31px; --shipw: 48px; padding-top: 7px; }
+.du[data-short] .du-tag__face { width: 22px; height: 22px; }
+.du[data-short] .du-lanes__head { height: 20px; margin-bottom: 3px; }
+.du[data-short] .du-lanes__title, .du[data-short] .du-warptag { padding-block: 2px; }
+.du[data-short] .du-fold { height: 18px; }
+/* Tight: a short phone whose HUD also carries the ticker (360×640 with "save your streak"). One
+   more notch everywhere, no text under 12 px, so my lane and my target's still clear the key. */
+.du[data-short="tight"] .du-duel { height: 124px; }
+.du[data-short="tight"] .du-pilot { width: 90px; }
+.du[data-short="tight"] .du-pilot__q { font-size: calc(var(--ct-size-16) * 3); }
+/* The VS keeps the slot between the clock and the gap, so it comes down a size and its S drops less. */
+.du[data-short="tight"] .du-vs { top: 57%; font-size: calc(var(--ct-size-16) * 2.25); -webkit-text-stroke-width: 4px; text-shadow: -2px 0 0 var(--lb-hue), 2px 0 0 var(--fx-rival), 0 4px 0 var(--lb-ink); }
+.du[data-short="tight"] .du-vs span:last-child { transform: translateY(6px); }
+.du[data-short="tight"] .du-comms { min-height: 40px; padding-block: 2px; }
+.du[data-short="tight"] .du-comms__iris { width: 28px; height: 28px; }
+.du[data-short="tight"] .du-lanes { --row: 28px; --shipw: 44px; padding-top: 4px; }
+.du[data-short="tight"] .du-tag__face { width: 20px; height: 20px; }
+.du[data-short="tight"] .du-lanes__head { margin-bottom: 2px; }
+.du[data-short="tight"] .du-list { gap: 2px; }
+.du[data-short="tight"] .du-fold { height: 14px; }
+
+/* ══ Motion. Compositor-only (transform, translate, scale, rotate, opacity), nothing flashes, and
+   none of it runs under reduced motion: there the page opens on its settled frame. The screen
+   sets data-phase: "opening" once a day, "settle" on a later visit, "settled" at rest, and any
+   tap, scroll or key jumps straight to "settled". Until the board is fresh, "hold" keeps the
+   opening on its first frame (the same animations, paused at 0, so nothing restarts when it
+   runs), and "wait" shows a later visit's board at rest with no call. Each part names its start
+   in --d. ══ */
+.du-bar__track::after { content: ""; position: absolute; inset: 0; background: var(--lb-ink); translate: 101% 0; }
+.du-bar[data-side="them"] .du-bar__track::after { translate: -101% 0; }
+@media (prefers-reduced-motion: no-preference) {
+  /* 1 · The duel slams in: halves sweep from the sides, the seam strikes, the pilots land on
+     their rings, the VS hits and shakes the stage, then the bars fill and the gap pops. */
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-duel { --d: 1.05s; animation: du-shake 0.32s linear var(--d) both var(--du-open-play, running); }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-half[data-side="you"] { --d: 0s; animation: du-from-left 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) var(--d) both var(--du-open-play, running); }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-half[data-side="them"] { --d: 0s; animation: du-from-right 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) var(--d) both var(--du-open-play, running); }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-seam { --d: 0.3s; transform-origin: 50% 0; animation: du-strike 0.28s cubic-bezier(0.3, 0, 0.2, 1) var(--d) both var(--du-open-play, running); }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-lines { --d: 0.2s; animation: du-fade 0.4s ease-out var(--d) both var(--du-open-play, running); }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-pilot { --d: 0.4s; animation: du-land 0.6s cubic-bezier(0.34, 1.5, 0.6, 1) var(--d) both var(--du-open-play, running); } /* impeccable-disable-line bounce-easing -- the pilots land on their rings with one overshoot, once a day (League lock, Motion) */
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-pilot[data-side="them"] { --d: 0.52s; }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-hud { --d: 0.55s; animation: du-drop 0.45s cubic-bezier(0.2, 0.9, 0.2, 1) var(--d) both var(--du-open-play, running); }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-vs { --d: 0.8s; animation: du-slam 0.3s cubic-bezier(0.5, 0, 0.75, 0) var(--d) both var(--du-open-play, running); }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-bar__track::after { --d: 1.1s; animation: du-uncover 0.8s cubic-bezier(0.3, 0.7, 0.2, 1) var(--d) both var(--du-open-play, running); }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-gap { --d: 1.4s; animation: du-pop 0.45s cubic-bezier(0.34, 1.6, 0.6, 1) var(--d) both var(--du-open-play, running); } /* impeccable-disable-line bounce-easing -- the gap chip pops once as the duel lands (League lock, Motion) */
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-corner { --d: 0.9s; animation: du-fade 0.3s ease-out var(--d) both var(--du-open-play, running); }
+  /* With overtakes to show, nothing claims a place until the swaps have landed: the lane
+     numbers, the HUD's P tags, my card's rank line, the gap and Iris's line all wait for them. */
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"])[data-swaps] .du-gap { --d: 2.85s; }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"])[data-swaps] :is(.du-tag__pos, .du-bar__who span, .du-mission__rank) { --d: 2.8s; animation: du-fade 0.2s ease-out var(--d) both var(--du-open-play, running); }
+  /* 2 · Iris comes on comms. */
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-comms { --d: 1.5s; animation: du-rise 0.45s cubic-bezier(0.2, 0.9, 0.2, 1) var(--d) both var(--du-open-play, running); }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-comms p { --d: 1.6s; animation: du-fade 0.3s ease-out var(--d) both var(--du-open-play, running); }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"])[data-swaps] .du-comms p { --d: 2.85s; }
+  /* 3 · The ships fly to their places, one lane after another, then the overtakes since my last
+     visit swap lanes, then the lock-on and the intercept course appear. */
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-fly { --d: calc(1.15s + var(--i, 0) * 50ms); animation: du-fly 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both var(--du-open-play, running); }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-lane[data-swap] { --d: 2.4s; z-index: calc(var(--ct-z-raised) + 2); animation: du-swap 0.4s cubic-bezier(0.3, 1.3, 0.5, 1) var(--d) both var(--du-open-play, running); } /* impeccable-disable-line bounce-easing -- a ship that changed places settles into its new lane with one overshoot (League lock, Motion) */
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-lane[data-arrive] { --d: 2.4s; animation: du-fade 0.4s ease-out var(--d) both var(--du-open-play, running); }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-lock { --d: 2.4s; animation: du-lockon 0.35s cubic-bezier(0.34, 1.5, 0.6, 1) var(--d) both var(--du-open-play, running); } /* impeccable-disable-line bounce-easing -- the lock-on snaps onto my rival once (League lock, Motion) */
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-ghost { --d: 2.5s; animation: du-fade 0.3s ease-out var(--d) both var(--du-open-play, running); }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"]) .du-vsmark { --d: 2.6s; animation: du-pop-pin 0.3s cubic-bezier(0.34, 1.6, 0.6, 1) var(--d) both var(--du-open-play, running); } /* impeccable-disable-line bounce-easing -- the VS pin pops once (League lock, Motion) */
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"])[data-swaps] .du-lock { --d: 2.85s; }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"])[data-swaps] .du-ghost { --d: 2.95s; }
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="hold"])[data-swaps] .du-vsmark { --d: 3.05s; }
+  /* A later visit the same day: the ships fade into place in 0.4 s when there was no board to
+     show while the read was fresh (data-cold); with overtakes, the swap and the call follow, and
+     nothing slams, shakes or clashes again. */
+  html:not([data-motion="reduce"]) .du[data-phase="settle"][data-cold] .du-fly { animation: du-fade 0.4s ease-out both; }
+  html:not([data-motion="reduce"]) .du[data-phase="settle"][data-swaps] .du-lane[data-swap] { z-index: calc(var(--ct-z-raised) + 2); animation: du-swap 0.4s cubic-bezier(0.3, 1.3, 0.5, 1) 0.4s both; } /* impeccable-disable-line bounce-easing -- a ship that changed places settles into its new lane with one overshoot (League lock, Motion) */
+  html:not([data-motion="reduce"]) .du[data-phase="settle"][data-swaps] .du-lane[data-arrive] { animation: du-fade 0.4s ease-out 0.4s both; }
+  html:not([data-motion="reduce"]) .du[data-phase="settle"][data-swaps] :is(.du-tag__pos, .du-comms p, .du-bar__who span, .du-mission__rank) { animation: du-fade 0.2s ease-out 0.8s both; }
+  /* The call chips mount as the call lands (LeagueScreen holds them until then), so they only
+     fade in, with no delay of their own. */
+  html:not([data-motion="reduce"]) .du:is([data-phase="opening"], [data-phase="settle"]) .du-calls { animation: du-fade 0.3s ease-out both; }
+  html:not([data-motion="reduce"]) .du[data-phase="settle"][data-swaps] .du-gap { animation: du-pop 0.45s cubic-bezier(0.34, 1.6, 0.6, 1) 0.85s both; } /* impeccable-disable-line bounce-easing -- the gap chip pops once as the call lands (League lock, Motion) */
+  html:not([data-motion="reduce"]) .du[data-phase="settle"][data-swaps] .du-lock { animation: du-lockon 0.35s cubic-bezier(0.34, 1.5, 0.6, 1) 0.85s both; } /* impeccable-disable-line bounce-easing -- the lock-on snaps onto my rival once (League lock, Motion) */
+  html:not([data-motion="reduce"]) .du[data-phase="settle"][data-swaps] .du-ghost { animation: du-fade 0.3s ease-out 0.95s both; }
+  html:not([data-motion="reduce"]) .du[data-phase="settle"][data-swaps] .du-vsmark { animation: du-pop-pin 0.3s cubic-bezier(0.34, 1.6, 0.6, 1) 1.05s both; } /* impeccable-disable-line bounce-easing -- the VS pin pops once (League lock, Motion) */
+  /* Loops, kept to a few layers: the stars drift, my engine and my rival's burn, the threat badge
+     beats. They stop after 10 s (data-rest), off screen and in a hidden tab (data-idle). */
+  /* The play state rides a custom property, because a shorthand would reset a plain
+     animation-play-state set from a less specific rule (game.css's idle pause among them). */
+  html:not([data-motion="reduce"]) .du[data-phase] .du-stars::before { animation: du-drift 90s linear infinite var(--du-play, running); }
+  html:not([data-motion="reduce"]) .du[data-phase] .du-lane:is([data-kind="you"], [data-kind="rival"]):not([data-empty]) .s-flame { transform-box: fill-box; transform-origin: 100% 50%; animation: du-burn 0.45s ease-in-out var(--du-loop-d, 0s) infinite alternate var(--du-play, running); }
+  html:not([data-motion="reduce"]) .du[data-phase] .du-comms__alert { animation: du-beat 1s ease-in-out var(--du-loop-d, 0s) infinite var(--du-play, running); }
+  .du:is([data-phase="opening"], [data-phase="hold"]) { --du-loop-d: 2.2s; }
+  .du[data-phase="hold"] { --du-open-play: paused; --du-play: paused; }
+  .du[data-rest],
+  .du [data-idle="paused"] { --du-play: paused; }
+  .du[data-rest] .gm-key--gold .gm-key__face::after,
+  .du-cer[data-rest] .gm-key--gold .gm-key__face::after { animation: none; }
+  /* The Monday replay: last week's field flies again, then Iris calls the finish. */
+  html:not([data-motion="reduce"]) .du-replay[data-run] .du-fly { --d: calc(0.25s + var(--i, 0) * 50ms); animation: du-fly 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both; }
+  html:not([data-motion="reduce"]) .du-replay[data-run] .du-comms p { animation: du-fade 0.3s ease-out 1.5s both; }
+  /* The weekly result: the stamp hits, the rays turn once. */
+  html:not([data-motion="reduce"]) .du-result .du-pilot { animation: du-land 0.6s cubic-bezier(0.34, 1.5, 0.6, 1) 0.1s both; } /* impeccable-disable-line bounce-easing -- my pilot lands on the result card once (League lock, The result) */
+  html:not([data-motion="reduce"]) .du-result__stamp { animation: du-stamp 0.35s cubic-bezier(0.5, 0, 0.75, 0) 0.35s both; }
+  html:not([data-motion="reduce"]) .du-result[data-kind="up"] .du-result__burst { animation: du-spin 24s linear 1 both; }
+}
+@keyframes du-from-left { from { translate: -70% 0; } }
+@keyframes du-from-right { from { translate: 70% 0; } }
+@keyframes du-strike { from { scale: 1 0; } }
+@keyframes du-fade { from { opacity: 0; } }
+@keyframes du-land { from { translate: 0 60px; scale: 0.7; opacity: 0; } 60% { opacity: 1; } }
+@keyframes du-drop { from { translate: 0 -40px; opacity: 0; } }
+@keyframes du-slam { from { scale: 2.8; rotate: -18deg; opacity: 0; } 30% { opacity: 1; } }
+@keyframes du-shake { 0%, 100% { translate: 0 0; } 20% { translate: -5px 2px; } 45% { translate: 4px -2px; } 70% { translate: -2px 1px; } }
+@keyframes du-uncover { from { translate: 0 0; } }
+@keyframes du-pop { from { scale: 0; } }
+@keyframes du-rise { from { translate: 0 18px; opacity: 0; } }
+@keyframes du-beat { 50% { scale: 1.18; } }
+@keyframes du-fly { from { translate: calc(var(--p) * -100%) 0; } }
+@keyframes du-swap { from { translate: 0 calc(var(--swap) * (var(--row) + 4px)); } }
+@keyframes du-lockon { from { scale: 1.9; opacity: 0; } }
+@keyframes du-pop-pin { from { scale: 0; } }
+@keyframes du-drift { to { translate: -1870px 0; } }
+@keyframes du-burn { to { scale: 0.62 1; } }
+@keyframes du-stamp { from { scale: 2.4; opacity: 0; } 30% { opacity: 1; } }
+@keyframes du-spin { to { rotate: 1turn; } }

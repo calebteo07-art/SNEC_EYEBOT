@@ -51,7 +51,10 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
   for (const v of VIEWPORTS) {
     const ctx = await seededContext(b, base, who.u, { width: v.width, height: v.height }, { hasTouch: true, isMobile: true });
     const p = await ctx.newPage();
-    await p.goto(base + "/leaderboard", { waitUntil: "domcontentloaded" }); // a route still on the Atlas Rail (Home is the game shell; its tab bar is home_mobile_assert)
+    await p.goto(base + "/studio", { waitUntil: "domcontentloaded" }); // the last student route on the Atlas Rail (Home and the League are the game shell; its tab bar is home_mobile_assert)
+    // The shell mounts about 1.5 s after DOMContentLoaded under `next dev`; wait for the rail
+    // itself (a rail that never comes still fails below), then let the entrance settle.
+    await p.waitForSelector(".aurora-rail", { state: "attached", timeout: 20000 }).catch(() => {});
     await p.waitForTimeout(1200);
     const r = await p.evaluate(probe);
 
@@ -84,7 +87,10 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
 {
   const ctx = await seededContext(b, base, student, { width: DESKTOP.width, height: DESKTOP.height });
   const p = await ctx.newPage();
-  await p.goto(base + "/leaderboard", { waitUntil: "domcontentloaded" }); // a route still on the Atlas Rail (Home is the game shell; its tab bar is home_mobile_assert)
+  await p.goto(base + "/studio", { waitUntil: "domcontentloaded" }); // the last student route on the Atlas Rail (Home and the League are the game shell; its tab bar is home_mobile_assert)
+  // The shell mounts about 1.5 s after DOMContentLoaded under `next dev`; wait for the rail
+  // itself (a rail that never comes still fails below), then let the entrance settle.
+  await p.waitForSelector(".aurora-rail", { state: "attached", timeout: 20000 }).catch(() => {});
   await p.waitForTimeout(1200);
   const parked = await p.evaluate(() => document.querySelector(".aurora-rail").getBoundingClientRect().x);
   if (parked > -100) die(`desktop: rail is NOT parked off-screen (x=${parked}) — the hover rail regressed`);
@@ -124,7 +130,10 @@ for (const c of [
 ]) {
   const ctx = await seededContext(b, base, student, { width: c.w, height: c.h }, c.touch ? { hasTouch: true } : {});
   const p = await ctx.newPage();
-  await p.goto(base + "/leaderboard", { waitUntil: "domcontentloaded" }); // a route still on the Atlas Rail (Home is the game shell; its tab bar is home_mobile_assert)
+  await p.goto(base + "/studio", { waitUntil: "domcontentloaded" }); // the last student route on the Atlas Rail (Home and the League are the game shell; its tab bar is home_mobile_assert)
+  // The shell mounts about 1.5 s after DOMContentLoaded under `next dev`; wait for the rail
+  // itself (a rail that never comes still fails below), then let the entrance settle.
+  await p.waitForSelector(".aurora-rail", { state: "attached", timeout: 20000 }).catch(() => {});
   await p.waitForTimeout(1000);
   const r = await p.evaluate(() => {
     const q = document.querySelector(".aurora-rail").getBoundingClientRect();

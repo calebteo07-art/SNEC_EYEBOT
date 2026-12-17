@@ -10,20 +10,30 @@
  * Kept free of React and the DOM at import time so the logic harness can drive it in Node. */
 
 export type Cue = "tap" | "correct" | "miss" | "reward" | "coin";
+/** The League's two stings (Starlane Duel lock). They ride on an animation, not a tap, so they
+ *  carry no buzz and stay out of Cue and the vibration table: play them with playSound. */
+export type Sting = "clash" | "warp";
 
 export const SOUND_KEY = "eyebot_sound";
 const EVENT = "eyebot:sound";
 
 /* Each note: [frequency Hz, start s, length s]. Short, soft, rising: a tick, a two-note
    "yes", a small fanfare. Peak gain stays low so a classroom is not startled. */
-const NOTES: Record<Cue, ReadonlyArray<readonly [number, number, number]>> = {
+const NOTES: Record<Cue | Sting, ReadonlyArray<readonly [number, number, number]>> = {
   tap: [[880, 0, 0.05]],
   correct: [[784, 0, 0.09], [1175, 0.08, 0.14]],
   miss: [[392, 0, 0.1], [330, 0.09, 0.16]], // two soft notes falling: a miss, never a buzzer
   reward: [[784, 0, 0.1], [988, 0.09, 0.1], [1175, 0.18, 0.1], [1568, 0.27, 0.22]],
   coin: [[1319, 0, 0.05], [1760, 0.06, 0.05], [2093, 0.12, 0.09]], // Lumens landing in the HUD
+  // The VS lands: three low notes falling fast, one short hit rather than a tune.
+  clash: [[196, 0, 0.07], [131, 0.04, 0.1], [98, 0.08, 0.2]],
+  // A ship crosses the warp line: a quick rising run that ends on a held top note.
+  warp: [[392, 0, 0.07], [523, 0.05, 0.07], [659, 0.1, 0.07], [784, 0.15, 0.07], [1047, 0.2, 0.18]],
 };
-const PEAK: Record<Cue, number> = { tap: 0.035, correct: 0.06, miss: 0.05, reward: 0.07, coin: 0.045 };
+// Neither sting is louder than the reward fanfare, the loudest cue there was.
+const PEAK: Record<Cue | Sting, number> = {
+  tap: 0.035, correct: 0.06, miss: 0.05, reward: 0.07, coin: 0.045, clash: 0.06, warp: 0.05,
+};
 
 function storage(): Storage | null {
   try {
@@ -75,11 +85,11 @@ function audio(): AudioContext | null {
 
 /** Play a cue's sound unless the student switched sounds off. Call it from a tap handler.
  *  `step` raises it by that many semitones: the flashcards combo climbs a scale. */
-export function playSound(name: Cue, step = 0): void {
+export function playSound(name: Cue | Sting, step = 0): void {
   if (isSoundOn()) playTone(name, step);
 }
 
-function playTone(name: Cue, step: number): void {
+function playTone(name: Cue | Sting, step: number): void {
   const pitch = Math.pow(2, Math.max(0, Math.min(12, step)) / 12);
   const ac = audio();
   if (!ac) return;

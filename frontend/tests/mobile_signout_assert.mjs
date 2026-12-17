@@ -20,9 +20,9 @@ const die = (m) => { console.error("FAIL:", m); process.exit(1); };
 const b = await chromium.launch();
 /* Home moved to the game shell (2026-12-14), and the Tutor, Flashcards and Patients followed
    (2026-12-15): their sign-out is the HUD profile's account sheet, asserted in section 6.
-   These are the routes still on the Atlas Rail. */
-const ROUTES = ["/leaderboard"];
-const GAME_SHELL = [["/homepage", "Home"], ["/chat", "Tutor"], ["/flashcards", "Flashcards"], ["/cases", "Patients"]];
+   The League followed on 2026-12-16; the Studio is the last student route on the Atlas Rail. */
+const ROUTES = ["/studio"];
+const GAME_SHELL = [["/homepage", "Home"], ["/chat", "Tutor"], ["/flashcards", "Flashcards"], ["/cases", "Patients"], ["/leaderboard", "League"]];
 
 /* 1. The account button exists and is a real target on every route, at every phone size. */
 for (const v of VIEWPORTS) {
@@ -30,6 +30,8 @@ for (const v of VIEWPORTS) {
   for (const route of ROUTES) {
     const p = await ctx.newPage();
     await p.goto(base + route, { waitUntil: "domcontentloaded" });
+    // The shell mounts about 1.5 s after DOMContentLoaded under `next dev`; wait for the rail.
+    await p.waitForSelector(".aurora-rail", { state: "attached", timeout: 20000 }).catch(() => {});
     await p.waitForTimeout(1400);
     const r = await p.evaluate(() => {
       const btn = document.querySelector(".aurora-rail-account");
@@ -61,7 +63,9 @@ for (const v of VIEWPORTS) {
 for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
   const ctx = await seededContext(b, base, who.u, { width: 390, height: 844 }, { hasTouch: true, isMobile: true });
   const p = await ctx.newPage();
-  await p.goto(base + "/leaderboard", { waitUntil: "domcontentloaded" });
+  await p.goto(base + "/studio", { waitUntil: "domcontentloaded" });
+  // The shell mounts about 1.5 s after DOMContentLoaded under `next dev`; wait for the rail.
+  await p.waitForSelector(".aurora-rail", { state: "attached", timeout: 20000 }).catch(() => {});
   await p.waitForTimeout(1400);
 
   // The sheet is always in the DOM (it IS .aurora-rail-foot); CSS decides if it shows.
@@ -143,7 +147,9 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
 {
   const ctx = await seededContext(b, base, student, { width: 1440, height: 900 });
   const p = await ctx.newPage();
-  await p.goto(base + "/leaderboard", { waitUntil: "domcontentloaded" });
+  await p.goto(base + "/studio", { waitUntil: "domcontentloaded" });
+  // The shell mounts about 1.5 s after DOMContentLoaded under `next dev`; wait for the rail.
+  await p.waitForSelector(".aurora-rail", { state: "attached", timeout: 20000 }).catch(() => {});
   await p.waitForTimeout(1200);
   const r = await p.evaluate(() => ({
     foot: getComputedStyle(document.querySelector(".aurora-rail-foot")).display,
@@ -160,7 +166,7 @@ for (const who of [{ u: student, n: "student" }, { u: admin, n: "admin" }]) {
 }
 
 console.log("ALL MOBILE-SIGNOUT ASSERTIONS PASSED");
-/* 6. The game shell (Home, the Tutor, Flashcards): the profile is in the HUD at every phone size, it
+/* 6. The game shell (Home, the Tutor, Flashcards, Patients, the League): the profile is in the HUD at every phone size, it
       opens the account sheet, Log out is a real 44px target that can be hit, and it signs out. */
 for (const [route] of GAME_SHELL) {
   for (const v of VIEWPORTS) {

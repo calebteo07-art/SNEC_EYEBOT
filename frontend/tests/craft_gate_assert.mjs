@@ -19,10 +19,20 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { J, progress, student, admin, seededContext, sgtToday, streakDetailFor, weekdaysBefore } from "./_mocks.mjs";
 import { impeccableBrowserBundle } from "./_impeccable.mjs";
+import { routeLeague, seedLeague } from "./_league_fixtures.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const CANARY = process.env.CRAFT_GATE_CANARY === "1";
-const CRAFT_ROUTES = ["/craft", "/homepage", "/chat", "/cases", "/cases/C001/talk", "/flashcards"];
+const CRAFT_ROUTES = ["/craft", "/homepage", "/chat", "/cases", "/cases/C001/talk", "/flashcards", "/leaderboard"];
+/* The League (docs/design-locks.md, "Starlane Duel", AC16): race at every size, hold on a laptop,
+   monday and ember on a phone. Each board is the approved mock's (_league_fixtures.mjs), and
+   today's opening is marked as played, so the audit is of the settled screen and never of the
+   once-a-day opening mid-flight. The League's routes are set on that context alone, so no other
+   route's audit ever meets the Monday result. */
+const league = (view) => ({
+  setup: async (ctx) => { await routeLeague(ctx, view); await seedLeague(ctx, view); },
+  enter: (page) => page.waitForSelector('[data-testid="league-root"][data-phase="settled"]', { timeout: 30000 }),
+});
 /* Flashcards opens on the deck pick with the curtains shut; a round is where the time goes.
    The marquee's dare is drawn at random, so it is pinned, with Math.random, before the app
    loads: every run audits the same screen. The deck is _mocks.mjs's two cards: an easy
@@ -191,6 +201,12 @@ CRAFT_STATES.push({
     await page.waitForTimeout(1400); // the lanes swing, the train rolls in: audit the resting state
   },
 });
+/* The League's other states, each only where AC16 asks for it (`vps`). */
+CRAFT_STATES.push(
+  { route: "/leaderboard", state: "hold", vps: ["laptop"], ...league("hold") },
+  { route: "/leaderboard", state: "monday", vps: ["phone"], ...league("monday") },
+  { route: "/leaderboard", state: "ember", vps: ["phone"], ...league("ember") },
+);
 /* The staff room (docs/design-locks.md, "The staff room", 2026-12-16): every /admin route, as an
    admin so Accounts and Audit render, waiting until the room has read its data. */
 const roomReady = async (page) => {
@@ -199,7 +215,8 @@ const roomReady = async (page) => {
 };
 const STAFF_ROOM = ["/admin", "/admin/students", "/admin/students/S001", "/admin/topics", "/admin/accounts", "/admin/audit"]
   .map((route) => ({ route, user: admin, enter: roomReady }));
-const SCREENS = [...CRAFT_ROUTES.map((route) => (route === "/flashcards" ? { route, init: FLASH_PIN } : { route })), ...CRAFT_STATES, ...STAFF_ROOM];
+const SCREENS = [...CRAFT_ROUTES.map((route) => (route === "/flashcards" ? { route, init: FLASH_PIN }
+  : route === "/leaderboard" ? { route, state: "race", ...league("race") } : { route })), ...CRAFT_STATES, ...STAFF_ROOM];
 const METADATA_ROUTES = [
   "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001/talk", "/flashcards",
   "/leaderboard", "/studio", "/admin", "/admin/students", "/admin/students/S001", "/admin/topics",
@@ -245,9 +262,9 @@ check(distinct.size === METADATA_ROUTES.length, "every route has its own <title>
 
 /* ── 2. The per-viewport audit. ── */
 const b = await chromium.launch();
-for (const { route, state, enter, init, setup, user } of SCREENS) {
+for (const { route, state, enter, init, setup, user, vps } of SCREENS) {
   const name = state ? `${route} (${state})` : route;
-  for (const vp of VIEWPORTS) {
+  for (const vp of VIEWPORTS.filter((v) => !vps || vps.includes(v.tag))) {
     const at = `${name} @ ${vp.tag}`;
     const ctx = await seededContext(b, base, user ?? student, { width: vp.width, height: vp.height },
       vp.coarse ? { hasTouch: true, isMobile: true } : {});

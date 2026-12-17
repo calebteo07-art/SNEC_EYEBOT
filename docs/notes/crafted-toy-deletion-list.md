@@ -24,7 +24,8 @@ Line counts as of 2026-12-14 (frontend/src).
 - [ ] `Inter` (`--font-sans-src`): app-wide body until every screen migrates
 - [ ] `JetBrains_Mono` (`--font-mono-src`): 53 `var(--font-mono)` refs in aurora/eyebot CSS (the console's went in Phase 8)
 - [ ] `Outfit` (`--font-outfit`): login only (Phase 7)
-- [ ] `Bricolage_Grotesque` (`--font-bricolage-src`): League, Studio (Phases 6, 7). Home stopped using it in Phase 1.
+- [ ] `Bricolage_Grotesque` (`--font-bricolage-src`): Studio (Phase 7). Home stopped using it in
+      Phase 1 and the League in Phase 6.
 - [ ] `Manrope` (`--font-manrope-src`): Studio (Phase 7). The Tutor stopped using it in Phase 2,
       but `aurora/studio.css` pins it for the Studio's body text, so it stays loaded until then.
 
@@ -71,7 +72,13 @@ Line counts as of 2026-12-14 (frontend/src).
       `stationTurn`, `dualStep`, `stationTimer`, `submitError`, `sessionExport`, `scoreBuckets`,
       `stationResume`, `forfeitGuard`, `leaveGuard` and `caseFilter` stay: the room reads them.
 - [ ] `aurora/aurora.css` (1,354 lines after Phases 3 and 5 and Patients): the shell; split as each migrates
-- [ ] `aurora/leaderboard.css` (2,268 lines): League, Phase 6
+- [x] `aurora/leaderboard.css` (2,268 lines): the League, Phase 6 (2026-12-17). With it went
+      `aurora/screens/Leaderboard.tsx`, the eight components in `aurora/components/leaderboard/`
+      (the podium, the rows, the tier band, the tier road, the you-bar, the row and rules sheets,
+      the Monday result card), `aurora/leaderboard/league.ts` and the `_league_shot.mjs` shot
+      script. The rules it kept moved to `components/league/league.ts`. The League is
+      `components/league/` and `styles/league.css` now. `hooks/useLeaderboard.ts`,
+      `aurora/lib/tiers.ts` and the `brand/tiers/` art stay: the nav, Home and the waiting room read them.
 - [ ] `aurora/studio.css` (350), `aurora/eyecon.css` (14), `aurora/brand-mascot.css` (60): Studio, Phase 7
 - [ ] `aurora/tour/tour.css` (51): onboarding, Phase 7
 - [ ] `styles/eyebot.css` (1,304 lines, ~83% dead): login, Phase 7

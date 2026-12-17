@@ -36,7 +36,7 @@ at `86b8686`, when Home, the Tutor and the first version of the voice consult we
 | F | Flashcards | Light arcade with a coverflow deck picker | Game-show stage: curtains, spotlight, combo | 1 | Caleb | **Wave 1, in design with me** (mock ready) |
 | P | Patient list, and retiring the typed station | Eye diagram and timeline list; three-panel typed station | Clinic waiting room: patients wait with queue numbers and you call one in. The typed station retires: typing becomes a mode inside the consult room | 1 | Caleb | **Wave 1, in design with me** |
 | C | Daily check-in | Dark "Forge" flame | MRT gate: answer to tap through; the streak is stations on a train line | 1 | Caleb | **Wave 1, in design with me** |
-| L | The League | Podium and rows | Sports-day track: runners in lanes, the finish line is the promotion zone | 2 | | Planned: propose a mock first |
+| L | The League | Podium and rows | Starlane Duel: you against the student just ahead, every ship in its lane, the warp line is promotion | 2 | Caleb | **Built** (locked, Phase 6) |
 | S1 | Eyecon Studio | Tile grid | Iris's wardrobe: a mirror and hanging outfits | 2 | | Planned: propose a mock first |
 | S2 | Sign-in and first-run tour | Iris photo and a form | Iris's front door: you knock, Iris peeks through the peephole | 2 | | Planned: propose a mock first |
 | A | Staff console | Basic admin | Staff room: calm, data first, in the craft system | 3 | | Planned: propose a mock first |

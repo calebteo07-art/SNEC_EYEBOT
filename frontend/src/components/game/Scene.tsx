@@ -12,10 +12,12 @@
  * valance. The curtains open and the audience reacts by reading the Flashcards screen's state
  * off its root (:has), so the scene takes no props and holds no state.
  * waiting: the waiting hall's seafoam wall, drawn in code (waiting.css). Its signs, chart,
- * board, seats and counter belong to the screen. */
+ * board, seats and counter belong to the screen.
+ * night: the League's violet night sky and its stars, one painted layer (league.css). The
+ * cockpit display, its lanes and their moving stars belong to the screen. */
 import type { CSSProperties } from "react";
 
-export type SceneName = "lobby" | "classroom" | "consult" | "theatre" | "waiting";
+export type SceneName = "lobby" | "classroom" | "consult" | "theatre" | "waiting" | "night";
 
 const FLAGS = 17;
 
@@ -69,13 +71,16 @@ function Theatre() {
 
 export function Scene({ name }: { name: SceneName }) {
   return (
-    <div className="gm-scene" data-scene={name} aria-hidden="true">
+    // The League's night sky is the locked violet (League lock, Palette); Impeccable's palette
+    // rule is waived on that one scene.
+    <div className="gm-scene" data-scene={name} aria-hidden="true"
+      data-impeccable-ignore={name === "night" ? "ai-color-palette" : undefined}>
       <div className="gm-scene__art" />
       {name === "classroom" ? (
         <Pennants />
       ) : name === "theatre" ? (
         <Theatre />
-      ) : name === "consult" || name === "waiting" ? null : (
+      ) : name === "consult" || name === "waiting" || name === "night" ? null : (
         <>
           <div className="gm-scene__ray" />
           <div className="gm-scene__motes"><i /><i /><i /><i /><i /><i /><i /></div>
