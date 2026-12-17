@@ -42,7 +42,9 @@ export function addOne(p: { email: string; name: string; role: AddRole }) {
   }, "The account wasn't added. Try again.");
 }
 
-export interface CsvCredential { full_name: string; email: string; password: string; email_sent?: boolean; email_error?: string }
+/** One new account from an import. `password` comes back only when its welcome email failed:
+    one that went is already in the student's inbox. */
+export interface CsvCredential { full_name: string; email: string; password?: string; email_sent?: boolean; email_error?: string }
 export interface ImportResult {
   imported?: number; skipped?: number;
   errors?: { row: number; reason: string }[];

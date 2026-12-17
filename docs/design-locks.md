@@ -3956,8 +3956,11 @@ only**, "Student app" (always labelled) and the console's own Sign out. No side 
   email went, with Copy per row and one Done. *Refined 2026-12-16 (criterion: what an import
   leaves behind), my call:* each import writes one audit event, the admin and the counts
   (added, skipped, emails that failed), never a password or a row, and the Audit page reads it
-  under Roles ("imported a class list: 12 accounts added, 1 row skipped"). The passwords in the
-  import's reply stay: for a student whose email failed, that list is how they get one.
+  under Roles ("imported a class list: 12 accounts added, 1 row skipped"). *Refined 2026-12-17
+  (criterion: which passwords an import shows), my call:* the reply carries a temp password only
+  for a row whose email failed, since for that student the list is how they get one; a row whose
+  email went says so and has no password field. Show and Copy appear only on the failed rows,
+  and an import where every email went has nothing to show.
 - **Audit** (admin): the logbook. One plain sentence per event, grouped by day (weekday, date,
   count), Singapore time; failures in red with an icon and the words. Filters are index tabs on
   the page's top edge (Everything · Sign-ins · Security · Roles; the chosen one joins the page),
@@ -4026,7 +4029,8 @@ zero rows.
   download click; the Notes draft survives the 30 s poll (seeded once per student).
 - Provisioning: an address that already has an account (student or staff) is never reset; the
   CSV preview is advice, the server's dedupe is the rule; a role must be picked; the temp
-  password lives in component state only (never in the persisted query cache) and clears on
+  password lives in component state only (never in the persisted query cache), an import returns
+  one only where the email failed (tested), and it clears on
   Done, on leaving the page and after 5 minutes; granting admin needs a confirm; your own row
   and the built-in admin offer no moves; the server refuses changing your own role or making
   the last admin a trainer, and removing your own access or the last admin's (409, tested); no

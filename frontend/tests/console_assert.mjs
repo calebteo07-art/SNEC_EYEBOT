@@ -307,6 +307,46 @@ const dead = (status = 503) => (r) => r.fulfill({
       const err = await page.locator('[data-testid="sr-accounts-error"]').innerText().catch(() => "");
       check(err.includes("at least one admin"), `a 409 from promote was not shown in the server's words (got "${err}")`);
     }
+    // A class import hands back a temporary password only where the welcome email failed, so
+    // only those rows carry one, with Show and Copy (my call, 2026-12-17).
+    if (await boot(page, "/admin/accounts", "accounts csv")) {
+      await settled(page);
+      const sentRow = (name, email) => ({ full_name: name, email, email_sent: true, email_error: "" });
+      let reply = { imported: 2, skipped: 0, errors: [], credentials: [
+        sentRow("Ann Lee", "ann@example.test"),
+        { full_name: "Ben Tan", email: "ben@example.test", email_sent: false, email_error: "quota", password: "Tmp-Ben-222" },
+      ] };
+      await page.route("**/api/admin/upload-csv", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(reply) }));
+      const importClass = async () => {
+        await page.locator('[data-testid="sr-accounts-tab-csv"]').click();
+        await page.locator('[data-testid="sr-accounts-csv-file"]').setInputFiles({ name: "class.csv", mimeType: "text/csv",
+          buffer: Buffer.from("full_name,email,role\nAnn Lee,ann@example.test,OA\nBen Tan,ben@example.test,OT\n") });
+        await page.locator('[data-testid="sr-accounts-csv-import"]').click();
+        await page.waitForSelector('[data-testid="sr-accounts-creds"]', { timeout: 8000 });
+      };
+      await importClass();
+      const creds = page.locator('[data-testid="sr-accounts-creds"]');
+      const sent = creds.locator('[data-testid="sr-accounts-cred-row"][data-sent="yes"]');
+      const unsent = creds.locator('[data-testid="sr-accounts-cred-row"][data-sent="no"]');
+      check((await sent.count()) === 1 && /Email sent/.test(await sent.innerText()), "a row whose email went doesn't say the email went");
+      check((await sent.locator('[data-testid="sr-accounts-pw"], [data-testid="sr-accounts-cred-copy"]').count()) === 0,
+        "a row whose email went shows a password field or a Copy");
+      check((await unsent.count()) === 1 && (await unsent.locator('[data-testid="sr-accounts-pw"]').count()) === 1
+        && (await unsent.locator('[data-testid="sr-accounts-cred-copy"]').count()) === 1, "the row whose email failed has no password with Copy");
+      const head = await creds.locator("h3").innerText();
+      check(/give those people theirs/.test(head) && /The others have theirs by email/.test(head), `the import's heading reads "${head}"`);
+      await creds.locator('[data-testid="sr-accounts-creds-show"]').click();
+      const shownPw = (await unsent.locator('[data-testid="sr-accounts-pw"]').innerText()).trim();
+      check(shownPw === "Tmp-Ben-222", `Show reveals "${shownPw}" on the failed row, not its password`);
+      await creds.locator('[data-testid="sr-accounts-creds-done"]').click();
+      // Every email went: nothing to hand out, so no password and no Show anywhere.
+      reply = { ...reply, credentials: [sentRow("Ann Lee", "ann@example.test"), sentRow("Ben Tan", "ben@example.test")] };
+      await importClass();
+      check((await page.locator('[data-testid="sr-accounts-creds-show"], [data-testid="sr-accounts-pw"]').count()) === 0,
+        "an import where every email went still shows a password or a Show");
+      check(/Every email went/.test(await creds.locator("h3").innerText()), "an import where every email went doesn't say so");
+      await page.unroute("**/api/admin/upload-csv");
+    }
     if (await boot(page, "/admin/audit", "audit")) {
       await settled(page);
       check((await page.locator('[data-testid="sr-audit-line"]').count()) === 2, "the logbook does not show the two recorded events");

@@ -1362,7 +1362,13 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
             except Exception as exc:
                 email_error = str(exc)
 
-            credentials.append({"full_name": full_name, "email": email, "password": plain_pw, "email_sent": email_sent, "email_error": email_error})
+            cred = {"full_name": full_name, "email": email, "email_sent": email_sent, "email_error": email_error}
+            # A temporary password goes back only where the welcome email failed (my call,
+            # 2026-12-17): for that student, staff handing it over is the only way in, since
+            # Forgot password needs email too. One that went is already in their inbox.
+            if not email_sent:
+                cred["password"] = plain_pw
+            credentials.append(cred)
     finally:
         imported = len(credentials)
         skipped = len(errors)

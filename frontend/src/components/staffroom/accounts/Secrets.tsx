@@ -86,43 +86,54 @@ export function KeyTag({ secret, onDone }: { secret: OneSecret; onDone: () => vo
   );
 }
 
-/** After a class import: every new account's password, once, in one masked list. */
+/** After a class import: every new account, once. A password shows only on a row whose email
+    didn't send; the server sends no other (a sent one is already in the student's inbox). */
 export function CredentialList({ creds, onDone }: { creds: CsvCredential[]; onDone: () => void }) {
   const [shown, setShown] = useState(false);
   const { copy, label } = useCopy();
   const unsent = creds.filter((c) => !c.email_sent).length;
+  const anyPassword = creds.some((c) => !c.email_sent && c.password);
   const headId = useId();
   return (
     <section className="sr-acc-keytag sr-acc-creds" aria-labelledby={headId} data-testid="sr-accounts-creds">
       <h3 className="sr-acc-k" id={headId}>
-        {plural(creds.length, "new account")}: each temporary password shows once.
-        {unsent > 0 ? ` ${unsent} of ${creds.length} emails didn't send, so give those people theirs.` : " Every email went."}
+        {plural(creds.length, "new account")}.
+        {unsent > 0
+          ? ` ${unsent} of ${creds.length} emails didn't send, so give those people theirs: each temporary password shows once.${unsent < creds.length ? " The others have theirs by email." : ""}`
+          : " Every email went, with each person's sign-in details."}
       </h3>
       <div className="sr-acc-pw">
-        <button type="button" className="sr-btn sr-btn--sm" aria-pressed={shown} onClick={() => setShown((s) => !s)} data-testid="sr-accounts-creds-show">
-          <Icon name="eye" /><span>{shown ? "Hide passwords" : "Show passwords"}</span>
-        </button>
+        {anyPassword && (
+          <button type="button" className="sr-btn sr-btn--sm" aria-pressed={shown} onClick={() => setShown((s) => !s)} data-testid="sr-accounts-creds-show">
+            <Icon name="eye" /><span>{shown ? "Hide passwords" : "Show passwords"}</span>
+          </button>
+        )}
         <button type="button" className="sr-btn sr-btn--sm" onClick={onDone} data-testid="sr-accounts-creds-done">Done</button>
       </div>
       <ul className="sr-acc-credlist">
-        {creds.map((c) => (
-          <li key={c.email} className="sr-acc-cred" data-testid="sr-accounts-cred-row" data-sent={c.email_sent ? "yes" : "no"}>
-            <span className="sr-acc-who">
-              <b>{displayName(c.full_name, c.email)}</b>
-              <span className="sr-acc-cred-em">{c.email}</span>
-              {c.email_sent
-                ? <span className="sr-acc-sent">Email sent</span>
-                : <span className="sr-acc-sent sr-acc-sent--bad"><Icon name="alert" />Email didn&apos;t send</span>}
-            </span>
-            <span className="sr-acc-cred-pw">
-              <Pw value={c.password} shown={shown} />
-              <button type="button" className="sr-btn sr-btn--sm" onClick={() => copy(c.email, c.password)}>
-                <Icon name="copy" /><span>{label(c.email)}</span>
-                <span className="sr-vh"> password for {displayName(c.full_name, c.email)}</span>
-              </button>
-            </span>
-          </li>
-        ))}
+        {creds.map((c) => {
+          const pw = c.email_sent ? undefined : c.password;
+          return (
+            <li key={c.email} className="sr-acc-cred" data-testid="sr-accounts-cred-row" data-sent={c.email_sent ? "yes" : "no"}>
+              <span className="sr-acc-who">
+                <b>{displayName(c.full_name, c.email)}</b>
+                <span className="sr-acc-cred-em">{c.email}</span>
+                {c.email_sent
+                  ? <span className="sr-acc-sent">Email sent</span>
+                  : <span className="sr-acc-sent sr-acc-sent--bad"><Icon name="alert" />Email didn&apos;t send</span>}
+              </span>
+              {pw && (
+                <span className="sr-acc-cred-pw">
+                  <Pw value={pw} shown={shown} />
+                  <button type="button" className="sr-btn sr-btn--sm" onClick={() => copy(c.email, pw)} data-testid="sr-accounts-cred-copy">
+                    <Icon name="copy" /><span>{label(c.email)}</span>
+                    <span className="sr-vh"> password for {displayName(c.full_name, c.email)}</span>
+                  </button>
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ul>
       <p className="sr-acc-help">They choose their own when they first sign in. This list clears when you press Done, leave this page, or after 5 minutes.</p>
     </section>
