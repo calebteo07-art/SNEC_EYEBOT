@@ -55,6 +55,16 @@ export function Hud() {
     return () => clearInterval(id);
   }, [ticking]);
 
+  // The plate goes behind the HUD only once the page has scrolled, so content never slides
+  // under bare pills while every screen keeps its look at the top.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const read = () => setScrolled(window.scrollY > 0);
+    read();
+    window.addEventListener("scroll", read, { passive: true });
+    return () => window.removeEventListener("scroll", read);
+  }, []);
+
   const staff = user?.role === "trainer" || user?.role === "admin";
   const open = (which: "account" | "streak") => {
     cue("tap");
@@ -62,7 +72,7 @@ export function Hud() {
   };
 
   return (
-    <header className="gm-hud" data-testid="hud">
+    <header className="gm-hud" data-testid="hud" data-scrolled={scrolled || undefined}>
       <button
         type="button"
         className="gm-me"

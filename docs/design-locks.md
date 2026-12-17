@@ -227,7 +227,12 @@ game sits inside it:
   the level chip; opens the account menu), rank title + XP bar (the ONE level indicator),
   Lumens counter, streak counter (the ONE streak numeral; opens the streak sheet), a ×2 boost
   chip with its countdown while a boost runs, and a streak-at-risk countdown when today is not
-  done.
+  done. *(Refined 2026-12-17, two criteria, both shell-wide. **Layout, HUD:** at the top of a
+  screen the HUD still stands bare on the scene; once the page scrolls, a flat band of the dark
+  plate fades in behind it (opacity only), edged in ink with a zero-blur lip, so content never
+  slides under bare pills. No blur, no glow, no gradient. **Motion:** the HUD's live flame and
+  boost bolt bob four times when they appear (about 10 s), then rest; they had looped forever,
+  the last loop left running on the League. Reduced motion: neither moves.)*
 - **Laptop** (fine pointer): game tab rail | stage (Iris, chest, League shield) | **the
   console**: one docked dark panel holding the quest board, Free play, and under them the two
   quieter plates (this week's streak days, badges). *(Refined 2026-12-15, layout only: the

@@ -722,6 +722,13 @@ try {
     await page.waitForTimeout(600);
     const settle = liveProblems(await liveOf(page), RACE_CALL);
     check(settle.length === 0, "AC21: on a later visit, the call reaches the empty live region once, as one change, by the time the screen settles", settle.join("; "));
+    // Every loop on the screen, the shell's HUD included (its streak flame is live here: a
+    // 12-day streak), has stopped within about 11 s of the screen settling.
+    await page.waitForTimeout(11_000 - 600);
+    const still = await page.evaluate(() => document.getAnimations()
+      .filter((a) => a.playState === "running")
+      .map((a) => { const el = a.effect?.target; return `${a.animationName} on ${el?.getAttribute?.("class") ?? el?.tagName}`; }));
+    check(still.length === 0, "AC17: 11 s after the screen settles, no animation is still running, the HUD's included", still.join(", "));
     await close(env);
 
     const rm = await boot(b, { reduced: true });

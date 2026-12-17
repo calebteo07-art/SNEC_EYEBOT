@@ -211,6 +211,22 @@
   pointer-events: none;
 }
 .gm-hud > * { pointer-events: auto; }
+/* The HUD's plate. At rest the HUD stands on the scene; once the page scrolls, content would
+   slide under it, so a flat band of the dark plate fades in behind it, edged in ink with a
+   zero-blur lip (refined 2026-12-17, docs/design-locks.md). Opacity only, so it never moves. */
+.gm-hud::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--ct-z-base) - 1); /* under the HUD's own content, inside its stacking context */
+  border-bottom: var(--gm-out) solid var(--gm-ink);
+  background: var(--gm-plate);
+  box-shadow: 0 4px 0 color-mix(in oklch, var(--gm-ink) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ct-dur-quick) var(--ct-ease-out);
+}
+.gm-hud[data-scrolled]::before { opacity: 1; }
 .gm-hud__right {
   display: flex;
   align-items: center;
@@ -929,6 +945,12 @@
   60% { opacity: 1; transform: scale(1.12) rotate(4deg); }
   100% { opacity: 1; transform: scale(1) rotate(0deg); }
 }
+/* gm-bob's sway, starting and ending at rest, so a bounded run never snaps at either end. */
+@keyframes gm-hop {
+  0%, 100% { transform: none; }
+  25% { transform: translateY(-3px) rotate(-3deg); }
+  75% { transform: translateY(-1px) rotate(3deg); }
+}
 @keyframes gm-bob {
   0%, 100% { transform: translateY(0) rotate(-3deg); }
   50% { transform: translateY(-3px) rotate(3deg); }
@@ -944,8 +966,10 @@
   html:not([data-motion="reduce"]) .gm-scene__motes i { animation: gm-mote var(--t) linear var(--d) infinite; }
   html:not([data-motion="reduce"]) .gm-scene__ray { animation: gm-ray 7s var(--ct-ease-in-out) infinite; }
   html:not([data-motion="reduce"]) .gm-splash__mark,
-  html:not([data-motion="reduce"]) .gm-pill__obj[data-live="true"],
   html:not([data-motion="reduce"]) .gm-day[data-state="today"] .gm-day__disc img { animation: gm-bob 2.4s var(--ct-ease-in-out) infinite; }
+  /* The HUD's live flame and bolt bob four times when they appear (about 10 s), then rest: the
+     HUD is on every screen, and a loop that never ends there never ends anywhere. */
+  html:not([data-motion="reduce"]) .gm-pill__obj[data-live="true"] { animation: gm-hop 2.4s var(--ct-ease-in-out) 4; }
 }
 /* Rule 3: a loop nobody can see is paused (useIdlePause sets data-idle). */
 [data-idle="paused"],
@@ -958,7 +982,9 @@
   .gm-bar__fill,
   .gm-key__face,
   .gm-tab__ico,
+  .gm-hud::before,
   .gm-switch::after { transition: none; }
 }
+html[data-motion="reduce"] .gm-hud::before,
 html[data-motion="reduce"] :is(.gm-bar__fill, .gm-key__face, .gm-tab__ico),
 html[data-motion="reduce"] .gm-switch::after { transition: none; }

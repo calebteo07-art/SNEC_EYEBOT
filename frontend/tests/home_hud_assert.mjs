@@ -23,6 +23,10 @@
         the same level replays nothing. Reduced motion still announces it, without motion.
     10. THE HUD SHEETS CLOSE WHEN THE STUDENT SAYS SO. Esc, the close button and the backdrop
         each close the profile or the streak, and the same button opens it again.
+    11. THE HUD HAS A PLATE ONCE THE SCREEN SCROLLS. Bare on the scene at the top; scrolled, an
+        opaque plate with an ink edge sits behind it, so nothing reads through the HUD.
+    12. THE HUD'S LIVE FLAME AND BOLT BOB A FEW TIMES, THEN REST. A bounded run, never an
+        endless loop; under reduced motion they never move.
 
    ⚠ AN EMPTY SWEEP READS GREEN, so every count below is asserted against an exact number,
    never "no offenders" over a selector that might match nothing.
@@ -314,10 +318,55 @@ try {
     await ctx.close();
   }
 
+  // ── The HUD's plate, on a phone and a laptop. ──
+  console.log("\n══ the HUD plate ══");
+  for (const [tag, viewport, extra] of [
+    ["phone 390x844", { width: 390, height: 844 }, { hasTouch: true, isMobile: true }],
+    ["laptop 1440x600", { width: 1440, height: 600 }, {}],
+  ]) {
+    const { ctx, p } = await boot(b, { viewport, extra });
+    const plate = () => p.evaluate(() => {
+      const hud = document.querySelector('[data-testid="hud"]');
+      const cs = getComputedStyle(hud, "::before");
+      return { top: Math.round(hud.getBoundingClientRect().top), opacity: cs.opacity, bg: cs.backgroundColor,
+        edge: cs.borderBottomWidth, room: document.documentElement.scrollHeight - innerHeight };
+    });
+    const atTop = await plate();
+    check(atTop.room > 40, `${tag}: Home scrolls, so the plate has something to cover`, `${atTop.room}px of scroll`);
+    check(atTop.opacity === "0", `${tag}: at the top the HUD stands bare on the scene`, JSON.stringify(atTop));
+    await p.evaluate(() => window.scrollTo(0, 240));
+    await p.waitForTimeout(500);
+    const scrolled = await plate();
+    check(scrolled.opacity === "1" && !/rgba\(0, 0, 0, 0\)|transparent/.test(scrolled.bg) && scrolled.edge === "3px" && scrolled.top === 0,
+      `${tag}: scrolled, the HUD stays on top with an opaque plate and an ink edge behind it`, JSON.stringify(scrolled));
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.waitForTimeout(500);
+    check((await plate()).opacity === "0", `${tag}: back at the top, the plate goes`);
+    await ctx.close();
+  }
+
+  // ── The live flame and bolt: a bounded bob, then rest. ──
+  console.log("\n══ the HUD's live objects ══");
+  {
+    const { ctx, p } = await boot(b);
+    const live = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="hud"] [data-live="true"]')]
+      .map((e) => e.getAnimations().map((a) => ({ name: a.animationName, iterations: a.effect.getTiming().iterations, state: a.playState }))));
+    const first = await live();
+    check(first.length === 2 && first.every((a) => a.length === 1 && Number.isFinite(a[0].iterations) && a[0].iterations <= 4),
+      "the boost bolt and the streak flame each run one bounded bob (4 at most), never an endless loop", JSON.stringify(first));
+    await p.waitForTimeout(10_500);
+    const later = await live();
+    check(later.every((a) => a.every((x) => x.state !== "running")), "within about 11 s both have come to rest", JSON.stringify(later));
+    await ctx.close();
+  }
+
   // ── Reduced motion: loops stop, clocks do not. ──
   console.log("\n══ reduced motion ══");
   {
     const { ctx, p } = await boot(b, { extra: { reducedMotion: "reduce" } });
+    const still = await p.evaluate(() => [...document.querySelectorAll('[data-testid="hud"] .gm-pill__obj')]
+      .flatMap((e) => e.getAnimations().map((a) => a.animationName)));
+    check(still.length === 0, "under reduced motion the HUD's flame and bolt never move", still.join(", "));
     const t1 = await p.locator('[data-testid="boost-timer"]').innerText();
     await p.waitForTimeout(2300);
     const t2 = await p.locator('[data-testid="boost-timer"]').innerText();
