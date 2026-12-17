@@ -19,7 +19,7 @@ from tools.flashcards.static_cards import (
 )
 from tools.flashcards.flashcard_sets import sets_for, split_set_key, topic_sets_for
 from tools.flashcards.card_levels import DECK_COUNT, DECK_SIZE, get_deck_cards
-from tools.gamification.leaderboard import rank_entries, would_be_rank_for
+from tools.gamification.leaderboard import final_standings, rank_entries, would_be_rank_for
 from tools.gamification.league import (
     DIVISION_MULTIPLIERS, TOP_DIVISION, division_multiplier, division_name, promote_count,
 )
@@ -756,6 +756,11 @@ class LeagueSeen(BaseModel):
     week_start: str
 
 
+# The replay's three cohort reads share one budget. Past it the card shows without a replay,
+# which beats a Monday result that waits on a slow database.
+_FIELD_TIMEOUT_S = 6.0
+
+
 @router.get("/api/league/result")
 # Plain limit(), not shared_limit: neither route carries a {path_param}, and slowapi's
 # default key_style="url" buckets on the ASGI path, so there is nothing that could mint a
@@ -787,7 +792,7 @@ async def league_result(request: Request, current_user: CurrentUser = Depends(ge
     # Only a promotion moves them: naming a division a held student didn't earn would be a
     # lie the very next board read contradicts.
     to_div = from_div + 1 if row.get("outcome") == "promoted" else from_div
-    return {
+    result = {
         "week_start": last_week,
         "outcome": row.get("outcome"),
         "rank_final": row.get("rank_final"),
@@ -795,6 +800,26 @@ async def league_result(request: Request, current_user: CurrentUser = Depends(ge
         "from_division_name": division_name(from_div),
         "to_division_name": division_name(to_div),
     }
+
+    # `field` + `pool_final`: last week's finish in the caller's own league, for the Monday
+    # replay, and that league's size at the close. They sit past the seen check so an
+    # ordinary page load never scans the cohort, and the week and league come only from the
+    # caller's own row: there is no parameter to ask for another. The reads are the board's
+    # own, so names and visibility match it by construction. Both keys land together or not
+    # at all, so a card never pairs a league size with no field. A failure drops the replay,
+    # never the ceremony.
+    try:
+        sealed, profiles, consent = await asyncio.wait_for(asyncio.gather(
+            db.get_league_week_all(last_week),
+            db.get_active_leaderboard_profiles(),
+            db.get_all_consent(),
+        ), timeout=_FIELD_TIMEOUT_S)
+        names = {r["student_id"]: (r.get("student_name") or "") for r in consent}
+        result.update(final_standings(sealed, profiles, names,
+                                      viewer_id=student_id, division=from_div))
+    except Exception:
+        pass
+    return result
 
 
 @router.post("/api/league/result/seen")

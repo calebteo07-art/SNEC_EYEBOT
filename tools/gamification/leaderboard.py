@@ -155,3 +155,40 @@ def rank_entries(
             "rank_delta": rank_delta(i + 1, p.get("rank_prev")),
         })
     return entries
+
+
+def final_standings(rows: list[dict], profiles: list[dict], names: dict[str, str],
+                    viewer_id: str, division: int) -> dict:
+    """One league's closed week as the board would show it: the Monday replay's `field`,
+    plus `pool_final`, the league's size when it closed.
+
+    `rows` are one week's `league_week` rows (the rollover's own output); `profiles` are the
+    board's population today. I key the league on each row's `division`, not the profile's,
+    because the top three have already been promoted out of it by the time anyone replays it.
+    An unranked row is a score the earn path sealed that the close never ranked (hidden at
+    the time, or the close has not run yet), so I skip it rather than give it a place it
+    never had.
+
+    A row only reaches `field` if its student is on the board right now: hidden means hidden
+    in the replay too, and a revoked student is gone from both. `pool_final` counts before
+    that drop, so "6th of 8" stays true when only 6 ships are left to draw. Ranks stay as
+    closed, gaps and all. No cap: the rollover never splits a league, so one can pass
+    POOL_MAX, and a cap would leave everyone below 30th out of their own replay."""
+    league = [r for r in rows
+              if r.get("rank_final") is not None and int(r.get("division") or 1) == int(division)]
+    on_board = {p.get("student_id"): p for p in profiles if not p.get("leaderboard_hidden")}
+    field = []
+    for r in league:
+        p = on_board.get(r.get("student_id"))
+        if p is None:
+            continue
+        field.append({
+            "name": _resolved_name(p, names),
+            "rank_final": int(r["rank_final"]),
+            "xp_final": int(r.get("xp_final") or 0),
+            "outcome": r.get("outcome"),
+            "is_you": r.get("student_id") == viewer_id,   # by id: names collide
+            "avatar_config": p.get("avatar_config"),
+        })
+    field.sort(key=lambda f: f["rank_final"])
+    return {"field": field, "pool_final": len(league)}

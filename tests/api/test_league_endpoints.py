@@ -312,12 +312,17 @@ def league_result(*, row=RESULT_ROW, profile=None, sub="d3_ann"):
     Pinning is not decoration: the handler derives the week from app_week_start(), so a test
     that let the real clock run would silently start comparing a hard-coded date against a
     week that has moved on — and the show-once assertion would pass or fail by calendar luck.
+    The replay's `field` reads are stubbed empty; tests/test_league_result_field.py owns them.
     Returns (response, get_league_week mock).
     """
     with patch("tools.shared.clock.app_week_start", return_value=WEEK), \
          patch("tools.shared.db.get_league_week", new_callable=AsyncMock, return_value=row) as lw, \
          patch("tools.shared.db.get_profile", new_callable=AsyncMock,
-               return_value=profile if profile is not None else {}):
+               return_value=profile if profile is not None else {}), \
+         patch("tools.shared.db.get_league_week_all", new_callable=AsyncMock, return_value=[]), \
+         patch("tools.shared.db.get_active_leaderboard_profiles", new_callable=AsyncMock,
+               return_value=[]), \
+         patch("tools.shared.db.get_all_consent", new_callable=AsyncMock, return_value=[]):
         r = client.get("/api/league/result", cookies=_cookies(sub))
     return r, lw
 
