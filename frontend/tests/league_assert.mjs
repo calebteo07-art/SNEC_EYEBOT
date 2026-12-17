@@ -211,6 +211,7 @@ async function boot(b, { size = LAPTOP, coarse = false, now = NOW, reduced = fal
   await ctx.route("**/api/leaderboard**", async (r) => {
     if (r.request().method() !== "GET") return r.fulfill(J({ ok: true }));
     if (s.view === "error") return r.fulfill(J({ detail: "boom" }, 500));
+    if (s.view === "malformed") return r.fulfill(J({}));
     if (s.view === "loading") {
       // Held until the harness lets go, so the skeleton stays up as long as it is read.
       await new Promise((res) => s.held.push(res));
@@ -884,6 +885,16 @@ try {
     env.s.view = "race";
     await page.getByRole("button", { name: "Try again" }).click();
     await page.waitForSelector(T("league-duel"), { timeout: 30_000 }).then(() => ok("AC11: Try again reads the board again"), () => bad("AC11: Try again did not bring the board back"));
+
+    // A body with no entries list (the tour harness answers every call with {}) is an error,
+    // not a board: it once took the whole shell down to "Something went wrong".
+    await open(env, "malformed", { settle: false });
+    await page.waitForSelector(".du-plate", { timeout: 60_000 }).catch(() => {});
+    const odd = await page.evaluate(() => ({
+      root: !!document.querySelector('[data-testid="league-root"]'),
+      text: document.querySelector('[data-testid="league-root"]')?.innerText ?? document.body.innerText.slice(0, 120),
+    }));
+    check(odd.root && /The League didn.t load/.test(odd.text), "AC11: a board with no entries list shows the error plate, never a crash", odd.text.slice(0, 120));
 
     await open(env, "loading", { settle: false });
     await page.waitForSelector(T("league-root"), { timeout: 60_000 });

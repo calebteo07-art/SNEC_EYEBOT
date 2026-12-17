@@ -69,7 +69,11 @@ export function useLeaderboard(role?: string | null) {
       const qs = role ? `?role=${encodeURIComponent(role)}` : "";
       const res = await fetch(`/api/leaderboard${qs}`, { credentials: "include" });
       if (!res.ok) throw new Error(`leaderboard ${res.status}`);
-      return res.json();
+      const body = await res.json();
+      // A body without its entries list is not a board. Failing here gives the League its
+      // error plate and Try again; passing it on crashed the whole shell.
+      if (!Array.isArray(body?.entries)) throw new Error("leaderboard: no entries");
+      return body;
     },
     staleTime: 60_000,
     placeholderData: (prev) => prev,
