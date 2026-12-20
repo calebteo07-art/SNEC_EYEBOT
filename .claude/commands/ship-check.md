@@ -24,13 +24,11 @@ This gate runs BEFORE claiming done / committing. Change under review: $ARGUMENT
    Idempotency and calendar-day/boundary invariants especially: test the *second* call,
    the *next* session, the *same* day.
 
-3. **Run the gates that CI runs**, relevant to what changed:
-   - `python -m pytest -q` (always)
-   - `cd frontend && npm run typecheck && npm run build` (any frontend change)
-   - `bash scripts/start-harness.sh` aurora and/or station (any UI change)
+3. **Run the gates that CI runs**: the `verify` skill's push checks, which it picks
+   from the diff (`.claude/commands/verify.md`), with `python -m pytest -q` always.
 
-4. **Verify the behavior, not just the tests**: exercise the real flow once (via the
-   `verify` skill or the running app) and observe the invariant holding — including the
+4. **Verify the behavior, not just the tests**: exercise the real flow once (the browser
+   harness for that screen, or the running app) and observe the invariant holding — including the
    repeat case (second login, second submit, next deck).
 
 5. Only after 1–4 are green: commit with the evidence in the message (test name + gate
