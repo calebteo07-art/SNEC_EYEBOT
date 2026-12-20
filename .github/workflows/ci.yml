@@ -5,6 +5,12 @@ on:
     branches: ["**"]
   pull_request:
     branches: [main]
+  # Nightly, backend only. requirements.txt has >= floors and no lockfile, so every Render
+  # build installs the newest libraries. This tries them against main each night, so a
+  # breaking release fails here (and GitHub emails me) before my next deploy ships it. The
+  # frontend is pinned by package-lock.json and can't drift overnight.
+  schedule:
+    - cron: "17 18 * * *" # 02:17 SGT, off the top of the hour
 
 # Feature branches: a newer push cancels the in-flight run, which is where the CI-minute
 # saving is worth having.
@@ -45,6 +51,7 @@ jobs:
 
   frontend:
     name: Frontend (typecheck + build)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -101,6 +108,7 @@ jobs:
 
   audit:
     name: Supply-chain audit
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     # Advisory, not a hard gate — Dependabot opens the remediation PRs. Surfaces
     # new CVEs without blocking unrelated work on unfixable transitives.
