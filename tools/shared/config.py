@@ -46,6 +46,17 @@ def super_admin_email(env: Mapping[str, str] | None = None) -> str:
     return env.get("SUPER_ADMIN_EMAIL", "").strip().lower()
 
 
+def flashcard_scheduler(env: Mapping[str, str] | None = None) -> str:
+    """Which algorithm plans a flashcard's next showing: ``"sm2"`` or ``"fsrs"``.
+
+    SM-2 unless FLASHCARD_SCHEDULER is exactly ``fsrs`` (case and spaces aside), so a
+    typo in a dashboard value leaves scheduling as it was. FSRS runs on the existing
+    columns and uses ``stability``/``difficulty`` once migration 020 adds them.
+    """
+    env = os.environ if env is None else env
+    return "fsrs" if env.get("FLASHCARD_SCHEDULER", "").strip().lower() == "fsrs" else "sm2"
+
+
 # Hostnames that only resolve on the machine doing the resolving. A link built on one
 # is useless the moment it leaves this process — in an email it points at the
 # *recipient's* laptop.

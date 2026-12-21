@@ -17,14 +17,17 @@ The formulas, clamps and test values follow the reference implementation,
 open-spaced-repetition/py-fsrs. The SM-2 conversion follows
 open-spaced-repetition/fsrs-rs (`memory_state_from_sm2`).
 
-Nothing schedules with this yet. `next_review` has the signature of
-`tools.flashcards.sm2.next_review`, so a caller can change over by import.
+Deck completion schedules with `schedule` when FLASHCARD_SCHEDULER=fsrs
+(see `tools.shared.config.flashcard_scheduler`); the default is still SM-2.
+`next_review` has the signature of `tools.flashcards.sm2.next_review`.
 
 Usage (from other tools):
-    from tools.flashcards.fsrs import review, retrievability, interval_for
+    from tools.flashcards.fsrs import review, retrievability, interval_for, schedule
 """
 
 import math
+from collections.abc import Mapping
+from datetime import datetime, timezone
 from typing import NamedTuple
 
 AGAIN, HARD, GOOD, EASY = 1, 2, 3, 4
@@ -44,6 +47,14 @@ DEFAULT_PARAMETERS = (
 STABILITY_MIN = 0.001
 MAXIMUM_INTERVAL = 36500
 DESIRED_RETENTION = 0.9
+
+# The longest a card waits when a student keeps getting it right. Left alone,
+# all-Good intervals run 2, 11, 46, 162, 495 days: the fourth is longer than
+# any stretch of study this app is used for, so a known card would never come
+# back before the assessment it was learned for. 60 days keeps the model's
+# first three intervals untouched and brings every card back at least every two
+# months. Only the planned interval is capped; the stored stability is not.
+COURSE_INTERVAL_CAP = 60
 
 _W = DEFAULT_PARAMETERS
 _DECAY = -_W[20]
@@ -200,3 +211,90 @@ def next_review(
     new_easiness = max(SM2_EASINESS_FLOOR, _growth(after.difficulty, new_interval, DESIRED_RETENTION))
     new_repetitions = 0 if rating == AGAIN else repetitions + 1
     return new_interval, new_easiness, new_repetitions
+
+
+# ── One review of a stored card ─────────────────────────────────────────────
+
+class Schedule(NamedTuple):
+    """What one review writes back to a `flashcards` row."""
+    interval: int
+    easiness: float
+    repetitions: int
+    stability: float
+    difficulty: float
+
+
+def _days_since(stamp, now: datetime) -> int | None:
+    """Whole 24-hour periods from an ISO timestamp to `now`, or None if unreadable."""
+    try:
+        then = datetime.fromisoformat(stamp)
+    except (TypeError, ValueError):
+        return None
+    if then.tzinfo is None:
+        then = then.replace(tzinfo=timezone.utc)
+    return max(0, (now - then).days)
+
+
+def _number(value) -> float | None:
+    """A finite float, or None for anything a database row shouldn't hold."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _sm2_easiness(difficulty: float, interval: int) -> float:
+    """The ease factor `state_from_sm2` reads back as this difficulty."""
+    return max(SM2_EASINESS_FLOOR, _growth(difficulty, interval, DESIRED_RETENTION))
+
+
+def _stored_state(card: Mapping, interval: int, easiness: float | None) -> MemoryState | None:
+    """The row's `stability` and `difficulty`, if they still describe the card.
+
+    SM-2 writes `interval_days` and `easiness` and knows nothing of the memory
+    columns, so after an SM-2 review they are out of date. `schedule` always
+    writes the two sets together, so the stored state is trusted only while the
+    ease factor beside it is the one that state was written with.
+    """
+    stability, difficulty = _number(card.get("stability")), _number(card.get("difficulty"))
+    if stability is None or difficulty is None or easiness is None:
+        return None
+    if stability < STABILITY_MIN or not 1.0 <= difficulty <= 10.0 or interval < 1:
+        return None
+    if not math.isclose(easiness, _sm2_easiness(difficulty, interval), rel_tol=1e-9):
+        return None
+    return MemoryState(stability, difficulty)
+
+
+def schedule(card: Mapping, rating: int, now: datetime,
+             max_interval: int = COURSE_INTERVAL_CAP) -> Schedule:
+    """Review a `flashcards` row as it is stored, and plan its next showing.
+
+    The state is the row's `stability` and `difficulty` when they are there and
+    current (see `_stored_state`). A row without them (migration 020 not
+    applied, or a card last reviewed under SM-2) is converted from `easiness`
+    and `interval_days`, and a row never reviewed starts fresh. The time passed
+    is the real time since `last_reviewed`, so an overdue card that is still
+    remembered earns the longer interval it has shown it can hold.
+
+    `easiness` in the result is the SM-2 reading of the new state, so the old
+    three columns stay valid for the fallback above and for SM-2 itself.
+    """
+    interval = int(min(max(_number(card.get("interval_days")) or 0, 0), MAXIMUM_INTERVAL))
+    easiness = _number(card.get("easiness"))
+    state = _stored_state(card, interval, easiness)
+    if state is None and interval > 0:
+        state = state_from_sm2(_SM2_DEFAULT_EASINESS if easiness is None else easiness, interval)
+
+    elapsed = _days_since(card.get("last_reviewed"), now)
+    after = review(state, rating, interval if elapsed is None else elapsed)
+
+    new_interval = min(interval_for(after.stability), max_interval)
+    return Schedule(
+        interval=new_interval,
+        easiness=_sm2_easiness(after.difficulty, new_interval),
+        repetitions=0 if rating == AGAIN else int(max(_number(card.get("repetitions")) or 0, 0)) + 1,
+        stability=after.stability,
+        difficulty=after.difficulty,
+    )

@@ -9,6 +9,7 @@ Usage:
 import uuid
 from datetime import date
 
+from tools.flashcards.fsrs import Schedule
 from tools.shared.db import _get_client
 
 
@@ -106,3 +107,80 @@ async def update_card_sm2(
         .eq("card_id", card_id)
         .execute()
     )
+
+
+# ── FSRS (FLASHCARD_SCHEDULER=fsrs) ──────────────────────────────────────────
+# `stability` and `difficulty` arrive with migration 020. Until it is applied the
+# database refuses any call that names them, so both functions ask once with the
+# memory columns and, if the answer is "no such column", once without: scheduling
+# then runs on the three SM-2 columns (see `fsrs.schedule`) and no review is lost.
+# Any other failure is raised as it is: asking twice would double the wait in an
+# outage and hide the error.
+
+_SM2_STATE = "card_id, repetitions, easiness, interval_days, last_reviewed"
+_MEMORY_STATE = _SM2_STATE + ", stability, difficulty"
+
+
+def _no_memory_columns(exc: Exception) -> bool:
+    """PostgREST's two ways of saying a column isn't there: 42703 from Postgres on a
+    select, PGRST204 from its schema cache on a write."""
+    return getattr(exc, "code", None) in ("42703", "PGRST204")
+
+
+async def get_card_states(student_id: str, card_ids: list[str]) -> dict[str, dict]:
+    """card_id -> stored scheduling state, for this student's cards only."""
+    if not card_ids:
+        return {}
+    client = await _get_client()
+
+    async def _read(columns: str) -> list[dict]:
+        result = await (
+            client.table("flashcards")
+            .select(columns)
+            .eq("student_id", student_id)
+            .in_("card_id", card_ids)
+            .execute()
+        )
+        return result.data or []
+
+    try:
+        rows = await _read(_MEMORY_STATE)
+    except Exception as exc:
+        if not _no_memory_columns(exc):
+            raise
+        rows = await _read(_SM2_STATE)
+    return {r["card_id"]: r for r in rows}
+
+
+async def update_card_schedule(
+    student_id: str,
+    card_id: str,
+    plan: Schedule,
+    next_due: str,
+    reviewed_at: str,
+) -> None:
+    """Persist one FSRS review: the memory state, and the SM-2 columns beside it."""
+    client = await _get_client()
+    sm2_columns = {
+        "interval_days": plan.interval,
+        "easiness": plan.easiness,
+        "repetitions": plan.repetitions,
+        "next_due": next_due,
+        "last_reviewed": reviewed_at,
+    }
+
+    async def _write(payload: dict) -> None:
+        await (
+            client.table("flashcards")
+            .update(payload)
+            .eq("card_id", card_id)
+            .eq("student_id", student_id)
+            .execute()
+        )
+
+    try:
+        await _write({**sm2_columns, "stability": plan.stability, "difficulty": plan.difficulty})
+    except Exception as exc:
+        if not _no_memory_columns(exc):
+            raise
+        await _write(sm2_columns)

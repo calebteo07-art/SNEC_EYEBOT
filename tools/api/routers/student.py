@@ -2,15 +2,17 @@
 import asyncio
 import json
 import random
-from datetime import timedelta
+import uuid
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 from tools.api.shared import limiter, _case_cache, FORFEIT_PENALTY
+from tools.flashcards import fsrs
 from tools.flashcards.flashcard_store import (
-    get_due_cards, get_served_static_card_ids,
-    get_served_static_fronts, insert_cards, update_card_sm2,
+    get_card_states, get_due_cards, get_served_static_card_ids,
+    get_served_static_fronts, insert_cards, update_card_schedule, update_card_sm2,
 )
 from tools.flashcards.sm2 import next_review, due_date
 from tools.flashcards.static_cards import (
@@ -26,6 +28,7 @@ from tools.gamification.league import (
 from tools.gamification.league_rollover import run_rollover
 from tools.profile.get_profile import get_profile
 from tools.profile.update_profile import update_profile
+from tools.shared.config import flashcard_scheduler
 from tools.shared.gemini_client import ask, MOCK_MODE, MODEL, MODEL_SMALL
 from tools.shared.jwt_utils import get_current_user, require_staff, CurrentUser
 from tools.shared.role_scope import in_scope, role_focus
@@ -456,6 +459,48 @@ class FlashcardCompleteResponse(BaseModel):
     level: int
 
 
+def _card_uuid(card_id: str) -> str | None:
+    """A card id the way the database spells it, or None if it isn't a UUID."""
+    try:
+        return str(uuid.UUID(card_id))
+    except ValueError:
+        return None
+
+
+async def _schedule_fsrs(student_id: str, results: list) -> None:
+    """Plan each answered card's next showing with FSRS (FLASHCARD_SCHEDULER=fsrs).
+
+    The state comes from the caller's own rows, in one read for the deck, and never
+    from the request: a card that isn't theirs has no row here and is left alone. A
+    tap is right or wrong and says nothing about ease, so right is Good and wrong is
+    Again. Non-critical, like the SM-2 path: a bad id, an unreadable row or a failed
+    read or write costs that card its review and never the deck its response.
+    """
+    # Ids are normalised first, since one malformed id would fail the read for the
+    # whole deck. The read names every id in its URL, so it is bounded: the largest
+    # deck served is 20 cards.
+    answers = {cid: r.correct for r in results if r.card_id and (cid := _card_uuid(r.card_id))}
+    answers = dict(list(answers.items())[:100])
+    if not answers:
+        return
+    try:
+        states = await get_card_states(student_id, list(answers))
+    except Exception:
+        return
+    now = datetime.now(timezone.utc)
+    writes = []
+    for card_id, row in states.items():
+        if card_id not in answers:
+            continue
+        try:
+            plan = fsrs.schedule(row, fsrs.GOOD if answers[card_id] else fsrs.AGAIN, now)
+        except Exception:
+            continue
+        next_due = (now.date() + timedelta(days=plan.interval)).isoformat()
+        writes.append(update_card_schedule(student_id, card_id, plan, next_due, now.isoformat()))
+    await asyncio.gather(*writes, return_exceptions=True)
+
+
 @router.post("/api/flashcards/complete", response_model=FlashcardCompleteResponse)
 @limiter.limit("30/minute")
 async def flashcards_complete(
@@ -491,8 +536,9 @@ async def flashcards_complete(
         await update_card_sm2(res.card_id, new_interval, new_ease,
                               new_reps, due_date(new_interval))
 
-    sm2_tasks = [_schedule(r) for r in body.results if r.card_id]
-    if sm2_tasks:
+    if flashcard_scheduler() == "fsrs":
+        await _schedule_fsrs(student_id, body.results)
+    elif sm2_tasks := [_schedule(r) for r in body.results if r.card_id]:
         # return_exceptions: scheduling is non-critical; one failure never fails the response.
         await asyncio.gather(*sm2_tasks, return_exceptions=True)
     # ── Persist per-card attempts (best-effort) so Analytics can compute true per-topic
