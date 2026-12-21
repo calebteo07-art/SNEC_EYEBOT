@@ -134,3 +134,8 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   port's lock. Kill the child node process too, then `stop`, before `serve`.
 - A red browser harness costs a timeout per failing scenario. Run it under `timeout`,
   send its output to a file, and never run it twice in one command.
+- A against B needs a row for every way they differ. Phase 2 gave FSRS two points that the
+  60-day cap had earned; only the reviewer capped SM-2 too. And a model marked against
+  itself measures the plumbing: say so beside the number.
+- A mutation script's patterns go stale when the code moves. Count "no match" as a failure,
+  and keep one mutation that must survive, to show the script can tell the difference.

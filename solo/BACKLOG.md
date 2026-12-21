@@ -14,13 +14,16 @@ journal. Epics ship one phase per run, and every phase works on its own.
    slipped cards make the review mix tonight's deck (lock: Flashcards, `solo` amendment).
    Phase 3c (2026-12-21): the review mix serves slipped cards first, weakest first
    (`forecast.review_order`), and the poster says so.
-   - Phase 4: before the flag could go on by default, show difficulty over a term. With
-     only Again and Good, difficulty rises on every miss and barely comes back. Measure
-     how many cards end a 180-day term at difficulty 9 or more, and decide whether typed
-     answers should feed Hard and Easy. Also measure what the forecast found: under SM-2
-     the simulated student has 182 cards under 90% on day 179 where FSRS has 10, so
-     compare the two schedulers on cards under 90%, not only on mean recall.
-     Check: the measurement, in the journal.
+   Phase 4 (2026-12-21): `python -m tools.flashcards.term` measures a term under two
+   truths. 190 of 1,299 cards end at difficulty 9 or more; typed answers do not feed Hard
+   and Easy; most of FSRS's lead over SM-2 was the 60-day cap (journal).
+   - Phase 5: cap the default scheduler. SM-2 plans up to 320 days in a 180-day term;
+     hold deck completion's SM-2 interval to `COURSE_INTERVAL_CAP`, as FSRS is held.
+     Measured: 1.3 to 1.4 points more known at the end for 6 to 7% more reviews.
+     Check: a pytest where an SM-2 completion would plan past 60 days fails first, then
+     passes; `sm2_capped_step` in the term tool is then the app's own step and says so.
+   - blocked: FSRS on by default. A simulation cannot show it beats a capped SM-2. It needs
+     the parameters fitted to real review history, which I never touch.
 
 2. **One 581 kB stylesheet on every screen.** The 2026-12-21 baseline found a single CSS
    file (581.5 kB raw, about 98 kB gzipped) in every route's HTML: every screen's styles,
@@ -97,7 +100,9 @@ journal. Epics ship one phase per run, and every phase works on its own.
     `tools/workers/tasks/sm2_review.py` has no caller either. Decide: remove the dead
     write, or send the id and make a graded typed answer count (it is the one place a
     Hard or Easy signal exists).
-    Check: grep shows one scheduling path, or a test shows the typed grade reaching it.
+    Decided 2026-12-21 (phase 4's measurement): remove the dead write. The typed grade
+    does not schedule.
+    Check: grep shows one scheduling path.
 
 14. **The forecast can change tonight's deck after I have read it.** The forecast and the weak
     spots each land after the topics, so the card under START can change once or twice in

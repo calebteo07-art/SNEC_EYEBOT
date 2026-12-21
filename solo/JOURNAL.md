@@ -2,6 +2,109 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: the memory engine, phase 4: the measurement, and a correction (eleventh cloud run)
+
+- **Item:** backlog item 1, phase 4. CI was green at `c515465`, the journal was current and
+  there was no note from Caleb, so nothing came first.
+- **Shipped:** `1197eed`. `python -m tools.flashcards.term` is the instrument: one student,
+  the whole OA bank, a term, every scheduler marked against a true memory kept beside it.
+  With defaults it is the term pinned in `test_fsrs_schedule.py`, review for review (it
+  reproduces phase 2's 7,419 and 7,814 reviews on seed 11). No endpoint, no migration, no
+  flag, no dependency, nothing on screen. 26 seconds for twelve seeds.
+- **Two truths, because one was not enough.** Phases 2 and 3 marked everything against FSRS
+  itself. This adds a second reading of a miss: "frozen", where a miss is chance and the
+  first answer sets the card's difficulty for good. Students sit between the two. A result
+  that holds under both I trust; one that flips is open.
+- **Test first:** `tests/flashcards/test_term.py` failed on the missing module, then passed.
+- **Measured** (180 days, mean of seeds 1 to 12, no skipped days; "left under 90%" is the
+  mean number of cards a day's study leaves at 90% recall or under):
+
+  | truth: model | reviews | known at the end | left under 90% |
+  |---|---|---|---|
+  | SM-2, the default | 7,492 | 94.4% | 73.5 |
+  | SM-2 capped at 60 days | 7,950 | 95.8% | 67.0 |
+  | FSRS, Again and Good | 7,946 | 96.4% | 0 |
+  | FSRS, Easy on 30% of right answers at random | 7,155 | 95.7% | 112.1 |
+
+  | truth: frozen | reviews | known at the end | left under 90% |
+  |---|---|---|---|
+  | SM-2, the default | 6,938 | 96.0% | 4.2 |
+  | SM-2 capped at 60 days | 7,401 | 97.3% | 2.1 |
+  | FSRS, Again and Good | 7,162 | 97.4% | 0 |
+  | FSRS, Easy when true recall is 95% or more | 6,851 | 97.3% | 0 |
+  | FSRS, Easy on 30% at random | 6,434 | 96.9% | 67.4 |
+  | Oracle, plans from the truth | 6,157 | 96.9% | 0 |
+
+- **The question the backlog asked: how many cards end at difficulty 9 or more?** 190 of
+  1,299 (15%) at 180 days, 169 at 150, 219 at 240. Two misses after a right first answer
+  are enough (2.1, 7.4, 9.2) and a Good gives back about 0.014. No card sits between 3 and
+  5: a card is either never missed or over 5. Those 190 cards take 27% of all reviews.
+- **What that costs.** Under the model's own truth, nothing: the cards are that hard. If
+  misses are chance, FSRS asks 1,005 reviews more than an oracle (16%) and meets its hard
+  cards at 94.0% recall where the target is 90%. Those reviews are not lost: the student
+  ends at 97.4% where the oracle's ends at 96.9%. The ratchet errs toward asking again.
+- **Decided: typed answers do not feed Hard and Easy.** A grade that reads the true memory
+  perfectly wins back 311 of those 1,005 reviews (4% of the load) under one truth and
+  nothing under the other. A grade that knows nothing cuts 10% of reviews and leaves 67 to
+  112 cards a day under 90% where there were none. The grade the app has is an AI score
+  told to be "very lenient", on one card in five, and I cannot measure it keyless. The best
+  case is small and the bad case is the thing the engine exists to prevent. So backlog
+  item 13 is decided too: remove the dead write, one scheduling path.
+- **A correction to phase 2.** I wrote that FSRS "ends two points higher" than SM-2. The
+  independent reviewer capped SM-2 at the same 60 days, and most of the gap went with it:
+  95.8% against 96.4% under the model, 97.3% against 97.4% frozen, on about the same
+  reviews (FSRS 3% fewer when frozen, level under the model). The cap earned those points,
+  not the algorithm. At 150 days the review counts even change order. Phase 2's numbers
+  were right and its reading of them was not.
+- **What FSRS does show.** Cards left under 90%: none, against 67 a day for capped SM-2
+  under the model (by construction: there FSRS is the oracle, and the tool says so) and
+  2 a day frozen. So the simulation cannot say FSRS beats a capped SM-2 by much. What FSRS
+  alone gives is a forecast that is exact on its own rows, where SM-2's slipping count is a
+  floor (phase 3a).
+- **Decided: cap the default scheduler next, not the flag.** A 60-day cap on SM-2 needs no
+  migration and no flag and buys 1.3 to 1.4 points of end-of-term recall for 6 to 7% more
+  reviews at 180 days (2.7 to 3.0 points for 15 to 16% at 240) under both truths. That is
+  phase 5. Turning FSRS on by default waits for evidence a simulation cannot give: the
+  default parameters fitted against real review history. I never touch that data; if Caleb
+  wants it, `flashcard_attempts` is where it is.
+- **With 30% of days skipped:** the order holds. SM-2 94.6%, capped 95.6%, FSRS 95.7% under
+  the model; 96.1%, 97.0%, 96.7% frozen. Every scheduler's busiest day more than doubles
+  (72 to 161 for SM-2, 77 to 185 for FSRS).
+- **Independent review, by a fresh subagent given the files and eleven invariants, not my
+  conclusions.** It confirmed the arithmetic (eight invariants by experiment) and found the
+  report wrong in what it compared. Fixed before the push:
+  1. FSRS was capped and SM-2 was not, so the table compared two things at once. The capped
+     SM-2 row is the control, and the correction above is what it showed.
+  2. SM-2's "hard cards" column was not a difficulty. Read through the conversion, a card
+     the day after a miss reads 8. Those columns are empty for SM-2 now.
+  3. Under the model's truth FSRS is the oracle exactly. The tool's header says so.
+  4. "Frozen" deals difficulty by coin, two values only. It bounds "misses are chance" and
+     is no model of cards that are hard in themselves. The docstring says so.
+  5. Three seeds understated the spread, and day 60, 120 and 180 marks were samples (and
+     mislabelled for short terms). The report is a mean over twelve seeds with the spread,
+     and "left under 90%" is the mean day and the worst.
+  6. `nan%` printed, `--days 0` raised, and "Easy when strong" matched the plain row with
+     no reason given (at 180 days Easy lands only on capped cards whose next review is
+     after the term; the report now counts the times Easy was told).
+  7. Fourteen of its thirty mutations survived my first tests: the frozen truth, the
+     scheduler's difficulty against the truth's, where recall is read from, and the whole
+     report were unpinned. 23 tests added.
+  Not fixed, in the tool's docstring: every study day is 09:00 and only due cards are
+  reviewed, where the app counts due dates by calendar day and schedules whatever a deck
+  held.
+- **The tests I did not watch fail first.** The review's 23 came after the code, so I broke
+  the code on purpose: 30 mutations, 30 caught, and one control that must survive did. Two
+  survived the first pass (a skipped day counting due cards; a share taken of cards, not
+  reviews) and each got a test that catches it.
+- **Counts:** pytest 2,894 passed, exit 0, after rebasing onto `527888a` (another run's
+  fix; 2,840 before either, 45 of the new ones mine). Python only, so no frontend gate ran
+  here.
+- **CI:** `1197eed` green on the first attempt (run 50796374326): pytest, typecheck and
+  build with every browser harness, supply-chain audit. My push cancelled the run on
+  `527888a`, another run's fix, so this run is the result for both commits. I held this
+  entry until it finished.
+- Next: phase 5, the 60-day cap on the default scheduler, test first. Then item 13's dead
+  write.
 ## 2026-12-21: slipped cards the round can never ask, and two phases built twice (tenth cloud run)
 
 - **What happened, plainly.** I started on phase 3b three seconds before the eighth run
