@@ -28,7 +28,7 @@ def _stub(monkeypatch, *, completed_levels=None, profile_calls=None):
     async def _profile(_sid): return {"role": "OA", "xp": 0}
     async def _levels(_sid): return dict(completed_levels or {})
     async def _mark(_sid, _topic, _level): return None
-    async def _due(_sid, limit=10): return []
+    async def _states(_sid): return [], True
     async def _sm2(*_a, **_k): return None
     async def _attempt(**_k): return None
 
@@ -42,7 +42,7 @@ def _stub(monkeypatch, *, completed_levels=None, profile_calls=None):
     monkeypatch.setattr(mod, "insert_cards", _insert)
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update)
-    monkeypatch.setattr(mod, "get_due_cards", _due)
+    monkeypatch.setattr(mod, "get_review_states", _states)
     monkeypatch.setattr(mod, "update_card_sm2", _sm2)
     monkeypatch.setattr(db, "get_completed_deck_levels", _levels)
     monkeypatch.setattr(db, "mark_deck_complete", _mark)

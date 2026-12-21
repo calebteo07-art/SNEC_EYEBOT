@@ -35,7 +35,7 @@ const exact = forecastView(base);
 assert.strictEqual(exact.floor, false);
 assert.strictEqual(exact.recall, "86%");
 assert.strictEqual(exact.headline, "You'd recall about 86% of your 142 reviewed cards today.", "every chance of recall is 'about'");
-assert.strictEqual(exact.slipping, "14 cards have slipped to 90% or under");
+assert.strictEqual(exact.slipping, "14 cards have slipped to 90% or under and come first");
 assert.strictEqual(exact.short, "14 cards have slipped");
 assert.strictEqual(exact.slipped, 14);
 assert.strictEqual(exact.tally, "14 slipped");
@@ -47,14 +47,14 @@ assert.strictEqual(isFloor({ reviewed: 10, estimated: 6, complete: true }), true
 assert.strictEqual(isFloor({ reviewed: 10, estimated: 0, complete: false }), true, "an incomplete read is a floor");
 const sm2 = forecastView({ ...base, estimated: 142 });
 assert.strictEqual(sm2.floor, true);
-assert.strictEqual(sm2.slipping, "At least 14 cards have slipped to 90% or under");
+assert.strictEqual(sm2.slipping, "At least 14 cards have slipped to 90% or under and come first");
 assert.strictEqual(sm2.short, "At least 14 cards have slipped");
 assert.strictEqual(sm2.tally, "14+ slipped");
-assert.strictEqual(forecastView({ ...base, slipping: 1, estimated: 142 }).slipping, "At least 1 card has slipped to 90% or under");
-assert.strictEqual(forecastView({ ...base, slipping: 1 }).slipping, "1 card has slipped to 90% or under");
+assert.strictEqual(forecastView({ ...base, slipping: 1, estimated: 142 }).slipping, "At least 1 card has slipped to 90% or under and comes first");
+assert.strictEqual(forecastView({ ...base, slipping: 1 }).slipping, "1 card has slipped to 90% or under and comes first");
 const bound = forecastView({ ...base, complete: false, reviewed: 5000 });
 assert.strictEqual(bound.headline, "You'd recall about 86% of at least 5,000 reviewed cards today.", "an incomplete read counts 'at least'");
-assert.strictEqual(bound.slipping, "At least 14 cards have slipped to 90% or under");
+assert.strictEqual(bound.slipping, "At least 14 cards have slipped to 90% or under and come first");
 // A payload that does not say is a floor: a bare number has to be earned.
 for (const [what, over] of [["no estimate count", { estimated: undefined }], ["an estimate that is text", { estimated: "0" }],
   ["no word on completeness", { complete: undefined }], ["complete: null", { complete: null }], ["complete: 1", { complete: 1 }]]) {

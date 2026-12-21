@@ -542,12 +542,12 @@ await scenario("the forecast: a count that is a floor says 'at least', and a ful
   const bill = (await page.locator(t("flash-forecast")).innerText()).replace(/\s+/g, " ");
   assert.match(bill, /about 86%/, "a chance of recall is always 'about'");
   assert.match(bill, /You'd recall about 86% of your 142 reviewed cards today\./);
-  assert.strictEqual(await text(page, "flash-forecast-slipping"), "At least 14 cards have slipped to 90% or under. Left alone, about 71% in a week.");
+  assert.strictEqual(await text(page, "flash-forecast-slipping"), "At least 14 cards have slipped to 90% or under and come first. Left alone, about 71% in a week.");
   assert.match((await page.locator(`${BILL} .fc-poster__foot`).innerText()).trim(), /^14\+ slipped$/);
   const all = await stageText(page);
   assert.doesNotMatch(all, /\b14 slipped/, "nor in the foot, which reads 14+");
   assert.doesNotMatch(all, /(?<!at least )14 cards/i, `the floor is never a bare fact: ${all.match(/.{0,30}14 cards.{0,20}/i)?.[0]}`);
-  assert.match(await page.getAttribute(BILL, "aria-label"), /^Review mix\. You'd recall about 86%.*At least 14 cards have slipped to 90% or under\..*come first$/, "a screen reader hears all of it");
+  assert.match(await page.getAttribute(BILL, "aria-label"), /^Review mix\. You'd recall about 86%.*At least 14 cards have slipped to 90% or under and come first\. Left alone, about 71% in a week\.$/, "a screen reader hears all of it, and 'come first' once");
 
   assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "mixed", "a full round has slipped: the review mix is tonight's deck");
   assert.match(await text(page, "flash-tonight-why"), /^slipping$/i);
@@ -594,7 +594,7 @@ await scenario("the forecast: with a stored memory and a complete read the count
   const page = await openRack(ctx, base);
   await page.waitForSelector(t("flash-forecast"), { timeout: 10000 });
   assert.strictEqual(await page.getAttribute(t("flash-forecast"), "data-floor"), "false");
-  assert.strictEqual(await text(page, "flash-forecast-slipping"), "14 cards have slipped to 90% or under. Left alone, about 71% in a week.");
+  assert.strictEqual(await text(page, "flash-forecast-slipping"), "14 cards have slipped to 90% or under and come first. Left alone, about 71% in a week.");
   assert.match((await page.locator(`${BILL} .fc-poster__foot`).innerText()).trim(), /^14 slipped$/);
 });
 

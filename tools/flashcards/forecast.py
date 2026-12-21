@@ -4,7 +4,8 @@
 The scheduler keeps, for every reviewed card, how long its memory lasts. Read
 against the clock, that says how likely the student is to recall each card
 today, which cards have already slipped to the scheduler's 90% target, and
-which go next if nothing is reviewed.
+which go next if nothing is reviewed. `review_order` is the same reading put
+to work: the order the review mix serves a student's own cards in.
 
 Each row is read with `fsrs.memory_of`, exactly as `fsrs.schedule` reads it, so
 the forecast needs no flag: a card scheduled by SM-2 is converted the same way
@@ -12,11 +13,11 @@ the scheduler would convert it. For those cards the forecast is an estimate
 built on SM-2's interval, not a fitted memory.
 
 Usage (from other tools):
-    from tools.flashcards.forecast import forecast
+    from tools.flashcards.forecast import forecast, review_order
 """
 
 from collections.abc import Iterable, Mapping
-from datetime import datetime
+from datetime import date, datetime
 from typing import NamedTuple
 
 from tools.flashcards import fsrs
@@ -118,3 +119,36 @@ def forecast(rows: Iterable, now: datetime,
             for c in order[:soonest]
         ],
     }
+
+
+def _due_on(stamp) -> date | None:
+    """A row's `next_due` as a date, or None if it isn't one."""
+    try:
+        return date.fromisoformat(str(stamp)[:10])
+    except ValueError:
+        return None
+
+
+def review_order(rows: Iterable, now: datetime, today: date) -> list[str]:
+    """The card ids the review mix serves, in order, from one student's rows.
+
+    First the cards `forecast` counts as slipping, weakest first, whatever their
+    `next_due` says: the count on the screen and the round then agree. Next the
+    other reviewed cards that are due by date (a card planned at the interval cap
+    is due long before it slips), oldest due first. Last the cards served and
+    never answered. Their `next_due` is the day they were served, so by date
+    alone they would lead every round; they hold no memory to lose, so they wait
+    behind every card that does, and still come before a card never served.
+    A card neither slipped nor due is left out.
+    """
+    slipped, due, unanswered = [], [], []
+    for row in rows:
+        if not isinstance(row, Mapping) or not row.get("card_id"):
+            continue
+        card_id = str(row["card_id"])
+        held = _reviewed([row], now)
+        if held and held[0].slips_in <= 0:
+            slipped.append((held[0].recall(), card_id))
+        elif (due_on := _due_on(row.get("next_due"))) and due_on <= today:
+            (due if row.get("last_reviewed") else unanswered).append((due_on, card_id))
+    return [card_id for group in (slipped, due, unanswered) for _, card_id in sorted(group)]

@@ -89,7 +89,7 @@ class TestReviewStates:
         assert ("eq", "student_id", "stu-1") in call.filters
         assert call.ordered == "card_id" and call.window == (0, 999)
         for column in ("card_id", "topic_tag", "interval_days", "easiness", "last_reviewed",
-                       "stability", "difficulty"):
+                       "next_due", "stability", "difficulty"):
             assert column in call.columns
         assert "front" not in call.columns and "back" not in call.columns
 

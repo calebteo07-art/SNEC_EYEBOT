@@ -5,9 +5,9 @@
  * than the numbers know. Under the default scheduler the slipping count is a floor (measured:
  * 24 forecast against 182 true), so it reads "at least"; a chance of recall is always "about";
  * a failed read, a payload without the numbers, or nothing reviewed yet is no forecast at all,
- * and the poster stays the plain one. It promises nothing about which cards the review mix
- * will serve: that deck goes by due date, which is close to "slipped" and not the same. No
- * React here. */
+ * and the poster stays the plain one. It may say the slipped cards come first, because the
+ * review mix serves them first: `review_order` on the server ranks with the same reading of a
+ * card that the count is made from. No React here. */
 
 /** The fields of the response this screen reads. */
 export interface Forecast {
@@ -28,7 +28,8 @@ export interface ForecastView {
   /** "86%" */
   recall: string;
   headline: string;
-  /** How many cards have slipped, as a sentence without its full stop. Null with none: a
+  /** How many cards have slipped, and that the round serves them first, as a sentence
+   *  without its full stop. Null with none: a
    *  count of zero is no proof that nothing has (the server leaves out a card missed in the
    *  last day, and under an estimate zero is only a floor). */
   slipping: string | null;
@@ -76,7 +77,7 @@ export function forecastView(data: unknown): ForecastView | null {
     floor,
     recall: `${now}%`,
     headline: `You'd recall about ${now}% of ${f.complete === true ? "your" : "at least"} ${cards(reviewed)} today.`,
-    slipping: slipped > 0 ? `${n} to 90% or under` : null,
+    slipping: slipped > 0 ? `${n} to 90% or under and ${slipped === 1 ? "comes" : "come"} first` : null,
     short: slipped > 0 ? n : null,
     slipped,
     weekLine: later !== null && later < now ? `Left alone, about ${later}% in a week.` : null,

@@ -4,10 +4,9 @@ Replaces Google Sheets snec_flashcards for all card persistence.
 All functions are async — await them in FastAPI routes or asyncio.run() in scripts.
 
 Usage:
-    from tools.flashcards.flashcard_store import insert_cards, get_due_cards, update_card_sm2
+    from tools.flashcards.flashcard_store import insert_cards, get_review_states, update_card_sm2
 """
 import uuid
-from datetime import date
 
 from tools.flashcards.fsrs import Schedule
 from tools.shared.db import _get_client
@@ -68,22 +67,6 @@ async def get_served_static_card_ids(student_id: str) -> dict[str, str]:
         .execute()
     )
     return {r["front"]: r["card_id"] for r in (result.data or [])}
-
-
-async def get_due_cards(student_id: str, limit: int = 10) -> list[dict]:
-    """Return up to `limit` cards due today or earlier for `student_id`."""
-    client = await _get_client()
-    today = date.today().isoformat()
-    result = (
-        await client.table("flashcards")
-        .select("card_id, front, back, topic_tag, repetitions, easiness, interval_days, next_due")
-        .eq("student_id", student_id)
-        .lte("next_due", today)
-        .order("next_due")
-        .limit(limit)
-        .execute()
-    )
-    return result.data or []
 
 
 async def update_card_sm2(
@@ -152,14 +135,14 @@ async def get_card_states(student_id: str, card_ids: list[str]) -> dict[str, dic
     return {r["card_id"]: r for r in rows}
 
 
-# ── The forecast's reads ─────────────────────────────────────────────────────
+# ── The forecast's reads, and the review mix's ───────────────────────────────
 # One PostgREST response carries at most 1,000 rows and a role's bank is larger,
 # so the state read pages in a fixed order until a short page. FORECAST_MAX_CARDS
 # bounds it: several times the largest bank, so only a runaway table reaches it.
 
 _PAGE = 1000
 FORECAST_MAX_CARDS = 5000
-_FORECAST_SM2 = "card_id, topic_tag, repetitions, easiness, interval_days, last_reviewed"
+_FORECAST_SM2 = "card_id, topic_tag, repetitions, easiness, interval_days, last_reviewed, next_due"
 _FORECAST_MEMORY = _FORECAST_SM2 + ", stability, difficulty"
 
 

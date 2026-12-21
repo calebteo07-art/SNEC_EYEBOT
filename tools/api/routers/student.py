@@ -3,7 +3,7 @@ import asyncio
 import json
 import random
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
@@ -11,11 +11,11 @@ from pydantic import BaseModel, Field, field_validator
 from tools.api.shared import limiter, _case_cache, FORFEIT_PENALTY
 from tools.flashcards import fsrs
 from tools.flashcards.flashcard_store import (
-    get_card_fronts, get_card_states, get_due_cards, get_review_states,
+    get_card_fronts, get_card_states, get_review_states,
     get_served_static_card_ids, get_served_static_fronts, insert_cards,
     update_card_schedule, update_card_sm2,
 )
-from tools.flashcards.forecast import forecast
+from tools.flashcards.forecast import forecast, review_order
 from tools.flashcards.sm2 import next_review, due_date
 from tools.flashcards.static_cards import (
     get_set_cards, get_all_cards, set_card_counts, mark_typed_cards, card_by_stem,
@@ -313,6 +313,48 @@ async def flashcards_topics(current_user: CurrentUser = Depends(get_current_user
     return FlashcardTopicsResponse(sets=sets)
 
 
+# The review mix reads the text of my cards a page at a time, in serving order, until the
+# round is full: one page is five rounds of the largest deck, so one read is the rule. The
+# bound is for a student whose weakest rows have all lost their text from the bank.
+REVIEW_PAGE = 100
+REVIEW_PAGES = 3
+
+
+async def _review_cards(student_id: str, n: int, index: dict[str, dict], to_out) -> list[dict]:
+    """Up to `n` of the caller's own cards for the review mix, in `review_order`:
+    slipped first, weakest first, so the round serves what the forecast counts.
+
+    Only a card whose text is still in the bank (`index`, by stem) can be rebuilt as
+    a question; a row that can't is passed over and the next one takes its place.
+    A stem held on two rows is asked once. Non-critical: a failed read deals what
+    was found before it, and new cards after that, as a failed read always has.
+    """
+    out, asked = [], set()
+    try:
+        rows, _ = await get_review_states(student_id)
+        order = await asyncio.to_thread(
+            review_order, rows, datetime.now(timezone.utc), date.today())
+        by_id = {str(r["card_id"]): r for r in rows if isinstance(r, dict) and r.get("card_id")}
+        for start in range(0, min(len(order), REVIEW_PAGE * REVIEW_PAGES), REVIEW_PAGE):
+            page = order[start:start + REVIEW_PAGE]
+            fronts = await get_card_fronts(student_id, page)
+            for card_id in page:
+                stem = fronts.get(card_id)
+                pool_card = index.get(stem) if stem else None
+                if not pool_card or stem in asked:
+                    continue
+                asked.add(stem)
+                row = by_id[card_id]
+                out.append(to_out({**pool_card, "repetitions": row.get("repetitions") or 0,
+                                   "easiness": row.get("easiness") or 2.5,
+                                   "interval_days": row.get("interval_days") or 0}, card_id))
+                if len(out) == n:
+                    return out
+    except Exception as exc:
+        print(f"[flashcards_generate] review read failed: {type(exc).__name__}", flush=True)
+    return out
+
+
 # ── On-demand flashcard serving (static pool, per-user no-repeat) ───────────
 
 @router.get("/api/flashcards/generate", response_model=list[FlashcardOut])
@@ -412,22 +454,8 @@ async def flashcards_generate(
         out = await _persist([pool[i] for i in picks])
         return mark_typed_cards(out, n)
 
-    # Mixed / review → SM-2 due first (rehydrated from pool by stem), then top up.
-    out: list[dict] = []
-    try:
-        due = await get_due_cards(student_id, limit=n)
-    except Exception:
-        due = []
-    index = card_by_stem(role)
-    for d in due:
-        # Only static-pool cards can be rehydrated to MCQ; orphaned due rows
-        # (edited/legacy stems) are intentionally skipped and topped up below.
-        pc = index.get(d.get("front", ""))
-        if pc:
-            merged = {**pc, "repetitions": d.get("repetitions", 0),
-                      "easiness": d.get("easiness", 2.5),
-                      "interval_days": d.get("interval_days", 0)}
-            out.append(_to_out(merged, d["card_id"]))
+    # Mixed / review → my own cards first, in `review_order`, then top up with new ones.
+    out = await _review_cards(student_id, n, card_by_stem(role), _to_out)
     if len(out) < n:
         pool = get_all_cards(role)
         if pool:
@@ -435,6 +463,10 @@ async def flashcards_generate(
             served_idx = {i for i, c in enumerate(pool) if c["stem"] in served}
             picks = pick_next_unseen(student_id, len(pool), "flashcards",
                                      served_idx, n=(n - len(out)))
+            # One question once a round: the pick wraps when the bank runs out, and
+            # knows nothing of the cards above it.
+            taken = {c["stem"] for c in out}
+            picks = [i for i in dict.fromkeys(picks) if pool[i]["stem"] not in taken]
             out += await _persist([pool[i] for i in picks])
     return mark_typed_cards(out, n)
 

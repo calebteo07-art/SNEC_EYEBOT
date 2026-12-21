@@ -5,12 +5,12 @@ it is current, else the SM-2 columns), so the forecast and the scheduler never
 disagree about a card. A card slips on the day its chance of recall reaches the
 scheduler's 90% target, which for FSRS is `stability` days after its review.
 """
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
 from tools.flashcards import fsrs
-from tools.flashcards.forecast import HORIZON_DAYS, forecast
+from tools.flashcards.forecast import HORIZON_DAYS, forecast, review_order
 
 NOW = datetime(2026, 12, 21, 8, 0, tzinfo=timezone.utc)
 
@@ -240,3 +240,99 @@ class TestWhatGoesNext:
     def test_the_same_rows_give_the_same_forecast(self):
         rows = [_row(f"c{i}", 3, 3.0) for i in range(8)]  # eight-way tie
         assert forecast(rows, NOW) == forecast(list(reversed(rows)), NOW)
+
+
+TODAY = NOW.date()
+
+
+def _due(row, days_from_today):
+    return {**row, "next_due": (TODAY + timedelta(days=days_from_today)).isoformat()}
+
+
+def _unanswered(card_id, served_days_ago):
+    """A row as `insert_cards` leaves it: served, never answered, due the day it was served."""
+    return {"card_id": card_id, "topic_tag": "triage", "interval_days": 0, "repetitions": 0,
+            "easiness": 2.5, "last_reviewed": None,
+            "next_due": (TODAY - timedelta(days=served_days_ago)).isoformat()}
+
+
+class TestReviewOrder:
+    """The order the review mix serves a student's own cards in: what has slipped,
+    weakest first; then what else is due; then what was served and never answered."""
+
+    def test_slipped_cards_lead_weakest_first(self):
+        rows = [
+            _due(_row("just", 11, 10.0), -1),
+            _due(_row("gone", 30, 2.0), -28),
+            _due(_row("held", 1, 50.0), 49),      # neither slipped nor due: not served
+        ]
+        assert review_order(rows, NOW, TODAY) == ["gone", "just"]
+
+    def test_a_card_never_answered_comes_after_every_reviewed_card(self):
+        # Under the old read the unanswered card, due since the day it was served,
+        # came before both of these.
+        rows = [
+            _unanswered("forfeited", 40),
+            _due(_row("slipped", 6, 5.0), -1),
+            _due(_row("due", 0.6, 1.0, interval=1), 0),  # due by date, 0.4 days short of slipping
+        ]
+        assert review_order(rows, NOW, TODAY) == ["slipped", "due", "forfeited"]
+
+    def test_due_cards_go_oldest_due_first_and_so_do_unanswered_ones(self):
+        rows = [
+            _unanswered("u-new", 1), _unanswered("u-old", 9),
+            _due(_row("d-new", 0.5, 1.0, interval=1), 0),
+            # Planned at the 60-day cap on a stability of 162: due, and far from slipped.
+            _due(_row("d-old", 61, 162.0, interval=60), -1),
+        ]
+        assert review_order(rows, NOW, TODAY) == ["d-old", "d-new", "u-old", "u-new"]
+
+    def test_a_slipped_card_is_served_even_if_its_date_says_tomorrow(self):
+        # The poster counts it, so the round serves it.
+        assert review_order([_due(_row("a", 2.7, 2.6, interval=3), 1)], NOW, TODAY) == ["a"]
+
+    def test_a_card_missed_in_the_last_day_is_not_served_again_today(self):
+        missed = _due(_sm2_row("a", 0.2, 1), 1)
+        assert review_order([missed], NOW, TODAY) == []
+
+    def test_an_sm2_card_is_ranked_through_the_schedulers_conversion(self):
+        rows = [_due(_sm2_row("six", 7, 6), -1), _due(_sm2_row("one", 9, 1), -8)]
+        assert review_order(rows, NOW, TODAY) == ["one", "six"]
+
+    def test_it_agrees_with_the_forecast_about_what_has_slipped(self):
+        rows = [_due(_row(f"c{i}", i, 4.0 + i % 3), 0) for i in range(30)]
+        rows += [_unanswered(f"u{i}", i) for i in range(5)]
+        got = forecast(rows, NOW, soonest=100)
+        slipped = [c["card_id"] for c in got["next"] if c["slips_in_days"] <= 0]
+        assert len(slipped) == got["slipping"] > 0
+        assert review_order(rows, NOW, TODAY)[:len(slipped)] == slipped
+
+    def test_a_card_exactly_at_the_target_has_slipped_as_the_forecast_counts_it(self):
+        # Its date says tomorrow, so only "slipped" can put it in the round.
+        rows = [_due(_row("edge", 5, 5.0), 1)]
+        assert forecast(rows, NOW)["slipping"] == 1
+        assert review_order([_unanswered("u", 9), *rows], NOW, TODAY) == ["edge", "u"]
+
+    def test_a_reviewed_card_with_no_interval_is_due_not_unanswered(self):
+        # Reviewed, and nothing to read a memory from: it still goes before a card
+        # nobody answered.
+        reviewed = {**_unanswered("r", 0), "last_reviewed": (NOW - timedelta(days=3)).isoformat()}
+        assert review_order([_unanswered("u", 9), reviewed], NOW, TODAY) == ["r", "u"]
+
+    def test_the_same_rows_give_the_same_order(self):
+        rows = [_due(_row(f"c{i}", 9, 3.0), -6) for i in range(8)]
+        rows += [_unanswered(f"u{i}", 3) for i in range(4)]
+        assert review_order(rows, NOW, TODAY) == review_order(list(reversed(rows)), NOW, TODAY)
+
+    @pytest.mark.parametrize("next_due", [None, "", "soon", 12, "2026-13-45"])
+    def test_an_unreadable_date_on_an_unanswered_card_is_not_due(self, next_due):
+        assert review_order([{**_unanswered("a", 1), "next_due": next_due}], NOW, TODAY) == []
+
+    def test_rows_that_are_not_cards_are_passed_over(self):
+        rows = [None, "x", {}, {"card_id": ""}, _due(_row("a", 9, 3.0), -6)]
+        assert review_order(rows, NOW, TODAY) == ["a"]
+
+    def test_a_timestamp_for_a_date_is_read_by_its_day(self):
+        row = {**_unanswered("a", 0), "next_due": f"{TODAY.isoformat()}T00:00:00+00:00"}
+        assert review_order([row], NOW, TODAY) == ["a"]
+        assert isinstance(TODAY, date)

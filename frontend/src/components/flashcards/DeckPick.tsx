@@ -140,7 +140,7 @@ export function DeckPick(p: DeckPickProps) {
               <li key={key ?? "mixed"} className={`fc-poster${bill ? " fc-poster--bill" : ""}`} role="radio" tabIndex={on ? 0 : -1} aria-checked={on}
                 data-testid="flash-poster" data-key={key ?? "mixed"}
                 aria-label={s ? `${s.label}, ${s.decks_completed} of ${s.deck_count} decks cleared${weak ? ", a weak spot" : ""}`
-                  : bill ? `Review mix. ${fc.headline}${said ? ` ${said}` : ""} Cards due for review come first`
+                  : bill ? `Review mix. ${fc.headline}${said ? ` ${said}` : ""}${fc.slipping ? "" : " Cards due for review come first"}`
                   : "Review mix, cards due for review come first"}
                 onClick={() => pick(key)} onKeyDown={(e) => walk(e, i)}>
                 {weak && <span className="fc-tag fc-tag--weak fc-poster__flag">Weak spot</span>}

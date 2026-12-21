@@ -1691,11 +1691,11 @@ last, and whose fixes are in what follows.
 today, and make the deck that repairs it one press away.
 
 **What it is.** The review-mix poster carries the forecast, because the review mix is the deck
-that acts on it (it serves cards due for review first). It stays a poster: the same photo, pin, tilt,
+that acts on it (it serves the slipped cards first). It stays a poster: the same photo, pin, tilt,
 pastel card and gold ring when chosen, laid across the wall's first row with the photo on the
 left. It reads: "Review mix", "about 86%", "You'd recall about 86% of your 142 reviewed cards
-today.", then "At least 14 cards have slipped to 90% or under. Left alone, about 71% in a
-week.", and "14+ slipped" in its foot. Pressing it makes the review mix tonight's deck and starts nothing,
+today.", then "At least 14 cards have slipped to 90% or under and come first. Left alone,
+about 71% in a week.", and "14+ slipped" in its foot. Pressing it makes the review mix tonight's deck and starts nothing,
 like any poster. There is no second control, no sheet and no chart.
 
 **It says no more than it knows.**
@@ -1707,9 +1707,15 @@ like any poster. There is no second control, no sheet and no chart.
   `estimated` not a number) is a floor too: a bare number has to be earned.
 - With none slipped there is no sentence about slipping at all. Zero proves nothing: under
   an estimate it is a floor, and the server leaves out a card missed in the last day.
-- It promises nothing about which cards the round will serve. The review mix goes by due
-  date, and a card served and never answered is due before any slipped one. So the copy
-  never says the slipped cards "come first"; it says how many have slipped.
+- *Changed 2026-12-21 (phase 3c).* It says the slipped cards "come first", once, in the
+  sentence that counts them, because the review mix now serves them first: the server's
+  `review_order` ranks slipped cards weakest first with the same reading of a card the count
+  is made from, then the other due cards, then cards served and never answered, then new
+  ones. Before that change the mix went by due date and the copy promised nothing about the
+  order. It still promises no number of them in a round: a round is ten cards, and a slipped
+  row whose question has since left the bank is counted and cannot be asked. The poster's
+  accessible name says "come first" once too, and keeps "Cards due for review come first"
+  only when no card has slipped.
 - With nothing reviewed, a failed read, or a payload without the numbers, there is no
   forecast: the poster is the plain one ("due first") and nothing on the stage speaks of
   memory. The read is not retried.
