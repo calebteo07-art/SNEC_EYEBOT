@@ -1,25 +1,67 @@
 # Backlog
 
-Ranked, top first. Every item names the check that proves it's done. Mark an item
-`blocked: <why>` instead of deleting it; move finished items to the journal.
+Ranked, top first. Every item and every epic phase names the check that proves it's
+done. Mark an item `blocked: <why>` instead of deleting it; move finished work to the
+journal. Epics ship one phase per run, and every phase works on its own.
 
 1. **Baseline numbers.** Record where things stand so later runs can show they moved:
    First Load JS per route from `next build`, the pytest count, the browser harness
    count, and the League opening fps at 4x slowdown. Put them in the journal.
    Check: a journal entry with every number taken from a command's output.
-2. **Self-host the fonts.** Move `next/font/google` in `frontend/src/app/layout.tsx` to
+
+2. **Epic: the memory engine.** Flashcards schedule with SM-2 (`tools/flashcards/sm2.py`).
+   Replace it with a modern memory model (FSRS family: stability, difficulty,
+   retrievability), from the published algorithm, with no new dependency.
+   - Phase 1: research and cite the algorithm. Implement it in Python behind the current
+     interface, with a migration path from SM-2 state. Check: unit tests reproduce the
+     published reference values, and the old SM-2 tests still pass through an adapter.
+   - Phase 2: switch scheduling over behind a flag. Check: the endpoint tests pass, and
+     due-card counts stay sane on the fixture decks.
+   - Phase 3: a "what you'll forget next" forecast for the student, as concepts, then a
+     lock, then a build. Check: its harness and the craft gate.
+
+3. **Self-host the fonts.** Move `next/font/google` in `frontend/src/app/layout.tsx` to
    `next/font/local` with the same CSS variables, so CI can't fail on Google Fonts.
    Check: `npm run build` and `npm run build:safe` both pass, the font fallback test
    passes, and before/after screenshots match.
-3. **One consent read on `/api/leaderboard`.** `tools/api/routers/student.py` calls
+
+4. **Epic: see what patients see.** Vision simulators for the conditions the knowledge
+   base describes (for example cataract, glaucoma field loss, macular degeneration,
+   refractive error), drawn with WebGL or canvas over a clinic scene. No new dependency.
+   - Phase 1: list each condition with its source passage from the repo. Build concepts
+     and a lock. Check: every effect cites a source line.
+   - Phase 2: the simulator screen with the first two conditions. Check: its harness,
+     the craft gate, 24 fps at 4x slowdown, and a reduced-motion fallback.
+   - Phase 3: a recognition drill, "name what this patient sees", scored. Check: logic
+     tests and the harness.
+
+5. **One consent read on `/api/leaderboard`.** `tools/api/routers/student.py` calls
    `get_active_leaderboard_profiles()` and `get_all_consent()` separately. Hand the
    consent rows in, the way the League result already does.
    Check: a pytest that counts consent reads fails first, then passes. Response unchanged.
-4. **Staff-console leftovers.** `deltaPct` in
+
+6. **Epic: a day in the clinic.** A practice day built from `cases/`: a queue of patients,
+   triage and next-step decisions under a clock, scored against the existing checklists.
+   Deterministic, keyless.
+   - Phase 1: the simulation engine in plain TypeScript with logic tests (queue, clock,
+     scoring from the checklist data).
+   - Phase 2: concepts, a lock, then the screen. Check: its harness and the craft gate.
+   - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
+
+7. **Staff-console leftovers.** `deltaPct` in
    `frontend/src/aurora/components/admin/masteryView.ts` and the `.console-dark` rules in
    `frontend/src/aurora/aurora.css`.
    Check: grep shows no users; typecheck, logic, build and harnesses green.
-5. **Accessibility audit of the main screens** (home, tutor, flashcards, patients,
-   League). Use Playwright's accessibility snapshot in the harness setup: missing names,
-   focus order, contrast against the `--ct-` tokens. Add the findings here, ranked.
+
+8. **Epic: study anywhere.** `frontend/public/sw.js` and `manifest.json` exist. Make
+   flashcards and case reading work fully offline, then sync answers when the connection
+   returns. Check: a harness that goes offline mid-session and loses nothing.
+
+9. **Accessibility audit of the main screens** (home, tutor, flashcards, patients,
+   League). Use Playwright's accessibility snapshot: missing names, focus order, contrast
+   against the `--ct-` tokens. Add the findings here, ranked.
    Check: findings listed with the screen and the element.
+
+10. **Epic: an eye you can take apart.** Interactive anatomy, layer by layer, labelled
+    from the knowledge base. Start with SVG and canvas; add 3D only if it earns a
+    dependency (see the charter).
