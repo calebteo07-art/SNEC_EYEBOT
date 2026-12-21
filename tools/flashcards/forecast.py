@@ -129,6 +129,13 @@ def _due_on(stamp) -> date | None:
         return None
 
 
+def slipped(rows: Iterable, now: datetime) -> list[str]:
+    """The ids of the cards `forecast` counts as slipping, weakest first: the same
+    rows, in the same order, that lead `review_order`."""
+    held = [c for c in _reviewed(rows, now) if c.slips_in <= 0]
+    return [c.card_id for c in sorted(held, key=lambda c: (c.recall(), c.card_id))]
+
+
 def review_order(rows: Iterable, now: datetime, today: date) -> list[str]:
     """The card ids the review mix serves, in order, from one student's rows.
 

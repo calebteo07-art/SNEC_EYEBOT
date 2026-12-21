@@ -1712,8 +1712,11 @@ like any poster. There is no second control, no sheet and no chart.
   `review_order` ranks slipped cards weakest first with the same reading of a card the count
   is made from, then the other due cards, then cards served and never answered, then new
   ones. Before that change the mix went by due date and the copy promised nothing about the
-  order. It still promises no number of them in a round: a round is ten cards, and a slipped
-  row whose question has since left the bank is counted and cannot be asked. The poster's
+  order. It still promises no number of them in a round: a round is ten cards. Since
+  2026-12-21 a slipped row the round can never ask (its question has left my role's bank, or
+  a weaker row holds the same question) is left out of the forecast, by the round's own
+  rule, so the count is of cards "come first" is true of. Past the 300 rows the round itself
+  reads, slipped rows are counted unseen and the count reads "at least". The poster's
   accessible name says "come first" once too, and keeps "Cards due for review come first"
   only when no card has slipped.
 - With nothing reviewed, a failed read, or a payload without the numbers, there is no

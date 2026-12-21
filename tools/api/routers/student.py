@@ -15,7 +15,7 @@ from tools.flashcards.flashcard_store import (
     get_served_static_card_ids, get_served_static_fronts, insert_cards,
     update_card_schedule, update_card_sm2,
 )
-from tools.flashcards.forecast import forecast, review_order
+from tools.flashcards.forecast import forecast, review_order, slipped
 from tools.flashcards.sm2 import next_review, due_date
 from tools.flashcards.static_cards import (
     get_set_cards, get_all_cards, set_card_counts, mark_typed_cards, card_by_stem,
@@ -668,6 +668,37 @@ class FlashcardForecastResponse(BaseModel):
     next: list[ForecastCard]
 
 
+async def _unaskable_slipped(student_id: str, rows: list, now: datetime) -> tuple[set[str], dict[str, str], bool]:
+    """The slipped rows the review mix can never ask, by the round's own rule
+    (`_review_cards`): the question must still be in the role's bank, and a question
+    held on two rows is asked once, on the weaker row. Such a row is never reviewed,
+    so it would be counted as slipping for good.
+
+    Returns (their ids, the card text read on the way, whether every slipped row was
+    looked at). Like the round, it reads REVIEW_PAGES pages down the list and no
+    further. Any failed read is raised."""
+    ids = await asyncio.to_thread(slipped, rows, now)
+    if not ids:
+        return set(), {}, True
+    # The role as the round reads it, so the count and the round agree.
+    bank = card_by_stem((await get_profile(student_id)).get("role", ""))
+    scan = ids[:REVIEW_PAGE * REVIEW_PAGES]
+    gone: set[str] = set()
+    fronts: dict[str, str] = {}
+    asked: set[str] = set()
+    for start in range(0, len(scan), REVIEW_PAGE):
+        page = scan[start:start + REVIEW_PAGE]
+        read = await get_card_fronts(student_id, page)
+        fronts.update(read)
+        for card_id in page:
+            stem = read.get(card_id)
+            if not stem or stem not in bank or stem in asked:
+                gone.add(card_id)
+            else:
+                asked.add(stem)
+    return gone, fronts, len(scan) == len(ids)
+
+
 @router.get("/api/flashcards/forecast", response_model=FlashcardForecastResponse)
 @limiter.limit("30/minute")
 async def flashcards_forecast(request: Request, current_user: CurrentUser = Depends(get_current_user)):
@@ -682,17 +713,31 @@ async def flashcards_forecast(request: Request, current_user: CurrentUser = Depe
         # An empty forecast would read as "nothing is slipping", so say it failed.
         print(f"[flashcards_forecast] state read failed: {type(exc).__name__}", flush=True)
         raise HTTPException(status_code=503, detail="The forecast isn't available right now.")
-    # About 15 ms of arithmetic on a full bank: off the event loop.
-    result = await asyncio.to_thread(forecast, rows, datetime.now(timezone.utc))
-
+    now = datetime.now(timezone.utc)
+    # A slipped row the round can never ask is left out of the forecast altogether:
+    # counted, it would sit in "at least 14 slipped" for good.
+    gone: set[str] = set()
     fronts: dict[str, str] = {}
-    if result["next"]:
+    whole = True
+    try:
+        gone, fronts, whole = await _unaskable_slipped(student_id, rows, now)
+    except Exception as exc:
+        # The forecast as it was before this check: every reviewed row counted.
+        print(f"[flashcards_forecast] askable check failed: {type(exc).__name__}", flush=True)
+    if gone:
+        rows = [r for r in rows if not (isinstance(r, dict) and str(r.get("card_id")) in gone)]
+    # About 15 ms of arithmetic on a full bank: off the event loop.
+    result = await asyncio.to_thread(forecast, rows, now)
+
+    unread = [c["card_id"] for c in result["next"] if c["card_id"] not in fronts]
+    if unread:
         try:
-            fronts = await get_card_fronts(student_id, [c["card_id"] for c in result["next"]])
+            fronts.update(await get_card_fronts(student_id, unread))
         except Exception as exc:
             # The numbers still stand without the card text.
             print(f"[flashcards_forecast] front read failed: {type(exc).__name__}", flush=True)
-    result["complete"] = complete
+    # Slipped rows past the ones looked at are counted unseen, so the count is a floor.
+    result["complete"] = complete and whole
     role = current_user.get("student_role", "")
     for topic in result["topics"]:
         topic["label"] = label_for(role, topic["topic_tag"])

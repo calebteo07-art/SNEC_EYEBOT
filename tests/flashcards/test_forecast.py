@@ -336,3 +336,22 @@ class TestReviewOrder:
         row = {**_unanswered("a", 0), "next_due": f"{TODAY.isoformat()}T00:00:00+00:00"}
         assert review_order([row], NOW, TODAY) == ["a"]
         assert isinstance(TODAY, date)
+
+
+class TestSlipped:
+    """The ids `forecast` counts as slipping, in the order `review_order` leads with."""
+
+    def test_it_is_the_forecasts_count_and_the_rounds_first_cards(self):
+        from datetime import date
+        from tools.flashcards.forecast import review_order, slipped
+        rows = [_sm2_row("fresh", 1, 6), _sm2_row("faded", 30, 6), _sm2_row("just", 7, 6),
+                _sm2_row("soon", 5.5, 6), _sm2_row("missed", 0.25, 1), None, {}, "row"]
+        ids = slipped(rows, NOW)
+        assert ids == ["faded", "just"]
+        assert len(ids) == forecast(rows, NOW)["slipping"]
+        assert review_order(rows, NOW, date(2026, 12, 21))[:len(ids)] == ids
+
+    def test_nothing_slipped_and_nothing_held(self):
+        from tools.flashcards.forecast import slipped
+        assert slipped([_sm2_row("fresh", 1, 6)], NOW) == []
+        assert slipped([], NOW) == []
