@@ -37,13 +37,17 @@ journal. Epics ship one phase per run, and every phase works on its own.
    - blocked: FSRS on by default. A simulation cannot show it beats a capped SM-2. It needs
      the parameters fitted to real review history, which I never touch.
 
-2. **One 581 kB stylesheet on every screen.** The 2026-12-21 baseline found a single CSS
-   file (581.5 kB raw, about 98 kB gzipped) in every route's HTML: every screen's styles,
-   the staff console's included, load before the first paint of any screen. Move each
-   screen's stylesheet from the global import to the route that uses it.
-   Check: `node frontend/scripts/solo_baseline.mjs --no-fps` shows `/checkin` and
-   `/homepage` under 300 kB raw CSS, with every harness and the craft gate green and
-   before/after screenshots matching.
+2. **Done 2026-12-21 (`d3e158b`): each screen's stylesheet loads with its own route.**
+   598.8 kB raw on every route became 225.2 to 298.5 (journal). What is left of it:
+   - Home loads the League's 54 kB for the Monday ceremony, and clears 300 by 1.5 kB. Load
+     the ceremony (component and stylesheet) only when there is a result to play.
+     Check: `/homepage` under 250 kB raw, `league_assert` and `route_styles_assert` green.
+   - About 100 kB of what every route still loads is from before the redesign
+     (`aurora.css` 54, `eyebot.css` 47 minified). List which rules the sign-in, the studio
+     and the shared shell still use, and move or delete the rest.
+     Check: the list here; every route under 200 kB raw, harnesses green.
+   - The staff room loads all seven of its files on every part. Not worth a cut unless
+     staff phones show it.
 
 3. **Self-host the fonts.** Move `next/font/google` in `frontend/src/app/layout.tsx` to
    `next/font/local` with the same CSS variables, so CI can't fail on Google Fonts.

@@ -129,10 +129,12 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   comment about another function is the same claim: read that function first.
 - A full `start-harness.sh all` takes about 25 minutes here and stops at the first red
   harness. After a UI change run that screen's harnesses and the craft gate first.
-- A killed `start-harness.sh all` lives on until its child harness exits and keeps the
-  port's lock. Kill the child node process too, then `stop`, before `serve`.
-- A red browser harness costs a timeout per failing scenario. Run it under `timeout`,
-  send its output to a file, and never run it twice in one command.
+- A killed `start-harness.sh all` keeps the port's lock until its child node exits: kill
+  that too, then `stop`. A red harness costs a timeout per scenario: run it under `timeout`.
+- A check must be able to fail where it stands. An observer that records a first sighting
+  cannot test a second visit, and a step whose stylesheet is already loaded proves nothing:
+  assert the precondition first. For "looks the same", record the old build twice before
+  changing anything, so the noise floor is known.
 - A against B needs a row for every way they differ. Phase 2 gave FSRS two points that the
   60-day cap had earned; only the reviewer capped SM-2 too. And a model marked against
   itself measures the plumbing: say so beside the number.

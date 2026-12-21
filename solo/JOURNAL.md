@@ -2,6 +2,77 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: each screen's stylesheet loads with its own route (seventeenth cloud run)
+
+- **Orient:** CI green at `c09c0ff`. No note from Caleb. `competition` is two commits
+  ahead, so no sync. Fetched again after picking, before the full harness run and before
+  pushing: nobody was on it.
+- **Item:** backlog item 2, the top open item.
+- **Shipped:** `d3e158b`. `styles/index.css` no longer imports a screen's file. Each one is
+  imported by a route file of the route that draws it: check-in, Home, the tutor,
+  flashcards, the League and the staff room (all seven files) by their layouts, the
+  patients' file by the `/cases` layout (the waiting room and the consult room both draw
+  it), and the waiting room's by its page, because that layout also wraps the consult room.
+  Home also imports the League's, because the Monday ceremony plays over the lobby. No rule
+  changed, nothing on screen changed, no dependency.
+- **Measured: first-load CSS per route**, `solo_baseline.mjs --no-fps`, kB raw (gzipped).
+  JS did not move.
+
+  | route | before | after |
+  |---|---|---|
+  | `/` (sign-in), `/studio`, not-found | 598.8 (100.3) | 225.2 (40.0) |
+  | `/checkin` | 598.8 (100.3) | 259.9 (46.7) |
+  | `/chat` | 598.8 (100.3) | 266.4 (48.4) |
+  | `/flashcards` | 598.8 (100.3) | 276.8 (49.3) |
+  | `/leaderboard` | 598.8 (100.3) | 278.1 (49.7) |
+  | `/admin` and its four parts | 598.8 (100.3) | 290.9 (51.4) |
+  | `/cases` | 598.8 (100.3) | 296.9 (53.8) |
+  | `/homepage` | 598.8 (100.3) | 298.5 (54.0) |
+
+  The item's check asked for `/checkin` and `/homepage` under 300: 259.9 and 298.5. Home
+  clears it by 1.5 kB, and 54 of its kB are the League's, loaded for a ceremony that plays
+  once a week. That is the next cut (backlog). The League's file is one chunk shared by
+  both routes, not two copies.
+- **Does every screen look the same?** Before touching anything I served the old build and
+  recorded 18 addresses at 390x844 and 1440x900: a screenshot, and for every element its
+  box and 23 computed properties. Twice, for the noise floor: only the HUD's streak
+  countdown moved. After the change, the same 36 recordings differ from the old ones in the
+  countdown, and in the flashcards marquee's line, which the same build draws either way
+  (six loads: three of each; the line is random and my pin did not hold it). Nothing else.
+- **Test first:** `route_styles_logic.mjs` follows every route's imports (static and
+  dynamic, type imports left out) and holds the route to exactly the stylesheets its
+  screens, its scene's backdrop and the ceremony need: one too few is an unstyled screen,
+  one too many is the weight coming back. Watched failing twice, on its own lines: first on
+  `index.css` still importing, then, with the imports gone, on `/checkin` drawing a screen
+  nothing styled. Then 18 mutations (a sheet back in `index.css`, a layout without its
+  sheet, a sheet too many, Home without the League's, the waiting room's on the consult
+  room, a component importing its own sheet, the order swapped, the ceremony's gate gone, a
+  route moved to another scene, and so on): 18 caught, no pattern missed, the control
+  survived.
+- **The moment, which source cannot show.** `route_styles_assert.mjs` (a browser harness,
+  so CI runs it): a MutationObserver installed before the app records, the instant a
+  screen's root is added, whether a rule for it was already loaded. Nine hard loads and a
+  walk along the tab bar inside one page. It also holds that no other screen's rules are in
+  the document. I built a wrong variant on purpose (the tutor without its sheet, flashcards
+  with the gate's as well): three checks failed, the three that should.
+- **Independent review** (a fresh subagent, given the diff and five invariants, not my
+  conclusions). It found no rule lost and no cascade tie, and it found my tests soft in six
+  places, all fixed before the commit: the walk's last step re-read a value recorded on
+  load and could not fail; the League step could not fail because Home had already loaded
+  its sheet (the walk now starts at the tutor and every step first proves the sheet is
+  absent); three scene backdrops live in screen stylesheets and my table had two; the
+  not-found file was not an entry; the ceremony's gate was read but not checked; and two
+  sentences in my comments were false (the files used to load before `index.css`'s own
+  rules, not after; the consult scene does have art).
+- **Counts:** pytest 3,011 passed. Typecheck clean. Logic harnesses 60 of 60 (one new).
+  Source scan clean, 32 craft sources. Browser harnesses 24 of 24 on the cloud box (one
+  new), the craft gate among them.
+- **CI:** `d3e158b` green on the first attempt (run 50923849063): pytest, typecheck and build
+  with every browser harness (the new one included), supply-chain audit. I held this entry
+  until it finished.
+- Next: the two cuts this leaves (backlog item 2's remainder): the ceremony's stylesheet on
+  Home, and the 100 kB of pre-redesign rules (`aurora.css`, `eyebot.css`) that every game
+  screen still loads. Or item 3, self-hosting the fonts, which is next in rank.
 ## 2026-12-21: a typed answer never schedules a card (sixteenth cloud run)
 
 - **Orient:** CI green at `10325a6`. No note from Caleb. `competition` is two commits
