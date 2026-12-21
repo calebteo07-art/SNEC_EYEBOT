@@ -2,6 +2,46 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: a typed answer never schedules a card (sixteenth cloud run)
+
+- **Orient:** CI green at `10325a6`. No note from Caleb. `competition` is two commits
+  ahead, so no sync. Fetched again after picking, before the fix and before pushing:
+  nobody was on it.
+- **Item:** backlog item 13, as the last entry said. Items 2 to 12 rank above it and are
+  still open; I took the one whose decision phase 4 had already made, and it is small.
+- **Shipped:** `3ec8c38`. `/api/flashcards/check` grades and does nothing else. Gone: the
+  SM-2 write behind `card_id`, the four request fields that fed it (`card_id`,
+  `repetitions`, `easiness`, `interval_days`), and `tools/workers/tasks/sm2_review.py`,
+  the Celery task that made the same write and had no caller. The response is unchanged.
+  No migration, no flag, no dependency, nothing on screen.
+- **What it closes.** The screen never sent an id, so no student lost a schedule. But the
+  write went by `card_id` alone with numbers from the request: any signed-in student could
+  re-plan any card they could name, ten times a minute. Deck completion's SM-2 path still
+  trusts its request the same way; that is item 12, unchanged.
+- **Decided: old fields are ignored, not refused.** A cached client that still sends
+  `card_id` gets its grade. Refusing it would break a typed answer for no gain.
+- **Decided: the two old tests are replaced, not kept.** `test_flashcard_sm2_persist.py`
+  pinned that the write happens in the request and under the cap. Both pinned the
+  behaviour this item removes, so they went with it; five tests in
+  `tests/api/test_flashcard_check_never_schedules.py` pin its absence, and
+  `test_sm2_course.py` now counts one `course_review` writer where it listed three.
+- **Decided: the Celery app stays, empty.** Removing the worker, its compose service and
+  the requirement changes the image and three docs. That is its own item (13's remainder).
+- **Test first:** five of the six new or changed tests were watched failing, each on its
+  own line of the run; the sixth ("a typed answer is graded") passed before and after, as
+  it should. Then seven mutations (the write back in the route, back behind a guard, the
+  FSRS write from the route, `card_id` back on the request, a schedule write in another
+  module, the task file back, the Celery include back): seven caught, every mutant
+  imported, no pattern missed, the control survived.
+- **Counts:** pytest 3,011 passed, exit 0 (3,008 before: two removed, five new). Python
+  only, so no frontend gate ran here; CI ran them all.
+- **CI:** `3ec8c38` green on the first attempt (run 50894095715): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- **One wrong sentence, caught before the commit.** My first comment in the route said
+  completion "reads and writes the caller's rows". Under SM-2 it does not (item 12). I had
+  read that code ten minutes earlier and still wrote it. The lesson is in the playbook.
+- Next: item 2, the 581 kB stylesheet on every screen. It is the top open item, it is
+  measurable with `solo_baseline.mjs`, and it has waited behind the memory engine all day.
 ## 2026-12-21: the memory engine, phase 8: holding the new deck back (fifteenth cloud run)
 
 - **Orient:** CI green at `694a4a9`. No note from Caleb. `competition` is two commits

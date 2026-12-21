@@ -104,17 +104,21 @@ journal. Epics ship one phase per run, and every phase works on its own.
     the client sends, and `update_card_sm2` writes by `card_id` alone. The FSRS path reads
     the caller's own rows and scopes its write; give SM-2 the same read and scope. Also
     `results` has no length bound.
+    (The other request that could do this, `/api/flashcards/check`, lost its write on
+    2026-12-21, so completion is the only one left.)
     Check: a pytest where a request's numbers disagree with the stored row fails first,
     then passes; a write to another student's card is refused.
 
-13. **The typed-answer endpoint never schedules.** `/api/flashcards/check` updates SM-2
-    only when given a `card_id`, and `useReasonCheck` never sends one; the Celery task
-    `tools/workers/tasks/sm2_review.py` has no caller either. Decide: remove the dead
-    write, or send the id and make a graded typed answer count (it is the one place a
-    Hard or Easy signal exists).
-    Decided 2026-12-21 (phase 4's measurement): remove the dead write. The typed grade
-    does not schedule.
-    Check: grep shows one scheduling path.
+13. **Done 2026-12-21 (`3ec8c38`): a typed answer never schedules.** What is left of it:
+    the Celery app has no task. `tools/workers/celery_app.py` includes nothing, the compose
+    file's `worker` service listens on `cards` and `sm2` for nobody, `docs/ARCHITECTURE.md`
+    says the folder holds media and digest tasks, and `celery[redis]` is still a
+    requirement (`redis` is listed on its own line, so the rate limiter does not lean on
+    it). Decide: remove the worker, the service, the requirement and the doc lines, or
+    keep the shell for a job that needs it. Removing a requirement changes the image, so
+    the Docker build in CI is the check.
+    Check: grep shows no `celery` outside the decision's own note; pytest, the build and
+    the supply-chain audit green.
 
 14. **The forecast can change tonight's deck after I have read it.** The forecast and the weak
     spots each land after the topics, so the card under START can change once or twice in

@@ -125,7 +125,8 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   in the page (the detector's source is under `~/.npm/_npx/*/node_modules/impeccable`) and
   print the element. Remember the gate's keyboard walk leaves the page scrolled.
 - Copy about what a round will serve is a claim about the server. Read the query that
-  serves it before writing "come first"; the reviewer caught it, I had not looked.
+  serves it before writing "come first"; the reviewer caught it, I had not looked. A code
+  comment about another function is the same claim: read that function first.
 - A full `start-harness.sh all` takes about 25 minutes here and stops at the first red
   harness. After a UI change run that screen's harnesses and the craft gate first.
 - A killed `start-harness.sh all` lives on until its child harness exits and keeps the
