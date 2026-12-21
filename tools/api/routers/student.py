@@ -50,10 +50,6 @@ class FlashcardCheckRequest(BaseModel):
     question: str
     student_answer: str
     correct_answer: str
-    card_id: str | None = None          # Supabase UUID — enables SM-2 update when present
-    repetitions: int = 0                # current card repetition count
-    easiness: float = 2.5               # current easiness factor
-    interval_days: int = 0              # current interval
 
 class FlashcardCheckResponse(BaseModel):
     feedback: str
@@ -237,21 +233,8 @@ async def flashcard_check(request: Request, body: FlashcardCheckRequest, current
         feedback = raw[:300]
     score = max(0, min(100, score))  # clamp to the 0-100 grading scale
 
-    # Persist the SM-2 schedule update in-request. This previously enqueued to Celery
-    # (process_review.delay) and only wrote synchronously if the enqueue RAISED — but no
-    # Celery worker is deployed, so the moment REDIS_URL is set the enqueue succeeds into
-    # an unconsumed queue and every review write is silently lost. The write is a single
-    # async Supabase upsert; do it inline. Non-critical: a failure must never break the
-    # score response the student is waiting on.
-    if body.card_id:
-        quality = round(score / 20)  # map 0-100 → 0-5 for SM-2
-        try:
-            new_interval, new_ease, new_reps = course_review(
-                quality, body.repetitions, body.easiness, body.interval_days
-            )
-            await update_card_sm2(body.card_id, new_interval, new_ease, new_reps, due_date(new_interval))
-        except Exception:
-            pass
+    # The grade is the whole answer: a typed answer never schedules a card. Deck
+    # completion is the one scheduling path.
 
     return FlashcardCheckResponse(feedback=feedback, score=score, mock_mode=MOCK_MODE)
 

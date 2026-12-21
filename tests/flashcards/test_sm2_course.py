@@ -66,11 +66,13 @@ class TestEveryWriterPlansUnderTheCap:
                    if p not in allowed and uncapped.search(p.read_text(encoding="utf-8"))]
         assert callers == []
 
-    def test_the_three_writers_are_the_ones_found(self):
-        callers = {p.relative_to(_TOOLS).as_posix() for p in _TOOLS.rglob("*.py")
-                   if re.search(r"\bcourse_review\(", p.read_text(encoding="utf-8"))}
-        assert callers == {"flashcards/sm2.py", "flashcards/term.py",
-                           "api/routers/student.py", "workers/tasks/sm2_review.py"}
+    def test_the_one_writer_is_the_one_found(self):
+        callers = {p.relative_to(_TOOLS).as_posix(): len(re.findall(
+                       r"\bcourse_review\(", p.read_text(encoding="utf-8")))
+                   for p in _TOOLS.rglob("*.py")}
+        # sm2.py defines it, the term tool measures it, deck completion writes with it.
+        assert {k: n for k, n in callers.items() if n} == {
+            "flashcards/sm2.py": 1, "flashcards/term.py": 1, "api/routers/student.py": 1}
 
 
 class TestTheTermToolMeasuresTheAppsOwnStep:

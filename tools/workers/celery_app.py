@@ -22,9 +22,7 @@ app = Celery(
     "eyebot",
     broker=REDIS_URL,
     backend=REDIS_URL,
-    include=[
-        "tools.workers.tasks.sm2_review",
-    ],
+    include=[],
 )
 
 app.conf.update(
@@ -33,7 +31,5 @@ app.conf.update(
     result_expires=3600,
     task_acks_late=True,          # re-queue on worker crash
     worker_prefetch_multiplier=1,  # fair dispatch — no head-of-line blocking
-    task_routes={
-        "tools.workers.tasks.sm2_review.*":      {"queue": "sm2"},
-    },
+    task_routes={},
 )
