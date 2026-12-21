@@ -402,7 +402,7 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-bank__words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ci-line { --dot-y: 44px; }
   .ci-st { flex: 0 0 72px; height: 98px; }
-  .ci-st--rest, .ci-st--rest-next { flex-basis: 50px; }
+  .ci-st--rest, .ci-st--rest-next { flex-basis: 58px; } /* "SAT 26" beside "SUN 27": at 50px the two plates met */
   .ci-st--named { flex-basis: 106px; }
   .ci-gate { grid-template-columns: minmax(0, 1fr); grid-template-areas: "gantry" "lanes" "row" "foot"; grid-template-rows: none; padding: 0 10px; align-content: start; container-type: inline-size; }
   .ci-gantry { width: 100%; padding: 18px 0 10px; }
@@ -450,7 +450,7 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-line { --dot-y: 38px; }
   .ci-st { height: 66px; flex: 1 0 62px; }
   .ci-st__code { display: none; }
-  .ci-st--rest, .ci-st--rest-next { flex-basis: 48px; } /* "SAT 19" beside "SUN 20": 44px let the two plates touch */
+  .ci-st--rest, .ci-st--rest-next { flex-basis: 54px; } /* and here at 44px */
   .ci-st__name, .ci-st__pname, .ci-st__earn, .ci-st__arc .ci-bus { display: none; }
   .ci-st__plate--named .ci-st__day { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .ci-st__flag { top: 2px; padding: 3px 6px; }
