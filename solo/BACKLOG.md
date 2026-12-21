@@ -4,13 +4,7 @@ Ranked, top first. Every item and every epic phase names the check that proves i
 done. Mark an item `blocked: <why>` instead of deleting it; move finished work to the
 journal. Epics ship one phase per run, and every phase works on its own.
 
-1. **A flaky check in `voice_consult_assert`.** "phone 360x800 typed: and with the hands
-   key on show" failed once in a full run on 2026-12-21 (the end key was measured at y 342
-   of 800, so something else in the check tripped) and passed 3 of 3 alone. Find what it
-   races and make the wait state-based.
-   Check: 10 runs in a row green, with no assertion loosened.
-
-2. **Epic: the memory engine.** Phase 1 shipped on 2026-12-21: `tools/flashcards/fsrs.py`
+1. **Epic: the memory engine.** Phase 1 shipped on 2026-12-21: `tools/flashcards/fsrs.py`
    is FSRS-6, exact against the reference, and nothing schedules with it yet.
    - Phase 2: switch scheduling over behind a flag, default off. Four things phase 1 found:
      (a) the three SM-2 columns round stability to whole days, which costs up to a day on
@@ -26,7 +20,7 @@ journal. Epics ship one phase per run, and every phase works on its own.
      lock, then a build. `fsrs.retrievability` is the number it draws. Check: its harness
      and the craft gate.
 
-3. **One 581 kB stylesheet on every screen.** The 2026-12-21 baseline found a single CSS
+2. **One 581 kB stylesheet on every screen.** The 2026-12-21 baseline found a single CSS
    file (581.5 kB raw, about 98 kB gzipped) in every route's HTML: every screen's styles,
    the staff console's included, load before the first paint of any screen. Move each
    screen's stylesheet from the global import to the route that uses it.
@@ -34,12 +28,12 @@ journal. Epics ship one phase per run, and every phase works on its own.
    `/homepage` under 300 kB raw CSS, with every harness and the craft gate green and
    before/after screenshots matching.
 
-4. **Self-host the fonts.** Move `next/font/google` in `frontend/src/app/layout.tsx` to
+3. **Self-host the fonts.** Move `next/font/google` in `frontend/src/app/layout.tsx` to
    `next/font/local` with the same CSS variables, so CI can't fail on Google Fonts.
    Check: `npm run build` and `npm run build:safe` both pass, the font fallback test
    passes, and before/after screenshots match.
 
-5. **Epic: see what patients see.** Vision simulators for the conditions the knowledge
+4. **Epic: see what patients see.** Vision simulators for the conditions the knowledge
    base describes (for example cataract, glaucoma field loss, macular degeneration,
    refractive error), drawn with WebGL or canvas over a clinic scene. No new dependency.
    - Phase 1: list each condition with its source passage from the repo. Build concepts
@@ -49,12 +43,12 @@ journal. Epics ship one phase per run, and every phase works on its own.
    - Phase 3: a recognition drill, "name what this patient sees", scored. Check: logic
      tests and the harness.
 
-6. **One consent read on `/api/leaderboard`.** `tools/api/routers/student.py` calls
+5. **One consent read on `/api/leaderboard`.** `tools/api/routers/student.py` calls
    `get_active_leaderboard_profiles()` and `get_all_consent()` separately. Hand the
    consent rows in, the way the League result already does.
    Check: a pytest that counts consent reads fails first, then passes. Response unchanged.
 
-7. **Epic: a day in the clinic.** A practice day built from `cases/`: a queue of patients,
+6. **Epic: a day in the clinic.** A practice day built from `cases/`: a queue of patients,
    triage and next-step decisions under a clock, scored against the existing checklists.
    Deterministic, keyless.
    - Phase 1: the simulation engine in plain TypeScript with logic tests (queue, clock,
@@ -62,20 +56,28 @@ journal. Epics ship one phase per run, and every phase works on its own.
    - Phase 2: concepts, a lock, then the screen. Check: its harness and the craft gate.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
-8. **Staff-console leftovers.** `deltaPct` in
+7. **Staff-console leftovers.** `deltaPct` in
    `frontend/src/aurora/components/admin/masteryView.ts` and the `.console-dark` rules in
    `frontend/src/aurora/aurora.css`.
    Check: grep shows no users; typecheck, logic, build and harnesses green.
 
-9. **Epic: study anywhere.** `frontend/public/sw.js` and `manifest.json` exist. Make
+8. **Epic: study anywhere.** `frontend/public/sw.js` and `manifest.json` exist. Make
    flashcards and case reading work fully offline, then sync answers when the connection
    returns. Check: a harness that goes offline mid-session and loses nothing.
 
-10. **Accessibility audit of the main screens** (home, tutor, flashcards, patients,
+9. **Accessibility audit of the main screens** (home, tutor, flashcards, patients,
    League). Use Playwright's accessibility snapshot: missing names, focus order, contrast
    against the `--ct-` tokens. Add the findings here, ranked.
    Check: findings listed with the screen and the element.
 
-11. **Epic: an eye you can take apart.** Interactive anatomy, layer by layer, labelled
+10. **Epic: an eye you can take apart.** Interactive anatomy, layer by layer, labelled
     from the knowledge base. Start with SVG and canvas; add 3D only if it earns a
     dependency (see the charter).
+
+11. **Fold checks that measure the viewport.** `voice_consult_assert` passed from 2026-12-15
+    with END under the tab bar, because "on screen" meant inside the viewport. Read the other
+    browser harnesses' fold and "in view" checks (League, flashcards, tutor, home) and hold
+    each to the tab bar's top edge or its screen's own box. Also: the typed room at 320x640
+    is exempt from the fold check and its hands step still overflows.
+    Check: every changed check fails against a planted overflow, then passes; findings
+    listed here.

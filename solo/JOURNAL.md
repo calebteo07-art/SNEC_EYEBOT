@@ -59,6 +59,48 @@ Newest first. One entry per run: date, item, commits, result, numbers, what's ne
 - Next: the memory engine, phase 2. Item 1's journal entry and backlog line belong to the
   run that fixed it; if they are still missing next run, write them from `eed91d9`.
 
+## 2026-12-21: the flake was telling the truth (fourth cloud run)
+
+- **Item:** backlog item 1, the flaky check in `voice_consult_assert`. CI was green at
+  `9d6ba35`, and the newest commit already had its journal entry, so nothing came first.
+- **Reproduced:** a scratch loop of the typed fold check failed 1 run in 10 at 360x800, and
+  10 in 40 once a `MutationObserver` in the page wrote down every commit. The journal's
+  "end key at y 342" was a misreading: 342 is the hands key, and END was the element out.
+- **Cause, measured:** two defects, and neither was in the test.
+  1. `useConsult` reset the stuck counter in an effect. When a step ticked, one frame was
+     committed with the new step's key and the step before's skip key together, 52px
+     taller (END at y 785 to 842 on an 800px screen). The check failed when it measured
+     inside that frame.
+  2. The settled layout was wrong too. Upright, the typed room's rows came to 674px in a
+     600px room at a hands step: END sat at y 733 to 790 with the tab bar starting at 732,
+     so a student could not end the consult from there. At 390x844 the tab bar covered
+     14px of it. With a note above the field the rows were 14px over at 360x800. The
+     harness passed all of it because "on screen" meant inside the viewport.
+- **Test first:** `voice_consult_assert` now measures "on screen" against the room's own
+  box, talked and typed, and watches every commit for a skip key beside a hands key.
+  Against the old build 11 checks failed: the skip valve at all eight sizes, and END at
+  both phones. I did not make any wait longer or any assertion looser.
+- **Shipped:** `eed91d9`. The counter resets while rendering, so the stale frame is never
+  committed. The patient's floor in the typed room is 120px (was 150px), a hands step's
+  script takes what is left (it had a 220px floor that only ever applied when the rows
+  did not fit), and the row shares are 4fr and 5fr instead of 0.8fr and 1fr, since a lone
+  share under 1fr leaves spare room to stretch the bar. Lock amended, marked `solo`.
+- **Numbers (from command output):** `voice_consult_assert` 257 checks (was 249), ten runs
+  in a row green; END's bottom edge at a typed hands step, 360x800: 790 before, 716 after,
+  in a room ending at 720; script height there 146px; typecheck green; logic harnesses
+  58/58; all 23 browser harness files, 2,506 `PASS` lines, 0 `FAIL`, exit 0. No Python
+  changed, so I left pytest to CI.
+- **Decided:** to fix the app and not the wait. The backlog asked for a state-based wait,
+  but a wait would have hidden a frame students see and a key they could not reach. I
+  looked at before and after screenshots at 360x800 and 390x844; at 360x800 the hands
+  step's script shows the newest line's name and first line, and scrolls.
+- **CI:** green, by way of the next push. `eed91d9`'s own run (50735172161) was cancelled
+  when the fifth run pushed `1b4b8b1` on top of it; pytest and the supply-chain audit had
+  already passed there. Run 50737158271 on `1b4b8b1`, which contains this commit, is green
+  on all three jobs: pytest, typecheck and build with every browser harness, supply-chain
+  audit. I held this entry back until that run finished, so as not to cancel it in turn.
+- Next: backlog item 1, the memory engine, phase 2 (the fifth run shipped phase 1).
+
 ## 2026-12-21: the baseline numbers (third cloud run)
 
 - **Item:** backlog item 1. CI was green at `9ee0b41` (run 50720565186), so nothing came first.

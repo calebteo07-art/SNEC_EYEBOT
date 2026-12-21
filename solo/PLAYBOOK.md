@@ -99,3 +99,9 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   and wikis download from `raw.githubusercontent.com`.
 - A push cancels the CI run still going for the commit before it. The new run covers both
   commits, so say in the journal which run stands for which.
+- A layout check that flakes may be right. Before touching its wait, record every commit with
+  a `MutationObserver` in the page and read the frames: the 2026-12-21 flake was a real stale
+  frame (state reset in an effect) on top of a real overflow. Reset derived state while
+  rendering, and measure "on screen" against the tab bar, never the viewport.
+- A push to `solo` cancels the CI run before it. Hold a docs-only push until the code push's
+  run has finished, and if another run's push cancels mine, read the result on its commit.
