@@ -64,6 +64,9 @@ test("KNOWN_ACTIONS is exactly what the backend writes to audit_events", () => {
   };
   walk(path.join(ROOT, "tools"));
   assert.ok(found.size >= 15, `expected the audit writers, found ${found.size}`);
+  // Written by the live app (main's admin.py upload-csv) into the same Supabase table, so this
+  // tree's scan can't see it; drop it here only once main no longer writes it.
+  found.add("import_students");
   assert.deepEqual([...found].sort(), [...KNOWN_ACTIONS].sort());
 });
 
@@ -104,6 +107,10 @@ test("the sentences read as a colleague would say them", () => {
   assert.equal(line(ev("import_csv", { actor: ADMIN, detail: "imported=0 skipped=3 emails_failed=0" })),
     "Admin One imported a class list: no accounts added, 3 rows skipped");
   assert.equal(line(ev("import_csv", { actor: ADMIN, detail: "" })), "Admin One imported a class list");
+  // The live app (main) writes the same table under its own name, with the created emails in
+  // the target and no emails_failed count. Same sentence; the address list stays in the record.
+  assert.equal(line(ev("import_students", { actor: ADMIN, target: "a@x.sg,b@x.sg", detail: "imported=2 skipped=1" })),
+    "Admin One imported a class list: 2 accounts added, 1 row skipped");
   assert.equal(line(ev("input_blocked", { actor: STUDENT, feature: "guardrail", detail: "reason=injection" })), "The tutor blocked a message from Ryan Teo");
   assert.equal(line(ev("input_blocked", { actor: STUDENT, feature: "guardrail_case" })), "The patient chat blocked a message from Ryan Teo");
   assert.equal(line(ev("input_blocked", { actor: STUDENT, feature: "guardrail_action" })), "The station blocked a message from Ryan Teo");
@@ -149,7 +156,7 @@ test("filters: Sign-ins, Security and Roles map exactly; Everything is everythin
   assert.deepEqual(FILTERS.map((f) => f.label), ["Everything", "Sign-ins", "Security", "Roles"]);
   assert.deepEqual([...SIGN_IN_ACTIONS].sort(), ["login_denied", "login_failed", "login_success", "password_change", "reset_completed", "reset_failed", "reset_requested"]);
   assert.deepEqual([...SECURITY_ACTIONS].sort(), ["input_blocked", "login_denied", "login_failed", "output_flagged", "reset_failed"]);
-  assert.deepEqual([...ROLE_ACTIONS].sort(), ["approve_student", "create_staff", "demote", "import_csv", "promote", "unapprove_student"]);
+  assert.deepEqual([...ROLE_ACTIONS].sort(), ["approve_student", "create_staff", "demote", "import_csv", "import_students", "promote", "unapprove_student"]);
   for (const a of KNOWN_ACTIONS) assert.ok(inFilter(ev(a), "all"));
   assert.ok(inFilter(ev("login_failed"), "signins") && inFilter(ev("login_failed"), "security"), "a failed sign-in is both");
   assert.ok(!inFilter(ev("login_success"), "security"));

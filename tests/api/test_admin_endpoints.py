@@ -257,8 +257,70 @@ def test_admin_approve_student_success():
         )
     assert r.status_code == 200
     assert r.json()["ok"] is True
-    assert r.json()["password"] == "TmpPass1!"
     assert r.json()["email_sent"] is True
+    # The welcome email carried the password; the reply must not carry a second copy.
+    assert "password" not in r.json()
+    assert "TmpPass1!" not in r.text
+
+
+def _approve_one(email_outcome):
+    """One student add with every write stubbed; `email_outcome` is send_email's side_effect
+    (None = sent, an Exception = failed)."""
+    with patch("tools.shared.db.get_approved", new=AsyncMock(return_value=None)), \
+         patch("tools.shared.db.get_supervisor", new=AsyncMock(return_value=None)), \
+         patch("tools.shared.db.get_consent_by_student_id", new=AsyncMock(return_value={"email": "admin@test.com", "student_id": "user_001"})), \
+         patch("tools.shared.db.upsert_approved", new=AsyncMock()), \
+         patch("tools.shared.db.upsert_auth", new=AsyncMock()), \
+         patch("tools.shared.db.insert_audit_event", new=AsyncMock()) as audit, \
+         patch("tools.api.routers.admin.seed_student_name", new=AsyncMock()), \
+         patch("tools.api.routers.admin.hash_password", return_value="hash"), \
+         patch("tools.shared.gmail_sender.send_email", side_effect=email_outcome), \
+         patch("tools.api.routers.admin.generate_password", return_value="TmpPass1!"):
+        r = client.post(
+            "/api/admin/approved",
+            json={"email": "new@test.com", "full_name": "New User", "role": "OA"},
+            cookies=_admin_headers(),
+        )
+    assert r.status_code == 200, r.text
+    return r, audit
+
+
+def test_admin_approve_returns_no_password_when_the_email_went():
+    r, audit = _approve_one(None)
+    body = r.json()
+    assert body["email_sent"] is True and body["email_error"] == ""
+    assert "password" not in body
+    assert "TmpPass1!" not in r.text
+    assert "TmpPass1!" not in repr(audit.call_args)
+
+
+def test_admin_approve_returns_the_password_only_when_the_email_failed():
+    """For that person the reply is the only copy: Forgot password needs email too."""
+    r, audit = _approve_one(Exception("gmail down"))
+    body = r.json()
+    assert body["email_sent"] is False and body["email_error"] == "gmail down"
+    assert body["password"] == "TmpPass1!"
+    assert "TmpPass1!" not in repr(audit.call_args)
+
+
+def test_admin_re_add_never_resets_or_returns_a_password():
+    """The repeat case: adding an address that already has a student account is refused
+    before any password is made, even with email down, where one would otherwise come back."""
+    with patch("tools.shared.db.get_approved", new=AsyncMock(return_value={"email": "new@test.com", "role": "OA"})), \
+         patch("tools.shared.db.upsert_approved", new=AsyncMock()) as mock_appr, \
+         patch("tools.shared.db.upsert_auth", new=AsyncMock()) as mock_auth, \
+         patch("tools.shared.gmail_sender.send_email", side_effect=Exception("gmail down")), \
+         patch("tools.api.routers.admin.generate_password", return_value="TmpPass1!") as gen_pw:
+        r = client.post(
+            "/api/admin/approved",
+            json={"email": "new@test.com", "full_name": "New User", "role": "OA"},
+            cookies=_admin_headers(),
+        )
+    assert r.status_code == 409
+    assert "TmpPass1!" not in r.text and "password" not in r.json()
+    gen_pw.assert_not_called()
+    mock_auth.assert_not_called()
+    mock_appr.assert_not_called()
 
 
 def test_account_ready_email_tells_students_to_use_a_personal_ipad_or_laptop():

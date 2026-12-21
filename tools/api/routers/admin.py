@@ -156,7 +156,12 @@ async def admin_approve_student(body: ApproveStudentRequest, request: Request, c
         actor=current_user["sub"], target=email, detail=f"role={role}",
         ip=_client_ip(request),
     )
-    return {"ok": True, "email_sent": email_sent, "email_error": email_error, "password": plain_pw}
+    out = {"ok": True, "email_sent": email_sent, "email_error": email_error}
+    # Same contract as the class import (my call, 2026-12-21): the temp password comes back
+    # only when the email failed, since then staff handing it over is the only way in.
+    if not email_sent:
+        out["password"] = plain_pw
+    return out
 
 @router.delete("/api/admin/approved/{email}")
 # shared_limit (fixed scope) not limit(): the path is templated by {email}, and slowapi's

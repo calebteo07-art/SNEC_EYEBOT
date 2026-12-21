@@ -4771,7 +4771,13 @@ only**, "Student app" (always labelled) and the console's own Sign out. No side 
   (criterion: which passwords an import shows), my call:* the reply carries a temp password only
   for a row whose email failed, since for that student the list is how they get one; a row whose
   email went says so and has no password field. Show and Copy appear only on the failed rows,
-  and an import where every email went has nothing to show.
+  and an import where every email went has nothing to show. *Refined 2026-12-21 (criterion: what
+  an import leaves behind), my call:* the live app now audits its own class imports as
+  `import_students` in the same table (its target lists the new addresses, its detail has no
+  failed-email count). The Audit page reads those as the same Roles sentence; this app's own
+  event stays `import_csv`, counts only. *Refined 2026-12-21 (criterion: which passwords an
+  add shows), my call:* a one-person add follows the import's contract: its reply carries the
+  temp password only when the email failed, so the key tag is the only place it can appear.
 - **Audit** (admin): the logbook. One plain sentence per event, grouped by day (weekday, date,
   count), Singapore time; failures in red with an icon and the words. Filters are index tabs on
   the page's top edge (Everything · Sign-ins · Security · Roles; the chosen one joins the page),
