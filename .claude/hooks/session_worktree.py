@@ -75,14 +75,15 @@ drops the node_modules you set up. Only call ExitWorktree if the user asks.\
 """
 
 SHIP_SOLO = """\
-SOLO — this is the `solo` branch in its own clone, which Claude builds alone. Read
-solo/CHARTER.md first; it overrides everything else. No worktree is needed here.
+SOLO — this is the `solo` branch, which Claude builds alone. Read solo/CHARTER.md
+first; it overrides everything else. No worktree is needed here.
 
 Ship a finished item to `solo` only, gates green first (/verify):
   git add <only this item's files>   &&  git commit
-  git push origin solo
+  git fetch origin solo && git rebase origin/solo   # runs can overlap
+  git push origin HEAD:solo
 Then watch `gh run list --branch solo --limit 1` (a cancelled run is not a pass).
-Never write to `main` or `competition`: the clone's pre-push hook refuses them.
+Never write to `main` or `competition`: solo/pre-push, installed first, refuses them.
 Keyless always: no .env, no API keys, no paid calls.\
 """
 

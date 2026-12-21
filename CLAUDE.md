@@ -112,16 +112,17 @@ POSIX snippets above also run via the Bash tool.
 
 ## Git (the `solo` branch)
 
-Claude builds `solo` alone (`solo/CHARTER.md`), in its own clone at
-`C:/Users/caleb/Projects/eyebot-solo`. Nothing else edits that clone, so it needs no
-worktree. `main` (the live app) and `competition` (Caleb's redesign) are never written
-from here: the clone's pre-push hook refuses any ref but `solo`.
+Claude builds `solo` alone (`solo/CHARTER.md`), in hourly cloud runs or in its own clone
+at `C:/Users/caleb/Projects/eyebot-solo`. Neither needs a worktree. `main` (the live app)
+and `competition` (Caleb's redesign) are never written from here: `solo/pre-push`,
+installed at the start of every run, refuses any ref but `solo`.
 
 After a finished item, with the gates green (`/verify`), never red:
 
 ```bash
 git add <this item's files> && git commit
-git push origin solo
+git fetch origin solo && git rebase origin/solo   # runs can overlap; my unpushed commits only
+git push origin HEAD:solo
 gh run list --branch solo --limit 1   # then gh run watch <id> --exit-status; cancelled is not a pass
 ```
 

@@ -51,9 +51,10 @@ keyboard, screen reader and with reduced motion, and reads clearly to a tired st
 
 ## Hard limits: no run crosses these
 
-- Push only `solo`. This clone's pre-push hook refuses anything else. Never push, merge
-  or open a pull request into `main` or `competition`.
-- Keyless, always. This clone has no `.env`: never create one, never set a Gemini or any
+- Push only `solo` (`git push origin HEAD:solo`). The `solo/pre-push` guard refuses
+  anything else, so every run installs it first. Never push, merge or open a pull request
+  into `main` or `competition`.
+- Keyless, always. No checkout of `solo` has a `.env`: never create one, never set a Gemini or any
   other API key, never call a paid service, never touch the live database or Render. AI
   features are built against `MOCK_MODE` mocks only.
 - No student audio, text or data goes to any third-party service. That includes browser

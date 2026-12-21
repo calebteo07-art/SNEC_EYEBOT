@@ -5,16 +5,24 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 
 ## Each run
 
-0. **Where am I.** Use absolute paths only (the Bash tool resets its folder every call):
-   `C:/Users/caleb/Projects/eyebot-solo`. Check `git -C <that path> branch --show-current`
-   says `solo`. If the tree isn't clean, an earlier run died mid-way. Read the journal's
+0. **Where am I.** Runs happen in the cloud from a fresh checkout, or in the laptop clone
+   at `C:/Users/caleb/Projects/eyebot-solo`. Use absolute paths (the Bash tool resets its
+   folder every call). Then set up:
+   - `git fetch origin solo competition && git checkout -B solo origin/solo`, unless
+     you're already on `solo` with work in progress;
+   - `git config user.name "Claude (EyeBot solo)" && git config user.email noreply@anthropic.com`;
+   - `cp solo/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push`, the guard
+     that refuses any push but `solo`;
+   - a fresh checkout also needs `pip install -r requirements.txt -r requirements-dev.txt`,
+     `npm ci --ignore-scripts` in `frontend/`, and for UI work
+     `npx playwright install --with-deps chromium`.
+   If the laptop clone's tree isn't clean, an earlier run died mid-way. Read the journal's
    top entry and the diff. A finished change that passes its gates gets committed;
    anything else gets `git stash push -u -m "abandoned <date>"` and a journal line.
 1. **Room check.** If the `get_usage` tool is available and the 5-hour limit is above 70%
    or the weekly all-models limit is above 80%, end the run now with one plain line.
-   Caleb's own work comes first. Also end the run if another solo run is still going:
-   check for an untracked `.tmp/solo-run.lock` younger than two hours. Otherwise create
-   that lock, and delete it when the run ends.
+   Caleb's own work comes first. Runs can overlap, so step 9 always rebases onto the
+   latest `origin/solo` before pushing.
 2. **Orient (five minutes).** `git fetch origin`, `git log --oneline -5`, the top two
    journal entries, and `solo/FROM-CALEB.md` if it exists. Then
    `gh run list --branch solo --limit 3`. If the last CI run is red, fixing it is this
@@ -35,7 +43,7 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
    item or one epic phase: complete, coherent and usable on its own. Before shipping
    anything big, have a fresh subagent review it against the charter.
 7. **Verify.** Run `/verify`, which picks the gates from the diff. For a UI change:
-   - take the shared build lock with
+   - on Caleb's laptop only, take the shared build lock with
      `mkdir C:/Users/caleb/Projects/SNEC_AI_CHATBOT/.tmp/revamp-build-lock` and remove it
      afterwards;
    - serve on `HARNESS_PORT=3177`;
@@ -43,7 +51,9 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
    - screenshot at 390x844 and 1440x900 into `.tmp/solo-shots/<date>/` and look at them.
 8. **Two strikes.** If the same gate fails twice after real fixes, stop. Revert the
    item's changes, mark it `blocked: <why>` in the backlog, and say so in the journal.
-9. **Ship.** Commit in my voice, then `git push origin solo`. Watch CI:
+9. **Ship.** Commit in my voice. Then `git fetch origin solo && git rebase origin/solo`
+   (my own unpushed commits only). If that pulled anything in, re-run the gates. Then
+   `git push origin HEAD:solo`. Watch CI:
    `gh run list --branch solo --limit 1`, then `gh run watch <id> --exit-status`. A first
    attempt that fails only on `next/font/google` gets one re-run. Anything else red is
    the next run's first item.
@@ -63,3 +73,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - Run pytest from the clone root, so Python imports this clone and not another checkout.
 - Grid items need `min-width: 0`, and `overflow: hidden` flex children squash.
 - If persisted client state changes shape, bump `PERSIST_SCHEMA_VERSION`.
+- In the cloud, Playwright's browser download is blocked, but Chrome for Testing is at
+  `$CHROME_PATH`. If the browser harnesses still can't run, push and treat CI's harness
+  run as the gate. Red CI is the next run's first item.

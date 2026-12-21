@@ -1,0 +1,9 @@
+#!/bin/sh
+# Solo clone guard: this folder may only ever push the `solo` branch.
+while read local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" != "refs/heads/solo" ]; then
+    echo "pre-push: this clone pushes only refs/heads/solo, refused $remote_ref" >&2
+    exit 1
+  fi
+done
+exit 0
