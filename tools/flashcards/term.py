@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+"""A simulated term of study: what a scheduler does to one student, measured
+before any student meets it.
+
+One student works through the whole OA bank: a new ladder deck every study day
+until the bank runs out, plus every card that is due. Whether a card is
+remembered is drawn from the forgetting curve of a true memory kept beside the
+scheduler's own bookkeeping, so a scheduler that waits too long pays in misses
+and one that asks too soon pays in reviews. First sight of a card is right 3
+times in 4.
+
+The true memory is itself a model, and there are two readings of a miss:
+
+    "model"   FSRS as published: every miss makes the card truly harder.
+    "frozen"  A miss is chance. The first answer sets the card's difficulty
+              and it never moves.
+
+Real students sit somewhere between, so a result that holds under both is
+worth trusting, and one that flips is an open question. Nothing here knows
+anything about a real student: no database, no network, no key.
+
+What the two truths cannot show, so that no number here is read for more than
+it is:
+
+  - Under "model" the truth is FSRS itself, with the same parameters, days and
+    answers. FSRS then plans exactly as the oracle does. That row is the
+    plumbing checked, not FSRS measured, and SM-2 is being marked against
+    FSRS's own curve.
+  - "frozen" has two difficulties, 2.1 and 6.4, dealt by the first answer,
+    which is a coin that lands right 3 times in 4 for every card. It bounds
+    "misses are chance". It is not a model of cards that are hard in themselves.
+  - FSRS and the oracle stop at COURSE_INTERVAL_CAP; SM-2 does not. The capped
+    SM-2 row separates what the cap does from what the algorithm does.
+  - Every study day is 09:00 sharp and only due cards are reviewed. The app
+    counts due dates by calendar day and schedules whatever a deck held.
+
+Usage:
+    python -m tools.flashcards.term [--days 180] [--seeds 1,2,3] [--skip 0.3]
+
+Usage (from other tools):
+    from tools.flashcards.term import simulate, fsrs_step, sm2_step, ORACLE
+"""
+
+import argparse
+import random
+import sys
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from statistics import mean, pstdev
+from datetime import datetime, timedelta, timezone
+
+from tools.flashcards import fsrs, sm2
+from tools.flashcards.card_levels import DECK_COUNT, get_deck_cards
+from tools.flashcards.flashcard_sets import topic_sets_for
+from tools.flashcards.fsrs import AGAIN, EASY, GOOD
+
+HARD_FROM = 9.0  # difficulty runs 1 to 10; from here a right answer earns little
+FIRST_SIGHT_RIGHT = 0.75
+ORACLE = "oracle"  # in place of a step: plan every card from its true memory
+
+_START = datetime(2026, 12, 21, 9, 0, tzinfo=timezone.utc)
+_NEW_CARD = {"repetitions": 0, "easiness": 2.5, "interval_days": 0, "last_reviewed": None}
+
+
+@dataclass(frozen=True)
+class Term:
+    cards: int                 # cards met
+    study_days: int
+    reviews: int               # due cards answered (first sights are not reviews)
+    due_per_day: tuple[int, ...]
+    longest_interval: int
+    known_at_the_end: float    # mean true chance of recall the day after the term
+    under_target: tuple[int, ...]  # per day, after that day's study: cards at 90% or under
+    difficulties: tuple[float, ...]  # the scheduler's difficulty for every card, at the end
+    true_difficulties: tuple[float, ...]  # the true memory's, card for card with the line above
+    told_easy: int             # times the scheduler was told Easy
+    recall_at_review: tuple[tuple[float, float], ...]  # (scheduler's difficulty, true recall) per review
+
+    @property
+    def hard_cards(self) -> int:
+        return sum(d >= HARD_FROM for d in self.difficulties)
+
+
+def fsrs_step(row: dict, rating: int, now: datetime) -> dict:
+    """One deck-completion review under FLASHCARD_SCHEDULER=fsrs, migration 020 applied."""
+    got = fsrs.schedule(row, rating, now)
+    return {"interval_days": got.interval, "easiness": got.easiness,
+            "repetitions": got.repetitions, "stability": got.stability,
+            "difficulty": got.difficulty, "last_reviewed": now.isoformat()}
+
+
+def sm2_step(row: dict, rating: int, now: datetime) -> dict:
+    """One deck-completion review under the default: right is quality 5, a miss is 2."""
+    interval, easiness, reps = sm2.next_review(
+        2 if rating == AGAIN else 5, row["repetitions"], row["easiness"], row["interval_days"])
+    return {"interval_days": interval, "easiness": easiness, "repetitions": reps}
+
+
+def sm2_capped_step(row: dict, rating: int, now: datetime) -> dict:
+    """SM-2 held to the course cap FSRS plans under. The app has no such mode:
+    it is here so the cap's effect can be told from the algorithm's."""
+    got = sm2_step(row, rating, now)
+    return {**got, "interval_days": min(got["interval_days"], fsrs.COURSE_INTERVAL_CAP)}
+
+
+def oa_decks() -> list[list[str]]:
+    """The OA ladder, deck by deck, as question stems."""
+    return [[card["stem"] for card in get_deck_cards("OA", s["topic_key"], level)]
+            for s in topic_sets_for("OA") for level in range(1, DECK_COUNT + 1)]
+
+
+def simulate(
+    step: Callable[[dict, int, datetime], dict] | str,
+    *,
+    days: int = 180,
+    seed: int = 11,
+    decks: Sequence[Sequence[str]] | None = None,
+    truth: str = "model",
+    skip: float = 0.0,
+    rating_of: Callable[[bool, float, random.Random], int] | None = None,
+) -> Term:
+    """One student's term under `step`.
+
+    Args:
+        step:      (row, rating, now) -> the row's new schedule columns, or ORACLE.
+        decks:     Stems, one list per study day. Defaults to the OA ladder.
+        truth:     "model" or "frozen" (see the module docstring).
+        skip:      The chance that any one day is not studied at all.
+        rating_of: (correct, true recall, rng) -> the rating the scheduler is
+                   told. Defaults to Good for right and Again for a miss, which
+                   is all deck completion knows. The true memory always gets
+                   that default, whatever the scheduler hears. The oracle
+                   reads the truth and is told nothing.
+    """
+    if truth not in ("model", "frozen"):
+        raise ValueError(f"truth must be 'model' or 'frozen', got {truth!r}")
+    decks = oa_decks() if decks is None else decks
+    # Three dice, so skipping days or rating answers never changes which answers are right.
+    rng = random.Random(seed)
+    skip_rng, rating_rng = random.Random(f"{seed}-skip"), random.Random(f"{seed}-rating")
+
+    rows: dict[str, dict] = {}
+    memory: dict[str, fsrs.MemoryState] = {}
+    last: dict[str, int] = {}
+    due_on: dict[str, int] = {}
+    due_per_day, under_target, at_review = [], [], []
+    study_days = told_easy = 0
+
+    def held(stem: str) -> float:
+        """The difficulty the scheduler holds for a card it has reviewed."""
+        return memory[stem].difficulty if step == ORACLE else fsrs.memory_of(rows[stem]).difficulty
+
+    for day in range(days):
+        if skip_rng.random() < skip:
+            due_per_day.append(0)
+        else:
+            now = _START + timedelta(days=day)
+            due = [stem for stem, on in due_on.items() if on <= day]
+            due_per_day.append(len(due))
+            fresh = ([stem for stem in dict.fromkeys(decks[study_days]) if stem not in rows]
+                     if study_days < len(decks) else [])
+            study_days += 1
+            for stem in due + fresh:
+                if stem in rows:
+                    recall = fsrs.retrievability(day - last[stem], memory[stem].stability)
+                    at_review.append((held(stem), recall))
+                else:
+                    recall = FIRST_SIGHT_RIGHT
+                correct = rng.random() < recall
+                answer = GOOD if correct else AGAIN
+                before = memory.get(stem)
+                after = fsrs.review(before, answer, day - last.get(stem, day))
+                if truth == "frozen" and before is not None:
+                    after = fsrs.MemoryState(after.stability, before.difficulty)
+                memory[stem], last[stem] = after, day
+                if step == ORACLE:
+                    rows[stem] = {"interval_days": min(fsrs.interval_for(after.stability),
+                                                       fsrs.COURSE_INTERVAL_CAP)}
+                else:
+                    told = answer if rating_of is None else rating_of(correct, recall, rating_rng)
+                    told_easy += told == EASY
+                    rows[stem] = step(rows.get(stem, _NEW_CARD), told, now)
+                due_on[stem] = day + rows[stem]["interval_days"]
+        under_target.append(sum(
+            fsrs.retrievability(day - last[s], memory[s].stability) <= fsrs.DESIRED_RETENTION
+            for s in rows))
+
+    return Term(
+        cards=len(rows),
+        study_days=study_days,
+        reviews=sum(due_per_day),
+        due_per_day=tuple(due_per_day),
+        longest_interval=max((r["interval_days"] for r in rows.values()), default=0),
+        known_at_the_end=(sum(fsrs.retrievability(days - last[s], memory[s].stability) for s in rows)
+                          / len(rows)) if rows else 0.0,
+        under_target=tuple(under_target),
+        difficulties=tuple(held(s) for s in rows),
+        true_difficulties=tuple(memory[s].difficulty for s in rows),
+        told_easy=told_easy,
+        recall_at_review=tuple(at_review),
+    )
+
+
+# ── The report ──────────────────────────────────────────────────────────────
+
+def easy_at_random(share: float) -> Callable[[bool, float, random.Random], int]:
+    """A grade that says Easy on `share` of right answers and knows nothing."""
+    return lambda correct, recall, rng: AGAIN if not correct else EASY if rng.random() < share else GOOD
+
+
+def easy_when_strong(recall_from: float) -> Callable[[bool, float, random.Random], int]:
+    """A grade that says Easy exactly when the true memory was at `recall_from` or over."""
+    return lambda correct, recall, rng: AGAIN if not correct else EASY if recall >= recall_from else GOOD
+
+
+# (name, step, rating_of, whether the step keeps a difficulty of its own). SM-2
+# keeps none: read through `fsrs.memory_of` its rows give a number that mostly
+# follows the interval (a card the day after a miss reads 8), so the report
+# leaves SM-2's difficulty columns empty.
+SCHEDULERS = (
+    ("SM-2 (the default)", sm2_step, None, False),
+    ("SM-2, capped at 60 days", sm2_capped_step, None, False),
+    ("FSRS, Again and Good", fsrs_step, None, True),
+    ("FSRS, Easy on 30% at random", fsrs_step, easy_at_random(0.3), True),
+    ("FSRS, Easy when recall is 95%+", fsrs_step, easy_when_strong(0.95), True),
+    ("Oracle (plans from the truth)", ORACLE, None, True),
+)
+
+LEGEND = """\
+reviews   due cards answered over the term, mean over the seeds, then the spread (sd).
+peak      the most cards due on one day (new cards not counted).
+known     mean true chance of recall, over every card met, the day after the term.
+under 90% cards a day's study left at 90% recall or under: the mean day, then the worst.
+hard      cards the scheduler holds at difficulty 9 or more at the end.
+@review   true recall at the moment a due card is asked. A card missed comes back
+          the next day at well under 90%, so 89% here is on target.
+@hard     the same, for reviews of cards held at 9 or more.
+share     the part of all reviews that those cards take.
+Easy      times the scheduler was told Easy.
+A dash    nothing to measure: SM-2 keeps no difficulty, or no review qualified.
+Only FSRS and the oracle stop at 60 days. Under truth "model" FSRS is the oracle by
+construction, and SM-2 is marked against FSRS's own curve. Under "frozen" a card's
+difficulty is one of two values, set by its first answer."""
+
+
+def summarise(terms: Sequence[Term], keeps_difficulty: bool = True) -> dict:
+    """The report's numbers for one scheduler over several seeds. None where
+    there is nothing to measure."""
+    reviews = [t.reviews for t in terms]
+    asked = [recall for t in terms for _, recall in t.recall_at_review]
+    hard = [recall for t in terms for d, recall in t.recall_at_review if d >= HARD_FROM]
+    days = [count for t in terms for count in t.under_target]
+    met = any(t.cards for t in terms)
+    return {
+        "reviews": mean(reviews),
+        "spread": pstdev(reviews),
+        "peak": mean(max(t.due_per_day, default=0) for t in terms),
+        "known": mean(t.known_at_the_end for t in terms) if met else None,
+        "under_mean": mean(days) if days else None,
+        "under_worst": max(days, default=None),
+        "hard": mean(t.hard_cards for t in terms) if keeps_difficulty and met else None,
+        "at_review": mean(asked) if asked else None,
+        "at_hard": mean(hard) if keeps_difficulty and hard else None,
+        "share": len(hard) / len(asked) if keeps_difficulty and asked else None,
+        "told_easy": mean(t.told_easy for t in terms),
+    }
+
+
+def _cell(value, spec: str, width: int) -> str:
+    return f"{'-' if value is None else format(value, spec):>{width}}"
+
+
+_HEAD = (f"  {'':<32}{'reviews':>8}{'sd':>5}{'peak':>6}{'known':>8}{'under 90%':>13}"
+         f"{'hard':>6}{'@review':>9}{'@hard':>8}{'share':>7}{'Easy':>6}")
+
+
+def _row(name: str, got: dict) -> str:
+    return (f"  {name:<32}" + _cell(got["reviews"], ".0f", 8) + _cell(got["spread"], ".0f", 5)
+            + _cell(got["peak"], ".0f", 6) + _cell(got["known"], ".1%", 8)
+            + _cell(got["under_mean"], ".1f", 7) + _cell(got["under_worst"], "d", 6)
+            + _cell(got["hard"], ".0f", 6) + _cell(got["at_review"], ".1%", 9)
+            + _cell(got["at_hard"], ".1%", 8) + _cell(got["share"], ".0%", 7)
+            + _cell(got["told_easy"], ".0f", 6))
+
+
+def report(days: int, seeds: Sequence[int], skip: float) -> str:
+    out = [f"A term of {days} days on the OA bank, {skip:.0%} of days skipped, "
+           f"{len(seeds)} seeds ({', '.join(map(str, seeds))}).", LEGEND]
+    for truth in ("model", "frozen"):
+        out += [f"\ntruth: {truth}", _HEAD]
+        for name, step, rating_of, keeps_difficulty in SCHEDULERS:
+            terms = [simulate(step, days=days, seed=seed, truth=truth, skip=skip, rating_of=rating_of)
+                     for seed in seeds]
+            out.append(_row(name, summarise(terms, keeps_difficulty)))
+            if truth == "model" and name == "FSRS, Again and Good":
+                plain = terms
+    edges = (1, 3, 5, 7, 9, 10.01)
+    spread = ", ".join(
+        f"{lo:g} to {min(hi, 10):g}: {mean(sum(lo <= d < hi for d in t.difficulties) for t in plain):.0f}"
+        for lo, hi in zip(edges, edges[1:]))
+    out.append(f"\nFSRS, Again and Good, truth: model. Of {mean(t.cards for t in plain):.0f} cards, "
+               f"the scheduler's difficulty at the end, mean over the seeds: {spread}")
+    return "\n".join(out)
+
+
+def _days(text: str) -> int:
+    if (days := int(text)) < 1:
+        raise argparse.ArgumentTypeError("a term is at least one day")
+    return days
+
+
+def _chance(text: str) -> float:
+    if not 0.0 <= (chance := float(text)) <= 1.0:
+        raise argparse.ArgumentTypeError("a chance is between 0 and 1")
+    return chance
+
+
+def _seeds(text: str) -> list[int]:
+    try:
+        seeds = [int(part) for part in text.split(",")]
+    except ValueError:
+        raise argparse.ArgumentTypeError("seeds are whole numbers with commas between") from None
+    return seeds
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--days", type=_days, default=180)
+    parser.add_argument("--seeds", type=_seeds, default=list(range(1, 13)), help="comma-separated")
+    parser.add_argument("--skip", type=_chance, default=0.0, help="chance a day is not studied")
+    args = parser.parse_args(argv)
+    print(report(args.days, args.seeds, args.skip))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

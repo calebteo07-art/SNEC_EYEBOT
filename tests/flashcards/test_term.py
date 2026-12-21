@@ -1,0 +1,332 @@
+"""`tools.flashcards.term`: a simulated term of study, the instrument that
+measures a scheduler before any student meets it.
+
+The numbers it prints go in the journal, so these tests are about whether the
+instrument can be trusted: it reproduces the term already pinned in
+test_fsrs_schedule.py, it is repeatable, and each thing it counts means what
+its name says.
+"""
+import random
+from dataclasses import replace
+from datetime import datetime, timezone
+
+import pytest
+
+from tests.flashcards import test_fsrs_schedule as pinned
+from tools.flashcards import fsrs, term
+from tools.flashcards.fsrs import AGAIN, EASY, GOOD
+
+NOW = datetime(2026, 12, 21, 9, 0, tzinfo=timezone.utc)
+SMALL = [["a", "b", "c"], ["d", "e"]]  # every card met by day 1
+
+
+def _never_again(row, rating, now):
+    return {"interval_days": 10_000, "easiness": 2.5, "repetitions": 1}
+
+
+def _every_day(row, rating, now):
+    return {"interval_days": 1, "easiness": 2.5, "repetitions": 1}
+
+
+class TestItIsTheTermAlreadyPinned:
+    """Same student, same seed, same draws: the two simulations must agree to
+    the review, or one of them is measuring something else."""
+
+    @pytest.mark.parametrize("step, pinned_step", [
+        (term.sm2_step, pinned._sm2_step),
+        (term.fsrs_step, pinned._fsrs_step),
+    ])
+    def test_reviews_load_and_recall_match(self, step, pinned_step):
+        mine, theirs = term.simulate(step), pinned.Term(pinned_step)
+        assert mine.cards == theirs.cards
+        assert list(mine.due_per_day) == theirs.due_per_day
+        assert mine.reviews == theirs.reviews
+        assert mine.known_at_the_end == pytest.approx(theirs.known_at_the_end, abs=1e-12)
+
+    def test_a_term_with_skipped_days_or_ratings_draws_the_same_answers(self):
+        # Skips and ratings have their own dice, so turning one on never
+        # reshuffles which answers come out right.
+        def a_grade_that_rolls(correct, recall, rng):
+            rng.random()
+            return GOOD if correct else AGAIN
+
+        plain = term.simulate(term.sm2_step, days=60, skip=0.3)
+        assert plain == term.simulate(term.sm2_step, days=60, skip=0.3,
+                                      rating_of=a_grade_that_rolls)
+
+    def test_what_the_scheduler_is_told_never_reaches_the_true_memory(self):
+        # A step that ignores the rating plans the same days, so the truth,
+        # and with it every answer, must come out the same.
+        plain = term.simulate(_every_day, decks=SMALL, days=40)
+        told = term.simulate(_every_day, decks=SMALL, days=40,
+                             rating_of=lambda correct, recall, rng: EASY)
+        assert plain == replace(told, told_easy=0)
+
+
+class TestRepeatable:
+    def test_the_same_seed_gives_the_same_term(self):
+        assert term.simulate(term.fsrs_step, days=60, seed=5) == term.simulate(term.fsrs_step, days=60, seed=5)
+
+    def test_another_seed_gives_another(self):
+        assert term.simulate(term.fsrs_step, days=60, seed=5) != term.simulate(term.fsrs_step, days=60, seed=6)
+
+
+class TestWhatItCounts:
+    def test_a_card_never_shown_again_is_never_reviewed_and_is_forgotten(self):
+        got = term.simulate(_never_again, decks=SMALL, days=60)
+        assert got.cards == 5 and got.reviews == 0
+        assert got.recall_at_review == ()
+        assert got.under_target[-1] == 5
+        assert got.known_at_the_end < 0.9
+
+    def test_a_card_shown_every_day_is_reviewed_every_day(self):
+        got = term.simulate(_every_day, decks=SMALL, days=10)
+        # a, b, c are due on days 1 to 9, d and e on days 2 to 9.
+        assert got.reviews == 3 * 9 + 2 * 8
+        assert len(got.recall_at_review) == got.reviews
+        assert all(0.0 < recall <= 1.0 for _, recall in got.recall_at_review)
+
+    def test_under_target_is_counted_after_each_days_study(self):
+        got = term.simulate(_never_again, decks=SMALL, days=60)
+        assert len(got.under_target) == 60
+        assert got.under_target[0] == 0  # just studied: nothing has had a day to fade
+        assert got.under_target == tuple(sorted(got.under_target))  # nothing ever comes back
+        # Asked every day, every card has just been answered when the count is taken.
+        # Counted before study, the cards missed yesterday would show.
+        assert set(term.simulate(_every_day, decks=SMALL, days=40).under_target) == {0}
+
+    def test_under_target_starts_at_ninety_percent(self):
+        # A card right at first sight holds 2.3 days of stability: 91% after two
+        # days and 87% after three. One card, never shown again, seed chosen so
+        # its first answer is right.
+        got = term.simulate(_never_again, decks=[["a"]], days=5, seed=1)
+        assert got.true_difficulties == (pytest.approx(fsrs.review(None, GOOD).difficulty),)
+        assert got.under_target == (0, 0, 0, 1, 1)
+
+    def test_recall_at_a_review_is_the_true_memorys_not_the_schedulers(self):
+        # Asked daily, the row always says "one day, ease 2.5", which the
+        # scheduler's own reading would call 90% every time. The truth moves.
+        got = term.simulate(_every_day, decks=SMALL, days=30)
+        recalls = {round(recall, 6) for _, recall in got.recall_at_review}
+        assert len(recalls) > 10
+        assert round(fsrs.retrievability(1, fsrs.review(None, GOOD).stability), 6) in recalls
+
+    def test_a_stem_twice_in_one_deck_is_met_once(self):
+        got = term.simulate(_every_day, decks=[["a", "a", "b"]], days=10)
+        assert got.cards == 2 and len(got.recall_at_review) == got.reviews == 18
+
+    def test_due_cards_under_fsrs_are_met_near_the_target(self):
+        got = term.simulate(term.fsrs_step, days=120)
+        mean = sum(recall for _, recall in got.recall_at_review) / len(got.recall_at_review)
+        assert 0.85 < mean < 0.95
+
+    def test_the_schedulers_difficulty_is_read_off_every_row(self):
+        got = term.simulate(term.fsrs_step, days=120)
+        assert len(got.difficulties) == got.cards
+        assert all(1.0 <= d <= 10.0 for d in got.difficulties)
+        assert got.hard_cards == sum(d >= term.HARD_FROM for d in got.difficulties)
+
+    def test_the_schedulers_difficulty_is_not_the_truths(self):
+        # Told Again whatever happened, the scheduler's difficulty climbs on
+        # every review while a frozen truth holds one of its two values.
+        got = term.simulate(term.fsrs_step, decks=SMALL, days=30, truth="frozen",
+                            rating_of=lambda correct, recall, rng: AGAIN)
+        assert min(got.difficulties) > 9.0 > max(got.true_difficulties)
+
+    def test_an_sm2_rows_difficulty_is_the_conversion_of_its_columns(self):
+        got = term.simulate(_every_day, decks=SMALL, days=10)
+        assert set(got.difficulties) == {fsrs.state_from_sm2(2.5, 1).difficulty}
+
+    def test_a_reviews_difficulty_is_the_one_the_scheduler_held_before_it(self):
+        # Told Again every time, a card stands at 6.41 after its first sight and
+        # higher after every review. Its first review must record the 6.41.
+        got = term.simulate(term.fsrs_step, decks=SMALL, days=30,
+                            rating_of=lambda correct, recall, rng: AGAIN)
+        first = fsrs.review(None, AGAIN).difficulty
+        assert min(d for d, _ in got.recall_at_review) == pytest.approx(first)
+
+
+class TestSkippedDays:
+    def test_a_student_who_never_studies_meets_no_card(self):
+        got = term.simulate(term.fsrs_step, decks=SMALL, days=30, skip=1.0)
+        assert got.cards == 0 and got.reviews == 0
+        assert got.known_at_the_end == 0.0 and got.difficulties == ()
+
+    def test_skipping_leaves_cards_waiting(self):
+        every = term.simulate(term.fsrs_step, days=120)
+        some = term.simulate(term.fsrs_step, days=120, skip=0.3)
+        assert sum(some.under_target) > sum(every.under_target)
+        assert some.study_days < every.study_days == 120
+
+    def test_nothing_is_reviewed_on_a_skipped_day(self):
+        got = term.simulate(_every_day, decks=SMALL, days=200, skip=0.5)
+        assert 0 < got.study_days < 200
+        assert sum(1 for due in got.due_per_day if due) <= got.study_days
+
+    def test_the_decks_are_dealt_on_study_days_so_none_is_lost(self):
+        got = term.simulate(_every_day, decks=SMALL, days=200, skip=0.5)
+        assert got.cards == 5
+
+
+class TestTheFrozenTruth:
+    """The other reading of a miss: chance, not a sign the card is hard. The
+    true difficulty is set by the first answer and never moves."""
+
+    def test_under_it_a_miss_does_not_shorten_the_true_memorys_future(self):
+        ratchet = term.simulate(term.fsrs_step, days=180)
+        frozen = term.simulate(term.fsrs_step, days=180, truth="frozen")
+        # Same scheduler; the truth is kinder, so the student knows more.
+        assert frozen.known_at_the_end > ratchet.known_at_the_end
+
+    def test_a_cards_true_difficulty_is_its_first_answers_and_nothing_else(self):
+        got = term.simulate(term.fsrs_step, days=180, truth="frozen")
+        right, wrong = fsrs.review(None, GOOD).difficulty, fsrs.review(None, AGAIN).difficulty
+        assert set(got.true_difficulties) == {right, wrong}
+        share = got.true_difficulties.count(right) / got.cards
+        assert 0.70 < share < 0.80  # first sight is right 3 times in 4
+        moved = term.simulate(term.fsrs_step, days=180)
+        assert len(set(moved.true_difficulties)) > 50  # the published model moves it
+
+    def test_a_miss_still_costs_the_true_memory_its_stability(self, monkeypatch):
+        # Only the difficulty is frozen. Watch the truth's own reviews (the
+        # oracle makes no others): what a lapse leaves must be what the next
+        # review of that card starts from.
+        real, lapsed, started_from = fsrs.review, set(), set()
+
+        def watched(state, rating, elapsed_days=0):
+            after = real(state, rating, elapsed_days)
+            if state is not None:
+                started_from.add(state.stability)
+                if rating == AGAIN and elapsed_days >= 1:
+                    assert after.stability < state.stability
+                    lapsed.add(after.stability)
+            return after
+
+        monkeypatch.setattr(fsrs, "review", watched)
+        term.simulate(term.ORACLE, days=120, truth="frozen")
+        assert len(lapsed) > 20 and len(lapsed & started_from) > 0.9 * len(lapsed)
+
+    def test_the_oracle_schedules_from_the_truth_and_needs_fewer_reviews(self):
+        fsrs_term = term.simulate(term.fsrs_step, days=180, truth="frozen")
+        oracle = term.simulate(term.ORACLE, days=180, truth="frozen")
+        assert oracle.reviews < fsrs_term.reviews
+        assert oracle.longest_interval <= fsrs.COURSE_INTERVAL_CAP
+
+    def test_under_the_models_own_truth_fsrs_is_the_oracle(self):
+        assert term.simulate(term.ORACLE) == term.simulate(term.fsrs_step)
+
+    def test_the_oracle_holds_the_true_difficulty(self):
+        got = term.simulate(term.ORACLE, days=90, truth="frozen")
+        assert got.difficulties == got.true_difficulties
+
+    def test_an_unknown_truth_is_refused(self):
+        with pytest.raises(ValueError):
+            term.simulate(term.fsrs_step, decks=SMALL, days=5, truth="kind")
+
+
+class TestRatings:
+    def test_every_right_answer_rated_easy_leaves_fewer_hard_cards(self):
+        good = term.simulate(term.fsrs_step, days=120)
+        easy = term.simulate(term.fsrs_step, days=120,
+                             rating_of=lambda correct, recall, rng: EASY if correct else AGAIN)
+        assert easy.hard_cards < good.hard_cards
+
+    def test_sm2_reads_any_right_answer_as_the_app_does(self):
+        # Deck completion sends quality 5 for right and 2 for wrong, whatever the rating.
+        easy = term.simulate(term.sm2_step, decks=SMALL, days=40,
+                             rating_of=lambda correct, recall, rng: EASY if correct else AGAIN)
+        assert replace(easy, told_easy=0) == term.simulate(term.sm2_step, decks=SMALL, days=40)
+
+
+class TestTheCappedSm2:
+    def test_it_never_plans_past_the_course_cap_and_is_sm2_until_then(self):
+        capped, plain = term.simulate(term.sm2_capped_step), term.simulate(term.sm2_step)
+        assert capped.longest_interval == fsrs.COURSE_INTERVAL_CAP < plain.longest_interval
+        assert capped.due_per_day[:40] == plain.due_per_day[:40]
+        assert capped.reviews > plain.reviews
+
+
+class TestTheGrades:
+    def test_a_miss_is_again_whatever_the_grade(self):
+        for grade in (term.easy_at_random(1.0), term.easy_when_strong(0.0)):
+            assert grade(False, 0.99, random.Random(1)) == AGAIN
+
+    def test_easy_at_random_says_easy_on_its_share_of_right_answers(self):
+        rng, grade = random.Random(4), term.easy_at_random(0.3)
+        told = [grade(True, 0.5, rng) for _ in range(4000)]
+        assert set(told) == {GOOD, EASY}
+        assert 0.27 < told.count(EASY) / 4000 < 0.33
+
+    def test_easy_when_strong_says_easy_from_its_line_up(self):
+        grade = term.easy_when_strong(0.95)
+        assert grade(True, 0.95, None) == EASY and grade(True, 0.9499, None) == GOOD
+
+    def test_the_term_counts_the_times_easy_was_told(self):
+        got = term.simulate(_every_day, decks=SMALL, days=10,
+                            rating_of=lambda correct, recall, rng: EASY)
+        assert got.told_easy == 5 + got.reviews  # every first sight and every review
+        assert term.simulate(_every_day, decks=SMALL, days=10).told_easy == 0
+
+
+def _a_term(**over) -> term.Term:
+    base = dict(cards=8, study_days=3, reviews=4, due_per_day=(0, 1, 3), longest_interval=7,
+                known_at_the_end=0.5, under_target=(0, 2, 1), difficulties=(2.0, 9.0, 9.5, 5.0),
+                true_difficulties=(2.0, 2.0, 2.0, 2.0), told_easy=6,
+                recall_at_review=((2.0, 1.0), (9.0, 0.6), (9.5, 0.8), (5.0, 0.4)))
+    return term.Term(**{**base, **over})
+
+
+class TestTheSummary:
+    def test_every_number_is_what_its_name_says(self):
+        got = term.summarise([_a_term(), _a_term(reviews=8, known_at_the_end=0.7)])
+        assert got["reviews"] == 6 and got["spread"] == 2
+        assert got["peak"] == 3
+        assert got["known"] == pytest.approx(0.6)
+        assert got["under_mean"] == pytest.approx(1.0) and got["under_worst"] == 2
+        assert got["hard"] == 2
+        assert got["at_review"] == pytest.approx(0.7)
+        assert got["at_hard"] == pytest.approx(0.7)  # the 9.0 and the 9.5, not the 5.0
+        assert got["share"] == pytest.approx(0.5)    # of reviews, not of cards
+        assert got["told_easy"] == 6
+
+    def test_a_scheduler_that_keeps_no_difficulty_has_none_reported(self):
+        got = term.summarise([_a_term()], keeps_difficulty=False)
+        assert got["hard"] is None and got["at_hard"] is None and got["share"] is None
+        assert got["at_review"] == pytest.approx(0.7)
+
+    def test_nothing_to_measure_is_none_and_prints_as_a_dash(self):
+        empty = term.simulate(term.fsrs_step, decks=SMALL, days=5, skip=1.0)
+        got = term.summarise([empty])
+        assert got["known"] is None and got["at_review"] is None and got["at_hard"] is None
+        row = term._row("nobody", got)
+        assert "nan" not in row and row.split()[-1] == "0" and "-" in row.split()
+
+    def test_sm2_is_the_only_kind_reported_without_a_difficulty(self):
+        without = [name for name, step, _, keeps in term.SCHEDULERS if not keeps]
+        assert without == [name for name, step, _, _ in term.SCHEDULERS
+                           if step in (term.sm2_step, term.sm2_capped_step)] and len(without) == 2
+
+
+class TestTheReport:
+    def test_it_prints_every_scheduler_under_both_truths(self, capsys):
+        assert term.main(["--days", "30", "--seeds", "11,3"]) == 0
+        out = capsys.readouterr().out
+        assert "nan" not in out
+        model, frozen = out.split("truth: frozen")[0].split("truth: model")[1], out.split("truth: frozen")[1]
+        for name, *_ in term.SCHEDULERS:
+            assert name in model and name in frozen
+        rows = lambda block: [line.split()[-10:] for line in block.splitlines() if line.startswith("  FSRS, Again")]
+        assert rows(model) != rows(frozen)
+
+    def test_it_reports_the_term_it_was_asked_for(self):
+        got = term.report(30, [11, 3], 0.3)
+        assert "30 days" in got and "30% of days skipped" in got and "2 seeds (11, 3)" in got
+        terms = [term.simulate(term.sm2_step, days=30, seed=seed, skip=0.3) for seed in (11, 3)]
+        assert term._row("SM-2 (the default)", term.summarise(terms, False)) in got
+
+    @pytest.mark.parametrize("argv", [["--days", "0"], ["--skip", "1.5"], ["--seeds", ""],
+                                      ["--seeds", "a,b"]])
+    def test_a_term_that_cannot_be_run_is_refused_at_the_door(self, argv, capsys):
+        with pytest.raises(SystemExit) as stop:
+            term.main(argv)
+        assert stop.value.code == 2
