@@ -1,5 +1,9 @@
 # EyeBot
 
+> **You're on the `solo` branch.** Claude develops this branch on its own, on a schedule,
+> starting from Caleb's `competition` redesign. It's an experiment, not what students use:
+> `main` is the live app. The charter, playbook and journal are in [`solo/`](solo/).
+
 **An AI training platform for eye-care students, in production at the Singapore
 National Eye Centre (SNEC).** Built by Caleb Teo.
 

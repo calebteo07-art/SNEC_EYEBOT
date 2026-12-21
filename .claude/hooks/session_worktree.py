@@ -22,6 +22,8 @@ import sys
 WORKTREE_MARKER = os.path.join(".claude", "worktrees")
 # Only the `competition` branch (the redesign) carries its roadmap; `main` is the live app.
 COMPETITION_MARKER = os.path.join("docs", "competition", "roadmap.md")
+# Only the `solo` branch, which Claude builds alone in its own clone, carries a charter.
+SOLO_MARKER = os.path.join("solo", "CHARTER.md")
 
 ENTER = """\
 WORKTREE-PER-SESSION — standing user policy (2026-08-05).
@@ -72,6 +74,18 @@ Stay in the worktree afterwards — it is good for the whole session, and exitin
 drops the node_modules you set up. Only call ExitWorktree if the user asks.\
 """
 
+SHIP_SOLO = """\
+SOLO — this is the `solo` branch in its own clone, which Claude builds alone. Read
+solo/CHARTER.md first; it overrides everything else. No worktree is needed here.
+
+Ship a finished item to `solo` only, gates green first (/verify):
+  git add <only this item's files>   &&  git commit
+  git push origin solo
+Then watch `gh run list --branch solo --limit 1` (a cancelled run is not a pass).
+Never write to `main` or `competition`: the clone's pre-push hook refuses them.
+Keyless always: no .env, no API keys, no paid calls.\
+"""
+
 
 def checkout_root(cwd):
     """The worktree's top folder (the one holding `.git`), or cwd if none is found."""
@@ -92,7 +106,9 @@ def main():
         payload = {}
     cwd = payload.get("cwd") or os.getcwd()
     in_worktree = WORKTREE_MARKER in os.path.normpath(cwd)
-    if not in_worktree:
+    if os.path.isfile(os.path.join(checkout_root(cwd), SOLO_MARKER)):
+        context = SHIP_SOLO
+    elif not in_worktree:
         context = ENTER
     elif os.path.isfile(os.path.join(checkout_root(cwd), COMPETITION_MARKER)):
         context = SHIP_COMPETITION

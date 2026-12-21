@@ -32,6 +32,5 @@ This gate runs BEFORE claiming done / committing. Change under review: $ARGUMENT
    repeat case (second login, second submit, next deck).
 
 5. Only after 1–4 are green: commit with the evidence in the message (test name + gate
-   results), push to `competition` per the Git section of CLAUDE.md (contributors open a
-   pull request into it). If anything is red, report it plainly —
+   results), push to `solo` per the Git section of CLAUDE.md. If anything is red, report it plainly —
    never ship red.

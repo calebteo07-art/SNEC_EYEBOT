@@ -1,18 +1,9 @@
 # EyeBot — Agent Operating Guide
 
-> **Not Caleb? Stop and read `AGENTS.md` first. It overrides this file for you.**
-> Everything below is Caleb's rules for his own sessions; pushing straight to
-> `competition`, as the Git section does, is his alone. If you are a contributor, or an
-> agent working for one:
-> - Branch from `competition` and open a pull request **into `competition`**. Never push to
->   `main`, never open a pull request into `main`: `main` deploys to production.
-> - Everything runs keyless (`MOCK_MODE`; every `/api` call mocked in the harnesses). You
->   need none of Caleb's secrets and never the live database. No live AI call on his keys.
-> - Before the pull request: `python -m pytest -q`, then in `frontend/`: `npm ci
->   --ignore-scripts`, `npm run typecheck`, `npm run test:logic`, `node tests/_impeccable.mjs
->   detect`, and the browser harnesses for what you touched (`CONTRIBUTING.md`).
-> - UI work goes through its lock in `docs/design-locks.md` and the craft gate.
-> - Never commit secrets, `.env`, `data.sql` or any database dump.
+> **This is the `solo` branch. Claude builds it alone: read `solo/CHARTER.md` first. It
+> overrides anything below.** Push only `solo`, never `main` or `competition`. Keyless
+> always: no `.env`, no API keys, no paid calls, never the live database. Contributors
+> work on `competition` (`AGENTS.md`), not here.
 
 EyeBot is a **production** AI training platform for **SNEC** (Singapore National
 Eye Centre) allied-health students — Ophthalmic Assistants (OA), Technicians (OT),
@@ -119,52 +110,27 @@ CI (`.github/workflows/ci.yml`) gates pytest + typecheck + build + supply-chain 
 on every push; Dependabot handles bumps. Dev box is **Windows / PowerShell**; the
 POSIX snippets above also run via the Bash tool.
 
-## Git
+## Git (the `solo` branch)
 
-**Worktree per session (user policy, 2026-08-05).** Several sessions edit this repo at
-once. **Before your first `Edit`/`Write`, call `EnterWorktree`** — it branches from
-`origin/main` (`worktree.baseRef: fresh`), so you never inherit another session's
-unpushed commits, WIP files, index or `.next`. This is the `competition` branch, so then
-base the worktree on it: `git switch -c <short-name> origin/competition`. The
-`SessionStart` hook (`session_worktree.py`) tells you which side you're on and which
-branch you ship to. Read-only work needs no worktree.
-A fresh worktree has no `node_modules`: junction it to the main repo for `typecheck`
-(`next build` through a junction needs `--webpack`; Turbopack rejects an out-of-root
-symlink), or `npm ci` in the worktree when a concurrent session is churning the shared
-dir. Drop the junction with the reparse-point delete, **never `Remove-Item -Recurse`**.
+Claude builds `solo` alone (`solo/CHARTER.md`), in its own clone at
+`C:/Users/caleb/Projects/eyebot-solo`. Nothing else edits that clone, so it needs no
+worktree. `main` (the live app) and `competition` (Caleb's redesign) are never written
+from here: the clone's pre-push hook refuses any ref but `solo`.
 
-**Two versions, two ship targets (my call, 2026-12-16).** This branch, `competition`, is
-the redesign. Redesign work ships here and **never to `main`**: `main` is the app SNEC
-students use today, it auto-deploys to Render prod, and it only gets live-app fixes,
-made from a worktree based on `origin/main` under `main`'s own CLAUDE.md.
-
-After a completed task, stage + commit + **push directly to `competition`** — no feature
-branch, no asking first. **Verify green first** (the relevant pytest / typecheck / build /
-assert harness must pass) — never ship red. Stage only the files for this task. Ship from
-the worktree:
+After a finished item, with the gates green (`/verify`), never red:
 
 ```bash
-git add <this task's files> && git commit
-git fetch origin competition
-git rebase origin/competition      # if this pulls anything in, RE-RUN the gates
-git push origin HEAD:competition   # fast-forward; carries only your commits
-gh run list --branch competition   # a cancelled run is not a pass
+git add <this item's files> && git commit
+git push origin solo
+gh run list --branch solo --limit 1   # then gh run watch <id> --exit-status; cancelled is not a pass
 ```
 
-Re-`git fetch` immediately *before* the push — several sessions push to `competition`.
-Then keep working in the same worktree (it's good for the whole session, and leaving
-drops the `node_modules` you set up); cleanup is the keep/remove prompt at session exit,
-so only call `ExitWorktree` when the user asks. **Never push the shared checkout's local
-`main`** — it carries other sessions' unpushed, unverified work.
+Caleb's redesign comes in by merge, never rebase, because `solo` is pushed history:
+`git merge origin/competition` (`solo/PLAYBOOK.md` says when), then the full gates.
 
-Teammates never push: they open pull requests into `competition` from their forks, and
-only I merge (`CONTRIBUTING.md`).
-
-**Voice (the repo is public and is Caleb's portfolio).** Commit messages, comments and
-docs are written as Caleb, in the first person: "my call, 2026-08-06", never "(user,
-2026-08-06)", "user directive" or "the user wants". "The user" may only mean an app user.
-A commit message describes the change, never the session that made it — no "session",
-"handoff", "per the user", or notes about rewording or voice.
+**Voice.** Commits, comments and docs on `solo` are Claude's own, in the first person,
+describing the change and never the run that made it. Never written as Caleb. "The user"
+means an app user only.
 
 ## Guardrails (each encodes a real past failure → use the slash command)
 

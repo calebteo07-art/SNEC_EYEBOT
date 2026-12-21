@@ -51,3 +51,24 @@ def test_shared_checkout_points_redesign_work_at_competition(tmp_path):
     ctx = _context(tmp_path)
     assert "EnterWorktree" in ctx
     assert "origin/competition" in ctx
+
+
+def _solo_clone(tmp_path):
+    root = tmp_path / "eyebot-solo"
+    (root / "frontend").mkdir(parents=True)
+    (root / ".git").mkdir()
+    (root / "solo").mkdir()
+    (root / "solo" / "CHARTER.md").write_text("# charter\n")
+    (root / "docs" / "competition").mkdir(parents=True)
+    (root / "docs" / "competition" / "roadmap.md").write_text("# roadmap\n")
+    return root
+
+
+def test_solo_clone_ships_only_to_solo(tmp_path):
+    # The solo clone is no worktree and carries the competition roadmap too; it must
+    # still be told to push solo, and never sent to EnterWorktree or another branch.
+    ctx = _context(_solo_clone(tmp_path) / "frontend")
+    assert "git push origin solo" in ctx
+    assert "solo/CHARTER.md" in ctx
+    for wrong in ("HEAD:main", "HEAD:competition", "EnterWorktree"):
+        assert wrong not in ctx
