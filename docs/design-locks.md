@@ -963,6 +963,14 @@ calls in both modes. What the build settled:
   keeps its room: the plate's head is one line, the field's "To" line is for a screen reader,
   and the hands strip is one row. At 667×375 and 740×360 with the skip strip up, that leaves
   about 34px of script, enough for the newest line to start in view; it scrolls.
+- *The room's rows fit the room (`solo`, 2026-12-21, criterion 7):* "on screen" is measured
+  against the room's own box, not the viewport, since the tab bar lies over whatever hangs
+  below it. Upright at 360×800 the typed room's rows came to 14px more than the room with a
+  note above the field, and to 74px more at a hands step (30px at 390×844), which put END
+  under the tab bar. The patient's floor is 120px (it was 150px) and a hands step's script
+  takes what is left (it had a 220px floor); wherever the rows already fit, nothing moves. At
+  360×800 that leaves a hands step 146px of script. The skip valve of the step before is
+  never drawn beside the new step's key, not even for a frame.
 
 ## Patients, the waiting room (`/cases`), "The clinic waiting room" — LOCKED 2026-12-15
 Approved by me on 2026-12-15 from the mocks, with the eye drawn in code. Replaces the patient list on `competition`; when

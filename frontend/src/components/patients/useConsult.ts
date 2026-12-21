@@ -945,8 +945,14 @@ export function useConsult(caseId: string) {
       })
     : [];
 
-  // The gate moved: the student is not stuck any more.
-  useEffect(() => { setAttempts(0); }, [gateStep]);
+  /* The gate moved: the student is not stuck any more. Reset while rendering, never in an
+     effect: an effect runs after the new step is on screen, so the step before's skip valve
+     was drawn beside the new step's key for one frame. */
+  const [attemptsFor, setAttemptsFor] = useState(gateStep);
+  if (attemptsFor !== gateStep) {
+    setAttemptsFor(gateStep);
+    setAttempts(0);
+  }
   // A hands-only step closes the mic, and the step after it opens it again.
   useEffect(() => { syncMic.current(); }, [handsOnly, phase, micOn, fault, target, mode]);
 

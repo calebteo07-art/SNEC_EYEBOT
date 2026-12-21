@@ -987,8 +987,12 @@
 /* ── Type mode (docs/design-locks.md, the type-mode amendment, 2026-12-15): the caption
       plate grows into the whole script, and one compose row (TALK, the field, SEND, END)
       takes the place of the keys. ── */
+/* The floors are what a 360x800 phone has left with a note above the field: at 150px the
+   rows came to 14px more than the room, and END hung below it. The shares are whole numbers
+   because a lone share under 1fr takes only that fraction of the spare room, and the rest
+   stretches the bar and the empty hands row. */
 .pt[data-mode="type"] {
-  grid-template-rows: auto minmax(150px, 0.8fr) auto minmax(180px, 1fr) auto;
+  grid-template-rows: auto minmax(120px, 4fr) auto minmax(180px, 5fr) auto;
   grid-template-areas: "bar" "stage" "hands" "plate" "type";
 }
 .pt[data-mode="type"]::before { grid-area: hands / 1 / type / -1; }
@@ -1227,8 +1231,10 @@
   /* Any strip on show takes a row of the desk (the skip valve with its warning, say): the
      patient steps back so the script and the field keep their room. */
   .pt[data-mode="type"]:has(> .pt-hands) { grid-template-rows: auto minmax(96px, 0.45fr) auto minmax(0, 1fr) auto; }
-  /* A hands step takes a row of the desk: the patient steps back so Iris's word still reads. */
-  .pt[data-mode="type"][data-floor="hands"] { grid-template-rows: auto minmax(112px, 0.45fr) auto minmax(220px, 1fr) auto; }
+  /* A hands step takes a row of the desk: the patient steps back so Iris's word still reads.
+     The script takes what is left and no more: a 220px floor pushed the field and END under
+     the tab bar on a phone, and wherever the rows fit it never came into play. */
+  .pt[data-mode="type"][data-floor="hands"] { grid-template-rows: auto minmax(112px, 0.45fr) auto minmax(0, 1fr) auto; }
   .pt[data-mode="type"][data-floor="hands"] .pt-hands__say small { display: none; }
 }
 @media (max-width: 480px) {

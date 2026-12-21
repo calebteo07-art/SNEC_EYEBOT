@@ -829,9 +829,11 @@ try {
         return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, w: r.width, h: r.height };
       };
       const names = ["patient", "plate", "mic-key", "end-key", "caption"];
+      // "On screen" is inside the room's own box: the tab bar lies over whatever hangs below it.
+      const room = box("consult");
       const out = names.filter((id) => {
         const r = box(id);
-        return !r || r.w < 8 || r.h < 8 || r.top < -1 || r.left < -1 || r.right > vw + 1 || r.bottom > vh + 1;
+        return !r || r.w < 8 || r.h < 8 || r.top < -1 || r.left < -1 || r.right > vw + 1 || r.bottom > vh + 1 || r.bottom > room.bottom + 1;
       });
       const small = coarse ? [...document.querySelectorAll('[data-testid="consult"] button')].filter((el) => {
         const r = el.getBoundingClientRect();
@@ -1066,13 +1068,25 @@ try {
     });
     await startTyped(page);
     await waitFloor(page, "you");
+    /* Every change to the room, as it is committed: was the skip valve up while the student was
+       stuck, and was it ever up beside the key of the step after? */
+    await page.evaluate(() => {
+      const seen = (window.__valve = { stuck: false, besideKey: false });
+      const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+      new MutationObserver(() => {
+        if (!q("skip-step")) return;
+        if (q("hand-s2")) seen.besideKey = true; else seen.stuck = true;
+      }).observe(q("consult"), { subtree: true, childList: true, attributes: true, characterData: true });
+    });
     const measure = () => page.evaluate((coarse) => {
       const vw = window.innerWidth, vh = window.innerHeight;
       const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, w: r.width, h: r.height }; };
       const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+      // "On screen" is inside the room's own box: the tab bar lies over whatever hangs below it.
+      const room = box(q("consult"));
       const out = ["plate", "type-field", "type-send", "end-key"].filter((id) => {
         const r = box(q(id));
-        return !r || r.w < 8 || r.h < 8 || r.top < -1 || r.left < -1 || r.right > vw + 1 || r.bottom > vh + 1;
+        return !r || r.w < 8 || r.h < 8 || r.top < -1 || r.left < -1 || r.right > vw + 1 || r.bottom > vh + 1 || r.bottom > room.bottom + 1;
       });
       // The newest line starts inside the script's visible box.
       const log = box(q("log"));
@@ -1097,6 +1111,8 @@ try {
     const key = await page.locator(T("hand-s2")).boundingBox();
     if (vp.width > 320) check(m.out.length === 0 && m.wide <= 0 && !!key && key.y >= 0 && key.y + key.height <= vp.height + 1, `${vp.tag} typed: and with the hands key on show`, `${m.out.join(",")} key ${JSON.stringify(key)}`);
     check(m.small.length === 0 && errors.length === 0, `${vp.tag} typed: hands targets hold, and no page error`, `${m.small.join("; ")} ${errors.join(" | ")}`);
+    const valve = await page.evaluate(() => window.__valve);
+    check(valve.stuck && !valve.besideKey, `${vp.tag} typed: the skip valve of the step before is never drawn beside the new step's key`, JSON.stringify(valve));
     await ctx.close();
   }
 } finally {
