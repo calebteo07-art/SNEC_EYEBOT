@@ -29,6 +29,7 @@ const ACTION_META: Record<string, { label: string; tone?: Hue }> = {
   reset_completed: { label: "Reset completed", tone: "blue" },
   reset_failed: { label: "Reset failed", tone: "coral" },
   approve_student: { label: "Student approved", tone: "teal" },
+  import_students: { label: "Class list imported", tone: "teal" },
   create_staff: { label: "Staff created", tone: "purple" },
   promote: { label: "Promoted", tone: "purple" },
   demote: { label: "Demoted", tone: "amber" },
@@ -43,7 +44,7 @@ const CAT_ACTIONS: Record<Exclude<Cat, "all">, string[]> = {
   auth: ["login_success", "login_denied", "login_failed", "password_change",
     "reset_requested", "reset_completed", "reset_failed"],
   security: ["login_failed", "login_denied", "reset_failed", "input_blocked"],
-  privilege: ["approve_student", "create_staff", "promote", "demote", "unapprove_student"],
+  privilege: ["approve_student", "import_students", "create_staff", "promote", "demote", "unapprove_student"],
 };
 const CAT_LABEL: Record<Cat, string> = {
   all: "All", auth: "Auth", security: "Security", privilege: "Privilege",

@@ -141,6 +141,10 @@ export function AdminProvisioning() {
     return s.full_name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q);
   });
 
+  // The server returns a password only for accounts whose welcome email failed.
+  const csvEmailed = csvCredentials.filter((c) => c.email_sent).length;
+  const csvUnsent = csvCredentials.filter((c) => !c.email_sent);
+
   const err = { color: "var(--cs-coral)", fontWeight: 600 } as const;
   const ok = { color: "var(--cs-teal)", fontWeight: 600 } as const;
 
@@ -224,10 +228,18 @@ export function AdminProvisioning() {
                 {csvErrors.map((er, i) => <p key={i} className="cs-note" style={{ ...err, margin: "4px 0 0" }}>Row {er.row}: {er.reason}</p>)}
               </div>
             )}
-            {csvCredentials.length > 0 && (
+            {csvEmailed > 0 && (
+              <p className="cs-note" style={{ ...ok, margin: "10px 0 0" }}>
+                {csvEmailed} {csvEmailed === 1 ? "student was" : "students were"} emailed their login details.
+              </p>
+            )}
+            {csvUnsent.length > 0 && (
               <div style={{ marginTop: 12 }}>
+                <p className="cs-note" style={{ ...err, margin: "0 0 8px" }}>
+                  {csvUnsent.length === 1 ? "This email" : "These emails"} didn’t send. Give each student their temporary password below (they’ll be asked to change it).
+                </p>
                 <DataTable<Credential>
-                  rows={csvCredentials}
+                  rows={csvUnsent}
                   rowKey={(c) => c.email}
                   empty=""
                   columns={[

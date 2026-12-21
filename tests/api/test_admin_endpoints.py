@@ -466,6 +466,92 @@ def test_admin_csv_skips_existing_staff_email():
     mock_appr.assert_not_called()
 
 
+_CSV_PW = "PlainTemp-9x!"
+_CSV_HASH = "$2b$12$csvimportfakehashvalue"
+
+
+def _post_csv(sub: str, csv_bytes: bytes, *, approved=(), fail_emails=()):
+    """Run one CSV import with every write stubbed. A unique JWT `sub` per test keeps
+    each test in its own 5/minute rate-limit bucket. Emails in `fail_emails` make the
+    welcome-email send raise; the rest go out."""
+    def _send(to, subject, html):
+        if to in fail_emails:
+            raise RuntimeError("gmail down")
+
+    audit = AsyncMock(return_value=None)
+    upsert_auth = AsyncMock()
+    gen_pw = MagicMock(return_value=_CSV_PW)
+    with patch("tools.shared.db.get_all_approved", new=AsyncMock(return_value=[{"email": e} for e in approved])), \
+         patch("tools.shared.db.get_consent_by_student_id", new=AsyncMock(return_value={"email": "admin@test.com", "student_id": sub})), \
+         patch("tools.shared.db.upsert_approved", new=AsyncMock()), \
+         patch("tools.shared.db.upsert_auth", new=upsert_auth), \
+         patch("tools.shared.db.insert_audit_event", new=audit), \
+         patch("tools.api.routers.admin.generate_password", new=gen_pw), \
+         patch("tools.api.routers.admin.hash_password", return_value=_CSV_HASH), \
+         patch("tools.shared.gmail_sender.send_email", side_effect=_send):
+        r = client.post(
+            "/api/admin/upload-csv",
+            files={"file": ("roster.csv", csv_bytes, "text/csv")},
+            cookies={"eyebot_token": create_access_token(sub, "admin", "")},
+        )
+    return r, audit, upsert_auth, gen_pw
+
+
+def test_admin_csv_import_writes_one_audit_event_without_secrets():
+    """Single adds are audited; a class-list import created many accounts with no trail."""
+    csv_bytes = (b"full_name,email,role\n"
+                 b"Ann Tan,ann@test.com,OA\n"
+                 b"Ben Lim,ben@test.com,OT\n"
+                 b"Old Hand,old@test.com,PSA\n")
+    r, audit, _, _ = _post_csv("csv_audit_admin", csv_bytes, approved=["old@test.com"],
+                               fail_emails=["ben@test.com"])
+    assert r.status_code == 200
+    assert audit.await_count == 1
+    kw = audit.await_args.kwargs
+    assert kw["action"] == "import_students"
+    assert kw["actor"] == "csv_audit_admin"  # the JWT sub, never the body
+    logged = repr(audit.await_args)
+    assert "imported=2" in logged
+    assert "ann@test.com" in logged and "ben@test.com" in logged
+    assert "old@test.com" not in logged  # skipped, not created
+    assert _CSV_PW not in logged and _CSV_HASH not in logged
+
+
+def test_admin_csv_returns_password_only_for_rows_whose_email_failed():
+    csv_bytes = (b"full_name,email,role\n"
+                 b"Ann Tan,ann@test.com,OA\n"
+                 b"Ben Lim,ben@test.com,OT\n")
+    r, _, _, _ = _post_csv("csv_pw_admin", csv_bytes, fail_emails=["ben@test.com"])
+    assert r.status_code == 200
+    rows = {c["email"]: c for c in r.json()["credentials"]}
+    assert set(rows) == {"ann@test.com", "ben@test.com"}
+    assert rows["ann@test.com"]["email_sent"] is True
+    assert "password" not in rows["ann@test.com"]
+    assert rows["ben@test.com"]["email_sent"] is False
+    assert rows["ben@test.com"]["password"] == _CSV_PW
+    # One leak path closed is not enough: the emailed row's secret appears nowhere.
+    assert r.text.count(_CSV_PW) == 1
+
+
+def test_admin_csv_reimport_never_regenerates_or_returns_passwords():
+    """Re-uploading the same class list must not reset anyone's password (the
+    add-account clobber) nor hand back a credential for an existing account."""
+    csv_bytes = (b"full_name,email,role\n"
+                 b"Ann Tan,ann@test.com,OA\n"
+                 b"Ben Lim,ben@test.com,OT\n")
+    r, _, upsert_auth, gen_pw = _post_csv(
+        "csv_repeat_admin", csv_bytes,
+        approved=["ann@test.com", "ben@test.com"], fail_emails=["ann@test.com", "ben@test.com"],
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["imported"] == 0 and body["skipped"] == 2
+    assert body["credentials"] == []
+    assert _CSV_PW not in r.text
+    upsert_auth.assert_not_called()
+    gen_pw.assert_not_called()
+
+
 def test_admin_approve_student_400_empty_email():
     r = client.post(
         "/api/admin/approved",

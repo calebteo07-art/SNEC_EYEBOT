@@ -1274,7 +1274,20 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
         except Exception as exc:
             email_error = str(exc)
 
-        credentials.append({"full_name": full_name, "email": email, "password": plain_pw, "email_sent": email_sent, "email_error": email_error})
+        cred = {"full_name": full_name, "email": email, "email_sent": email_sent, "email_error": email_error}
+        # The password already reached the student by email; returning it too puts every
+        # credential of a cohort in one response. Hand it back only when it's the sole copy.
+        if not email_sent:
+            cred["password"] = plain_pw
+        credentials.append(cred)
         imported += 1
 
+    # Durable audit, like the single add: one row per import, attributed to the JWT sub.
+    # Emails only, never a password or hash.
+    await db.insert_audit_event(
+        action="import_students", actor=current_user["sub"],
+        target=",".join(c["email"] for c in credentials),
+        detail=f"imported={imported} skipped={skipped}",
+        ip=_client_ip(request),
+    )
     return {"imported": imported, "skipped": skipped, "errors": errors, "credentials": credentials}
