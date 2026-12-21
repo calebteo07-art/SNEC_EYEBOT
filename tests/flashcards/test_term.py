@@ -500,3 +500,180 @@ class TestTheRoundReport:
         with pytest.raises(SystemExit) as stop:
             term.main(["--rounds", rounds])
         assert stop.value.code == 2
+
+
+# ── Pacing: the day's new deck held back while a pile waits ──────────────────
+
+PACED = [list("abcdefghijk"), ["l"], ["m"]]
+
+
+def _once(row, rating, now):
+    """Due the day after it is met, then never again."""
+    return {"interval_days": 1 if "card_id" not in row else 10_000, "easiness": 2.5, "repetitions": 1}
+
+
+class TestHoldingTheNewDeck:
+    def test_a_pile_over_the_line_holds_the_new_deck_for_a_day(self):
+        # Day 1: eleven wait, ten are answered, one is left, so "l" stays in
+        # the box. Day 2: the one is answered and "l" is dealt.
+        every_day = term.simulate(_once, decks=PACED, days=2, budget=10)
+        held = term.simulate(_once, decks=PACED, days=2, budget=10, hold_over=0)
+        assert (every_day.cards, every_day.held_days, every_day.decks_dealt) == (12, 0, 2)
+        assert (held.cards, held.held_days, held.decks_dealt) == (11, 1, 1)
+        after = term.simulate(_once, decks=PACED, days=3, budget=10, hold_over=0)
+        assert (after.cards, after.held_days, after.decks_dealt) == (12, 1, 2)
+
+    def test_a_pile_at_the_line_holds_nothing(self):
+        got = term.simulate(_once, decks=PACED, days=2, budget=10, hold_over=1)
+        assert (got.cards, got.held_days) == (12, 0)
+
+    def test_the_line_is_read_after_the_days_reviews(self):
+        # Eleven wait on the morning of day 1, over a line of ten; ten answered
+        # leave one, under it.
+        got = term.simulate(_once, decks=PACED, days=2, budget=10, hold_over=10)
+        assert (got.cards, got.held_days) == (12, 0)
+
+    def test_a_held_deck_is_the_next_one_dealt_and_none_is_lost(self):
+        got = term.simulate(_once, decks=PACED, days=4, budget=10, hold_over=0)
+        assert (got.cards, got.decks_dealt, got.held_days) == (13, 3, 1)
+
+    def test_a_pile_that_never_clears_holds_the_deck_for_good(self):
+        got = term.simulate(_every_day, decks=SMALL, days=6, budget=0, hold_over=0)
+        assert (got.cards, got.decks_dealt, got.held_days) == (3, 1, 5)
+        assert got.study_days == 6  # a day of reviews alone is still a study day
+
+    def test_nothing_is_held_once_the_bank_is_dealt(self):
+        got = term.simulate(_every_day, decks=ELEVEN, days=6, budget=10, hold_over=0)
+        assert got.due_per_day[-1] == 11 and (got.decks_dealt, got.held_days) == (1, 0)
+
+    def test_every_study_day_either_deals_or_holds_while_the_bank_lasts(self):
+        got = term.simulate(term.sm2_capped_step, days=60, budget=term.ROUND, hold_over=10, skip=0.3)
+        assert 0 < got.held_days < got.study_days < 60
+        assert got.decks_dealt + got.held_days == got.study_days
+
+    def test_no_line_is_the_term_it_always_was(self):
+        plain = term.simulate(term.sm2_capped_step, days=40, budget=term.ROUND)
+        assert (plain.held_days, plain.decks_dealt) == (0, 40)
+        # A line no pile reaches changes nothing.
+        assert plain == term.simulate(term.sm2_capped_step, days=40, budget=term.ROUND, hold_over=10_000)
+
+    def test_a_student_who_answers_every_due_card_has_no_pile_to_hold_for(self):
+        assert (term.simulate(term.sm2_capped_step, days=40, hold_over=0)
+                == term.simulate(term.sm2_capped_step, days=40))
+
+    def test_a_held_deck_costs_no_draw(self):
+        # The cards a line never touches get the same answers with it or without.
+        held = term.simulate(_once, decks=PACED, days=2, budget=10, hold_over=0)
+        plain = term.simulate(_once, decks=PACED[:1], days=2, budget=10)
+        assert held.recall_at_review == plain.recall_at_review
+        assert held.true_difficulties == plain.true_difficulties
+
+    def test_a_line_below_nothing_is_refused(self):
+        with pytest.raises(ValueError, match="hold_over"):
+            term.simulate(_every_day, decks=SMALL, days=3, budget=10, hold_over=-1)
+
+
+class TestTheRoundPlayedInstead:
+    def test_on_a_held_day_the_decks_time_goes_to_more_reviews(self):
+        got = term.simulate(_once, decks=PACED, days=3, budget=10, hold_over=0, held_round=10)
+        assert got.answered_per_day == (0, 11, 0)
+        assert got.held_days == 1  # the line was read before the extra round
+        assert (got.cards, got.reviews) == (12, 11)
+
+    def test_it_is_no_more_than_a_round(self):
+        got = term.simulate(_every_day, decks=[list("abcdefghijklmnopqrstuvwxy"), ["z"]], days=2,
+                            budget=10, hold_over=0, held_round=10)
+        assert got.due_per_day == (0, 25) and got.answered_per_day == (0, 20)
+
+    def test_a_day_that_deals_its_deck_gets_no_extra_reviews(self):
+        got = term.simulate(_every_day, decks=PACED, days=3, budget=10, hold_over=5, held_round=10)
+        assert got.held_days == 0 and got.answered_per_day == (0, 10, 10)
+
+    def test_no_extra_round_once_the_bank_is_dealt(self):
+        got = term.simulate(_every_day, decks=ELEVEN, days=3, budget=10, hold_over=0, held_round=10)
+        assert got.answered_per_day == (0, 10, 10)
+
+    def test_a_round_instead_of_nothing_is_refused(self):
+        with pytest.raises(ValueError, match="held_round"):  # no line, so no deck is ever held
+            term.simulate(_every_day, decks=SMALL, days=3, budget=10, held_round=10)
+        with pytest.raises(ValueError, match="held_round"):
+            term.simulate(_every_day, decks=SMALL, days=3, budget=10, hold_over=0, held_round=-1)
+
+
+class TestKnownOfTheBank:
+    def test_the_bank_is_every_card_there_is_to_meet_counted_once(self):
+        got = term.simulate(_every_day, decks=[["a", "b"], ["b", "c"], ["d"]], days=1)
+        assert (got.cards, got.bank) == (2, 4)
+        assert term.simulate(term.sm2_capped_step, days=1).bank == len(
+            {stem for deck in term.oa_decks() for stem in deck})
+
+    def test_a_card_never_met_counts_as_not_known(self):
+        got = _a_term(cards=8, bank=32, known_at_the_end=0.8)
+        assert got.known_of_bank == pytest.approx(0.2)
+
+    def test_with_the_whole_bank_met_it_is_known_at_the_end(self):
+        got = term.simulate(term.sm2_capped_step, decks=SMALL, days=9)
+        assert got.cards == got.bank == 5
+        assert got.known_of_bank == pytest.approx(got.known_at_the_end)
+
+    def test_an_empty_bank_knows_nothing(self):
+        assert term.simulate(term.sm2_capped_step, decks=[], days=3).known_of_bank == 0.0
+
+    def test_meeting_fewer_cards_does_not_look_better_for_it(self):
+        # Three of five met: the share of the bank owns up to the two never seen.
+        got = term.simulate(_every_day, decks=SMALL, days=2, budget=0, hold_over=0)
+        assert got.cards == 3 and got.known_at_the_end > 0.5
+        assert got.known_of_bank == pytest.approx(got.known_at_the_end * 3 / 5)
+
+
+class TestThePacingReport:
+    ARGV = ["--days", "20", "--seeds", "11,3", "--rounds", "1,2", "--hold", "0,20"]
+
+    def test_it_prints_every_rule_at_every_budget_under_both_truths(self, capsys):
+        assert term.main(self.ARGV) == 0
+        out = capsys.readouterr().out
+        assert "nan" not in out and "FSRS" not in out and "strongest" not in out
+        model, frozen = out.split("truth: frozen")[0].split("truth: model")[1], out.split("truth: frozen")[1]
+        names = [f"{rounds}, {rule}" for rounds in (1, 2) for rule in (
+            "a deck every day", "held over 0", "held over 0, a round instead",
+            "held over 20", "held over 20, a round instead")]
+        for block in (model, frozen):
+            lines = [line for line in block.splitlines() if line.startswith("  ")][1:]
+            assert [line[2:term._PACE_NAME + 2].strip() for line in lines] == names
+
+    def test_each_row_is_the_default_scheduler_under_that_rule(self):
+        got = term.pacing_report(20, [11, 3], 0.0, [2], [5])
+        run = lambda **rule: [term.simulate(term.sm2_capped_step, days=20, seed=seed,
+                                            budget=2 * term.ROUND, **rule) for seed in (11, 3)]
+        assert term._pace_row("2, a deck every day", run()) in got
+        assert term._pace_row("2, held over 5", run(hold_over=5)) in got
+        assert term._pace_row("2, held over 5, a round instead",
+                              run(hold_over=5, held_round=term.ROUND)) in got
+
+    def test_every_row_is_the_apps_step_in_the_apps_order(self, monkeypatch):
+        seen = []
+        real = term.simulate
+        monkeypatch.setattr(term, "simulate",
+                            lambda step, **kw: seen.append((step, kw.get("order", "weakest"))) or real(step, **kw))
+        term.pacing_report(5, [1], 0.0, [1], [0])
+        assert len(seen) == 2 * 3 and set(seen) == {(term.sm2_capped_step, "weakest")}
+
+    def test_every_number_in_a_row_is_what_its_name_says(self):
+        a = _a_term(cards=8, bank=16, reviews=4, held_days=2, known_at_the_end=0.5,
+                    due_per_day=(0, 4, 9), answered_per_day=(0, 3, 3))
+        b = _a_term(cards=4, bank=16, reviews=8, held_days=4, known_at_the_end=1.0,
+                    due_per_day=(0, 2, 5), answered_per_day=(0, 2, 5))
+        # met, held, answers (reviews and first sights), known, of bank, most, left
+        assert term._pace_row("x", [a, b]).split()[1:] == ["6", "3", "12", "75.0%", "25.0%", "7", "3"]
+
+    def test_a_row_for_nobody_has_no_nan(self):
+        row = term._pace_row("x", [_a_term(cards=0, bank=0, reviews=0, known_at_the_end=0.0,
+                                           due_per_day=(), answered_per_day=())])
+        assert "nan" not in row and "-" in row.split()
+
+    @pytest.mark.parametrize("argv", [["--hold", "0"], ["--rounds", "1", "--hold", "-1"],
+                                      ["--rounds", "1", "--hold", "a"], ["--rounds", "1", "--hold", ""]])
+    def test_a_line_that_cannot_be_held_is_refused_at_the_door(self, argv, capsys):
+        with pytest.raises(SystemExit) as stop:
+            term.main(argv)
+        assert stop.value.code == 2

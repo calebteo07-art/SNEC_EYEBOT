@@ -42,9 +42,18 @@ the rest wait. `--rounds` prints that table for the default scheduler. What it
 cannot show: the day's new deck is still played in full on top of the budget,
 and a review round short of ten cards is not topped up with new ones.
 
+The app deals a new deck every day whatever is waiting. With `hold_over` the
+day's new deck stays in the box while more than that many cards still wait
+after the day's reviews, and it is the next deck dealt. A student held back
+meets fewer cards, so read "known" beside `known_of_bank`, where a card never
+met counts as not known. A held day is also a shorter day, unless `held_round`
+gives the deck's time to more reviews. `--rounds` with `--hold` prints that
+table.
+
 Usage:
     python -m tools.flashcards.term [--days 180] [--seeds 1,2,3] [--skip 0.3]
     python -m tools.flashcards.term --rounds 1,2,3     # review rounds a day
+    python -m tools.flashcards.term --rounds 1,2,3 --hold 0,20,40   # pacing
 
 Usage (from other tools):
     from tools.flashcards.term import simulate, fsrs_step, sm2_step, ORACLE
@@ -88,10 +97,18 @@ class Term:
     told_easy: int             # times the scheduler was told Easy
     recall_at_review: tuple[tuple[float, float], ...]  # (scheduler's difficulty, true recall) per review
     answered_per_day: tuple[int, ...] = ()  # of those waiting, the ones answered that day
+    bank: int = 0              # cards there were to meet
+    decks_dealt: int = 0
+    held_days: int = 0         # study days whose new deck stayed in the box
 
     @property
     def hard_cards(self) -> int:
         return sum(d >= HARD_FROM for d in self.difficulties)
+
+    @property
+    def known_of_bank(self) -> float:
+        """`known_at_the_end` over the whole bank: a card never met is not known."""
+        return self.known_at_the_end * self.cards / self.bank if self.bank else 0.0
 
 
 def fsrs_step(row: dict, rating: int, now: datetime) -> dict:
@@ -162,6 +179,8 @@ def simulate(
     rating_of: Callable[[bool, float, random.Random], int] | None = None,
     budget: int | None = None,
     order: str = "weakest",
+    hold_over: int | None = None,
+    held_round: int = 0,
 ) -> Term:
     """One student's term under `step`.
 
@@ -179,7 +198,16 @@ def simulate(
                    `waiting`. None answers every card due by date, in the
                    order the cards were met, as this tool always has.
         order:     With a budget, who goes first (see `waiting`).
+        hold_over: Hold the day's new deck while more than this many cards
+                   still wait after the day's reviews. None deals a deck
+                   every study day, as the app does.
+        held_round: On a day the deck is held, this many more reviews are
+                   answered in its place.
     """
+    if hold_over is not None and hold_over < 0:
+        raise ValueError(f"hold_over must be 0 or more, got {hold_over!r}")
+    if held_round < 0 or (held_round and hold_over is None):
+        raise ValueError(f"held_round needs a hold_over and must be 0 or more, got {held_round!r}")
     if budget is not None and budget < 0:
         raise ValueError(f"budget must be 0 or more, got {budget!r}")
     if order not in ORDERS:
@@ -196,7 +224,7 @@ def simulate(
     last: dict[str, int] = {}
     due_on: dict[str, int] = {}
     due_per_day, answered_per_day, under_target, at_review = [], [], [], []
-    study_days = told_easy = 0
+    study_days = dealt = held_days = told_easy = 0
 
     def held(stem: str) -> float:
         """The difficulty the scheduler holds for a card it has reviewed."""
@@ -212,13 +240,19 @@ def simulate(
                 due = [stem for stem, on in due_on.items() if on <= day]
                 due_per_day.append(len(due))
             else:
-                due = waiting(rows, now, order)
-                due_per_day.append(len(due))
-                due = due[:budget]
-            answered_per_day.append(len(due))
-            fresh = ([stem for stem in dict.fromkeys(decks[study_days]) if stem not in rows]
-                     if study_days < len(decks) else [])
+                pile = waiting(rows, now, order)
+                due_per_day.append(len(pile))
+                due = pile[:budget]
             study_days += 1
+            fresh = []
+            if dealt < len(decks):
+                if hold_over is not None and due_per_day[-1] - len(due) > hold_over:
+                    held_days += 1
+                    due = pile[:budget + held_round]
+                else:
+                    fresh = [stem for stem in dict.fromkeys(decks[dealt]) if stem not in rows]
+                    dealt += 1
+            answered_per_day.append(len(due))
             for stem in due + fresh:
                 if stem in rows:
                     recall = fsrs.retrievability(day - last[stem], memory[stem].stability)
@@ -262,6 +296,9 @@ def simulate(
         told_easy=told_easy,
         recall_at_review=tuple(at_review),
         answered_per_day=tuple(answered_per_day),
+        bank=len({stem for deck in decks for stem in deck}),
+        decks_dealt=dealt,
+        held_days=held_days,
     )
 
 
@@ -408,6 +445,58 @@ def round_report(days: int, seeds: Sequence[int], skip: float, rounds: Sequence[
     return "\n".join(out)
 
 
+_PACE_NAME = 34
+_PACE_HEAD = (f"  {'rounds a day, the new deck':<{_PACE_NAME}}{'met':>6}{'held':>6}{'answers':>9}"
+              f"{'known':>8}{'of bank':>9}{'most':>6}{'left':>6}")
+
+PACE_LEGEND = f"""\
+rounds a day  review rounds of {ROUND} cards, weakest first, as the app serves them.
+the new deck  "a deck every day" is the app. "held over N": the day's new deck stays in
+              the box while more than N cards still wait after the day's reviews. "a round
+              instead": on a held day one more review round is played in the deck's place.
+met           cards met by the end of the term.
+held          study days whose new deck was held.
+answers       every card answered over the term, reviews and first sights.
+known         mean true chance of recall, over the cards met, the day after the term.
+of bank       the same over the whole bank: a card never met counts as not known.
+most          the most cards waiting on one morning.
+left          cards still waiting after the last day's study.
+The scheduler is the default, SM-2 under the 60-day cap."""
+
+
+def _pace_row(name: str, terms: Sequence[Term]) -> str:
+    met = any(t.cards for t in terms)
+    played = [t for t in terms if t.due_per_day]
+    return (f"  {name:<{_PACE_NAME}}" + _cell(mean(t.cards for t in terms), ".0f", 6)
+            + _cell(mean(t.held_days for t in terms), ".0f", 6)
+            + _cell(mean(t.reviews + t.cards for t in terms), ".0f", 9)
+            + _cell(mean(t.known_at_the_end for t in terms) if met else None, ".1%", 8)
+            + _cell(mean(t.known_of_bank for t in terms) if met else None, ".1%", 9)
+            + _cell(mean(max(t.due_per_day) for t in played) if played else None, ".0f", 6)
+            + _cell(mean(t.due_per_day[-1] - t.answered_per_day[-1] for t in played) if played else None,
+                    ".0f", 6))
+
+
+def pacing_report(days: int, seeds: Sequence[int], skip: float, rounds: Sequence[int],
+                  lines: Sequence[int]) -> str:
+    """The default scheduler when the new deck waits for the pile to come down."""
+    out = [f"A term of {days} days on the OA bank, {skip:.0%} of days skipped, "
+           f"{len(seeds)} seeds ({', '.join(map(str, seeds))}).", PACE_LEGEND]
+    for truth in ("model", "frozen"):
+        def run(count: int, **rule) -> list[Term]:
+            return [simulate(sm2_capped_step, days=days, seed=seed, truth=truth, skip=skip,
+                             budget=count * ROUND, **rule) for seed in seeds]
+
+        out += [f"\ntruth: {truth}", _PACE_HEAD]
+        for count in rounds:
+            out.append(_pace_row(f"{count}, a deck every day", run(count)))
+            for line in lines:
+                out.append(_pace_row(f"{count}, held over {line}", run(count, hold_over=line)))
+                out.append(_pace_row(f"{count}, held over {line}, a round instead",
+                                     run(count, hold_over=line, held_round=ROUND)))
+    return "\n".join(out)
+
+
 def _days(text: str) -> int:
     if (days := int(text)) < 1:
         raise argparse.ArgumentTypeError("a term is at least one day")
@@ -438,6 +527,16 @@ def _rounds(text: str) -> list[int]:
     return rounds
 
 
+def _lines(text: str) -> list[int]:
+    try:
+        lines = [int(part) for part in text.split(",")]
+    except ValueError:
+        raise argparse.ArgumentTypeError("lines are whole numbers with commas between") from None
+    if min(lines) < 0:
+        raise argparse.ArgumentTypeError("a line is 0 cards or more")
+    return lines
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--days", type=_days, default=180)
@@ -445,8 +544,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--skip", type=_chance, default=0.0, help="chance a day is not studied")
     parser.add_argument("--rounds", type=_rounds, metavar="1,2,3",
                         help="print the default scheduler at these review rounds a day instead")
+    parser.add_argument("--hold", type=_lines, metavar="0,20,40",
+                        help="with --rounds: hold the new deck while more than this many cards wait")
     args = parser.parse_args(argv)
-    if args.rounds:
+    if args.hold and not args.rounds:
+        parser.error("--hold needs --rounds")
+    if args.hold:
+        print(pacing_report(args.days, args.seeds, args.skip, args.rounds, args.hold))
+    elif args.rounds:
         print(round_report(args.days, args.seeds, args.skip, args.rounds))
     else:
         print(report(args.days, args.seeds, args.skip))
