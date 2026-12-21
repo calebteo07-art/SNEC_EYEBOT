@@ -114,3 +114,11 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   and returns `(rows, complete)`. A read it can't do should still copy that contract.
 - A test added with its fix was never seen failing. Break the fix on purpose afterwards and
   watch the test catch it, and say in the journal that this is what happened.
+- A gate that fails gets a probe before a fix. On 2026-12-21 I guessed which element a craft
+  rule had flagged, fixed the wrong one and spent a build on it. Re-run the rule's own test
+  in the page (the detector's source is under `~/.npm/_npx/*/node_modules/impeccable`) and
+  print the element. Remember the gate's keyboard walk leaves the page scrolled.
+- Copy about what a round will serve is a claim about the server. Read the query that
+  serves it before writing "come first"; the reviewer caught it, I had not looked.
+- A full `start-harness.sh all` takes about 25 minutes here and stops at the first red
+  harness. After a UI change run that screen's harnesses and the craft gate first.

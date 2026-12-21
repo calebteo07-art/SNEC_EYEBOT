@@ -10,13 +10,17 @@ journal. Epics ship one phase per run, and every phase works on its own.
    applied.
    Phase 3a (2026-12-21): `GET /api/flashcards/forecast` and `tools/flashcards/forecast.py`,
    no flag needed.
-   - Phase 3b: the forecast on screen, as concepts, then a critique, then a lock, then a
-     build. The endpoint gives `recall_now`, `slipping`, `days`, `topics`, `next`,
-     `estimated` and `complete`. Two rules the lock must hold, from the measurement in the
-     journal: while `estimated` is most of `reviewed` (SM-2 scheduling), the slipping
-     count is a floor and is never shown as a bare fact; and `complete: false` is shown
-     as "at least". Each card in `next` should be one tap from being reviewed.
-     Check: its harness and the craft gate.
+   Phase 3b (2026-12-21): the forecast is on the review-mix poster, and ten or more
+   slipped cards make the review mix tonight's deck (lock: Flashcards, `solo` amendment).
+   - Phase 3c: the review mix serves what has slipped. Today `get_due_cards` takes
+     `next_due <= today` oldest first, so a card served and never answered (its `next_due`
+     defaults to the day it was served) comes before any slipped card, and a due row whose
+     text is no longer in the bank is dropped and topped up with a new card. Serve reviewed
+     cards the forecast calls slipped first, weakest first, then the other due cards, then
+     new ones; decide what an unanswered served card is (probably not due). Then the poster
+     may say the slipped cards come first.
+     Check: a pytest where slipped, unanswered and new cards compete for ten places fails
+     first, then passes; the stage harness reads the new line.
    - Phase 4: before the flag could go on by default, show difficulty over a term. With
      only Again and Good, difficulty rises on every miss and barely comes back. Measure
      how many cards end a 180-day term at difficulty 9 or more, and decide whether typed
@@ -101,3 +105,18 @@ journal. Epics ship one phase per run, and every phase works on its own.
     write, or send the id and make a graded typed answer count (it is the one place a
     Hard or Easy signal exists).
     Check: grep shows one scheduling path, or a test shows the typed grade reaching it.
+
+14. **The forecast can change tonight's deck after I have read it.** The forecast and the weak
+    spots each land after the topics, so the card under START can change once or twice in
+    the first second. START plays what is on the card when pressed, so nothing wrong is
+    played, but a target that changes is a target. Hold tonight's deck until the reads it
+    depends on have settled or failed (a short skeleton), then never change it unasked.
+    Check: a stage scenario that delays `/api/progress` and the forecast and sees one
+    choice, not three.
+
+15. **The craft gate's clipped-child rule reads scroll position.** It flags any absolutely
+    positioned child outside the shell's box, and content scrolled out of the stage's own
+    scroller is outside it. Whether it fires depends on where the keyboard walk left the
+    stage. List the other absolutely positioned, non-decorative children inside scrollers
+    (the weak-spot flag is one) and move the ones that can be moved into flow.
+    Check: the gate passes with the stage scrolled to its end on every game screen.

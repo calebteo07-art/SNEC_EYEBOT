@@ -2,6 +2,76 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: the memory engine, phase 3b: the forecast on screen (eighth cloud run)
+
+- **Item:** backlog item 1, phase 3b. CI was green at `b995063`, its docs commit was running,
+  and no note from Caleb, so nothing came first.
+- **Concepts:** three, injected into the real built deck pick and screenshotted at 1440x900,
+  1280x720 and 390x844 (`.tmp/solo-concepts/`, scratch): a "memory check" sign over the wall
+  with a key to a detail sheet; the review-mix poster grown into the forecast; a line on the
+  marquee with a chip to the sheet.
+- **Critique, by a fresh subagent given the charter, the lock and the pictures, not my
+  preference.** It ranked the poster first and the sign last (a third object that is neither
+  deck nor action, and it ate the wall at 1280x720). It cut the sheet whole: a dashboard for a
+  student with ten minutes, per-topic counts that broke the "at least" rule and did not add
+  up, and question text shown before the round. I took all of that.
+- **Decided: the review poster is the forecast, and nothing else is.** The review mix is the
+  deck that acts on the forecast, so that is where it reads. No sheet, no chart, no topic
+  rows, no list of next cards. That drops the backlog's "each card in `next` one tap from
+  reviewed": previewing questions is worse than not listing them.
+- **Decided: one new rule for tonight's deck.** After a deck asked for by link, ten or more
+  slipped cards put the review mix up, tagged "Slipping". Before this the review mix was the
+  last choice, so a memory engine could schedule reviews that nothing ever offered. Ten is a
+  full round; under it the mix is mostly new cards.
+- **Test first:** `tests/flashcards_forecast_logic.mjs` failed on the missing module, then on
+  the missing rule, then passed. Seven browser scenarios in `flashcards_stage_assert.mjs`
+  were run against the old build and failed (six then; the seventh came with the review),
+  then passed on the new one.
+- **Shipped:** `c40dd01`. `components/flashcards/forecast.ts` is the wording, with no React:
+  "about" on every chance of recall, "at least" on every count that is a floor, nothing from
+  a failed read, an empty history or a broken payload. `useFlashcardForecast` reads the
+  endpoint once, never retries, keeps nothing between visits, and is read again after a
+  finished round. The lock amendment is in `docs/design-locks.md` (Flashcards, `solo`
+  2026-12-21, criteria 19 to 23). No new dependency, no backend change.
+- **Independent review, by a second fresh subagent given the diff and ten invariants.** It
+  fuzzed the wording on 34,813 payloads with no throw. Six real findings, all fixed:
+  1. **I promised what the server does not do.** My copy said slipped cards "come first" and
+     "14+ due". The review mix serves by due date, and a card served and never answered
+     (a forfeited round) is due before any slipped one. The copy now says how many have
+     slipped and nothing about the order. Making the mix serve them first is phase 3c.
+  2. "No cards are due yet" was a claim the forecast cannot make. With none slipped there
+     is now no sentence at all.
+  3. The floor failed open: a payload missing `estimated` or `complete` gave a bare "14".
+     A bare number now needs `complete: true` beside a real `estimated`.
+  4. My "asked for once" check waited 600 ms; the app's retry fires at 1,000. It waits past
+     it now. I rebuilt with the no-retry rule taken out and watched it fail (2 reads, not 1).
+  5. I had moved the whole layout harness onto the forecast, so the old deck pick was no
+     longer checked at any size. The old pass is back untouched; the forecast is a second
+     pass at every size.
+  6. A forecast kept in memory from an earlier visit could put that visit's deck up for a
+     moment. It is not kept.
+  Left as it is: the forecast can land after the rack and change tonight's deck once, as
+  late weak spots already do. START plays the deck on the card when pressed.
+- **The gate that failed twice, and why I did not stop.** The craft gate's clipped-child
+  rule failed on the phone deck pick. My first fix was a guess (the weak-spot flag) and it
+  failed again. I then probed the page: the gate's keyboard walk scrolls the stage to the
+  chosen poster, the bill had pushed that poster a row down, and the absolutely positioned
+  "Tonight's deck" kicker had scrolled out of the shell. The playbook's two strikes are two
+  failures after real fixes; the first was not one. The kicker is now in the card's grid,
+  lifted by a margin, the same pixels. The gate is untouched. I undid the guess.
+- **Measured:**
+  - Browser harnesses 23 of 23 (exit 0), the craft gate among them: `/flashcards` on the
+    phone at 4x CPU throttle holds 60 fps at rest and through the opening with the bill up.
+  - Contrast: 71 pieces of type measured on the deck pick (67 before), all AA.
+  - Layout: the bill, START beside it, the last poster and the weak-spot flag reachable and
+    uncut at all ten sizes of criterion 12.
+  - Logic harnesses 59 of 59 (58 before). Typecheck clean. Slop detector clean on 32 sources.
+  - pytest 2,807 passed, as before: no Python changed.
+- **CI:** `c40dd01` green on the first attempt (run 50771422966): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: phase 3c, the review mix serves what has slipped, weakest first, so the poster's
+  count and the round agree. Then phase 4, the difficulty measurement.
+
 ## 2026-12-21: the memory engine, phase 3a: the forecast (seventh cloud run)
 
 - **Item:** backlog item 1, phase 3. CI was green at `fba9490` and the journal was current,
