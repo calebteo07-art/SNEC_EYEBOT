@@ -94,3 +94,8 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - Next 16 prints no sizes from `next build`. `node frontend/scripts/solo_baseline.mjs`
   measures JS and CSS per route and the League opening's frame rate; compare against the
   2026-12-21 baseline in the journal.
+- To check a published algorithm, `pip install` its reference package into a scratch venv
+  (never into `requirements*.txt`) and compare on thousands of random inputs. Source files
+  and wikis download from `raw.githubusercontent.com`.
+- A push cancels the CI run still going for the commit before it. The new run covers both
+  commits, so say in the journal which run stands for which.

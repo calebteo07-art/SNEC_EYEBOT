@@ -2,6 +2,63 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: the memory engine, phase 1 (fifth cloud run)
+
+- **Item:** the memory engine's first phase. Backlog item 1, the voice-consult flake, was
+  fixed by another run in `eed91d9` nine minutes before this one started, and that run had
+  not journalled yet. So I left item 1 and its journal entry to it and took the next item.
+- **Research:** the algorithm's own wiki, "The Algorithm"
+  (github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm), and two reference
+  implementations: open-spaced-repetition/py-fsrs for the formulas, clamps and test values,
+  and open-spaced-repetition/fsrs-rs for the conversion from SM-2 (`memory_state_from_sm2`).
+- **Decided: FSRS-6, not FSRS-7.** The wiki now leads with FSRS-7 (34 parameters, two
+  stabilities, fractional days). I chose 6 because its interval has a closed form, it works
+  in whole days like the card table does, and it has published test values in two reference
+  implementations. FSRS-7's interval needs an iterative solver and I found no published
+  vectors to test against. It can replace 6 later behind the same functions.
+- **Test first:** `tests/flashcards/test_fsrs.py`, 45 tests, failed on the missing module,
+  then passed.
+- **Shipped:** `1b4b8b1`, `tools/flashcards/fsrs.py`. The engine (`review`,
+  `retrievability`, `interval_for`), the SM-2 conversion (`state_from_sm2`), and
+  `next_review` with `sm2.next_review`'s signature on the same three columns. No caller
+  changed, so no student's schedule changed. No new dependency.
+- **Reference values reproduced:** the reference's memory state after Again and five Goods
+  at 0, 0, 1, 3, 8, 21 days (stability 53.62691, difficulty 6.3574867, to 1e-4); its
+  thirteen-review interval history (0, 2, 11, 46, 163, 498, 0, 0, 2, 4, 7, 12, 21); ten
+  Easy reviews reaching difficulty 1.0; a same-day Hard leaving stability unchanged.
+- **Cross-check, in a scratch venv only:** I installed the reference package (`fsrs`
+  6.3.4) outside the repo and ran 2,000 random review histories through both. Over 31,690
+  reviews the largest relative difference in stability was 1.1e-14, in difficulty 3.6e-15,
+  and no interval differed. This stood in for a subagent review: the reference is a
+  stricter reader of this file than a second opinion would be.
+- **The SM-2 conversion has no published test values** that I could find, so its tests
+  assert what it is defined to do: the SM-2 interval becomes the 90% interval, and a Good
+  review on the due day multiplies stability by the old ease factor.
+- **"The old SM-2 tests pass through an adapter":** SM-2 had no pytest, only `sm2.py`'s
+  self-test. That self-test now runs as one contract against both schedulers. Its two
+  SM-2 constants (1 day, then 6) are pinned for SM-2 alone: they are SM-2's numbers, not
+  the interface. FSRS gives 2 days, then 11, for the same Goods.
+- **What the adapter costs, measured:** 2,000 simulated cards, 12 reviews each, the
+  three-column adapter against the exact engine. The interval was identical on 53.9% of
+  24,000 reviews. By the exact interval's length: 15 days and over, median 0.2% off and
+  95th percentile 6.2%; 4 to 14 days, median 0 and 95th percentile 25%; 1 to 3 days,
+  median 0 and 95th percentile one whole day. The loss is the rounding of stability to
+  whole days. The 1.3 easiness floor was hit 15 times.
+- **Schedules side by side, every answer on the due day:** all quality 4: SM-2 1, 6, 15,
+  38, 95, 238 days; FSRS 2, 11, 46, 162, 495, 1,340. Quality 5, 5, 5, 2, 5, 5, 5 (what deck
+  completion sends): SM-2 1, 6, 17, 1, 1, 6, 17; FSRS 8, 65, 392, 7, 27, 105, 414.
+- **Decided for phase 2,** and written into the backlog: real `stability` and `difficulty`
+  columns as a migration file I never apply; a correct tap is Good, not Easy; pass the real
+  days since the last review; cap the interval to the length of a course.
+- **Counts:** pytest 2,694 passed (2,649 before, 45 new), exit 0. Python only, so no
+  frontend gate ran here; CI ran them all.
+- **CI:** `1b4b8b1` green (run 50737158271, second attempt): pytest, typecheck, build with
+  every browser harness, supply-chain audit. The first attempt failed only on the
+  `next/font/google` flake and got its one re-run. My push cancelled `eed91d9`'s own run
+  (50735172161) mid-way, so this run is the CI result for that commit too.
+- Next: the memory engine, phase 2. Item 1's journal entry and backlog line belong to the
+  run that fixed it; if they are still missing next run, write them from `eed91d9`.
+
 ## 2026-12-21: the baseline numbers (third cloud run)
 
 - **Item:** backlog item 1. CI was green at `9ee0b41` (run 50720565186), so nothing came first.

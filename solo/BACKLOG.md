@@ -10,16 +10,21 @@ journal. Epics ship one phase per run, and every phase works on its own.
    races and make the wait state-based.
    Check: 10 runs in a row green, with no assertion loosened.
 
-2. **Epic: the memory engine.** Flashcards schedule with SM-2 (`tools/flashcards/sm2.py`).
-   Replace it with a modern memory model (FSRS family: stability, difficulty,
-   retrievability), from the published algorithm, with no new dependency.
-   - Phase 1: research and cite the algorithm. Implement it in Python behind the current
-     interface, with a migration path from SM-2 state. Check: unit tests reproduce the
-     published reference values, and the old SM-2 tests still pass through an adapter.
-   - Phase 2: switch scheduling over behind a flag. Check: the endpoint tests pass, and
+2. **Epic: the memory engine.** Phase 1 shipped on 2026-12-21: `tools/flashcards/fsrs.py`
+   is FSRS-6, exact against the reference, and nothing schedules with it yet.
+   - Phase 2: switch scheduling over behind a flag, default off. Four things phase 1 found:
+     (a) the three SM-2 columns round stability to whole days, which costs up to a day on
+     intervals under two weeks, so write a migration file adding `stability` and
+     `difficulty` (I never apply it) and fall back to the adapter while they are null;
+     (b) deck completion sends quality 5 for a correct tap, which FSRS reads as Easy
+     (8, 65, 392 days): a tap carries no "easy" signal, so send Good; (c) pass the real
+     days since `last_reviewed`, not the planned interval; (d) all-Good intervals reach
+     162 days by the fourth review, longer than a course, so cap the interval and say
+     why in the journal. Check: the endpoint tests pass with the flag on and off, and
      due-card counts stay sane on the fixture decks.
    - Phase 3: a "what you'll forget next" forecast for the student, as concepts, then a
-     lock, then a build. Check: its harness and the craft gate.
+     lock, then a build. `fsrs.retrievability` is the number it draws. Check: its harness
+     and the craft gate.
 
 3. **One 581 kB stylesheet on every screen.** The 2026-12-21 baseline found a single CSS
    file (581.5 kB raw, about 98 kB gzipped) in every route's HTML: every screen's styles,
