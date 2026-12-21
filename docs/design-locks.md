@@ -1343,6 +1343,23 @@ lanes A to D → skip; after an answer, ALL ABOARD).
   letter and every other control are still checked), and the check-in harness asserts that a
   long answer wraps inside its lane with nothing clipped or pushed sideways.
 
+**Refined 2026-12-21, within the lock: the line's labels (Layout, criterion 6).** A station
+is at least as wide as its own words, so no label reaches over a neighbour's: not a day, a
+stop code or a tier name on a plate, and not a tier name, TODAY flag or "+1 bus" above the
+dot. The label above the dot and the plate share one grid cell in flow, so the wider of the
+two sets the stop's width. Rest stops keep the small roundel, but their stations widen to fit
+"SUN 20". A 1440 px or 1280 px laptop still fits the whole line on every day of the week.
+On a phone on its side every stop starts at 52 px and takes its width from its day, so a full
+line still fits 844 px. Being in flow, these labels are now checked by Impeccable, so the plate
+there gets a real 3 px inset (it had 1 px) and that line's stations grow from 66 to 70 px tall.
+The line's shape comes from the calendar and the streak, so one date proves one shape only:
+the craft gate went red on a Monday, when 20/20 Vision lit up right after Sunday's narrow rest
+stop. The craft gate now audits `/checkin` on that Monday (2026-12-21) with the clock pinned.
+The check-in harness checks every day of that week at phone, phone on its side, tablet and
+laptop, before and after the tap, at a streak of 9 (20/20 Vision today) and 3 (the train
+waiting on yesterday's First Light), and fails if any two stations' labels come within 2 px
+of each other.
+
 **Out of scope.** Every backend route and the question source; the streak engine and its
 tiers; `CheckInGuard`, `onboardingStage` and the first-login order; Home's HUD streak and
 streak sheet; the login screen's exit veil (Phase 7); station announcements or any voice; new
