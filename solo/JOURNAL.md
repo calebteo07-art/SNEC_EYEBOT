@@ -2,6 +2,71 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: the memory engine, phase 6: what was planned before the cap comes back (thirteenth cloud run)
+
+- **Orient:** CI was green at `29833df` and still running on `059cf45`, a docs-only commit
+  (it finished green before I pushed). No note from Caleb. `competition` is one commit
+  ahead, so no sync. Fetched again after picking and before building: nobody was on it.
+- **Item:** backlog item 1, phase 6.
+- **Shipped:** `8d02c2d`. `fsrs.memory_of` reads an SM-2 row's interval no longer than
+  `COURSE_INTERVAL_CAP`, as `sm2.course_review` would have written it. A row sent out 147
+  days and reviewed 61 days ago is counted as slipped by the forecast and served by the
+  review mix, though its date says 86 days from now. One `min`. Nothing is written, no row
+  is moved, no migration, no flag, no dependency, nothing new on screen.
+- **Decided: the rule lives in the one reading of a row, not beside it.** The backlog asked
+  for a rule in the review mix and the same rule in the forecast. Both already read a row
+  through `memory_of`, and so does the FSRS scheduler. A rule in the forecast alone would
+  have made the forecast and the scheduler disagree about a card, which is the thing that
+  function exists to prevent. So under `FLASHCARD_SCHEDULER=fsrs` (off, and blocked) such a
+  row is now reviewed from stability 60 where it was 147. Its planned interval is held to
+  60 either way.
+- **Decided: a stored FSRS state is never held.** It is a fitted memory, not a plan:
+  stability 400 beside a 60-day interval still reads 400, and the card is due by date
+  without being called slipped. Only the estimate made from SM-2's columns is capped.
+- **What "at the cap" means, exactly.** The card counts as slipped 60 full days after
+  `last_reviewed`. A row the cap wrote is due by date on the sixtieth calendar day, so an
+  old row can come back up to a day later than a new one.
+- **Test first:** 13 tests in `tests/flashcards/test_forecast.py`,
+  `tests/api/test_flashcards_review_mix.py` and `tests/api/test_flashcards_forecast.py`.
+  Nine failed on the old reading (the four that pin what must not change passed, as they
+  should), then all passed. Afterwards six mutations (no cap, max for min, 59, 61, the
+  interval capped before the stored state is checked, the stored stability held too): six
+  caught, and the control that must survive did.
+- **Measured: a student who gets the cap mid-term, now with the read rule.** Scratch copy of
+  the term tool's loop with two switches, where "due" is the shipped reading
+  (`memory_of`). 180 days, seeds 1 to 12, every due card answered the day it is due:
+
+  | switch on day 90 | reviews | known at the end | rows still planned past 60 days |
+  |---|---|---|---|
+  | model: no cap | 7,492 | 94.4% | 975 |
+  | model: cap only | 7,779 | 95.4% | 126 |
+  | model: cap and read rule | 7,950 | 95.8% | 0 |
+  | model: cap from day 0 | 7,950 | 95.8% | 0 |
+  | frozen: cap only | 7,249 | 96.9% | 127 |
+  | frozen: cap and read rule | 7,401 | 97.3% | 0 |
+  | frozen: cap from day 0 | 7,401 | 97.3% | 0 |
+
+  At day 90 the rule recovers all of what the cap alone left: the same reviews and the same
+  recall as a student capped from the first day. No card ends the term unseen for more
+  than 60 days (126 did).
+- **Measured: the same switch on day 150, and what it costs.** The cap alone does nothing
+  that late (7,492 reviews, 94.4%, as with no cap). With the read rule: 7,946 reviews and
+  95.9% under the model, 7,395 and 97.4% frozen. But 196 cards are due on the day it lands
+  (190 frozen), where the busiest day was 72 and no day from there on would have had more than 39. The simulated
+  student answers all of them that day. The app serves ten a round, weakest first, and the
+  poster says "at least" past 300. So for a student late in a term the real gain arrives
+  more slowly than this number says, and the poster's count jumps on the day this deploys.
+  I cannot say how slowly: the term tool has no round size. That is phase 7.
+- **The term report did not move** (it never reads an SM-2 row's memory to plan): 7,492 and
+  7,950 reviews, 94.4% and 95.8%, as in phase 5.
+- **Decided: no independent review this run.** One `min`, watched failing first, six
+  mutations. The playbook asks for a review of anything big.
+- **Counts:** pytest 2,953 passed, exit 0 (2,940 before, 13 new). Python only, so no
+  frontend gate ran here; CI ran them all.
+- **CI:** `8d02c2d` green on the first attempt (run 50813827237): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: phase 7, a round size in the term tool, to measure how a late backlog drains at
+  ten cards a round. Then item 13's dead write.
 ## 2026-12-21: the memory engine, phase 5: the default scheduler under the course cap (twelfth cloud run)
 
 - **Orient:** CI was red at `88a0351`, a docs-only commit: the frontend build failed on

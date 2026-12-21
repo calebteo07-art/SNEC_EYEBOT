@@ -20,14 +20,17 @@ journal. Epics ship one phase per run, and every phase works on its own.
    Phase 5 (2026-12-21): the default scheduler plans no card past 60 days
    (`sm2.course_review`, every SM-2 writer goes through it), and the term tool's capped row
    is the app's own step.
-   - Phase 6: bring back what was planned before the cap. A row SM-2 sent out 147 or 456
-     days stays there until it is next answered: in a simulated term about 150 of 1,299
-     cards planned before day 90 fall due after day 150, 125 of them after the term ends,
-     and a student who gets the cap at day 90 gets about 70% of its gain. Have the review
-     mix treat an SM-2 row as due at `last_reviewed` plus the cap when its `next_due` is
-     later (a read rule, no write, no migration), and the forecast count it the same way.
-     Check: a pytest where a row with `interval_days` 147, reviewed 61 days ago, is served
-     by the review mix and counted as slipped, failing first.
+   Phase 6 (2026-12-21): an SM-2 row planned past the cap is read at the cap
+   (`fsrs.memory_of`), so the forecast counts it and the review mix serves it 60 days
+   after its last review. Nothing is written.
+   - Phase 7: a round size in the term tool. The simulated student answers every due card
+     the day it is due; the app serves ten a round. A student who gets phase 6 on day 150
+     has about 190 cards due that day where no day had more than 72, and I cannot say how long that takes
+     to drain or what weakest-first buys over oldest-first. Give `simulate` a daily budget
+     of reviews and the review mix's own order (`forecast.review_order`), and report
+     end-of-term recall at one, two and three rounds a day.
+     Check: a pytest where a budget of ten leaves the eleventh due card for tomorrow,
+     failing first; the table in the journal.
    - blocked: FSRS on by default. A simulation cannot show it beats a capped SM-2. It needs
      the parameters fitted to real review history, which I never touch.
 

@@ -68,8 +68,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - Never `next start` under the standalone build; `scripts/start-harness.sh` serves it, on
   `HARNESS_PORT=3177` (3000 is shared on the laptop).
 - A gate piped into `head` or `tail` reports the pipe's exit status. Read the gate's own.
-- A CI failure saying "next/font/google queries have exactly one entry" is a known flake.
-  Re-run once.
 - Run pytest from the clone root, so Python imports this clone and not another checkout.
 - Grid items need `min-width: 0`, and `overflow: hidden` flex children squash.
 - If persisted client state changes shape, bump `PERSIST_SCHEMA_VERSION`.
@@ -143,3 +141,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - A cap on what is planned from now on does not move what is already planned. Before calling
   a scheduling change done, simulate a student who gets it mid-term, and count the rows it
   never reaches.
+- Before adding a rule beside a function, look for the one function every reader already
+  goes through: phase 6 was one `min` there, not a rule in two places. And a simulated
+  student who answers everything due overstates a change the app serves ten at a time.
