@@ -2,6 +2,70 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: the memory engine, phase 2 (sixth cloud run)
+
+- **Item:** backlog item 1, phase 2: FSRS can schedule, behind a flag, default off. CI was
+  green at `1302551` and its journal entries were in, so nothing came first.
+- **Test first:** three files, 58 tests, failed on the missing names, then passed:
+  `tests/flashcards/test_fsrs_schedule.py` (one review of a stored row, and a simulated
+  term), `tests/flashcards/test_flashcard_store_fsrs.py` (the store before and after the
+  migration), `tests/api/test_flashcards_complete_fsrs.py` (the endpoint, flag on and off).
+- **Shipped:** `919f9e3`. With `FLASHCARD_SCHEDULER=fsrs`, `POST /api/flashcards/complete`
+  plans each card with `fsrs.schedule`. Unset, or set to anything else, it is SM-2 exactly
+  as before: the flag-off test pins the same intervals, ease factors and due dates.
+- **The four things phase 1 asked for:**
+  (a) `tools/db/migrations/020_flashcards_memory_state.sql` adds nullable `stability` and
+  `difficulty`. I did not apply it; `APPLIED.md` lists it as not applied. The store asks
+  for the columns first and repeats without them only when the database answers "no such
+  column" (42703 or PGRST204), so flag and migration can go on in either order.
+  (b) A correct tap is Good, a miss is Again.
+  (c) The model gets the real time since `last_reviewed`, in whole 24-hour periods, as
+  the reference counts them. The state is read from the student's own rows in one query
+  for the deck, so the numbers a client echoes back no longer decide anything under FSRS,
+  and both the read and the write are scoped to the caller.
+  (d) `COURSE_INTERVAL_CAP = 60` days.
+- **Decided: 60 days, from measurement.** I found no course length in the repo and did
+  not invent one. I simulated one student for 180 days on the whole OA bank (1,299 cards,
+  one new ladder deck a day, then every due card), with recall drawn from the forgetting
+  curve of a memory model kept beside the scheduler. Seed 11, reviews / end-of-term
+  recall averaged over all cards: SM-2 7,419 / 94.3%; FSRS uncapped 7,411 / 94.8%; cap 90:
+  7,613 / 95.8%; cap 60: 7,814 / 96.3%; cap 45: 8,285 / 97.0%. So 60 costs 5% more reviews
+  than SM-2 and ends two points higher, and it keeps the model's first three intervals
+  (2, 11, 46) untouched. Only the planned interval is capped, never the stored stability.
+  Across seeds 11, 3 and 99: reviews 1.05x, 1.06x and 1.08x SM-2's; busiest day 78 to 81
+  due against 70 to 74; recall 96.3 to 96.4% against 94.2 to 94.3%.
+- **A wrong turn worth keeping:** my first simulation gave every review a fixed 85% chance
+  of a right answer. At 70% it showed FSRS asking for 1.8x SM-2's reviews. That was the
+  simulation, not the scheduler: with fixed accuracy, asking sooner never helps, so a
+  scheduler that reacts to misses only looks expensive. The test now uses the
+  forgetting-curve student. Its caveat: the "true" memory is the FSRS model itself, so it
+  favours FSRS by construction. It shows the load is sane, not that FSRS is better for
+  these students. Only their own review history could show that.
+- **Independent review, by a fresh subagent given the diff and not my conclusions.** It
+  found four real things, all fixed test-first before the push:
+  1. Stale memory state. SM-2 writes `interval_days` and `easiness` and knows nothing of
+     the new columns, so with the flag turned off and on again a stored stability of 46
+     would have erased an SM-2 lapse (interval 48 where 2 was right). `schedule` now
+     trusts the stored state only while the ease factor beside it is the one that state
+     was written with.
+  2. A card id spelled another way (upper case, braces) matched its row and then raised
+     in the endpoint. Ids are normalised to the database's spelling first.
+  3. One id that is no UUID failed the read for the whole deck. It now costs only itself.
+  4. The fallback repeated on any error. It now repeats only on a missing column.
+  It also showed that one of my tests (`<= 1` where I meant `abs(...) <= 1`) would have
+  passed against a collapse.
+- **Found and left for the backlog:** the typed-answer endpoint `/api/flashcards/check`
+  also schedules with SM-2 when given a `card_id`, but the app never sends one, so in
+  practice deck completion is the only scheduler. I left it alone. With only Again and
+  Good, FSRS difficulty rises on every miss and comes back by 0.1% of the gap per review:
+  that is the published model, and phase 3 should show it before anyone tunes it.
+- **Counts:** pytest 2,752 passed (2,694 before, 58 new), exit 0. Migration 020 lints
+  clean. Python only, so no frontend gate ran here; CI ran them all.
+- **CI:** `919f9e3` green on the first attempt (run 50745476312): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: the memory engine, phase 3, the "what you'll forget next" forecast: concepts
+  first, then a lock, then the build.
+
 ## 2026-12-21: the memory engine, phase 1 (fifth cloud run)
 
 - **Item:** the memory engine's first phase. Backlog item 1, the voice-consult flake, was

@@ -4,21 +4,18 @@ Ranked, top first. Every item and every epic phase names the check that proves i
 done. Mark an item `blocked: <why>` instead of deleting it; move finished work to the
 journal. Epics ship one phase per run, and every phase works on its own.
 
-1. **Epic: the memory engine.** Phase 1 shipped on 2026-12-21: `tools/flashcards/fsrs.py`
-   is FSRS-6, exact against the reference, and nothing schedules with it yet.
-   - Phase 2: switch scheduling over behind a flag, default off. Four things phase 1 found:
-     (a) the three SM-2 columns round stability to whole days, which costs up to a day on
-     intervals under two weeks, so write a migration file adding `stability` and
-     `difficulty` (I never apply it) and fall back to the adapter while they are null;
-     (b) deck completion sends quality 5 for a correct tap, which FSRS reads as Easy
-     (8, 65, 392 days): a tap carries no "easy" signal, so send Good; (c) pass the real
-     days since `last_reviewed`, not the planned interval; (d) all-Good intervals reach
-     162 days by the fourth review, longer than a course, so cap the interval and say
-     why in the journal. Check: the endpoint tests pass with the flag on and off, and
-     due-card counts stay sane on the fixture decks.
+1. **Epic: the memory engine.** Phase 1 (2026-12-21): `tools/flashcards/fsrs.py` is
+   FSRS-6, exact against the reference. Phase 2 (2026-12-21): deck completion schedules
+   with it when `FLASHCARD_SCHEDULER=fsrs`; default off, migration 020 written and not
+   applied.
    - Phase 3: a "what you'll forget next" forecast for the student, as concepts, then a
-     lock, then a build. `fsrs.retrievability` is the number it draws. Check: its harness
-     and the craft gate.
+     lock, then a build. `fsrs.retrievability` is the number it draws, and it needs an
+     endpoint that reads each card's state the way `fsrs.schedule` does (stored state if
+     current, else the SM-2 columns). Check: its harness and the craft gate.
+   - Phase 4: before the flag could go on by default, show difficulty over a term. With
+     only Again and Good, difficulty rises on every miss and barely comes back. Measure
+     how many cards end a 180-day term at difficulty 9 or more, and decide whether typed
+     answers should feed Hard and Easy. Check: the measurement, in the journal.
 
 2. **One 581 kB stylesheet on every screen.** The 2026-12-21 baseline found a single CSS
    file (581.5 kB raw, about 98 kB gzipped) in every route's HTML: every screen's styles,
@@ -81,3 +78,18 @@ journal. Epics ship one phase per run, and every phase works on its own.
     is exempt from the fold check and its hands step still overflows.
     Check: every changed check fails against a planted overflow, then passes; findings
     listed here.
+
+12. **SM-2 scheduling trusts the request.** Under the default scheduler,
+    `/api/flashcards/complete` plans from the `repetitions`, `easiness` and `interval_days`
+    the client sends, and `update_card_sm2` writes by `card_id` alone. The FSRS path reads
+    the caller's own rows and scopes its write; give SM-2 the same read and scope. Also
+    `results` has no length bound.
+    Check: a pytest where a request's numbers disagree with the stored row fails first,
+    then passes; a write to another student's card is refused.
+
+13. **The typed-answer endpoint never schedules.** `/api/flashcards/check` updates SM-2
+    only when given a `card_id`, and `useReasonCheck` never sends one; the Celery task
+    `tools/workers/tasks/sm2_review.py` has no caller either. Decide: remove the dead
+    write, or send the id and make a graded typed answer count (it is the one place a
+    Hard or Easy signal exists).
+    Check: grep shows one scheduling path, or a test shows the typed grade reaching it.

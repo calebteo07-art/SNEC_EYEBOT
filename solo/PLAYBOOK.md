@@ -105,3 +105,10 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   rendering, and measure "on screen" against the tab bar, never the viewport.
 - A push to `solo` cancels the CI run before it. Hold a docs-only push until the code push's
   run has finished, and if another run's push cancels mine, read the result on its commit.
+
+- A scheduler simulated with a fixed chance of a right answer looks worse the more it
+  reacts to misses. Draw each answer from a forgetting curve, and report reviews and
+  end-of-term recall together.
+- New columns beside old ones: list every writer of the old ones first. Phase 2's stored
+  stability would have outlived an SM-2 write, and only the independent review saw it.
+  Give the reviewer the diff and the invariants, never my conclusions.
