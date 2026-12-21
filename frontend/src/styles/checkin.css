@@ -402,7 +402,11 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-bank__words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ci-line { --dot-y: 44px; }
   .ci-st { flex: 0 0 72px; height: 98px; }
-  .ci-st--rest, .ci-st--rest-next { flex-basis: 58px; } /* "SAT 26" beside "SUN 27": at 50px the two plates met */
+  /* A plate is wider than its words by its padding, and CI's Chromium sets the type a pixel
+     or two wider than a laptop does. At 50px two rest plates met, and at 72px "Earlier"
+     cleared a Saturday beside it by a tenth of a pixel. */
+  .ci-st--rest, .ci-st--rest-next { flex-basis: 58px; }
+  .ci-st--start { flex-basis: 84px; }
   .ci-st--named { flex-basis: 106px; }
   .ci-gate { grid-template-columns: minmax(0, 1fr); grid-template-areas: "gantry" "lanes" "row" "foot"; grid-template-rows: none; padding: 0 10px; align-content: start; container-type: inline-size; }
   .ci-gantry { width: 100%; padding: 18px 0 10px; }
@@ -448,9 +452,12 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-map__rod, .ci-map__head { display: none; }
   .ci-map__plate { padding: 2px 10px 0; border-radius: var(--ct-radius-md); }
   .ci-line { --dot-y: 38px; }
-  .ci-st { height: 66px; flex: 1 0 62px; }
+  .ci-st { height: 66px; flex: 1 0 58px; }
   .ci-st__code { display: none; }
-  .ci-st--rest, .ci-st--rest-next { flex-basis: 54px; } /* and here at 44px */
+  /* Fourteen stops share one 844px screen. At 62px and 54px they ran 36px past the window;
+     these fit it and still keep every plate clear of the day beside it. */
+  .ci-st--rest, .ci-st--rest-next { flex-basis: 53px; }
+  .ci-st--start { flex-basis: 62px; }
   .ci-st__name, .ci-st__pname, .ci-st__earn, .ci-st__arc .ci-bus { display: none; }
   .ci-st__plate--named .ci-st__day { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .ci-st__flag { top: 2px; padding: 3px 6px; }

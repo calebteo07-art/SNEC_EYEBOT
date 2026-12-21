@@ -1325,9 +1325,12 @@ lanes A to D → skip; after an answer, ALL ABOARD).
   (its day stays for a screen reader), and when today banks a bus, the bus rides in the TODAY
   flag rather than in a second chip on top of it.
 - *Plate widths (`solo`, 2026-12-21, criterion 6):* a stop whose plate carries its tier name is
-  as wide as that plate, and a rest stop is 58px on a phone (54px on its side), so no plate
-  lies over a neighbour's day. It did beside a weekend: a tier reached on a Monday or a Friday, or
-  the train waiting on Friday's interchange. `checkin_gate_assert` walks a week to hold it.
+  as wide as that plate, so no plate lies over a neighbour's day. It did beside a weekend: a
+  tier reached on a Monday or a Friday, or the train waiting on Friday's interchange. Upright,
+  a rest stop is 58px and the "Earlier" stop 84px; on a phone held sideways a stop is 58px,
+  a rest stop 53px and "Earlier" 62px, which fits fourteen stops in an 844px window. Every
+  plate stays 2px or more clear of its neighbours' words, because CI's Chromium sets the type
+  a pixel or two wider than a laptop does. `checkin_gate_assert` walks a week to hold it.
 - *Keyboard order (criterion 1's states):* where the line is wider than its window (phones,
   tablet), the window is a tab stop between the sound key and lane A, so the arrow keys can
   move along it.

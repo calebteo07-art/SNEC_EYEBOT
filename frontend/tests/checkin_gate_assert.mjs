@@ -289,8 +289,11 @@ for (const [tag, vp, touch] of [["laptop", { width: 1440, height: 900 }, false],
    names its tier on its plate, which is wider than the stop; beside a narrow rest stop (a
    Monday's Sunday, a Friday's Saturday) it used to lie over the rest stop's day. Each day of
    one week, before the tap (the train waits on yesterday's interchange) and after it (today
-   is the interchange), on every width the craft gate audits. ── */
-const covers = (p) => p.evaluate(() => {
+   is the interchange), on every width the craft gate audits. A plate must stay 2px clear
+   of the words, not merely off them: CI's Chromium sets this type a pixel or two wider than
+   a laptop does, and a week that cleared by half a pixel here went red there. ── */
+const CLEAR = 2;
+const covers = (p) => p.evaluate((clear) => {
   const plates = [...document.querySelectorAll(".ci-st__plate")];
   const out = [];
   for (const plate of plates) {
@@ -302,12 +305,12 @@ const covers = (p) => p.evaluate(() => {
         const o = other.getBoundingClientRect();
         const x = Math.min(w.right, o.right) - Math.max(w.left, o.left);
         const y = Math.min(w.bottom, o.bottom) - Math.max(w.top, o.top);
-        if (x > 0.5 && y > 0.5) out.push(`"${other.textContent}" over "${word.textContent}" by ${Math.round(x)}px`);
+        if (x > -clear && y > 0.5) out.push(`"${other.textContent}" ${x > 0 ? "over" : "too near"} "${word.textContent}" (${x.toFixed(1)}px)`);
       }
     }
   }
   return out;
-});
+}, CLEAR);
 for (const [tag, vp, touch] of [["phone", { width: 390, height: 844 }, true], ["phone-landscape", { width: 844, height: 390 }, true],
   ["tablet", { width: 820, height: 1180 }, true], ["laptop", { width: 1440, height: 900 }, false]]) {
   const bad = [];
