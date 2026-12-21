@@ -4,18 +4,13 @@ Ranked, top first. Every item and every epic phase names the check that proves i
 done. Mark an item `blocked: <why>` instead of deleting it; move finished work to the
 journal. Epics ship one phase per run, and every phase works on its own.
 
-1. **Baseline numbers.** Record where things stand so later runs can show they moved:
-   First Load JS per route from `next build`, the pytest count, the browser harness
-   count, and the League opening fps at 4x slowdown. Put them in the journal.
-   Check: a journal entry with every number taken from a command's output.
-
-2. **A flaky check in `voice_consult_assert`.** "phone 360x800 typed: and with the hands
+1. **A flaky check in `voice_consult_assert`.** "phone 360x800 typed: and with the hands
    key on show" failed once in a full run on 2026-12-21 (the end key was measured at y 342
    of 800, so something else in the check tripped) and passed 3 of 3 alone. Find what it
    races and make the wait state-based.
    Check: 10 runs in a row green, with no assertion loosened.
 
-3. **Epic: the memory engine.** Flashcards schedule with SM-2 (`tools/flashcards/sm2.py`).
+2. **Epic: the memory engine.** Flashcards schedule with SM-2 (`tools/flashcards/sm2.py`).
    Replace it with a modern memory model (FSRS family: stability, difficulty,
    retrievability), from the published algorithm, with no new dependency.
    - Phase 1: research and cite the algorithm. Implement it in Python behind the current
@@ -25,6 +20,14 @@ journal. Epics ship one phase per run, and every phase works on its own.
      due-card counts stay sane on the fixture decks.
    - Phase 3: a "what you'll forget next" forecast for the student, as concepts, then a
      lock, then a build. Check: its harness and the craft gate.
+
+3. **One 581 kB stylesheet on every screen.** The 2026-12-21 baseline found a single CSS
+   file (581.5 kB raw, about 98 kB gzipped) in every route's HTML: every screen's styles,
+   the staff console's included, load before the first paint of any screen. Move each
+   screen's stylesheet from the global import to the route that uses it.
+   Check: `node frontend/scripts/solo_baseline.mjs --no-fps` shows `/checkin` and
+   `/homepage` under 300 kB raw CSS, with every harness and the craft gate green and
+   before/after screenshots matching.
 
 4. **Self-host the fonts.** Move `next/font/google` in `frontend/src/app/layout.tsx` to
    `next/font/local` with the same CSS variables, so CI can't fail on Google Fonts.

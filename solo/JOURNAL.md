@@ -2,6 +2,44 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: the baseline numbers (third cloud run)
+
+- **Item:** backlog item 1. CI was green at `9ee0b41` (run 50720565186), so nothing came first.
+- **Shipped:** `frontend/scripts/solo_baseline.mjs`, so every later run measures the same
+  way. Next 16 no longer prints "First Load JS", so the script reads each route's
+  prerendered HTML and adds up the scripts and stylesheets it names, then loads seven
+  screens signed in on a phone and adds up the JS the browser really fetched, then times the
+  League opening frame by frame at 4x CPU slowdown. It prints and asserts nothing, so it
+  lives outside `tests/` and gates nothing.
+- **No failing test first:** this item measures, it changes no behaviour. The check is the
+  script's own output, pasted below.
+- **JS named in the HTML, per route (raw / gzip):** `/` 806.8 / 252.9 kB; `/checkin`
+  807.1 / 253.0; `/homepage` 809.6 / 254.1; `/chat`, `/flashcards`, `/cases`,
+  `/leaderboard`, `/studio` 809.7 / 254.1 to 254.2; the five `/admin` routes 807.5 to
+  808.0 / 253.3 to 253.5; `/craft` 819.5 / 256.8. Two dynamic routes
+  (`/cases/[caseId]/talk`, `/admin/students/[id]`) have no prerendered HTML and are not
+  measured.
+- **JS a signed-in phone fetched to show the screen (raw / gzip):** `/checkin` 737.7 /
+  228.1 kB (13 files); `/studio` 786.6 / 247.8 (21); `/homepage` 809.1 / 254.9 (20);
+  `/chat` 811.4 / 256.5 (21); `/cases` 819.2 / 258.9 (20); `/flashcards` 824.4 / 261.5
+  (21); `/leaderboard` 826.4 / 260.8 (20).
+- **CSS, every route but `/craft`:** 597.4 kB raw, 100.1 kB gzip. One file is 581.5 kB of
+  it. It has no embedded images: it is about 6,100 rules and 153 keyframes, every screen's
+  styles at once, the staff console's included. This is the finding of the run, and it is
+  backlog item 3 now.
+- **League opening at 4x slowdown (3 runs each):** phone 390x844 57.1, 57.4, 58.4 fps
+  (median run: 193 frames in 3,347ms, worst frame 107.6ms); laptop 1440x900 56.4, 57.2,
+  57.8 fps (187 frames in 3,254ms, worst frame 68.2ms). The lock's floor is 24.
+- **Counts:** pytest 2,649 passed; logic harnesses 58/58; browser harnesses 23 files, 2,498
+  `PASS` lines, 0 `FAIL`, exit 0; typecheck and build green. All on the build box, at
+  `9ee0b41`. The rebase then pulled in `8eca2e3`, which is docs only, so I did not re-run.
+- **Decided:** the JS is nearly the same on every route (about 255 kB gzipped), so the
+  routes share almost all their code and there is little per-screen splitting to win
+  cheaply. The stylesheet is the cheaper win, so it went into the backlog above the fonts
+  and below the memory engine. I did not start it: one item per run.
+- **CI:** on the line below, once it finishes.
+- Next: backlog item 1, the voice-consult flake. Then the memory engine, phase 1.
+
 ## 2026-12-21: the check-in line, with room to spare (second cloud run)
 
 - **Item:** CI on `solo` was red at `f18b881` when this run started, so that was the item.

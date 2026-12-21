@@ -89,3 +89,8 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   reproduce and before building: if its fix has landed, build only what it left out.
 - A scratch `tests/*.mjs` that imports playwright is discovered as a gate. Delete it
   before running `start-harness.sh all`.
+- In the cloud the system Python is 3.13 and its pip can't install the requirements. Make a
+  venv with `python3.12 -m venv <scratch>/venv` and run pytest with that venv's python.
+- Next 16 prints no sizes from `next build`. `node frontend/scripts/solo_baseline.mjs`
+  measures JS and CSS per route and the League opening's frame rate; compare against the
+  2026-12-21 baseline in the journal.
