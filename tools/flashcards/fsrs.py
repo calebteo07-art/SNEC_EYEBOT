@@ -287,11 +287,19 @@ def memory_of(card: Mapping) -> MemoryState | None:
     `_stored_state`); otherwise converted from `easiness` and `interval_days`
     (migration 020 not applied, or a card last reviewed under SM-2). This is the
     one reading of a row: `schedule` reviews it and the forecast draws it.
+
+    The conversion takes the SM-2 interval as the day recall reaches 90%, and no
+    interval is planned past COURSE_INTERVAL_CAP now. A row SM-2 sent out 147 or
+    456 days before the cap went in stays that way until it is next answered, so
+    it is read here as the cap would have written it: the forecast counts it as
+    slipped, and the review mix serves it, 60 days after its last review. Nothing
+    is written. A stored state is a fitted memory, not a plan, and is never held.
     """
     interval, easiness = _sm2_columns(card)
     state = _stored_state(card, interval, easiness)
     if state is None and interval > 0:
-        state = state_from_sm2(_SM2_DEFAULT_EASINESS if easiness is None else easiness, interval)
+        state = state_from_sm2(_SM2_DEFAULT_EASINESS if easiness is None else easiness,
+                               min(interval, COURSE_INTERVAL_CAP))
     return state
 
 

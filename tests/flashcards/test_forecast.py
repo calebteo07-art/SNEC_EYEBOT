@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 
 from tools.flashcards import fsrs
-from tools.flashcards.forecast import HORIZON_DAYS, forecast, review_order
+from tools.flashcards.forecast import HORIZON_DAYS, forecast, review_order, slipped
 
 NOW = datetime(2026, 12, 21, 8, 0, tzinfo=timezone.utc)
 
@@ -46,6 +46,27 @@ class TestMemoryOf:
         row = {**_row("a", 1, 46.0), "interval_days": 1, "easiness": 2.5}  # an SM-2 lapse
         assert fsrs.memory_of(row) == fsrs.state_from_sm2(2.5, 1)
 
+    @pytest.mark.parametrize("interval", [61, 147, 456, fsrs.MAXIMUM_INTERVAL])
+    def test_an_sm2_row_planned_past_the_course_cap_is_read_as_the_cap_writes_it(self, interval):
+        # Until the cap went in SM-2 sent a card out 147 and then 456 days. No write
+        # brings such a row back, so it is read as `sm2.course_review` plans it now.
+        capped = fsrs.state_from_sm2(2.3, fsrs.COURSE_INTERVAL_CAP)
+        assert fsrs.memory_of(_sm2_row("a", 1, interval, 2.3)) == capped
+        assert capped.stability == pytest.approx(fsrs.COURSE_INTERVAL_CAP)
+
+    @pytest.mark.parametrize("interval", [1, 59, 60])
+    def test_an_sm2_row_inside_the_cap_is_read_as_it_was(self, interval):
+        assert fsrs.memory_of(_sm2_row("a", 1, interval, 2.3)) == fsrs.state_from_sm2(2.3, interval)
+
+    def test_the_cap_holds_no_stored_state(self):
+        # A fitted memory is not a plan: stability 400 is 400 whatever interval is beside it.
+        for interval in (60, 147):
+            assert fsrs.memory_of(_row("a", 1, 400.0, interval=interval)).stability == 400.0
+
+    def test_a_stale_state_beside_an_old_long_interval_is_read_at_the_cap(self):
+        row = {**_row("a", 1, 400.0), "interval_days": 147, "easiness": 2.5}  # SM-2 wrote last
+        assert fsrs.memory_of(row) == fsrs.state_from_sm2(2.5, fsrs.COURSE_INTERVAL_CAP)
+
     @pytest.mark.parametrize("row", [
         {}, {"interval_days": 0}, {"interval_days": None, "stability": 4.0, "difficulty": 5.0},
         {"interval_days": "soon"},
@@ -54,7 +75,7 @@ class TestMemoryOf:
         assert fsrs.memory_of(row) is None
 
     def test_it_is_the_state_schedule_reviews(self):
-        for row in (_row("a", 3, 12.5), _sm2_row("b", 3, 6, 2.1)):
+        for row in (_row("a", 3, 12.5), _sm2_row("b", 3, 6, 2.1), _sm2_row("c", 3, 147, 2.1)):
             state, elapsed = fsrs.memory_of(row), 3
             plan = fsrs.schedule(row, fsrs.GOOD, NOW)
             assert (plan.stability, plan.difficulty) == fsrs.review(state, fsrs.GOOD, elapsed)
@@ -131,6 +152,19 @@ class TestOneCard:
         assert same_day["recall_now"] == pytest.approx(fsrs.retrievability(0.25, plan.stability), abs=1e-4)
         assert same_day["days"][1]["slipping"] == 1
         assert forecast([row], NOW + timedelta(hours=18))["slipping"] == 1
+
+    def test_an_sm2_card_planned_before_the_cap_slips_when_the_cap_would_have_had_it_back(self):
+        # Interval 147: by its own date it is due in 86 days, after the term.
+        day_before = forecast([_sm2_row("a", 59, 147)], NOW)
+        assert day_before["slipping"] == 0 and day_before["next"][0]["slips_in_days"] == 1.0
+        assert day_before["days"][1]["slipping"] == 1
+        on_the_day = forecast([_sm2_row("a", 60, 147)], NOW)
+        assert on_the_day["slipping"] == 1
+        assert on_the_day["recall_now"] == pytest.approx(0.9, abs=1e-4)
+        late = forecast([_sm2_row("a", 61, 147)], NOW)
+        assert late["slipping"] == 1 and late["estimated"] == 1
+        # It reads exactly as a row the cap wrote: the same card, planned at 60.
+        assert late["recall_now"] == forecast([_sm2_row("a", 61, 60)], NOW)["recall_now"]
 
     def test_the_interval_cap_does_not_make_a_strong_card_look_weak(self):
         # Stability 400 is planned at the 60-day cap; on that day it is still well held.
@@ -294,6 +328,16 @@ class TestReviewOrder:
     def test_a_card_missed_in_the_last_day_is_not_served_again_today(self):
         missed = _due(_sm2_row("a", 0.2, 1), 1)
         assert review_order([missed], NOW, TODAY) == []
+
+    def test_an_sm2_card_planned_before_the_cap_is_served_at_the_cap(self):
+        # Reviewed 61 days ago and sent out 147: its date says 86 days from now.
+        old = _due(_sm2_row("old", 61, 147), 86)
+        assert review_order([old], NOW, TODAY) == ["old"]
+        assert review_order([_due(_sm2_row("old", 59, 147), 88)], NOW, TODAY) == []
+        # Among the slipped it takes its place by what is left of it, like any other.
+        rows = [old, _due(_sm2_row("six", 30, 6), -24), _due(_sm2_row("capped", 60, 60), 0)]
+        assert review_order(rows, NOW, TODAY) == ["six", "old", "capped"]
+        assert review_order(rows, NOW, TODAY)[:3] == slipped(rows, NOW)
 
     def test_an_sm2_card_is_ranked_through_the_schedulers_conversion(self):
         rows = [_due(_sm2_row("six", 7, 6), -1), _due(_sm2_row("one", 9, 1), -8)]

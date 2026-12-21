@@ -10,7 +10,9 @@ to work: the order the review mix serves a student's own cards in.
 Each row is read with `fsrs.memory_of`, exactly as `fsrs.schedule` reads it, so
 the forecast needs no flag: a card scheduled by SM-2 is converted the same way
 the scheduler would convert it. For those cards the forecast is an estimate
-built on SM-2's interval, not a fitted memory.
+built on SM-2's interval, not a fitted memory, and that interval is read no
+longer than the course cap: a card SM-2 sent out 147 days before the cap went
+in counts as slipped, and is served, 60 days after its last review.
 
 Usage (from other tools):
     from tools.flashcards.forecast import forecast, review_order

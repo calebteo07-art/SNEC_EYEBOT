@@ -118,6 +118,27 @@ async def test_slipped_unanswered_and_new_cards_compete_for_ten_places(wired):
     assert [c["stem"] for c in r.json()] == [wired.fronts[c] for c in got]
 
 
+def _sm2(i, days_ago, interval, due_in):
+    """A row the default scheduler wrote: no memory columns."""
+    return {"card_id": _id(i), "topic_tag": "triage", "interval_days": interval, "repetitions": 5,
+            "easiness": 2.5, "last_reviewed": _ago(days_ago), "next_due": _day(due_in)}
+
+
+@pytest.mark.asyncio
+async def test_a_card_sm2_sent_past_the_course_cap_comes_back_at_the_cap(wired, monkeypatch):
+    # Planned 147 days out before the cap went in, reviewed 61 days ago: by its
+    # date it is due in 86 days. No write moves it, so the round reads it at 60.
+    monkeypatch.delenv("FLASHCARD_SCHEDULER", raising=False)
+    wired.hold(_sm2(0, 61, 147, due_in=86), BANK[0])
+    wired.hold(_sm2(1, 59, 147, due_in=88), BANK[1])   # a day short of the cap: held
+    wired.hold(_sm2(2, 30, 60, due_in=30), BANK[2])    # planned under the cap: held
+    r = await _mix()
+    assert r.status_code == 200
+    assert [c["card_id"] for c in r.json()][0] == _id(0)
+    assert not {_id(1), _id(2)} & {c["card_id"] for c in r.json()}
+    assert len(wired.inserted) == 9
+
+
 @pytest.mark.asyncio
 async def test_new_cards_fill_what_my_own_leave(wired):
     for i in range(3):

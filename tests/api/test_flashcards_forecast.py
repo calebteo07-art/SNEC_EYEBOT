@@ -133,6 +133,24 @@ async def test_a_forecast_with_labels_and_fronts(wired, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_a_card_sm2_sent_past_the_course_cap_counts_as_slipped_at_the_cap(wired, monkeypatch):
+    # The poster and the round read one rule: interval 147, reviewed 61 days ago.
+    monkeypatch.delenv("FLASHCARD_SCHEDULER", raising=False)
+    wired.rows = [
+        {"card_id": C1, "topic_tag": "pharmacology", "interval_days": 147, "easiness": 2.5,
+         "repetitions": 5, "last_reviewed": _ago(61)},
+        {"card_id": C2, "topic_tag": "pharmacology", "interval_days": 147, "easiness": 2.5,
+         "repetitions": 5, "last_reviewed": _ago(57)},
+    ]
+    wired.fronts = {C1: BANK[0], C2: BANK[1]}
+    got = (await _get(auth_headers(role="OA", sub="stud-me"))).json()
+    assert got["slipping"] == 1 and got["reviewed"] == 2 and got["estimated"] == 2
+    assert [d["slipping"] for d in got["days"]] == [1, 1, 1, 2, 2, 2, 2, 2]
+    assert [c["card_id"] for c in got["next"]] == [C1, C2]
+    assert got["next"][0]["recall_now"] < 0.9 < got["next"][1]["recall_now"]
+
+
+@pytest.mark.asyncio
 async def test_a_failed_read_is_an_error_not_an_empty_forecast(wired):
     wired.states_fail = True
     r = await _get(auth_headers(sub="stud-me"))
