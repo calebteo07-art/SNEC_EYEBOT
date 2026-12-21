@@ -8,14 +8,22 @@ journal. Epics ship one phase per run, and every phase works on its own.
    FSRS-6, exact against the reference. Phase 2 (2026-12-21): deck completion schedules
    with it when `FLASHCARD_SCHEDULER=fsrs`; default off, migration 020 written and not
    applied.
-   - Phase 3: a "what you'll forget next" forecast for the student, as concepts, then a
-     lock, then a build. `fsrs.retrievability` is the number it draws, and it needs an
-     endpoint that reads each card's state the way `fsrs.schedule` does (stored state if
-     current, else the SM-2 columns). Check: its harness and the craft gate.
+   Phase 3a (2026-12-21): `GET /api/flashcards/forecast` and `tools/flashcards/forecast.py`,
+   no flag needed.
+   - Phase 3b: the forecast on screen, as concepts, then a critique, then a lock, then a
+     build. The endpoint gives `recall_now`, `slipping`, `days`, `topics`, `next`,
+     `estimated` and `complete`. Two rules the lock must hold, from the measurement in the
+     journal: while `estimated` is most of `reviewed` (SM-2 scheduling), the slipping
+     count is a floor and is never shown as a bare fact; and `complete: false` is shown
+     as "at least". Each card in `next` should be one tap from being reviewed.
+     Check: its harness and the craft gate.
    - Phase 4: before the flag could go on by default, show difficulty over a term. With
      only Again and Good, difficulty rises on every miss and barely comes back. Measure
      how many cards end a 180-day term at difficulty 9 or more, and decide whether typed
-     answers should feed Hard and Easy. Check: the measurement, in the journal.
+     answers should feed Hard and Easy. Also measure what the forecast found: under SM-2
+     the simulated student has 182 cards under 90% on day 179 where FSRS has 10, so
+     compare the two schedulers on cards under 90%, not only on mean recall.
+     Check: the measurement, in the journal.
 
 2. **One 581 kB stylesheet on every screen.** The 2026-12-21 baseline found a single CSS
    file (581.5 kB raw, about 98 kB gzipped) in every route's HTML: every screen's styles,

@@ -2,6 +2,72 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: the memory engine, phase 3a: the forecast (seventh cloud run)
+
+- **Item:** backlog item 1, phase 3. CI was green at `fba9490` and the journal was current,
+  so nothing came first.
+- **Decided: phase 3 is two runs.** The forecast's numbers and its endpoint ship now (3a);
+  the screen is next (3b). The flashcards screen is a locked showpiece with 300 lines of
+  lock, and a forecast drawn on it deserves its own concepts, critique and lock, not the
+  tail of a run. 3a stands on its own: the endpoint answers for any signed-in student.
+- **Test first:** three files, 47 tests, failed on the missing module, then passed:
+  `tests/flashcards/test_forecast.py` (the arithmetic), `test_flashcard_store_forecast.py`
+  (the paged read), `tests/api/test_flashcards_forecast.py` (the endpoint). Eight more
+  came from the review below. Those eight I wrote in the same edit as their fixes, so I
+  did not watch them fail first; instead I broke each fix on purpose afterwards and saw
+  the matching test fail (four mutations, four caught).
+- **Shipped:** `b995063`. `GET /api/flashcards/forecast` returns, for the caller only:
+  `recall_now` (mean chance of recall today over reviewed cards), `slipping` (cards at or
+  under the 90% target), `days` (today plus seven days if nothing is reviewed), `topics`
+  weakest first with labels, and `next` (five cards: the slipped ones weakest first, then
+  the soonest to slip, with their front text). `tools/flashcards/forecast.py` is the pure
+  arithmetic. `fsrs.memory_of` is now the one reading of a row, used by both `schedule`
+  and the forecast. No new dependency, no migration, nothing on screen.
+- **Decided: no flag.** The forecast reads SM-2 cards through the scheduler's own
+  conversion, so it works today under the default. The response says how many cards are
+  `estimated` that way.
+- **Measured: how true is it?** The phase 2 simulated student (whole OA bank, 180 days,
+  true memory kept beside the scheduler), forecast against that true memory, seeds 11, 3
+  and 99, with and without 30% of days skipped:
+  - FSRS with its columns: exact, card for card. That is by construction (the truth is the
+    model), so it shows the plumbing is right and nothing more.
+  - SM-2, the default: the mean is good, within 0.9 points of true at every check (for
+    example day 179: forecast 94.7%, true 94.3%). Per card the median error is 1.5 points
+    and the 95th percentile 7.
+  - SM-2's `slipping` count is not good. Day 60: 39 forecast, 59 true. Day 179: 24
+    forecast, 182 true. SM-2's long intervals outrun the memory, and the conversion takes
+    each interval as the 90% point, so under SM-2 "slipping" means "due by SM-2" and is a
+    floor on what is really fading. The screen must not show that count as fact while
+    `estimated` is high. It is also the strongest reason yet to turn FSRS on.
+  - FSRS before migration 020: mean within 2.2 points by day 179 (it drifts low), slipping
+    37 against 23.
+  - Same caveat as phase 2: the "true" memory is FSRS itself.
+- **Speed:** 13 ms for 929 cards, about 25 ms for 1,300 on this box. It runs in a thread,
+  off the event loop.
+- **Independent review, by a fresh subagent given the diff and the invariants.** It fuzzed
+  old `schedule` against new on 300,000 random rows and found no difference, and put 3,000
+  batches of garbage through `forecast` with no raise and no value out of range. No
+  blocking defect. What it found, and what I did:
+  1. Nothing tested that `schedule` still counts whole days (it changed the code to pass
+     part days and every test passed). Added the test.
+  2. A card missed six hours ago read as slipping (stability 0.2 days) though it is not due
+     until tomorrow. A card now slips no sooner than a day after its review.
+  3. Failed reads were swallowed silently. They are logged, by type only.
+  4. Reaching the 5,000-row bound looked like a complete read. The store now returns
+     `(rows, complete)` like `db._fetch_all`, and the response carries `complete`.
+  5. A topic tag that is not text would have raised. It is read as text.
+  6. The arithmetic ran on the event loop. Moved to a thread.
+  7. SM-2 numbers looked more certain than they are. That is `estimated`.
+  Left alone: if the deployment's `db-max-rows` is under 1,000 every page comes back short
+  and the read looks complete. `_fetch_all` documents the same limit and cannot detect it
+  either.
+- **Counts:** pytest 2,807 passed (2,752 before, 55 new), exit 0. Python only, so no
+  frontend gate ran here; CI ran them all.
+- **CI:** `b995063` green on the first attempt (run 50753900133): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: phase 3b, the forecast on screen: two or three concepts, a critique, a lock, the
+  build. Then phase 4, which now has a sharper question (see the backlog).
+
 ## 2026-12-21: the memory engine, phase 2 (sixth cloud run)
 
 - **Item:** backlog item 1, phase 2: FSRS can schedule, behind a flag, default off. CI was

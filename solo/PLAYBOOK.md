@@ -97,18 +97,20 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - To check a published algorithm, `pip install` its reference package into a scratch venv
   (never into `requirements*.txt`) and compare on thousands of random inputs. Source files
   and wikis download from `raw.githubusercontent.com`.
-- A push cancels the CI run still going for the commit before it. The new run covers both
-  commits, so say in the journal which run stands for which.
 - A layout check that flakes may be right. Before touching its wait, record every commit with
   a `MutationObserver` in the page and read the frames: the 2026-12-21 flake was a real stale
   frame (state reset in an effect) on top of a real overflow. Reset derived state while
   rendering, and measure "on screen" against the tab bar, never the viewport.
-- A push to `solo` cancels the CI run before it. Hold a docs-only push until the code push's
-  run has finished, and if another run's push cancels mine, read the result on its commit.
-
+- A push to `solo` cancels the CI run before it, and the new run covers both commits (say
+  so in the journal). Hold a docs-only push until the code push's run has finished, and if
+  another run's push cancels mine, read the result on its commit.
 - A scheduler simulated with a fixed chance of a right answer looks worse the more it
   reacts to misses. Draw each answer from a forgetting curve, and report reviews and
   end-of-term recall together.
 - New columns beside old ones: list every writer of the old ones first. Phase 2's stored
   stability would have outlived an SM-2 write, and only the independent review saw it.
   Give the reviewer the diff and the invariants, never my conclusions.
+- Before writing a bulk read, grep `tools/shared/db.py` for one: `_fetch_all` already pages
+  and returns `(rows, complete)`. A read it can't do should still copy that contract.
+- A test added with its fix was never seen failing. Break the fix on purpose afterwards and
+  watch the test catch it, and say in the journal that this is what happened.
