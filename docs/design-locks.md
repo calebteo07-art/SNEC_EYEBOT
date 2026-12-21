@@ -1681,6 +1681,85 @@ change what a card pays); the leaderboard.
   palette rule on the stage and the scene, side-tab on the scene only. Every other Impeccable
   rule, and every other check of the gate, still runs on all four states.
 
+### AMENDMENT (`solo`, 2026-12-21): the memory forecast, "the review bill" — LOCKED on `solo` 2026-12-21
+This amendment is Claude's, on the `solo` branch only. It was chosen from three concepts mocked
+on the built stage (a sign over the wall, the review poster as the forecast, a line on the
+marquee) and critiqued by an independent reviewer, who ranked the poster first and the sign
+last, and whose fixes are in what follows.
+
+**Job.** Tell me, where I pick a deck, how much of what I have studied I would still recall
+today, and make the deck that repairs it one press away.
+
+**What it is.** The review-mix poster carries the forecast, because the review mix is the deck
+that acts on it (it serves cards due for review first). It stays a poster: the same photo, pin, tilt,
+pastel card and gold ring when chosen, laid across the wall's first row with the photo on the
+left. It reads: "Review mix", "about 86%", "You'd recall about 86% of your 142 reviewed cards
+today.", then "At least 14 cards have slipped to 90% or under. Left alone, about 71% in a
+week.", and "14+ slipped" in its foot. Pressing it makes the review mix tonight's deck and starts nothing,
+like any poster. There is no second control, no sheet and no chart.
+
+**It says no more than it knows.**
+- A chance of recall is always "about".
+- While most of my reviewed cards are read from SM-2 columns (`estimated` over half of
+  `reviewed`), or the read stopped at its bound, the slipped count is a floor and always
+  reads "at least" ("14+" in the foot). It is never a bare number, anywhere on the stage or
+  in the poster's accessible name. A payload that does not say (`complete` not `true`,
+  `estimated` not a number) is a floor too: a bare number has to be earned.
+- With none slipped there is no sentence about slipping at all. Zero proves nothing: under
+  an estimate it is a floor, and the server leaves out a card missed in the last day.
+- It promises nothing about which cards the round will serve. The review mix goes by due
+  date, and a card served and never answered is due before any slipped one. So the copy
+  never says the slipped cards "come first"; it says how many have slipped.
+- With nothing reviewed, a failed read, or a payload without the numbers, there is no
+  forecast: the poster is the plain one ("due first") and nothing on the stage speaks of
+  memory. The read is not retried.
+- The week line appears only when the week falls, and only from the forecast's seventh day.
+- An old reading is never shown: the forecast is kept neither on disk nor in memory between
+  visits, and it is read again after every finished round.
+- Not shown, by decision: the per-topic counts (each is a floor, and they do not add up to
+  the total) and the five cards that go next (question text before a round, and a percentage
+  per card is false precision on an estimate).
+
+**Criteria changed, by name.**
+- *Kept: "No backend change"* and *"There is no count of cards due today in any endpoint, so
+  the review deck … shows no number"*: **changed.** `GET /api/flashcards/forecast` exists on
+  `solo`; the review deck shows the forecast's count, as a floor where it is one.
+- *New: Tonight's deck is chosen for me, in this order* and *criterion 3*: **changed** by one
+  rule. The order is now: a deck named in the address; **the review mix, tagged "Slipping",
+  once ten or more cards have slipped** (a full round: under ten the mix would be padded with
+  new cards); then the weak spot, the started deck, the fresh deck and the review mix as
+  before. Tonight's deck then reads "At least 14 cards have slipped". The forecast can land
+  after the rest of the rack, and tonight's deck then changes once, as it already does when
+  my weak spots land late; START always plays the deck on the card when it is pressed.
+- *Criterion 4*: the wall is still one radio group of 28 targets walked by the arrows; the
+  bill is its first.
+- *Bright colour is a fill, never ink, on cream*: **kept.** The bill's type is the ink tones.
+- *One gold key per view*, *pressing a poster fetches no deck*, *START above the fold on a
+  phone*, *no page scroll*: **kept**, and tested with the bill up.
+
+**Acceptance criteria (added).**
+19. With a forecast, the review poster shows recall as "about n%", and the slipped count with
+    "at least" exactly when it is a floor; no bare count appears on the stage.
+20. A failed read, nothing reviewed, or a degraded payload shows the plain poster, makes no
+    claim, and is asked for once.
+21. Ten or more slipped cards make the review mix tonight's deck unless a deck was asked for
+    by link; fewer leave the order as it was.
+22. Pressing the bill picks the review mix and fetches nothing; START then asks for the
+    review mix.
+23. The bill is reachable, inside the wall and uncut at every size of criterion 12, and its
+    type passes criterion 13. START, the last poster and the weak-spot flag are still
+    reachable with the bill up.
+
+**As built.** The bill takes the wall's first row, so on a phone the chosen poster sits a row
+lower, and bringing it on screen scrolls the "Tonight's deck" kicker out of the top of the
+stage. The kicker was absolutely positioned, and the craft gate's clipped-child rule reads a
+positioned child that has scrolled out of the shell as one the shell cut off. The kicker is
+now in the card's grid and lifted by a margin: the same pixels, and nothing positioned. The
+layout harness also brings the weak-spot flag on screen with the bill up, at every size.
+
+**Out of scope.** Which cards the review mix serves and in what order (it is still "due by
+date, oldest first", not "slipped, weakest first": that is the next phase); the scheduler.
+
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
 five rounds of questions and three rounds of looks:

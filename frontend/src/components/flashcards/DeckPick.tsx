@@ -9,6 +9,7 @@ import { isLadderCleared, nextLevel, rungWord } from "@/aurora/lib/deckLadder";
 import { GameKey } from "@/components/game/GameKey.tsx";
 import { cue } from "@/lib/feedback.ts";
 import { TONIGHT_WHY, topicArt, topicBlurb, type TonightWhy } from "./rules.ts";
+import type { ForecastView } from "./forecast.ts";
 import type { FlashTaunt } from "./taunts.ts";
 import { Bulbs, Stars } from "./parts.tsx";
 
@@ -35,6 +36,9 @@ export interface DeckPickProps {
   /** Why START did not start: a failed load, or a deck with nothing in it. */
   note: string | null;
   taunt: FlashTaunt;
+  /** My memory forecast, or null when there is none to show: the review mix is then the
+   *  plain poster it always was. */
+  forecast: ForecastView | null;
 }
 
 export function DeckPick(p: DeckPickProps) {
@@ -44,6 +48,8 @@ export function DeckPick(p: DeckPickProps) {
   const cleared = !!set && isLadderCleared(set.decks_completed, set.deck_count);
   const name = set ? set.label : "Review mix";
   const keys: (string | null)[] = [null, ...sets.map((s) => s.topic_key)];
+  const fc = p.forecast;
+  const said = fc ? [fc.slipping && `${fc.slipping}.`, fc.weekLine].filter(Boolean).join(" ") : "";
 
   // One tab stop for the wall; the arrows walk it and pick as they go, like any radio group.
   const walk = (e: KeyboardEvent, i: number) => {
@@ -74,12 +80,12 @@ export function DeckPick(p: DeckPickProps) {
         <span className="fc-tag fc-tag--gold fc-tonight__kicker">Tonight&rsquo;s deck</span>
         <img className="fc-tonight__art" src={topicArt(p.choice.key)} alt="" width={132} height={176} />
         <div className="fc-tonight__body">
-          <span className={`fc-tag fc-tonight__why${p.choice.why === "weak" ? " fc-tag--weak" : ""}`} data-testid="flash-tonight-why">
+          <span className={`fc-tag fc-tonight__why${p.choice.why === "weak" || p.choice.why === "slipping" ? " fc-tag--weak" : ""}`} data-testid="flash-tonight-why">
             {TONIGHT_WHY[p.choice.why]}
           </span>
           <h2 data-testid="flash-tonight-name">{name}</h2>
-          <p className="fc-tonight__rung">
-            {set ? rungLine(set, cleared ? p.level ?? set.deck_count : null) : "Cards due for review come first"}
+          <p className="fc-tonight__rung" data-testid="flash-tonight-rung">
+            {set ? rungLine(set, cleared ? p.level ?? set.deck_count : null) : fc?.short ?? "Cards due for review come first"}
           </p>
           {set && (
             <span className="fc-tonight__stars">
@@ -128,16 +134,29 @@ export function DeckPick(p: DeckPickProps) {
             const s = sets[i - 1];
             const on = key === p.choice.key;
             const weak = !!key && p.weak.has(key) && !!s && !isLadderCleared(s.decks_completed, s.deck_count);
+            // The review mix carries my forecast: it is the deck that acts on it.
+            const bill = !s && !!fc;
             return (
-              <li key={key ?? "mixed"} className="fc-poster" role="radio" tabIndex={on ? 0 : -1} aria-checked={on}
+              <li key={key ?? "mixed"} className={`fc-poster${bill ? " fc-poster--bill" : ""}`} role="radio" tabIndex={on ? 0 : -1} aria-checked={on}
                 data-testid="flash-poster" data-key={key ?? "mixed"}
-                aria-label={s ? `${s.label}, ${s.decks_completed} of ${s.deck_count} decks cleared${weak ? ", a weak spot" : ""}` : "Review mix, cards due for review come first"}
+                aria-label={s ? `${s.label}, ${s.decks_completed} of ${s.deck_count} decks cleared${weak ? ", a weak spot" : ""}`
+                  : bill ? `Review mix. ${fc.headline}${said ? ` ${said}` : ""} Cards due for review come first`
+                  : "Review mix, cards due for review come first"}
                 onClick={() => pick(key)} onKeyDown={(e) => walk(e, i)}>
                 {weak && <span className="fc-tag fc-tag--weak fc-poster__flag">Weak spot</span>}
                 <img className="fc-poster__art" src={topicArt(key)} alt="" width={132} height={165} loading={i < 12 ? "eager" : "lazy"} />
-                <span className="fc-poster__name">{s ? s.label : "Review mix"}</span>
+                {bill ? (
+                  <span className="fc-bill" data-testid="flash-forecast" data-floor={fc.floor}>
+                    <span className="fc-poster__name">Review mix</span>
+                    <span className="fc-bill__recall"><small>about</small> {fc.recall}</span>
+                    <span className="fc-bill__line">{fc.headline}</span>
+                    {said && <span className="fc-bill__line fc-bill__slip" data-testid="flash-forecast-slipping">{said}</span>}
+                  </span>
+                ) : (
+                  <span className="fc-poster__name">{s ? s.label : "Review mix"}</span>
+                )}
                 <span className="fc-poster__foot">
-                  {s ? <><Stars won={s.decks_completed} of={s.deck_count} /><span>{s.decks_completed}/{s.deck_count}</span></> : <span>due first</span>}
+                  {s ? <><Stars won={s.decks_completed} of={s.deck_count} /><span>{s.decks_completed}/{s.deck_count}</span></> : <span>{fc?.tally ?? "due first"}</span>}
                 </span>
               </li>
             );

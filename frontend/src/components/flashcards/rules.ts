@@ -220,13 +220,19 @@ export function weakKeys(sets: DeckSet[], weak: string[]): Set<string> {
   return out;
 }
 
-export type TonightWhy = "asked" | "weak" | "started" | "fresh" | "review" | "picked";
+/** A full round. Once this many cards have slipped, the review mix is tonight's deck. */
+export const SLIPPING_ROUND = 10;
 
-/** The deck START plays before I choose one: the deck named in the address, my first weak
- *  spot that is not cleared, the first deck I have started, the first I have not, then the
- *  review deck (key null). */
-export function tonightsDeck(sets: DeckSet[], weak: string[], asked: string | null): { key: string | null; why: TonightWhy } {
+export type TonightWhy = "asked" | "slipping" | "weak" | "started" | "fresh" | "review" | "picked";
+
+/** The deck START plays before I choose one: the deck named in the address, the review deck
+ *  (key null) once a full round of my cards has slipped, my first weak spot that is not
+ *  cleared, the first deck I have started, the first I have not, then the review deck.
+ *  `slipped` is the forecast's count; under a full round the review deck would mostly be
+ *  new cards, so it waits its turn. */
+export function tonightsDeck(sets: DeckSet[], weak: string[], asked: string | null, slipped = 0): { key: string | null; why: TonightWhy } {
   if (asked && sets.some((s) => s.topic_key === asked)) return { key: asked, why: "asked" };
+  if (slipped >= SLIPPING_ROUND) return { key: null, why: "slipping" };
   const open = sets.filter((s) => s.decks_completed < s.deck_count);
   const weakSet = weakKeys(open, weak);
   for (const key of weakSet) return { key, why: "weak" };
@@ -238,6 +244,7 @@ export function tonightsDeck(sets: DeckSet[], weak: string[], asked: string | nu
 
 export const TONIGHT_WHY: Record<TonightWhy, string> = {
   asked: "By request",
+  slipping: "Slipping",
   weak: "Weak spot",
   started: "Keep going",
   fresh: "New to you",

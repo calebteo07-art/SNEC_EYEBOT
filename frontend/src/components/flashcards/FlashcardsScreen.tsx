@@ -11,7 +11,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  flashcardsQuery, useFlashcardComplete, useFlashcardTopics, useReasonCheck, type FlashcardItem,
+  flashcardsQuery, useFlashcardComplete, useFlashcardForecast, useFlashcardTopics, useReasonCheck, type FlashcardItem,
 } from "@/hooks/useFlashcards";
 import { useProgress, type ProgressData } from "@/hooks/useProgress";
 import { addXP, incrementTotalCards } from "@/lib/legacy/gamification";
@@ -31,6 +31,7 @@ import {
   loadSessionCards, lumensPaid, sessionBonus, tonightsDeck, weakKeys,
 } from "./rules.ts";
 import { roundReducer, startRound, type RoundAction, type RoundState } from "./round.ts";
+import { forecastView } from "./forecast.ts";
 import { TAUNTS } from "./taunts.ts";
 import { DeckPick, rungLine } from "./DeckPick.tsx";
 import { Round } from "./Round.tsx";
@@ -84,6 +85,8 @@ export function FlashcardsScreen() {
   const { enqueue } = useReward();
   const { data: sets, isError: topicsFailed } = useFlashcardTopics();
   const { data: progress } = useProgress();
+  const { data: forecastData } = useFlashcardForecast();
+  const forecast = useMemo(() => forecastView(forecastData), [forecastData]);
   const reasonCheck = useReasonCheck();
   const { mutate: complete } = useFlashcardComplete();
 
@@ -107,7 +110,8 @@ export function FlashcardsScreen() {
   // ── Tonight's deck: chosen for me until I press a poster. ──
   const weakTopics = progress?.weak_topics;
   const weak = useMemo(() => weakKeys(sets ?? [], weakTopics ?? []), [sets, weakTopics]);
-  const auto = useMemo(() => tonightsDeck(sets ?? [], weakTopics ?? [], query.get("topic")), [sets, weakTopics, query]);
+  const auto = useMemo(() => tonightsDeck(sets ?? [], weakTopics ?? [], query.get("topic"), forecast?.slipped),
+    [sets, weakTopics, query, forecast]);
   const choice = picked !== undefined ? { key: picked, why: "picked" as const } : auto;
 
   const begin = (cards: Flashcard[], m: Meta) => {
@@ -305,7 +309,7 @@ export function FlashcardsScreen() {
       {view === "rack" && (
         <DeckPick sets={sets} topicsFailed={topicsFailed} weak={weak} choice={choice} level={level} onLevel={setLevel}
           onPick={(key) => { setPicked(key); setLevel(null); setNote(null); }} onStart={() => void start(choice.key)}
-          busy={busy} note={note} taunt={taunt} />
+          busy={busy} note={note} taunt={taunt} forecast={forecast} />
       )}
       {view === "round" && (
         <Round s={round} dispatch={dispatch} epoch={epoch} deck={meta.deck} rung={meta.rung} labelFor={labelFor}

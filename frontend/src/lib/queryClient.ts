@@ -42,9 +42,13 @@ const PERSIST_SCHEMA_VERSION = "11";  // bumped: ["admin","roster"] rows gained 
  *  a rehydrated copy could open a ceremony already burned on another device. It also carries
  *  last week's field (classmates' names and faces), which has no business on disk. No bump
  *  either: no persisted shape changed, and a copy stored before this rule is read back at most
- *  once, then the mount's own refetch (staleTime 0) replaces it and the next write drops it. */
+ *  once, then the mount's own refetch (staleTime 0) replaces it and the next write drops it.
+ *
+ *  ["flashcard-forecast"] is a reading of memory against the clock: yesterday's copy is
+ *  yesterday's memory, and it would put yesterday's deck up as tonight's. No bump: a new key. */
 export function shouldPersistQueryKey(queryKey: readonly unknown[]): boolean {
-  return queryKey[0] !== "flashcards" && queryKey[0] !== "home" && queryKey[0] !== "league-result";
+  return queryKey[0] !== "flashcards" && queryKey[0] !== "home" && queryKey[0] !== "league-result"
+    && queryKey[0] !== "flashcard-forecast";
 }
 
 /* Persistence is browser-only — this module is also evaluated during server

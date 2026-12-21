@@ -76,6 +76,24 @@ export function useFlashcardTopics() {
   });
 }
 
+/** What I am about to forget: the caller's own memory forecast. The response is read through
+ *  `forecastView` (components/flashcards/forecast.ts), which trusts none of its shape. Not
+ *  retried: the stage works without it, and a failed read simply shows no forecast. */
+export function useFlashcardForecast() {
+  return useQuery<unknown>({
+    queryKey: ["flashcard-forecast"],
+    queryFn: async () => {
+      const res = await fetch("/api/flashcards/forecast", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load the forecast");
+      return res.json();
+    },
+    retry: false,
+    // Never an old reading: a forecast kept from an earlier visit would put that visit's deck
+    // up as tonight's for a moment.
+    gcTime: 0,
+  });
+}
+
 /** Load a study deck. Pass a setKey (a topic_key) to study that topic — one rung of
  *  its 5-deck difficulty ladder — or null for the mixed/review no-repeat rotation
  *  across the whole role pool. `n` is the fixed deck length (default 10).
@@ -135,6 +153,8 @@ export function useFlashcardComplete() {
       // The rung just cleared moves the topic's x/5 counter — without this the
       // picker keeps showing the pre-deck count until the 10-minute staleTime.
       qc.invalidateQueries({ queryKey: ["flashcard-topics"] });
+      // Every card just played has a new memory.
+      qc.invalidateQueries({ queryKey: ["flashcard-forecast"] });
     },
   });
 }

@@ -248,6 +248,12 @@ export async function mockApis(ctx, user) {
   await ctx.route("**/api/flashcards/check", (r) => r.fulfill(J({ score: 88, feedback: "Good reasoning — immediate irrigation limits damage.", mock_mode: true })));
   await ctx.route("**/api/flashcards/complete", (r) => r.fulfill(J({ xp: 140, level: 1 })));
   await ctx.route("**/api/flashcards/forfeit", (r) => r.fulfill(J({ xp: 120, level: 1 })));
+  // A student on the default scheduler with a few cards slipped: the review poster carries
+  // the forecast (so the craft gate judges it), and tonight's deck is left as it was.
+  await ctx.route("**/api/flashcards/forecast", (r) => r.fulfill(J({
+    reviewed: 142, estimated: 142, complete: true, recall_now: 0.8621, slipping: 4,
+    days: [{ day: 0, recall: 0.8621, slipping: 4 }, { day: 7, recall: 0.7149, slipping: 32 }], topics: [], next: [],
+  })));
   await ctx.route("**/api/flashcards/topics", (r) => r.fulfill(J({ sets: [
     { set_key: "triage", topic_key: "triage", label: "Triage", difficulty: "mixed", total: 50, decks_completed: 2, deck_count: 5 },
     { set_key: "glaucoma", topic_key: "glaucoma", label: "Glaucoma", difficulty: "mixed", total: 50, decks_completed: 0, deck_count: 5 },

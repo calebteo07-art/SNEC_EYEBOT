@@ -747,7 +747,9 @@
   display: grid;
   grid-template-columns: 132px minmax(0, 1fr);
   gap: var(--ct-space-3) var(--ct-space-4);
-  padding: var(--ct-space-5) var(--ct-space-4) var(--ct-space-4);
+  --fc-tonight-pad: var(--ct-space-5);
+  --fc-tonight-padx: var(--ct-space-4);
+  padding: var(--fc-tonight-pad) var(--fc-tonight-padx) var(--ct-space-4);
   border: var(--gm-out) solid var(--gm-ink);
   border-radius: var(--ct-radius-lg);
   --gm-ring: var(--ct-brand-700);
@@ -755,7 +757,12 @@
   box-shadow: 0 7px 0 var(--gm-ink);
   color: var(--ct-ink-900);
 }
-.fc-tonight__kicker { position: absolute; top: -18px; left: var(--ct-space-4); }
+/* The kicker rides the card's top edge. It is in the grid's first row and lifted by a margin,
+   not positioned: on a phone it scrolls away with the card, and a positioned child that has
+   scrolled out of the shell reads to the craft gate as one the shell cut off. */
+.fc-tonight__kicker { grid-column: 1 / -1; grid-row: 1; align-self: start; justify-self: start; margin: calc(-18px - var(--fc-tonight-pad)) 0 0 calc(var(--ct-space-4) - var(--fc-tonight-padx)); }
+.fc-tonight__art { grid-column: 1; grid-row: 1; }
+.fc-tonight__body { grid-column: 2; grid-row: 1; }
 .fc-tonight__art {
   align-self: start;
   width: 100%;
@@ -843,9 +850,22 @@
 .fc-poster__foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 2px var(--ct-space-2) var(--ct-space-2); color: var(--ct-ink-700); font: 400 var(--ct-size-12) / 1 var(--ct-font-code); font-variant-numeric: tabular-nums slashed-zero; }
 .fc-poster .fc-stars svg { width: 15px; height: 15px; }
 .fc-poster__flag { position: absolute; top: -12px; left: -8px; transform: rotate(-5deg); }
+/* The review mix with my memory forecast on it: still a poster, across the wall's first row,
+   its photo on the left. It is the deck that acts on the forecast, so it is where it reads. */
+.fc-poster.fc-poster--bill { grid-column: 1 / -1; grid-template-columns: clamp(72px, 26%, 112px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; --tilt: -0.4deg; }
+.fc-poster--bill .fc-poster__art { grid-row: 1 / 3; height: 100%; min-height: 104px; aspect-ratio: auto; border-right: var(--gm-out) solid var(--gm-ink); border-bottom: 0; border-radius: 11px 0 0 11px; }
+.fc-bill { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: baseline; gap: 2px var(--ct-space-3); min-width: 0; padding: var(--ct-space-1) var(--ct-space-3) 0 var(--ct-space-1); }
+.fc-bill .fc-poster__name { font-size: var(--ct-size-16); }
+.fc-bill__recall { justify-self: start; font: 700 var(--ct-size-32) / 1 var(--ct-font-display); font-variant-numeric: tabular-nums; }
+.fc-bill__recall small { color: var(--ct-ink-700); font: 600 var(--ct-size-14) / 1 var(--ct-font-display); }
+.fc-bill__line { grid-column: 1 / -1; padding: 0 var(--ct-space-2); color: var(--ct-ink-800); font: 400 var(--ct-size-14) / 1.35 var(--ct-font-text); text-wrap: pretty; }
+.fc-bill__slip { color: var(--ct-ink-900); font-weight: 700; }
+.fc-poster--bill .fc-poster__foot { padding-left: calc(var(--ct-space-1) + var(--ct-space-2)); }
 .fc-poster[aria-checked="true"] { box-shadow: 0 6px 0 var(--gm-ink), 0 0 0 6px var(--fc-gold), 0 6px 0 6px var(--fc-gold-lo); transform: translateY(-4px); }
 @media (hover: hover) and (pointer: fine) {
   .fc-poster:hover { transform: translateY(-4px) rotate(-1deg); }
+  /* A degree swings the ends of a poster this wide out of the wall. */
+  .fc-poster--bill:hover { transform: translateY(-4px); }
 }
 .fc-poster:active { transform: translateY(3px); }
 
@@ -1044,7 +1064,7 @@
   .fc-tonight { margin-top: var(--ct-space-4); }
   .fc-posters { padding-bottom: var(--ct-space-5); mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent); }
   .fc-marquee { display: none; }
-  .fc-tonight { grid-template-columns: 76px minmax(0, 1fr); padding: var(--ct-space-4) var(--ct-space-3) var(--ct-space-3); }
+  .fc-tonight { grid-template-columns: 76px minmax(0, 1fr); --fc-tonight-pad: var(--ct-space-4); --fc-tonight-padx: var(--ct-space-3); padding: var(--fc-tonight-pad) var(--fc-tonight-padx) var(--ct-space-3); }
   .fc-tonight__blurb { display: none; }
   .fc-wall { grid-row: 1; }
   .fc-posters { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: var(--ct-space-4) var(--ct-space-3); }

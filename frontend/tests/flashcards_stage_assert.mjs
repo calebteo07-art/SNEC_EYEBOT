@@ -21,6 +21,9 @@
  *      once, and an empty reason is not sent;
  *   7. the deck pick survives its two failures (topics down, deck down);
  *   8. cards handed over by the Tutor start at once and save without a rung;
+ *  10. the memory forecast says no more than it knows: "at least" while the count is a floor,
+ *      nothing at all from a failed read or with nothing reviewed; a full round of slipped
+ *      cards makes the review mix tonight's deck, and pressing its poster fetches nothing;
  *   9. every piece of type on the stage, in every state, meets WCAG AA on what is behind it.
  *
  * The leave-forfeit rule has its own harness (flashcards_forfeit_assert.mjs), and whether
@@ -32,7 +35,7 @@
 import assert from "node:assert";
 import { chromium } from "playwright";
 import { seededContext, student, progress } from "./_mocks.mjs";
-import { installFlash, openRack, start, answer, next, deck, num } from "./_flash_fixtures.mjs";
+import { installFlash, openRack, start, answer, next, deck, num, forecast } from "./_flash_fixtures.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const b = await chromium.launch();
@@ -529,9 +532,90 @@ const PROBE = `
 })();
 `;
 
-await scenario("every piece of type on the stage meets WCAG AA on what is behind it, in every state", {}, async (ctx) => {
+// ── 10: the memory forecast ──────────────────────────────────────────────────────
+const BILL = `${t("flash-poster")}[data-key="mixed"]`;
+const stageText = (page) => page.evaluate(() => document.querySelector('[data-testid="flash-stage"]').innerText.replace(/\s+/g, " "));
+await scenario("the forecast: a count that is a floor says 'at least', and a full round of slipped cards is tonight's deck", { forecast: forecast({ slipping: 14 }), cards: deck(2) }, async (ctx, seen) => {
+  const page = await openRack(ctx, base);
+  await page.waitForSelector(t("flash-forecast"), { timeout: 10000 });
+  assert.strictEqual(await page.getAttribute(t("flash-forecast"), "data-floor"), "true", "every card is read from SM-2 columns: the count is a floor");
+  const bill = (await page.locator(t("flash-forecast")).innerText()).replace(/\s+/g, " ");
+  assert.match(bill, /about 86%/, "a chance of recall is always 'about'");
+  assert.match(bill, /You'd recall about 86% of your 142 reviewed cards today\./);
+  assert.strictEqual(await text(page, "flash-forecast-slipping"), "At least 14 cards have slipped to 90% or under. Left alone, about 71% in a week.");
+  assert.match((await page.locator(`${BILL} .fc-poster__foot`).innerText()).trim(), /^14\+ slipped$/);
+  const all = await stageText(page);
+  assert.doesNotMatch(all, /\b14 slipped/, "nor in the foot, which reads 14+");
+  assert.doesNotMatch(all, /(?<!at least )14 cards/i, `the floor is never a bare fact: ${all.match(/.{0,30}14 cards.{0,20}/i)?.[0]}`);
+  assert.match(await page.getAttribute(BILL, "aria-label"), /^Review mix\. You'd recall about 86%.*At least 14 cards have slipped to 90% or under\..*come first$/, "a screen reader hears all of it");
+
+  assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "mixed", "a full round has slipped: the review mix is tonight's deck");
+  assert.match(await text(page, "flash-tonight-why"), /^slipping$/i);
+  assert.strictEqual(await text(page, "flash-tonight-rung"), "At least 14 cards have slipped");
+  assert.strictEqual(await page.getAttribute(BILL, "aria-checked"), "true");
+  const box = await page.locator(BILL).boundingBox();
+  const wall = await page.locator(".fc-posters").boundingBox();
+  assert.ok(box.height >= 44 && box.x >= wall.x && box.x + box.width <= wall.x + wall.width + 1, "the bill is a target inside the wall");
+  assert.strictEqual(seen.forecast, 1, "one read of the forecast");
+  assert.strictEqual(seen.generate.length, 0, "and nothing has fetched a deck");
+
+  await start(page);
+  assert.strictEqual(seen.generate.length, 1);
+  assert.doesNotMatch(seen.generate[0], /set_key=/, "START plays the review mix, which serves the due cards first");
+});
+
+await scenario("the forecast: under a full round tonight's deck stands, and pressing the bill picks the review mix and fetches nothing", { forecast: forecast() }, async (ctx, seen) => {
+  const page = await openRack(ctx, base);
+  await page.waitForSelector(t("flash-forecast"), { timeout: 10000 });
+  assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "glaucoma", "four slipped cards do not outrank my weak spot");
+  await page.locator(BILL).click();
+  assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "mixed");
+  assert.match(await text(page, "flash-tonight-why"), /your pick/i);
+  assert.strictEqual(await text(page, "flash-tonight-rung"), "At least 4 cards have slipped");
+  assert.strictEqual(await page.locator(`${t("flash-poster")}[aria-checked="true"]`).count(), 1);
+  assert.strictEqual(seen.generate.length, 0, "a poster starts nothing, the bill included");
+  // The wall is still one radio group walked by the arrows, the bill its first stop.
+  await page.locator(BILL).focus();
+  await page.keyboard.press("ArrowRight");
+  assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "triage");
+  await page.keyboard.press("ArrowLeft");
+  assert.strictEqual(await page.evaluate(() => document.activeElement?.getAttribute("data-key")), "mixed");
+});
+
+await scenario("the forecast: none slipped is a recall with no claim beside it", { forecast: forecast({ slipping: 0 }) }, async (ctx) => {
+  const page = await openRack(ctx, base);
+  await page.waitForSelector(t("flash-forecast"), { timeout: 10000 });
+  assert.strictEqual(await text(page, "flash-forecast-slipping"), "Left alone, about 71% in a week.");
+  assert.match((await page.locator(`${BILL} .fc-poster__foot`).innerText()).trim(), /^due first$/);
+  assert.doesNotMatch(await stageText(page), /slipped|no cards|nothing/i, "zero is not said as a fact");
+});
+
+await scenario("the forecast: with a stored memory and a complete read the count is the count", { forecast: forecast({ slipping: 14, estimated: 0 }) }, async (ctx) => {
+  const page = await openRack(ctx, base);
+  await page.waitForSelector(t("flash-forecast"), { timeout: 10000 });
+  assert.strictEqual(await page.getAttribute(t("flash-forecast"), "data-floor"), "false");
+  assert.strictEqual(await text(page, "flash-forecast-slipping"), "14 cards have slipped to 90% or under. Left alone, about 71% in a week.");
+  assert.match((await page.locator(`${BILL} .fc-poster__foot`).innerText()).trim(), /^14 slipped$/);
+});
+
+for (const [why, opts] of [["a failed read", { forecast: "down" }], ["nothing reviewed yet", {}], ["a payload without the numbers", { forecast: { reviewed: 12 } }]]) {
+  await scenario(`no forecast, no claim: ${why} leaves the plain review poster and tonight's deck as they were`, opts, async (ctx, seen) => {
+    const page = await openRack(ctx, base);
+    // The app's default is to ask a failed read again after one second: wait past it.
+    await page.waitForTimeout(why === "a failed read" ? 2600 : 600);
+    assert.strictEqual(seen.forecast, 1, "the forecast was asked for once, and not again after a failure");
+    assert.strictEqual(await page.locator(t("flash-forecast")).count(), 0);
+    assert.match((await page.locator(`${BILL} .fc-poster__foot`).innerText()).trim(), /^due first$/);
+    assert.strictEqual(await page.getAttribute(BILL, "aria-label"), "Review mix, cards due for review come first");
+    assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "glaucoma");
+    assert.doesNotMatch(await stageText(page), /slipp|recall|%/i, "nothing on the stage speaks of memory");
+  });
+}
+
+await scenario("every piece of type on the stage meets WCAG AA on what is behind it, in every state", { forecast: forecast() }, async (ctx) => {
   await ctx.addInitScript(PROBE);
   const page = await openRack(ctx, base);
+  await page.waitForSelector(t("flash-forecast"), { timeout: 10000 }); // the bill's type is measured too
 
   /* The colour maths is the whole gate: if it is wrong, everything below is wrong the same
      way and still goes green. It proves itself on published anchors first. */

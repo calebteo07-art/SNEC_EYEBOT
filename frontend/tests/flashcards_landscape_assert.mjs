@@ -29,7 +29,7 @@
 import { chromium } from "playwright";
 import { student, seededContext } from "./_mocks.mjs";
 import { VIEWPORTS, DESKTOP } from "./_viewports.mjs";
-import { installFlash, openRack, start, deck } from "./_flash_fixtures.mjs";
+import { installFlash, openRack, start, deck, forecast } from "./_flash_fixtures.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const ok = (m) => console.log("PASS:", m);
@@ -115,6 +115,32 @@ for (const v of SIZES) {
     // 1. the deck pick
     must(await p.evaluate(reach, { sel: '[data-testid="flash-start"]' }), "START");
     must(await p.evaluate(reach, { sel: '[data-testid="flash-poster"]', nth: "last" }), "the last poster");
+    // 1b. the same deck pick with a forecast: a full round has slipped, so the review mix is
+    //     tonight's deck and the wall's first poster is the bill, at its longest wording.
+    if (!long) {
+      const fctx = await seededContext(b, base, student, { width: v.width, height: v.height },
+        { reducedMotion: "reduce", ...(v.touch ? { hasTouch: true, isMobile: true } : {}) });
+      await installFlash(fctx, { forecast: forecast({ slipping: 14, reviewed: 1299, estimated: 1299 }) });
+      const fp = await openRack(fctx, base);
+      await fp.waitForSelector('[data-testid="flash-forecast"]', { timeout: 10000 });
+      must(await fp.evaluate(reach, { sel: '[data-testid="flash-start"]' }), "START beside the bill");
+      must(await fp.evaluate(reach, { sel: '[data-testid="flash-poster"][data-key="mixed"]' }), "the forecast bill");
+      must(await fp.evaluate(reach, { sel: '[data-testid="flash-poster"]', nth: "last" }), "the last poster under the bill");
+      // The bill takes the wall's first row, so on a phone the weak spot starts under the fold.
+      must(await fp.evaluate(reach, { sel: ".fc-poster__flag" }), "the weak-spot flag under the bill");
+      const cut = await fp.evaluate(() => {
+        const bill = document.querySelector(".fc-poster--bill").getBoundingClientRect();
+        return [...document.querySelectorAll('.fc-poster--bill *, [data-testid="flash-tonight-rung"]')].filter((el) => {
+          const r = el.getBoundingClientRect();
+          const out = el.closest(".fc-poster--bill") && (r.right > bill.right + 1 || r.bottom > bill.bottom + 1 || r.left < bill.left - 1);
+          return out || (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== "inline");
+        }).map((el) => String(el.className || el.tagName));
+      });
+      if (cut.length) bad.push(`deck pick with a forecast: cut off or outside the bill: ${cut.join(", ")}`);
+      const over = await fp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (over > 1) bad.push(`deck pick with a forecast: the page is ${over}px wider than the screen`);
+      await fctx.close();
+    }
     const rackOver = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (rackOver > 1) bad.push(`deck pick: the page is ${rackOver}px wider than the screen`);
 

@@ -22,6 +22,19 @@ const LONG = "The non-contact tonometer gives three readings on the right eye th
   + "keeps pulling back from the chin rest, and the clinic is running forty minutes late. What is the first thing you do before you record anything?";
 const LONG_OPT = "Recheck the alignment and the patient's position, explain the puff again so that they stop squeezing, and repeat the measurement";
 
+/** A memory forecast as GET /api/flashcards/forecast answers. The default student is on the
+ *  default scheduler: every card is read from SM-2 columns, so the slipping count is a floor. */
+export function forecast(over = {}) {
+  const recall = [0.8621, 0.84, 0.82, 0.8, 0.78, 0.76, 0.73, 0.7149];
+  return {
+    reviewed: 142, estimated: 142, complete: true, recall_now: recall[0], slipping: 4,
+    days: recall.map((r, day) => ({ day, recall: r, slipping: 4 + day * 4 })),
+    topics: [{ topic_tag: "glaucoma", label: "Glaucoma", reviewed: 30, recall_now: 0.744, slipping: 3 }],
+    next: [{ card_id: "n1", topic_tag: "glaucoma", label: "Glaucoma", front: "A question", recall_now: 0.61, slips_in_days: -3.2 }],
+    ...over,
+  };
+}
+
 /** n single-answer cards, the right answer always the first option. */
 export function deck(n = 10, over = {}, { long = false } = {}) {
   return Array.from({ length: n }, (_, i) => ({
@@ -39,7 +52,7 @@ export function deck(n = 10, over = {}, { long = false } = {}) {
 
 /** Route the flashcards endpoints for one scenario and count what the page asks for. */
 export async function installFlash(ctx, opts = {}) {
-  const seen = { generate: [], complete: [], check: 0, paid: 0, other: [] };
+  const seen = { generate: [], complete: [], check: 0, paid: 0, other: [], forecast: 0 };
   const cards = opts.cards ?? deck(10);
   await ctx.addInitScript(() => {
     // Nothing on the stage is random at render time, and the marquee's dare is pinned too.
@@ -53,6 +66,12 @@ export async function installFlash(ctx, opts = {}) {
   // Endpoints this screen must never call (the lock: weak topics come from /api/progress).
   await ctx.route("**/api/study-suggestion*", (r) => { seen.other.push(r.request().url()); return r.fulfill(J({})); });
   await ctx.route("**/api/flashcards/topics", (r) => (opts.topicsFail ? r.fulfill(J({ detail: "down" }, 500)) : r.fulfill(J({ sets: opts.topics ?? TOPICS }))));
+  // No forecast unless a scenario asks for one: a student who has reviewed nothing.
+  await ctx.route("**/api/flashcards/forecast", (r) => {
+    seen.forecast += 1;
+    if (opts.forecast === "down") return r.fulfill(J({ detail: "The forecast isn't available right now." }, 503));
+    return r.fulfill(J(opts.forecast ?? { reviewed: 0, estimated: 0, complete: true, recall_now: null, slipping: 0, days: [], topics: [], next: [] }));
+  });
   await ctx.route("**/api/flashcards/generate*", (r) => {
     seen.generate.push(r.request().url());
     if (opts.generateFail?.()) return r.fulfill(J({ detail: "down" }, 500));
