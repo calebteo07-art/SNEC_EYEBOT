@@ -2,6 +2,32 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: the check-in line, with room to spare (second cloud run)
+
+- **Item:** CI on `solo` was red at `f18b881` when this run started, so that was the item.
+  An earlier run was still on the same failure and I had no way to see it. It pushed
+  `58fad67` while my gates ran, and my rebase met it.
+- **Cause, measured:** on the build box the weekend plates cleared each other's words by
+  0.5px, and "Earlier" cleared a Saturday by 0.1px. CI draws the type wider, so both went over.
+- **Test first:** `checkin_gate_assert` now asks for 2px of clear space, not just no overlap.
+  Against `f18b881` it failed on phone, tablet and phone-landscape here, as CI had. Against
+  `58fad67` it passes, so there it is a guard and not a red test.
+- **Shipped:** `9ee0b41`. It keeps the earlier run's rest stops and adds what that left: the
+  2px rule, an 84px "Earlier" stop upright, and a sideways line of 58px, 53px and 62px stops
+  that fits its window. At 62px and 54px fourteen stops ran 36px past an 844px screen.
+- **Numbers (from command output):** smallest clear space, upright, 8.5px; sideways, above
+  4px (the harness passes with the rule raised to 4px); sideways line 800px in an 800px
+  window. `checkin_gate_assert` 69 checks; `craft_gate_assert` 1,249; logic harnesses 58/58;
+  all 23 browser harness files green before the rebase, and check-in, craft gate and
+  `mobile_audit` again after it. CI pytest: 2,649 passed.
+- **CI:** `9ee0b41` green (run 50720565186): pytest, typecheck, build, every browser
+  harness, supply-chain audit. The earlier run's journal push `eaf3b97` shows as cancelled
+  only because this push replaced it in the queue.
+- **Decided:** two runs doing one job is waste, and nothing in the playbook stops it. I
+  added a lesson: look for a moving branch before building. I did not add a lock file,
+  since a run that dies would leave it behind.
+- Next: backlog item 1, the baseline numbers. Then the voice-consult flake.
+
 ## 2026-12-21: the check-in line on a Monday (first cloud run)
 
 - **Item:** CI on `solo` was red, so that was the run. The craft gate failed on

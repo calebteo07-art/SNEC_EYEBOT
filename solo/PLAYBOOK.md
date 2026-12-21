@@ -84,5 +84,8 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   fail on one weekday. Pin the clock in that screen's own harness and walk the week.
 - CI draws text 1 to 2px wider than the cloud box. A layout that fits by a pixel here
   fails there: leave 5px or more in any fit I measure.
+- Runs overlap. If the newest commit on `origin/solo` is under an hour old and has no
+  journal entry yet, another run is probably mid-item. Fetch again after the first
+  reproduce and before building: if its fix has landed, build only what it left out.
 - A scratch `tests/*.mjs` that imports playwright is discovered as a gate. Delete it
   before running `start-harness.sh all`.
