@@ -29,8 +29,9 @@ it is:
   - "frozen" has two difficulties, 2.1 and 6.4, dealt by the first answer,
     which is a coin that lands right 3 times in 4 for every card. It bounds
     "misses are chance". It is not a model of cards that are hard in themselves.
-  - FSRS and the oracle stop at COURSE_INTERVAL_CAP; SM-2 does not. The capped
-    SM-2 row separates what the cap does from what the algorithm does.
+  - FSRS, the oracle and the app's SM-2 all stop at COURSE_INTERVAL_CAP. The
+    SM-2 row with no cap is the default as it was until 2026-12-21: it
+    separates what the cap does from what the algorithm does.
   - Every study day is 09:00 sharp and only due cards are reviewed. The app
     counts due dates by calendar day and schedules whatever a deck held.
 
@@ -90,17 +91,20 @@ def fsrs_step(row: dict, rating: int, now: datetime) -> dict:
 
 
 def sm2_step(row: dict, rating: int, now: datetime) -> dict:
-    """One deck-completion review under the default: right is quality 5, a miss is 2."""
+    """SM-2 with no cap, as deck completion planned until the cap went in. The app
+    has no such mode now: it is here so the cap's effect can be told from the
+    algorithm's. Right is quality 5, a miss is 2."""
     interval, easiness, reps = sm2.next_review(
         2 if rating == AGAIN else 5, row["repetitions"], row["easiness"], row["interval_days"])
     return {"interval_days": interval, "easiness": easiness, "repetitions": reps}
 
 
 def sm2_capped_step(row: dict, rating: int, now: datetime) -> dict:
-    """SM-2 held to the course cap FSRS plans under. The app has no such mode:
-    it is here so the cap's effect can be told from the algorithm's."""
-    got = sm2_step(row, rating, now)
-    return {**got, "interval_days": min(got["interval_days"], fsrs.COURSE_INTERVAL_CAP)}
+    """One deck-completion review under the default: the app's own step,
+    `sm2.course_review`, SM-2 held to the course cap FSRS plans under."""
+    interval, easiness, reps = sm2.course_review(
+        2 if rating == AGAIN else 5, row["repetitions"], row["easiness"], row["interval_days"])
+    return {"interval_days": interval, "easiness": easiness, "repetitions": reps}
 
 
 def oa_decks() -> list[list[str]]:
@@ -218,8 +222,8 @@ def easy_when_strong(recall_from: float) -> Callable[[bool, float, random.Random
 # follows the interval (a card the day after a miss reads 8), so the report
 # leaves SM-2's difficulty columns empty.
 SCHEDULERS = (
-    ("SM-2 (the default)", sm2_step, None, False),
-    ("SM-2, capped at 60 days", sm2_capped_step, None, False),
+    ("SM-2, no cap (as it was)", sm2_step, None, False),
+    ("SM-2, 60-day cap (the default)", sm2_capped_step, None, False),
     ("FSRS, Again and Good", fsrs_step, None, True),
     ("FSRS, Easy on 30% at random", fsrs_step, easy_at_random(0.3), True),
     ("FSRS, Easy when recall is 95%+", fsrs_step, easy_when_strong(0.95), True),
@@ -238,7 +242,7 @@ hard      cards the scheduler holds at difficulty 9 or more at the end.
 share     the part of all reviews that those cards take.
 Easy      times the scheduler was told Easy.
 A dash    nothing to measure: SM-2 keeps no difficulty, or no review qualified.
-Only FSRS and the oracle stop at 60 days. Under truth "model" FSRS is the oracle by
+Every row but the first stops at 60 days. Under truth "model" FSRS is the oracle by
 construction, and SM-2 is marked against FSRS's own curve. Under "frozen" a card's
 difficulty is one of two values, set by its first answer."""
 

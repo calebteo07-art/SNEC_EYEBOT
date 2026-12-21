@@ -73,6 +73,48 @@ async def test_complete_updates_sm2_and_returns_xp(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_complete_holds_a_known_card_to_the_course_cap(monkeypatch):
+    """SM-2 alone would plan these 104, 800 and 1 days out. Deck completion plans no
+    further than the course cap, with the due date to match; a miss is untouched."""
+    from datetime import date, timedelta
+    from tools.api.routers import student as mod
+    from tools.flashcards.fsrs import COURSE_INTERVAL_CAP
+    monkeypatch.delenv("FLASHCARD_SCHEDULER", raising=False)
+    writes = {}
+
+    async def _update(cid, interval, ease, reps, due):
+        writes[cid] = (interval, reps, due)
+    async def _profile(_sid):
+        return {"xp": 0}
+    async def _update_profile(_sid, **k):
+        pass
+    monkeypatch.setattr(mod, "update_card_sm2", _update)
+    monkeypatch.setattr(mod, "get_profile", _profile)
+    monkeypatch.setattr(mod, "update_profile", _update_profile)
+
+    body = {"xp_delta": 0, "results": [
+        {"card_id": "known", "correct": True, "repetitions": 3, "easiness": 2.5, "interval_days": 40},
+        {"card_id": "old", "correct": True, "repetitions": 6, "easiness": 2.5, "interval_days": 320},
+        {"card_id": "young", "correct": True, "repetitions": 1, "easiness": 2.5, "interval_days": 1},
+        {"card_id": "missed", "correct": False, "repetitions": 6, "easiness": 2.5, "interval_days": 320},
+    ]}
+    before = date.today()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
+        r = await ac.post("/api/flashcards/complete", json=body, headers=auth_headers(role="OA"))
+    assert r.status_code == 200
+    days = {before, date.today()}  # the request may cross midnight
+    assert COURSE_INTERVAL_CAP == 60
+
+    def due_in(n):
+        return {(d + timedelta(days=n)).isoformat() for d in days}
+    for cid, reps in (("known", 4), ("old", 7)):
+        interval, got_reps, due = writes[cid]
+        assert (interval, got_reps) == (60, reps) and due in due_in(60)
+    assert writes["young"][:2] == (6, 2) and writes["young"][2] in due_in(6)
+    assert writes["missed"][:2] == (1, 0) and writes["missed"][2] in due_in(1)
+
+
+@pytest.mark.asyncio
 async def test_complete_clamps_oversized_xp(monkeypatch):
     from tools.api.routers import student as mod
     xp_applied = []

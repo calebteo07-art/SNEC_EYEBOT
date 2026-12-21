@@ -322,7 +322,7 @@ class TestTheReport:
         got = term.report(30, [11, 3], 0.3)
         assert "30 days" in got and "30% of days skipped" in got and "2 seeds (11, 3)" in got
         terms = [term.simulate(term.sm2_step, days=30, seed=seed, skip=0.3) for seed in (11, 3)]
-        assert term._row("SM-2 (the default)", term.summarise(terms, False)) in got
+        assert term._row("SM-2, no cap (as it was)", term.summarise(terms, False)) in got
 
     @pytest.mark.parametrize("argv", [["--days", "0"], ["--skip", "1.5"], ["--seeds", ""],
                                       ["--seeds", "a,b"]])

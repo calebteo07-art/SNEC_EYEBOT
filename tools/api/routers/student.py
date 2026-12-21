@@ -16,7 +16,7 @@ from tools.flashcards.flashcard_store import (
     update_card_schedule, update_card_sm2,
 )
 from tools.flashcards.forecast import forecast, review_order, slipped
-from tools.flashcards.sm2 import next_review, due_date
+from tools.flashcards.sm2 import course_review, due_date
 from tools.flashcards.static_cards import (
     get_set_cards, get_all_cards, set_card_counts, mark_typed_cards, card_by_stem,
     topic_card_counts, shuffle_card_options,
@@ -246,7 +246,7 @@ async def flashcard_check(request: Request, body: FlashcardCheckRequest, current
     if body.card_id:
         quality = round(score / 20)  # map 0-100 → 0-5 for SM-2
         try:
-            new_interval, new_ease, new_reps = next_review(
+            new_interval, new_ease, new_reps = course_review(
                 quality, body.repetitions, body.easiness, body.interval_days
             )
             await update_card_sm2(body.card_id, new_interval, new_ease, new_reps, due_date(new_interval))
@@ -561,11 +561,12 @@ async def flashcards_complete(
         except Exception:
             pass  # pre-migration 015 — the deck still grades, progress just doesn't stick
     # Deterministic SM-2 quality: correct -> 5, missed -> 2 (<3 triggers relearn).
+    # Planned under the course cap, as FSRS is: no card waits more than 60 days.
     # Schedule all cards concurrently — a deck can be 20 cards, and sequential awaits
     # would hold the (single) worker for 20 Supabase round-trips at deck end.
     async def _schedule(res: CompleteCardResult) -> None:
         quality = 5 if res.correct else 2
-        new_interval, new_ease, new_reps = next_review(
+        new_interval, new_ease, new_reps = course_review(
             quality, res.repetitions, res.easiness, res.interval_days)
         await update_card_sm2(res.card_id, new_interval, new_ease,
                               new_reps, due_date(new_interval))

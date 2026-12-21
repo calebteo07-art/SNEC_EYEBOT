@@ -72,3 +72,20 @@ def test_flashcard_check_persists_sm2_even_when_celery_enqueue_succeeds():
     card_id, interval, easiness, reps, _next_due = write_spy.await_args.args
     assert card_id == "card-123"
     assert (interval, easiness, reps) == (exp_interval, exp_ease, exp_reps)
+
+
+def test_flashcard_check_plans_no_further_than_the_course_cap():
+    """The typed-answer write is the other SM-2 writer in the request path: a card it
+    is handed plans under the same cap as deck completion."""
+    body = {"question": "Normal IOP range?", "student_answer": "10 to 21 mmHg",
+            "correct_answer": "10-21 mmHg", "card_id": "card-9",
+            "repetitions": 4, "easiness": 2.6, "interval_days": 50}
+    assert next_review(5, 4, 2.6, 50)[0] == 135
+    write_spy = AsyncMock()
+    with patch("tools.api.routers.student.ask", return_value='{"score": 100, "feedback": "ok"}'), \
+         patch("tools.api.routers.student.update_card_sm2", write_spy):
+        r = client.post("/api/flashcards/check", json=body, cookies=_cookie())
+    assert r.status_code == 200
+    write_spy.assert_awaited_once()
+    _card, interval, _ease, reps, _due = write_spy.await_args.args
+    assert (interval, reps) == (60, 5)
