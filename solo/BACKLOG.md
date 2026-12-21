@@ -9,7 +9,13 @@ journal. Epics ship one phase per run, and every phase works on its own.
    count, and the League opening fps at 4x slowdown. Put them in the journal.
    Check: a journal entry with every number taken from a command's output.
 
-2. **Epic: the memory engine.** Flashcards schedule with SM-2 (`tools/flashcards/sm2.py`).
+2. **A flaky check in `voice_consult_assert`.** "phone 360x800 typed: and with the hands
+   key on show" failed once in a full run on 2026-12-21 (the end key was measured at y 342
+   of 800, so something else in the check tripped) and passed 3 of 3 alone. Find what it
+   races and make the wait state-based.
+   Check: 10 runs in a row green, with no assertion loosened.
+
+3. **Epic: the memory engine.** Flashcards schedule with SM-2 (`tools/flashcards/sm2.py`).
    Replace it with a modern memory model (FSRS family: stability, difficulty,
    retrievability), from the published algorithm, with no new dependency.
    - Phase 1: research and cite the algorithm. Implement it in Python behind the current
@@ -20,12 +26,12 @@ journal. Epics ship one phase per run, and every phase works on its own.
    - Phase 3: a "what you'll forget next" forecast for the student, as concepts, then a
      lock, then a build. Check: its harness and the craft gate.
 
-3. **Self-host the fonts.** Move `next/font/google` in `frontend/src/app/layout.tsx` to
+4. **Self-host the fonts.** Move `next/font/google` in `frontend/src/app/layout.tsx` to
    `next/font/local` with the same CSS variables, so CI can't fail on Google Fonts.
    Check: `npm run build` and `npm run build:safe` both pass, the font fallback test
    passes, and before/after screenshots match.
 
-4. **Epic: see what patients see.** Vision simulators for the conditions the knowledge
+5. **Epic: see what patients see.** Vision simulators for the conditions the knowledge
    base describes (for example cataract, glaucoma field loss, macular degeneration,
    refractive error), drawn with WebGL or canvas over a clinic scene. No new dependency.
    - Phase 1: list each condition with its source passage from the repo. Build concepts
@@ -35,12 +41,12 @@ journal. Epics ship one phase per run, and every phase works on its own.
    - Phase 3: a recognition drill, "name what this patient sees", scored. Check: logic
      tests and the harness.
 
-5. **One consent read on `/api/leaderboard`.** `tools/api/routers/student.py` calls
+6. **One consent read on `/api/leaderboard`.** `tools/api/routers/student.py` calls
    `get_active_leaderboard_profiles()` and `get_all_consent()` separately. Hand the
    consent rows in, the way the League result already does.
    Check: a pytest that counts consent reads fails first, then passes. Response unchanged.
 
-6. **Epic: a day in the clinic.** A practice day built from `cases/`: a queue of patients,
+7. **Epic: a day in the clinic.** A practice day built from `cases/`: a queue of patients,
    triage and next-step decisions under a clock, scored against the existing checklists.
    Deterministic, keyless.
    - Phase 1: the simulation engine in plain TypeScript with logic tests (queue, clock,
@@ -48,20 +54,20 @@ journal. Epics ship one phase per run, and every phase works on its own.
    - Phase 2: concepts, a lock, then the screen. Check: its harness and the craft gate.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
-7. **Staff-console leftovers.** `deltaPct` in
+8. **Staff-console leftovers.** `deltaPct` in
    `frontend/src/aurora/components/admin/masteryView.ts` and the `.console-dark` rules in
    `frontend/src/aurora/aurora.css`.
    Check: grep shows no users; typecheck, logic, build and harnesses green.
 
-8. **Epic: study anywhere.** `frontend/public/sw.js` and `manifest.json` exist. Make
+9. **Epic: study anywhere.** `frontend/public/sw.js` and `manifest.json` exist. Make
    flashcards and case reading work fully offline, then sync answers when the connection
    returns. Check: a harness that goes offline mid-session and loses nothing.
 
-9. **Accessibility audit of the main screens** (home, tutor, flashcards, patients,
+10. **Accessibility audit of the main screens** (home, tutor, flashcards, patients,
    League). Use Playwright's accessibility snapshot: missing names, focus order, contrast
    against the `--ct-` tokens. Add the findings here, ranked.
    Check: findings listed with the screen and the element.
 
-10. **Epic: an eye you can take apart.** Interactive anatomy, layer by layer, labelled
+11. **Epic: an eye you can take apart.** Interactive anatomy, layer by layer, labelled
     from the knowledge base. Start with SVG and canvas; add 3D only if it earns a
     dependency (see the charter).

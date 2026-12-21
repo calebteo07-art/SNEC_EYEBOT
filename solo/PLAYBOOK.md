@@ -73,6 +73,16 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - Run pytest from the clone root, so Python imports this clone and not another checkout.
 - Grid items need `min-width: 0`, and `overflow: hidden` flex children squash.
 - If persisted client state changes shape, bump `PERSIST_SCHEMA_VERSION`.
-- In the cloud, Playwright's browser download is blocked, but Chrome for Testing is at
-  `$CHROME_PATH`. If the browser harnesses still can't run, push and treat CI's harness
-  run as the gate. Red CI is the next run's first item.
+- In the cloud, Playwright's browser download is blocked and `/opt/pw-browsers` holds a
+  different build than this repo's Playwright asks for. Symlink the installed
+  `chromium-*`, `chromium_headless_shell-*` and `ffmpeg-*` folders into a scratch folder
+  under the build numbers the launch error names, and run with
+  `PLAYWRIGHT_BROWSERS_PATH=<that folder>`. Every harness then runs locally.
+- In the cloud, `gh run list` and `gh run watch` are refused. Use
+  `gh api "repos/<owner>/<repo>/actions/runs?branch=solo&per_page=3"` and poll it.
+- The craft gate serves the real day, so a screen that draws dates can pass all week and
+  fail on one weekday. Pin the clock in that screen's own harness and walk the week.
+- CI draws text 1 to 2px wider than the cloud box. A layout that fits by a pixel here
+  fails there: leave 5px or more in any fit I measure.
+- A scratch `tests/*.mjs` that imports playwright is discovered as a gate. Delete it
+  before running `start-harness.sh all`.
