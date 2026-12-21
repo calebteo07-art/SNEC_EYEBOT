@@ -11,15 +11,17 @@ from pydantic import BaseModel, Field, field_validator
 from tools.api.shared import limiter, _case_cache, FORFEIT_PENALTY
 from tools.flashcards import fsrs
 from tools.flashcards.flashcard_store import (
-    get_card_states, get_due_cards, get_served_static_card_ids,
-    get_served_static_fronts, insert_cards, update_card_schedule, update_card_sm2,
+    get_card_fronts, get_card_states, get_due_cards, get_review_states,
+    get_served_static_card_ids, get_served_static_fronts, insert_cards,
+    update_card_schedule, update_card_sm2,
 )
+from tools.flashcards.forecast import forecast
 from tools.flashcards.sm2 import next_review, due_date
 from tools.flashcards.static_cards import (
     get_set_cards, get_all_cards, set_card_counts, mark_typed_cards, card_by_stem,
     topic_card_counts, shuffle_card_options,
 )
-from tools.flashcards.flashcard_sets import sets_for, split_set_key, topic_sets_for
+from tools.flashcards.flashcard_sets import label_for, sets_for, split_set_key, topic_sets_for
 from tools.flashcards.card_levels import DECK_COUNT, DECK_SIZE, get_deck_cards
 from tools.gamification.leaderboard import final_standings, rank_entries, would_be_rank_for
 from tools.gamification.league import (
@@ -599,6 +601,73 @@ async def flashcards_complete(
     except Exception:
         xp = 0
     return FlashcardCompleteResponse(xp=xp, level=(xp // 500) + 1)
+
+
+# ── The memory forecast ─────────────────────────────────────────────────────
+
+class ForecastDay(BaseModel):
+    day: int                            # 0 is today
+    recall: float                       # mean chance of recall that day, 0 to 1
+    slipping: int                       # cards at or below the 90% target by then
+
+class ForecastTopic(BaseModel):
+    topic_tag: str
+    label: str
+    reviewed: int
+    recall_now: float
+    slipping: int
+
+class ForecastCard(BaseModel):
+    card_id: str
+    topic_tag: str
+    label: str
+    front: str | None                   # None if the card text couldn't be read
+    recall_now: float
+    slips_in_days: float                # zero or less: already slipped
+
+class FlashcardForecastResponse(BaseModel):
+    reviewed: int
+    estimated: int                      # of those, read from SM-2 columns: an estimate
+    complete: bool                      # False if the read stopped at its bound: a floor
+    recall_now: float | None            # None until a card has been reviewed
+    slipping: int
+    days: list[ForecastDay]
+    topics: list[ForecastTopic]
+    next: list[ForecastCard]
+
+
+@router.get("/api/flashcards/forecast", response_model=FlashcardForecastResponse)
+@limiter.limit("30/minute")
+async def flashcards_forecast(request: Request, current_user: CurrentUser = Depends(get_current_user)):
+    """What the caller is about to forget: today's chance of recall over the cards
+    they have reviewed, the week ahead if they review nothing, their topics weakest
+    first, and the few cards that go next. Read-only, and it needs no flag: see
+    `tools.flashcards.forecast`."""
+    student_id = current_user["sub"]
+    try:
+        rows, complete = await get_review_states(student_id)
+    except Exception as exc:
+        # An empty forecast would read as "nothing is slipping", so say it failed.
+        print(f"[flashcards_forecast] state read failed: {type(exc).__name__}", flush=True)
+        raise HTTPException(status_code=503, detail="The forecast isn't available right now.")
+    # About 15 ms of arithmetic on a full bank: off the event loop.
+    result = await asyncio.to_thread(forecast, rows, datetime.now(timezone.utc))
+
+    fronts: dict[str, str] = {}
+    if result["next"]:
+        try:
+            fronts = await get_card_fronts(student_id, [c["card_id"] for c in result["next"]])
+        except Exception as exc:
+            # The numbers still stand without the card text.
+            print(f"[flashcards_forecast] front read failed: {type(exc).__name__}", flush=True)
+    result["complete"] = complete
+    role = current_user.get("student_role", "")
+    for topic in result["topics"]:
+        topic["label"] = label_for(role, topic["topic_tag"])
+    for card in result["next"]:
+        card["label"] = label_for(role, card["topic_tag"])
+        card["front"] = fronts.get(card["card_id"])
+    return result
 
 
 @router.post("/api/flashcards/forfeit", response_model=FlashcardCompleteResponse)

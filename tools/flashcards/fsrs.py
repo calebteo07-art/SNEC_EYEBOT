@@ -22,7 +22,7 @@ Deck completion schedules with `schedule` when FLASHCARD_SCHEDULER=fsrs
 `next_review` has the signature of `tools.flashcards.sm2.next_review`.
 
 Usage (from other tools):
-    from tools.flashcards.fsrs import review, retrievability, interval_for, schedule
+    from tools.flashcards.fsrs import review, retrievability, interval_for, schedule, memory_of
 """
 
 import math
@@ -224,15 +224,22 @@ class Schedule(NamedTuple):
     difficulty: float
 
 
-def _days_since(stamp, now: datetime) -> int | None:
-    """Whole 24-hour periods from an ISO timestamp to `now`, or None if unreadable."""
+def days_since(stamp, now: datetime) -> float | None:
+    """Days, with the part day, from an ISO timestamp to `now`: never negative, and
+    None if the stamp is unreadable."""
     try:
         then = datetime.fromisoformat(stamp)
     except (TypeError, ValueError):
         return None
     if then.tzinfo is None:
         then = then.replace(tzinfo=timezone.utc)
-    return max(0, (now - then).days)
+    return max(0.0, (now - then).total_seconds() / 86400)
+
+
+def _days_since(stamp, now: datetime) -> int | None:
+    """Whole 24-hour periods from an ISO timestamp to `now`, or None if unreadable."""
+    days = days_since(stamp, now)
+    return None if days is None else int(days)
 
 
 def _number(value) -> float | None:
@@ -267,25 +274,46 @@ def _stored_state(card: Mapping, interval: int, easiness: float | None) -> Memor
     return MemoryState(stability, difficulty)
 
 
+def _sm2_columns(card: Mapping) -> tuple[int, float | None]:
+    """The row's `interval_days`, within bounds, and its `easiness` if it has one."""
+    interval = int(min(max(_number(card.get("interval_days")) or 0, 0), MAXIMUM_INTERVAL))
+    return interval, _number(card.get("easiness"))
+
+
+def memory_of(card: Mapping) -> MemoryState | None:
+    """The memory state of a `flashcards` row, or None for a card never reviewed.
+
+    The row's `stability` and `difficulty` when they are there and current (see
+    `_stored_state`); otherwise converted from `easiness` and `interval_days`
+    (migration 020 not applied, or a card last reviewed under SM-2). This is the
+    one reading of a row: `schedule` reviews it and the forecast draws it.
+    """
+    interval, easiness = _sm2_columns(card)
+    state = _stored_state(card, interval, easiness)
+    if state is None and interval > 0:
+        state = state_from_sm2(_SM2_DEFAULT_EASINESS if easiness is None else easiness, interval)
+    return state
+
+
+def memory_is_stored(card: Mapping) -> bool:
+    """True when `memory_of` reads the row's own `stability` and `difficulty`,
+    False when it has to estimate them from the SM-2 columns (or has nothing)."""
+    return _stored_state(card, *_sm2_columns(card)) is not None
+
+
 def schedule(card: Mapping, rating: int, now: datetime,
              max_interval: int = COURSE_INTERVAL_CAP) -> Schedule:
     """Review a `flashcards` row as it is stored, and plan its next showing.
 
-    The state is the row's `stability` and `difficulty` when they are there and
-    current (see `_stored_state`). A row without them (migration 020 not
-    applied, or a card last reviewed under SM-2) is converted from `easiness`
-    and `interval_days`, and a row never reviewed starts fresh. The time passed
-    is the real time since `last_reviewed`, so an overdue card that is still
-    remembered earns the longer interval it has shown it can hold.
+    The state is `memory_of` the row, and a row never reviewed starts fresh.
+    The time passed is the real time since `last_reviewed`, so an overdue card
+    that is still remembered earns the longer interval it has shown it can hold.
 
     `easiness` in the result is the SM-2 reading of the new state, so the old
     three columns stay valid for the fallback above and for SM-2 itself.
     """
-    interval = int(min(max(_number(card.get("interval_days")) or 0, 0), MAXIMUM_INTERVAL))
-    easiness = _number(card.get("easiness"))
-    state = _stored_state(card, interval, easiness)
-    if state is None and interval > 0:
-        state = state_from_sm2(_SM2_DEFAULT_EASINESS if easiness is None else easiness, interval)
+    interval, _ = _sm2_columns(card)
+    state = memory_of(card)
 
     elapsed = _days_since(card.get("last_reviewed"), now)
     after = review(state, rating, interval if elapsed is None else elapsed)

@@ -152,6 +152,67 @@ async def get_card_states(student_id: str, card_ids: list[str]) -> dict[str, dic
     return {r["card_id"]: r for r in rows}
 
 
+# ── The forecast's reads ─────────────────────────────────────────────────────
+# One PostgREST response carries at most 1,000 rows and a role's bank is larger,
+# so the state read pages in a fixed order until a short page. FORECAST_MAX_CARDS
+# bounds it: several times the largest bank, so only a runaway table reaches it.
+
+_PAGE = 1000
+FORECAST_MAX_CARDS = 5000
+_FORECAST_SM2 = "card_id, topic_tag, repetitions, easiness, interval_days, last_reviewed"
+_FORECAST_MEMORY = _FORECAST_SM2 + ", stability, difficulty"
+
+
+async def get_review_states(student_id: str) -> tuple[list[dict], bool]:
+    """Every card this student holds, with its scheduling state and no card text.
+
+    Returns (rows, complete). As in `tools.shared.db._fetch_all`, only a short page
+    proves nothing is left: reaching FORECAST_MAX_CARDS without one is complete=False.
+    A failure on any page is raised, never returned as a partial read.
+    """
+    client = await _get_client()
+
+    async def _page(columns: str, start: int) -> list[dict]:
+        result = await (
+            client.table("flashcards")
+            .select(columns)
+            .eq("student_id", student_id)
+            .order("card_id")
+            .range(start, start + _PAGE - 1)
+            .execute()
+        )
+        return result.data or []
+
+    columns, rows = _FORECAST_MEMORY, []
+    for start in range(0, FORECAST_MAX_CARDS, _PAGE):
+        try:
+            page = await _page(columns, start)
+        except Exception as exc:
+            if columns is _FORECAST_SM2 or not _no_memory_columns(exc):
+                raise
+            columns = _FORECAST_SM2
+            page = await _page(columns, start)
+        rows.extend(page)
+        if len(page) < _PAGE:
+            return rows, True
+    return rows, False
+
+
+async def get_card_fronts(student_id: str, card_ids: list[str]) -> dict[str, str]:
+    """card_id -> front text, for this student's cards only."""
+    if not card_ids:
+        return {}
+    client = await _get_client()
+    result = await (
+        client.table("flashcards")
+        .select("card_id, front")
+        .eq("student_id", student_id)
+        .in_("card_id", card_ids)
+        .execute()
+    )
+    return {r["card_id"]: r["front"] for r in (result.data or [])}
+
+
 async def update_card_schedule(
     student_id: str,
     card_id: str,
