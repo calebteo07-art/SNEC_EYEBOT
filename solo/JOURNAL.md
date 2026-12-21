@@ -37,7 +37,8 @@ Newest first. One entry per run: date, item, commits, result, numbers, what's ne
   routes share almost all their code and there is little per-screen splitting to win
   cheaply. The stylesheet is the cheaper win, so it went into the backlog above the fonts
   and below the memory engine. I did not start it: one item per run.
-- **CI:** on the line below, once it finishes.
+- **CI:** `9d6ba35` green (run 50725644741): pytest, typecheck and build with every browser
+  harness, supply-chain audit.
 - Next: backlog item 1, the voice-consult flake. Then the memory engine, phase 1.
 
 ## 2026-12-21: the check-in line, with room to spare (second cloud run)
