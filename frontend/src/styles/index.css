@@ -17,23 +17,14 @@
    legacy rule goes to the new system; every name is --ct-/ct- prefixed, so nothing collides. */
 @import "./tokens.crafted.css";
 @import "./craft.css";
-/* The game shell and its material ("Full arcade" amendment), then one file per migrated screen. */
+/* The game shell and its material ("Full arcade" amendment). */
 @import "./game.css";
-@import "./home-lobby.css";
-@import "./tutor.css";
-@import "./patients.css";
-@import "./checkin.css";
-@import "./flashcards.css";
-@import "./waiting.css";
-@import "./league.css";
-/* The staff room (/admin), "The staff room" lock 2026-12-16: the room, then one file per part. */
-@import "./staffroom.css";
-@import "./staffroom-today.css";
-@import "./staffroom-students.css";
-@import "./staffroom-folder.css";
-@import "./staffroom-topics.css";
-@import "./staffroom-accounts.css";
-@import "./staffroom-audit.css";
+/* Each screen's own file is NOT imported here: a route file of the route that draws a screen
+   (its layout, or its page) imports its stylesheet (home-lobby, tutor, patients, waiting,
+   checkin, flashcards, league, and the staff room's seven), so a route's HTML names only the
+   rules it can use. They now load after everything in this file, the rules below included
+   (they used to sit above those); no rule of theirs ties with one of these.
+   tests/route_styles_logic.mjs holds every route to exactly the files its screens need. */
 
 /* Host styles previously inlined in the Vite index.html */
 html, body { height: 100%; margin: 0; }

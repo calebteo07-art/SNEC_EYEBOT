@@ -1,6 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
+/* The waiting room's stylesheet is imported here, not by the layout beside this file: that
+   layout also wraps the consult room (/cases/<id>/talk), which draws none of it. */
+import "@/styles/waiting.css";
 
 const CheckInGuard = dynamic(
   () => import("@/screens/CheckInGuard").then((m) => m.CheckInGuard),
