@@ -138,12 +138,12 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - A mutation script's patterns go stale when the code moves. Count "no match" as a failure,
   and keep one mutation that must survive, to show the script can tell the difference.
   A mutant that does not parse is caught for nothing: every mutant must still import.
-- A cap on what is planned from now on does not move what is already planned. Before calling
-  a scheduling change done, simulate a student who gets it mid-term, and count the rows it
-  never reaches.
 - Before adding a rule beside a function, look for the one function every reader already
   goes through: phase 6 was one `min` there, not a rule in two places. And a simulated
   student who answers everything due overstates a change the app serves ten at a time.
+- A mean over the cards met rewards meeting fewer. Phase 8's held student "knew" 95.8%
+  against the app's 72.5% and 22% against 72.5% of the bank: divide by what there was to
+  learn, and give the smaller-effort row a twin at equal work.
 - Tests that fail at collection were not seen failing one by one: say so, and let the
   mutations carry it. A 12-seed table from the term tool takes eight minutes: start it in
   the background as soon as the code passes. A scratch script needs `PYTHONPATH=<clone>`.

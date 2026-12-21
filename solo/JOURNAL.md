@@ -2,6 +2,83 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: the memory engine, phase 8: holding the new deck back (fifteenth cloud run)
+
+- **Orient:** CI green at `694a4a9`. No note from Caleb. `competition` is two commits
+  ahead, so no sync. Fetched again after picking and before pushing: nobody was on it.
+- **Item:** backlog item 1, phase 8.
+- **Shipped:** `af51440`. `term.simulate` takes `hold_over`: the day's new deck stays in
+  the box while more than that many cards still wait after the day's reviews, and it is
+  the next deck dealt. `held_round` gives a held day's deck time to more reviews. A term
+  now carries `bank`, `decks_dealt`, `held_days` and `known_of_bank`, where a card never
+  met counts as not known. `--rounds 1,2,3 --hold 0,20,40` prints the table. A measuring
+  tool only: nothing the app serves changed, no migration, no flag, no dependency. With no
+  line the term is the one it was (the pinned terms did not move).
+- **Decided: the line is read after the day's reviews.** That is what a deck pick would
+  see once the student has played their rounds. Read on the morning, a line of N is this
+  rule at N less a day's rounds.
+- **Decided: a row for the shorter day.** A held student plays no new deck, so answers
+  fewer cards. "A round instead" plays one more review round on a held day, so each rule
+  is shown at a like amount of work, and the `answers` column says how much.
+- **Test first:** 30 tests in `tests/flashcards/test_term.py`. The first was watched
+  failing on its own (`simulate` had no `hold_over`); the rest failed for the same missing
+  names, so they were not seen failing one by one. One of my own tests was wrong (a budget
+  of ten answered the whole pile) and I fixed the test, not the code. Afterwards 26
+  mutations (the line off by one, read on the morning, a held deck lost, the bank counting
+  repeats, the report on the uncapped step, and so on): 26 caught, no pattern missed, the
+  control survived.
+- **Measured: the default scheduler, a new deck held while more than N wait.** 180 days,
+  seeds 1 to 12, weakest first, truth "model" (frozen in brackets for the share of the
+  bank).
+
+  | rounds a day, the new deck | met | held days | answers | known, cards met | known, whole bank |
+  |---|---|---|---|---|---|
+  | 1, a deck every day (the app) | 1,299 | 0 | 3,089 | 72.5% | 72.5% (74.0%) |
+  | 1, held over 0 | 302 | 150 | 2,030 | 95.8% | 22.3% (24.4%) |
+  | 1, held over 20 | 312 | 149 | 2,102 | 95.8% | 23.0% (25.8%) |
+  | 1, held over 20, a round instead | 534 | 127 | 3,590 | 95.8% | 39.4% (42.9%) |
+  | 1, held over 40, a round instead | 546 | 125 | 3,590 | 95.7% | 40.2% (43.8%) |
+  | 2, a deck every day | 1,299 | 0 | 4,841 | 84.6% | 84.6% (88.3%) |
+  | 2, held over 0 | 577 | 122 | 3,945 | 96.0% | 42.6% (46.4%) |
+  | 2, held over 20, a round instead | 794 | 101 | 5,342 | 95.9% | 58.6% (63.7%) |
+  | 2, held over 40, a round instead | 802 | 100 | 5,342 | 95.8% | 59.2% (64.2%) |
+  | 3, a deck every day | 1,299 | 0 | 6,522 | 92.1% | 92.1% (95.3%) |
+  | 3, held over 0 | 848 | 95 | 5,750 | 95.9% | 62.5% (67.7%) |
+  | 3, held over 20, a round instead | 1,047 | 75 | 7,021 | 95.9% | 77.3% (83.6%) |
+  | 3, held over 40, a round instead | 1,058 | 74 | 7,022 | 95.9% | 78.1% (84.1%) |
+
+  Higher lines, seeds 1 to 6, "a round instead", share of the whole bank: at one round a
+  day 40.7% over 100, 45.9% over 300, 53.9% over 600 (a deck every day: 72.3%); at two,
+  60.3%, 65.3%, 74.7% (84.5%); at three, 79.3%, 84.1%, 92.2% (91.9%). Frozen runs the same
+  way and ends 96.2% against 95.1% at three rounds over 600.
+- **What it says. One: holding the deck keeps what is met and gives up the rest.** Every
+  held row knows about 96% of the cards it met, and met a quarter to four fifths of the
+  bank. Over the whole bank a deck every day wins at every line from 0 to 300 and every
+  rate, by 14 to 50 points. The higher the line, the nearer the held student comes to the
+  app's, and only the highest line at the highest rate passes it (0.3 points under the
+  model, 1.1 frozen, on 500 more answers).
+- **Two: "known over cards met" would have said the opposite.** 95.8% against 72.5% at one
+  round a day. That is the number every earlier table from this tool printed, and it is why
+  the backlog asked for the share of the bank.
+- **Decided: the deck pick does not say "review first".** No screen, no concepts, no lock.
+  The app's nudge stays as phase 3b made it: ten or more slipped cards make the review mix
+  tonight's deck, and the new deck is still there to be played.
+- **What the table cannot show, and it matters here.** A card met once and never asked
+  again is worth whatever FSRS's curve leaves of it, and that curve has a long tail: the
+  app's student at one round a day "knows" 72.5% with 1,271 cards waiting. If real
+  forgetting of a card seen once is steeper than the curve, a deck every day is worth less
+  than this says. The parameters are the published defaults, fitted to nobody here. The
+  term is 180 days with a bank that takes 130 to deal; a longer course would give a held
+  student time to finish. And a held student may simply stop opening the app, which no
+  row has.
+- **Decided: no independent review this run.** A measuring tool, 26 mutations, the pinned
+  terms unmoved. The playbook asks for a review of anything big.
+- **Counts:** pytest 3,008 passed, exit 0 (2,978 before, 30 new). Python only, so no
+  frontend gate ran here; CI ran them all.
+- **CI:** `af51440` green on the first attempt (run 50873075041): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 13, the typed-answer endpoint's dead scheduling write (decided in phase 4:
+  remove it). The memory engine rests there until there is review history to fit.
 ## 2026-12-21: the memory engine, phase 7: ten cards a round (fourteenth cloud run)
 
 - **Orient:** CI green at `7340de3`. No note from Caleb. `competition` is two commits

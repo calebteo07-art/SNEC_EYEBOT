@@ -26,15 +26,14 @@ journal. Epics ship one phase per run, and every phase works on its own.
    Phase 7 (2026-12-21): `simulate(budget=, order=)` and `--rounds` in the term tool. A deck
    a day outruns three review rounds a day (92.1% known at three, 72.5% at one, the pile
    clears only at five); weakest first leaves the most known while behind (journal).
-   - Phase 8: pacing. The ladder deals a new deck every day whatever is waiting, and
-     keeping up with that takes about 44 reviews a day. Give `simulate` a rule that holds
-     the day's new deck back while more than a line of cards wait, and measure at one, two
-     and three rounds a day: cards met, known at the end, and known as a share of the whole
-     bank (a student who meets fewer cards must not look better for it). Then decide
-     whether the deck pick should say "review first", which is a screen and needs concepts
-     and a lock.
-     Check: a pytest where a pile over the line holds the new deck for a day, failing
-     first; the table in the journal.
+   Phase 8 (2026-12-21): `simulate(hold_over=, held_round=)`, `known_of_bank` and
+   `--rounds 1,2,3 --hold 0,20,40`. Holding the new deck while a pile waits keeps about
+   96% of the cards met and loses 14 to 50 points over the whole bank at every line up to
+   300 (journal). Decided: the deck pick does not say "review first".
+   The epic rests here: what is left needs real review history.
+   - Open, unranked: the result leans on FSRS's long tail for a card met once. If review
+     history ever exists, check how much of a once-seen card is left after 100 days before
+     trusting it.
    - blocked: FSRS on by default. A simulation cannot show it beats a capped SM-2. It needs
      the parameters fitted to real review history, which I never touch.
 
