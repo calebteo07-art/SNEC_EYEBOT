@@ -2,6 +2,94 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: the memory engine, phase 7: ten cards a round (fourteenth cloud run)
+
+- **Orient:** CI green at `7340de3`. No note from Caleb. `competition` is two commits
+  ahead, so no sync. Fetched again after picking and before pushing: nobody was on it.
+- **Item:** backlog item 1, phase 7.
+- **Shipped:** `80c17cf`. `term.simulate` takes `budget`, the most reviews answered in a
+  day, and `order`. The day's reviews are the head of `term.waiting`, which is the app's
+  own `forecast.review_order` put to the simulated rows (each now carries `card_id`,
+  `last_reviewed` and `next_due`, as a `flashcards` row does). `--rounds 1,2,3` prints the
+  default scheduler at that many review rounds of ten a day. With no budget the term is
+  the one it was, to the review: the pinned terms did not move. A measuring tool only:
+  nothing the app serves changed, no migration, no flag, no dependency.
+- **Decided: three orders, and the set never differs.** Weakest first (the app), oldest due
+  date, and strongest first, which I added because a pile is where "ask the weak ones
+  first" is most often doubted. All three serve exactly the cards `review_order` returns,
+  so the order is the only way they differ.
+- **Test first:** 25 tests in `tests/flashcards/test_term.py`. They failed at collection
+  on the missing names, so no single test was seen failing on its own. To make up for it,
+  23 mutations afterwards. The first pass let three live (a round of nine, the report run
+  on uncapped SM-2, `next_due` a day late) and one pattern did not match; I added the
+  tests (a round is pinned to the endpoint's own default of ten) and re-ran all: 22
+  caught, the control survived.
+- **Measured: the default scheduler at so many review rounds a day.** 180 days, seeds 1 to
+  12, a new ladder deck every day for 130 days on top of the reviews.
+
+  | rounds a day, order | reviews | known at the end | most waiting | left waiting |
+  |---|---|---|---|---|
+  | model: 1 weakest | 1,790 | 72.5% | 1,288 | 1,271 |
+  | model: 1 oldest | 1,790 | 71.5% | 1,238 | 1,211 |
+  | model: 1 strongest | 1,790 | 62.4% | 1,112 | 994 |
+  | model: 2 weakest | 3,542 | 84.6% | 1,246 | 1,154 |
+  | model: 2 oldest | 3,542 | 84.0% | 1,053 | 1,008 |
+  | model: 2 strongest | 3,542 | 73.3% | 893 | 676 |
+  | model: 3 weakest | 5,223 | 92.1% | 1,111 | 847 |
+  | model: 3 oldest | 5,227 | 90.9% | 813 | 708 |
+  | model: 3 strongest | 5,224 | 83.3% | 664 | 376 |
+  | model: 5 weakest | 7,663 | 96.1% | 401 | 0 |
+  | model: 5 oldest | 7,777 | 96.2% | 293 | 0 |
+  | model: 5 strongest | 7,767 | 95.7% | 230 | 0 |
+  | model: every due card | 7,950 | 95.8% | 72 | 0 |
+  | frozen: 1 weakest / oldest / strongest | 1,790 | 74.0% / 72.3% / 63.3% | 1,287 | 1,271 |
+  | frozen: 2 weakest / oldest / strongest | 3,542 | 88.3% / 86.0% / 75.3% | 1,239 | 1,135 |
+  | frozen: 3 weakest / oldest / strongest | 5,220 | 95.3% / 93.6% / 86.0% | 1,072 | 745 |
+  | frozen: 5 weakest / oldest / strongest | 7,286 | 97.4% / 97.5% / 97.3% | 254 | 0 |
+  | frozen: every due card | 7,401 | 97.3% | 68 | 0 |
+
+  (The frozen rows give most and left for weakest first.)
+- **What it says. One: a deck a day outruns three review rounds a day.** Keeping up takes
+  about 44 reviews a day. At one round a day nearly the whole bank is waiting by the end
+  and 72.5% is known; at three, 92.1%; only at five does the pile clear. Every earlier
+  number from this tool, mine included, assumed a student who answers up to 72 cards on
+  one day. The app deals a new ladder deck whatever is waiting.
+- **Two: the app's order holds up.** Under both truths weakest first leaves the most known
+  while the student is behind: 0.6 to 1.2 points over oldest under the model, 1.7 to 2.3
+  frozen. Strongest first is 9 to 13 points worse and, as a test now pins, never reaches a
+  card it once passed over. At five rounds the three are within 0.5. Against that, weakest
+  first leaves the longest pile and more cards under 90% on the mean day (536 against 368
+  at two rounds): it spends its reviews on cards that slip again soonest. I keep the order.
+- **What the table cannot show.** The new deck is played in full on top of the budget, and
+  a review round short of ten is not topped up with new cards as the app's is. Under
+  "model" SM-2 is still marked against FSRS's own curve. "Known" is the mean over cards
+  met, so a card never answered again counts at whatever is left of it.
+- **Measured: the cap and the read rule landing on day 150** (phase 6's open question).
+  Scratch script over `simulate`: every due card answered under uncapped SM-2 until day
+  150, then the cap, the read rule and k rounds a day. Seeds 1 to 6, 30 days after.
+
+  | rounds a day after | waiting on day 150 | waiting on day 179 | known at the end |
+  |---|---|---|---|
+  | model: 1 | 196 | 675 | 92.5% |
+  | model: 2 | 196 | 463 | 93.8% |
+  | model: 3 | 196 | 234 | 95.2% |
+  | model: 5 | 196 | 34 | 95.9% |
+  | model: every due card | 196 | 32 | 95.9% |
+  | frozen: 1 / 2 / 3 / 5 | 189 | 621 / 377 / 130 / 30 | 94.8% / 96.1% / 97.2% / 97.4% |
+
+  At five rounds the pile fits in a day's rounds after 9 to 12 days (8 to 9 frozen). At
+  three or fewer it never does in the 30 days: the pile grows, because the student was
+  already answering more than 30 a day before the switch. Weakest and oldest end within
+  0.4 points here. So the read rule's full gain needs a student who already reviews about
+  five rounds a day; one who plays a round a day was behind before it landed.
+- **Decided: no independent review this run.** A measuring tool, 23 mutations, and the
+  pinned terms unmoved. The playbook asks for a review of anything big.
+- **Counts:** pytest 2,978 passed, exit 0 (2,953 before, 25 new). Python only, so no
+  frontend gate ran here; CI ran them all.
+- **CI:** `80c17cf` green on the first attempt (run 50851049274): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: phase 8, pacing. Measure a rule that holds the day's new deck back while more than
+  so many cards wait, before deciding whether the app should say "review first".
 ## 2026-12-21: the memory engine, phase 6: what was planned before the cap comes back (thirteenth cloud run)
 
 - **Orient:** CI was green at `29833df` and still running on `059cf45`, a docs-only commit

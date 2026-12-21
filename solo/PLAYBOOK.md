@@ -144,3 +144,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - Before adding a rule beside a function, look for the one function every reader already
   goes through: phase 6 was one `min` there, not a rule in two places. And a simulated
   student who answers everything due overstates a change the app serves ten at a time.
+- Tests that fail at collection were not seen failing one by one: say so, and let the
+  mutations carry it. A 12-seed table from the term tool takes eight minutes: start it in
+  the background as soon as the code passes. A scratch script needs `PYTHONPATH=<clone>`.

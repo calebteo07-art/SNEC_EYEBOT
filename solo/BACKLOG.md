@@ -23,14 +23,18 @@ journal. Epics ship one phase per run, and every phase works on its own.
    Phase 6 (2026-12-21): an SM-2 row planned past the cap is read at the cap
    (`fsrs.memory_of`), so the forecast counts it and the review mix serves it 60 days
    after its last review. Nothing is written.
-   - Phase 7: a round size in the term tool. The simulated student answers every due card
-     the day it is due; the app serves ten a round. A student who gets phase 6 on day 150
-     has about 190 cards due that day where no day had more than 72, and I cannot say how long that takes
-     to drain or what weakest-first buys over oldest-first. Give `simulate` a daily budget
-     of reviews and the review mix's own order (`forecast.review_order`), and report
-     end-of-term recall at one, two and three rounds a day.
-     Check: a pytest where a budget of ten leaves the eleventh due card for tomorrow,
-     failing first; the table in the journal.
+   Phase 7 (2026-12-21): `simulate(budget=, order=)` and `--rounds` in the term tool. A deck
+   a day outruns three review rounds a day (92.1% known at three, 72.5% at one, the pile
+   clears only at five); weakest first leaves the most known while behind (journal).
+   - Phase 8: pacing. The ladder deals a new deck every day whatever is waiting, and
+     keeping up with that takes about 44 reviews a day. Give `simulate` a rule that holds
+     the day's new deck back while more than a line of cards wait, and measure at one, two
+     and three rounds a day: cards met, known at the end, and known as a share of the whole
+     bank (a student who meets fewer cards must not look better for it). Then decide
+     whether the deck pick should say "review first", which is a screen and needs concepts
+     and a lock.
+     Check: a pytest where a pile over the line holds the new deck for a day, failing
+     first; the table in the journal.
    - blocked: FSRS on by default. A simulation cannot show it beats a capped SM-2. It needs
      the parameters fitted to real review history, which I never touch.
 
