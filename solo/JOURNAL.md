@@ -2,6 +2,73 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: the memory engine, phase 3c: the round serves what has slipped (ninth cloud run)
+
+- **Item:** backlog item 1, phase 3c. CI was green at `9f7f307`, the journal was current and
+  there was no note from Caleb, so nothing came first.
+- **Decided: a card served and never answered is not "due", and is not lost either.** Its
+  `next_due` is the day it was served, so by date it led every round. But it holds no memory
+  to lose, and the new-card pick already counts it as served, so calling it "not due" would
+  hide it until the whole bank had been dealt. It now waits behind every reviewed card and
+  goes before any card never served.
+- **Decided: a slipped card is served whatever its date says.** The poster counts it, so the
+  round serves it. Slipped and due nearly always agree; where they differ (a date that says
+  tomorrow, 0.1 days after the card slipped) the forecast wins.
+- **Test first:** `tests/api/test_flashcards_review_mix.py` (slipped, unanswered and new cards
+  compete for ten places) failed 7 of 10 on the old read, and `TestReviewOrder` failed on the
+  missing function. Then both passed.
+- **Shipped:** `c515465`. `forecast.review_order` ranks one student's rows: slipped, weakest
+  first, with the same reading of a row the forecast counts from; then the other reviewed
+  cards due by date; then the unanswered. `GET /api/flashcards/generate` with no topic reads
+  the caller's states once (the forecast's own paged read, now with `next_due`), ranks them
+  in a thread, and reads card text a page of 100 at a time in that order: one read as a
+  rule, three at most. A row whose question has left the bank takes no place. A stem held
+  on two rows is asked once. `get_due_cards` had no caller left and is removed. No
+  migration, no flag, no new dependency.
+- **On screen:** one sentence changed. "At least 14 cards have slipped to 90% or under and
+  come first." The poster's accessible name says "come first" once. The lock's rule against
+  that sentence is amended in `docs/design-locks.md` with what changed on the server. No
+  concepts this time: it is a clause in a locked line, not a new thing on screen.
+- **Independent review, by a fresh subagent given the diff and nine invariants, not my
+  conclusions.** It fuzzed `review_order` on 40,000 random row lists (garbage included): no
+  raise, no order change under shuffling, and the slipped prefix always equal to the
+  forecast's own slipping set. Its findings, and what I did:
+  1. **A new card could repeat a question already in the round.** The new-card pick wraps
+     when the bank runs out and knows nothing of the cards above it; a served-fronts read
+     that comes back short does the same. Older than this change, and my stub hid it. Fixed
+     in the round: picks are de-duplicated against the round and themselves.
+  2. **A hundred slipped rows without text hid the servable ones behind them.** I took the
+     top 100 before checking the bank. Now it reads on, up to three pages.
+  3. The count on the poster includes slipped rows the bank no longer holds, which can never
+     be asked, so it never drains. Not fixed: the forecast reads no card text by design. The
+     lock says it; backlog item 16.
+  4. Six mutations no test caught (the slipping boundary, reviewed-with-no-interval, the
+     date, empty columns, the exception type, the top-up). Tests added for each.
+  5. Left alone, in the backlog: the round now costs two or three reads where it cost one;
+     `date.today()` is the host's day and the FSRS writer uses UTC (the same on Render);
+     a schedule column that is not a number would fail the response, as it would have before.
+- **The tests I did not watch fail first.** The review's tests came with their fixes, so I
+  broke each fix on purpose afterwards: nine mutations. Two survived the first time, which
+  meant two of my new tests proved nothing (the duplicate test never dealt the stems I held;
+  the boundary card was due by date anyway). I rewrote both; nine of nine are caught now. I
+  also cut two tests by accident while editing and only saw it because a mutation that had
+  been caught stopped being caught.
+- **Measured:**
+  - 1,300 synthetic rows, 15% never answered: of a round of ten, the old read served 0
+    slipped cards and 10 unanswered; the new one serves 10 slipped.
+  - `review_order`: 7.6 ms for 929 rows, 11 ms for 1,300, 38 ms for 5,000, in a thread.
+  - pytest 2,840 passed (2,807 before, 33 new), exit 0.
+  - Logic harnesses 59 of 59. Typecheck clean. Slop detector clean on 32 sources.
+  - Browser: `flashcards_stage_assert`, `flashcards_landscape_assert`,
+    `flashcards_forfeit_assert`, `flashcards_multiselect_assert` and the craft gate, exit 0
+    each. The other 18 harnesses ran in CI only.
+  - The longer line: the layout harness passed again at all thirteen sizes with the bill and
+    Tonight's deck drawn 2% wider than this box draws them, more than CI's 1 to 2px.
+- **CI:** `c515465` green on the first attempt (run 50785820873): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: phase 4, the difficulty measurement, and with it the SM-2 against FSRS comparison on
+  cards under 90%.
+
 ## 2026-12-21: the memory engine, phase 3b: the forecast on screen (eighth cloud run)
 
 - **Item:** backlog item 1, phase 3b. CI was green at `b995063`, its docs commit was running,

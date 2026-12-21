@@ -12,15 +12,8 @@ journal. Epics ship one phase per run, and every phase works on its own.
    no flag needed.
    Phase 3b (2026-12-21): the forecast is on the review-mix poster, and ten or more
    slipped cards make the review mix tonight's deck (lock: Flashcards, `solo` amendment).
-   - Phase 3c: the review mix serves what has slipped. Today `get_due_cards` takes
-     `next_due <= today` oldest first, so a card served and never answered (its `next_due`
-     defaults to the day it was served) comes before any slipped card, and a due row whose
-     text is no longer in the bank is dropped and topped up with a new card. Serve reviewed
-     cards the forecast calls slipped first, weakest first, then the other due cards, then
-     new ones; decide what an unanswered served card is (probably not due). Then the poster
-     may say the slipped cards come first.
-     Check: a pytest where slipped, unanswered and new cards compete for ten places fails
-     first, then passes; the stage harness reads the new line.
+   Phase 3c (2026-12-21): the review mix serves slipped cards first, weakest first
+   (`forecast.review_order`), and the poster says so.
    - Phase 4: before the flag could go on by default, show difficulty over a term. With
      only Again and Good, difficulty rises on every miss and barely comes back. Measure
      how many cards end a 180-day term at difficulty 9 or more, and decide whether typed
@@ -120,3 +113,24 @@ journal. Epics ship one phase per run, and every phase works on its own.
     stage. List the other absolutely positioned, non-decorative children inside scrollers
     (the weak-spot flag is one) and move the ones that can be moved into flow.
     Check: the gate passes with the stage scrolled to its end on every game screen.
+
+16. **The slipped count includes rows that can never be asked.** The forecast counts every
+    reviewed row; the review mix can only ask a row whose question is still in my role's
+    bank, once per stem. A rewritten question, or one held twice, stays in "at least 14
+    slipped" for good. Leave those rows out of the count (the forecast would need the
+    fronts, or a `retired` mark written when a round passes a row over).
+    Check: a pytest where a slipped row without a bank stem is not counted.
+
+17. **The new-card pick deals second rows once the bank is served.** `pick_next_unseen`
+    wraps, and the review mix then inserts a new `flashcards` row for a stem I already hold,
+    forking its schedule. Also `get_served_static_fronts` and `get_served_static_card_ids`
+    are single reads of a table that can pass 1,000 rows per student, so "served" can come
+    back short. Page those reads, and on a wrap reuse the row I hold.
+    Check: a pytest where every stem is served and a round inserts nothing.
+
+18. **The review round's reads.** It now pages every state row (two reads past 1,000 cards)
+    and then reads text, where it made one indexed read; the forecast reads the same rows
+    on the same screen. Measure the round's latency against a seeded local Postgres or a
+    stub with real delays, and if it shows, rank in SQL (a view or an RPC over `stability`
+    and `last_reviewed`) once migration 020 is applied.
+    Check: the measurement, in the journal.

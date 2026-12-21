@@ -65,8 +65,8 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 
 ## Lessons
 
-- Never `next start` under the standalone build; `scripts/start-harness.sh` serves it.
-- Port 3000 is shared on this laptop. Always `HARNESS_PORT=3177`.
+- Never `next start` under the standalone build; `scripts/start-harness.sh` serves it, on
+  `HARNESS_PORT=3177` (3000 is shared on the laptop).
 - A gate piped into `head` or `tail` reports the pipe's exit status. Read the gate's own.
 - A CI failure saying "next/font/google queries have exactly one entry" is a known flake.
   Re-run once.
@@ -113,7 +113,12 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - Before writing a bulk read, grep `tools/shared/db.py` for one: `_fetch_all` already pages
   and returns `(rows, complete)`. A read it can't do should still copy that contract.
 - A test added with its fix was never seen failing. Break the fix on purpose afterwards and
-  watch the test catch it, and say in the journal that this is what happened.
+  watch the test catch it, and say in the journal that this is what happened. Keep the
+  mutations in a scratch script and re-run all of them after every test edit: on 2026-12-21
+  two survived (tests that proved nothing) and one flipped back to surviving because I had
+  cut two tests while editing the file's tail.
+- A stub that answers "everything I hold is served" hides what a short or wrapped read does.
+  When a function's input comes from another read, test it with that read wrong too.
 - A gate that fails gets a probe before a fix. On 2026-12-21 I guessed which element a craft
   rule had flagged, fixed the wrong one and spent a build on it. Re-run the rule's own test
   in the page (the detector's source is under `~/.npm/_npx/*/node_modules/impeccable`) and
