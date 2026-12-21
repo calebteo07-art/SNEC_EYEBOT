@@ -35,8 +35,16 @@ it is:
   - Every study day is 09:00 sharp and only due cards are reviewed. The app
     counts due dates by calendar day and schedules whatever a deck held.
 
+Left alone, the student answers every due card the day it is due. The app serves
+ten a round. With `budget` the student answers that many reviews a day and no
+more, taken from the head of what the review mix would serve (`waiting`), and
+the rest wait. `--rounds` prints that table for the default scheduler. What it
+cannot show: the day's new deck is still played in full on top of the budget,
+and a review round short of ten cards is not topped up with new ones.
+
 Usage:
     python -m tools.flashcards.term [--days 180] [--seeds 1,2,3] [--skip 0.3]
+    python -m tools.flashcards.term --rounds 1,2,3     # review rounds a day
 
 Usage (from other tools):
     from tools.flashcards.term import simulate, fsrs_step, sm2_step, ORACLE
@@ -45,7 +53,7 @@ Usage (from other tools):
 import argparse
 import random
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from statistics import mean, pstdev
 from datetime import datetime, timedelta, timezone
@@ -53,11 +61,14 @@ from datetime import datetime, timedelta, timezone
 from tools.flashcards import fsrs, sm2
 from tools.flashcards.card_levels import DECK_COUNT, get_deck_cards
 from tools.flashcards.flashcard_sets import topic_sets_for
+from tools.flashcards.forecast import review_order
 from tools.flashcards.fsrs import AGAIN, EASY, GOOD
 
 HARD_FROM = 9.0  # difficulty runs 1 to 10; from here a right answer earns little
 FIRST_SIGHT_RIGHT = 0.75
 ORACLE = "oracle"  # in place of a step: plan every card from its true memory
+ROUND = 10         # cards in one round of the review mix
+ORDERS = ("weakest", "oldest", "strongest")  # see `waiting`; the first is the app's
 
 _START = datetime(2026, 12, 21, 9, 0, tzinfo=timezone.utc)
 _NEW_CARD = {"repetitions": 0, "easiness": 2.5, "interval_days": 0, "last_reviewed": None}
@@ -68,7 +79,7 @@ class Term:
     cards: int                 # cards met
     study_days: int
     reviews: int               # due cards answered (first sights are not reviews)
-    due_per_day: tuple[int, ...]
+    due_per_day: tuple[int, ...]  # cards waiting when the day's study starts
     longest_interval: int
     known_at_the_end: float    # mean true chance of recall the day after the term
     under_target: tuple[int, ...]  # per day, after that day's study: cards at 90% or under
@@ -76,6 +87,7 @@ class Term:
     true_difficulties: tuple[float, ...]  # the true memory's, card for card with the line above
     told_easy: int             # times the scheduler was told Easy
     recall_at_review: tuple[tuple[float, float], ...]  # (scheduler's difficulty, true recall) per review
+    answered_per_day: tuple[int, ...] = ()  # of those waiting, the ones answered that day
 
     @property
     def hard_cards(self) -> int:
@@ -113,6 +125,32 @@ def oa_decks() -> list[list[str]]:
             for s in topic_sets_for("OA") for level in range(1, DECK_COUNT + 1)]
 
 
+def waiting(rows: Mapping[str, Mapping], now: datetime, order: str = "weakest") -> list[str]:
+    """The cards the review mix holds for a student at `now`, in the order asked.
+
+    Which cards is always the app's answer, `forecast.review_order`: slipped or
+    due by date. The orders differ only in who goes first:
+
+        "weakest"    the app's own: slipped cards by how little is left of them,
+                     then the rest by due date.
+        "oldest"     by the date a card fell due, then by the order it was met.
+        "strongest"  by how much the scheduler thinks is left, most first.
+
+    Args:
+        rows: Stem -> the card's `flashcards` row, in the order the cards were met.
+    """
+    if order not in ORDERS:
+        raise ValueError(f"order must be one of {ORDERS}, got {order!r}")
+    served = review_order(rows.values(), now, now.date())
+    if order == "weakest":
+        return served
+    held = set(served)
+    if order == "oldest":
+        return sorted((stem for stem in rows if stem in held), key=lambda s: rows[s]["next_due"])
+    return sorted(served, key=lambda s: (-fsrs.retrievability(
+        fsrs.days_since(rows[s]["last_reviewed"], now), fsrs.memory_of(rows[s]).stability), s))
+
+
 def simulate(
     step: Callable[[dict, int, datetime], dict] | str,
     *,
@@ -122,6 +160,8 @@ def simulate(
     truth: str = "model",
     skip: float = 0.0,
     rating_of: Callable[[bool, float, random.Random], int] | None = None,
+    budget: int | None = None,
+    order: str = "weakest",
 ) -> Term:
     """One student's term under `step`.
 
@@ -135,7 +175,15 @@ def simulate(
                    is all deck completion knows. The true memory always gets
                    that default, whatever the scheduler hears. The oracle
                    reads the truth and is told nothing.
+        budget:    The most reviews answered in a day, from the head of
+                   `waiting`. None answers every card due by date, in the
+                   order the cards were met, as this tool always has.
+        order:     With a budget, who goes first (see `waiting`).
     """
+    if budget is not None and budget < 0:
+        raise ValueError(f"budget must be 0 or more, got {budget!r}")
+    if order not in ORDERS:
+        raise ValueError(f"order must be one of {ORDERS}, got {order!r}")
     if truth not in ("model", "frozen"):
         raise ValueError(f"truth must be 'model' or 'frozen', got {truth!r}")
     decks = oa_decks() if decks is None else decks
@@ -147,7 +195,7 @@ def simulate(
     memory: dict[str, fsrs.MemoryState] = {}
     last: dict[str, int] = {}
     due_on: dict[str, int] = {}
-    due_per_day, under_target, at_review = [], [], []
+    due_per_day, answered_per_day, under_target, at_review = [], [], [], []
     study_days = told_easy = 0
 
     def held(stem: str) -> float:
@@ -157,10 +205,17 @@ def simulate(
     for day in range(days):
         if skip_rng.random() < skip:
             due_per_day.append(0)
+            answered_per_day.append(0)
         else:
             now = _START + timedelta(days=day)
-            due = [stem for stem, on in due_on.items() if on <= day]
-            due_per_day.append(len(due))
+            if budget is None:
+                due = [stem for stem, on in due_on.items() if on <= day]
+                due_per_day.append(len(due))
+            else:
+                due = waiting(rows, now, order)
+                due_per_day.append(len(due))
+                due = due[:budget]
+            answered_per_day.append(len(due))
             fresh = ([stem for stem in dict.fromkeys(decks[study_days]) if stem not in rows]
                      if study_days < len(decks) else [])
             study_days += 1
@@ -185,6 +240,10 @@ def simulate(
                     told_easy += told == EASY
                     rows[stem] = step(rows.get(stem, _NEW_CARD), told, now)
                 due_on[stem] = day + rows[stem]["interval_days"]
+                # The columns a `flashcards` row has beside its schedule, so the
+                # app's own readers (`waiting`) can be put to the same row.
+                rows[stem] = {**rows[stem], "card_id": stem, "last_reviewed": now.isoformat(),
+                              "next_due": (now + timedelta(days=rows[stem]["interval_days"])).date().isoformat()}
         under_target.append(sum(
             fsrs.retrievability(day - last[s], memory[s].stability) <= fsrs.DESIRED_RETENTION
             for s in rows))
@@ -192,7 +251,7 @@ def simulate(
     return Term(
         cards=len(rows),
         study_days=study_days,
-        reviews=sum(due_per_day),
+        reviews=sum(answered_per_day),
         due_per_day=tuple(due_per_day),
         longest_interval=max((r["interval_days"] for r in rows.values()), default=0),
         known_at_the_end=(sum(fsrs.retrievability(days - last[s], memory[s].stability) for s in rows)
@@ -202,6 +261,7 @@ def simulate(
         true_difficulties=tuple(memory[s].difficulty for s in rows),
         told_easy=told_easy,
         recall_at_review=tuple(at_review),
+        answered_per_day=tuple(answered_per_day),
     )
 
 
@@ -307,6 +367,47 @@ def report(days: int, seeds: Sequence[int], skip: float) -> str:
     return "\n".join(out)
 
 
+_ROUND_HEAD = (f"  {'rounds a day':<18}{'reviews':>8}{'sd':>5}{'known':>8}{'@review':>9}"
+               f"{'under 90%':>11}{'most':>6}{'left':>6}")
+
+ROUND_LEGEND = f"""\
+rounds a day  review rounds of {ROUND} cards, on top of the day's new deck, and who is asked
+              first: weakest (the app), oldest due date, or strongest.
+reviews       due cards answered over the term, mean over the seeds, then the spread (sd).
+known         mean true chance of recall, over every card met, the day after the term.
+@review       true recall at the moment a card is asked.
+under 90%     cards a day's study left at 90% true recall or under, the mean day.
+most          the most cards waiting on one morning.
+left          cards still waiting after the last day's study.
+The scheduler is the default, SM-2 under the 60-day cap. The last row answers every due
+card the day it is due, which is what every other table from this tool assumes."""
+
+
+def _round_row(name: str, terms: Sequence[Term]) -> str:
+    got = summarise(terms, keeps_difficulty=False)
+    left = mean(t.due_per_day[-1] - t.answered_per_day[-1] for t in terms)
+    return (f"  {name:<18}" + _cell(got["reviews"], ".0f", 8) + _cell(got["spread"], ".0f", 5)
+            + _cell(got["known"], ".1%", 8) + _cell(got["at_review"], ".1%", 9)
+            + _cell(got["under_mean"], ".1f", 11) + _cell(got["peak"], ".0f", 6)
+            + _cell(left, ".0f", 6))
+
+
+def round_report(days: int, seeds: Sequence[int], skip: float, rounds: Sequence[int]) -> str:
+    """The default scheduler when the student plays so many review rounds a day."""
+    out = [f"A term of {days} days on the OA bank, {skip:.0%} of days skipped, "
+           f"{len(seeds)} seeds ({', '.join(map(str, seeds))}).", ROUND_LEGEND]
+    for truth in ("model", "frozen"):
+        def run(**budget) -> list[Term]:
+            return [simulate(sm2_capped_step, days=days, seed=seed, truth=truth, skip=skip, **budget)
+                    for seed in seeds]
+
+        out += [f"\ntruth: {truth}", _ROUND_HEAD]
+        out += [_round_row(f"{count} {order}", run(budget=count * ROUND, order=order))
+                for count in rounds for order in ORDERS]
+        out.append(_round_row("every due card", run()))
+    return "\n".join(out)
+
+
 def _days(text: str) -> int:
     if (days := int(text)) < 1:
         raise argparse.ArgumentTypeError("a term is at least one day")
@@ -327,13 +428,28 @@ def _seeds(text: str) -> list[int]:
     return seeds
 
 
+def _rounds(text: str) -> list[int]:
+    try:
+        rounds = [int(part) for part in text.split(",")]
+    except ValueError:
+        raise argparse.ArgumentTypeError("rounds are whole numbers with commas between") from None
+    if min(rounds) < 1:
+        raise argparse.ArgumentTypeError("a day has at least one round")
+    return rounds
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--days", type=_days, default=180)
     parser.add_argument("--seeds", type=_seeds, default=list(range(1, 13)), help="comma-separated")
     parser.add_argument("--skip", type=_chance, default=0.0, help="chance a day is not studied")
+    parser.add_argument("--rounds", type=_rounds, metavar="1,2,3",
+                        help="print the default scheduler at these review rounds a day instead")
     args = parser.parse_args(argv)
-    print(report(args.days, args.seeds, args.skip))
+    if args.rounds:
+        print(round_report(args.days, args.seeds, args.skip, args.rounds))
+    else:
+        print(report(args.days, args.seeds, args.skip))
     return 0
 
 

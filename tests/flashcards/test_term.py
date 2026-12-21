@@ -6,14 +6,15 @@ instrument can be trusted: it reproduces the term already pinned in
 test_fsrs_schedule.py, it is repeatable, and each thing it counts means what
 its name says.
 """
+import inspect
 import random
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from tests.flashcards import test_fsrs_schedule as pinned
-from tools.flashcards import fsrs, term
+from tools.flashcards import forecast, fsrs, term
 from tools.flashcards.fsrs import AGAIN, EASY, GOOD
 
 NOW = datetime(2026, 12, 21, 9, 0, tzinfo=timezone.utc)
@@ -329,4 +330,173 @@ class TestTheReport:
     def test_a_term_that_cannot_be_run_is_refused_at_the_door(self, argv, capsys):
         with pytest.raises(SystemExit) as stop:
             term.main(argv)
+        assert stop.value.code == 2
+
+
+# ── A day's budget of reviews ────────────────────────────────────────────────
+
+ELEVEN = [list("abcdefghijk")]
+
+
+def _asked(log):
+    """`_every_day`, writing down each card it reviews and the day."""
+    def step(row, rating, now):
+        if "card_id" in row:
+            log.append(((now - NOW).days, row["card_id"]))
+        return {"interval_days": 1, "easiness": 2.5, "repetitions": 1}
+    return step
+
+
+def _row(card_id, interval, reviewed_days_ago):
+    reviewed = NOW - timedelta(days=reviewed_days_ago)
+    return {"card_id": card_id, "interval_days": interval, "easiness": 2.5, "repetitions": 2,
+            "last_reviewed": reviewed.isoformat(),
+            "next_due": (reviewed + timedelta(days=interval)).date().isoformat()}
+
+
+class TestADailyBudget:
+    def test_a_budget_of_ten_leaves_the_eleventh_due_card_for_tomorrow(self):
+        got = term.simulate(_every_day, decks=ELEVEN, days=3, budget=10)
+        assert got.cards == 11  # first sights are the day's deck, not reviews
+        assert got.due_per_day == (0, 11, 11)
+        assert got.answered_per_day == (0, 10, 10)
+        assert got.reviews == 20 == len(got.recall_at_review)
+
+    @pytest.mark.parametrize("order", ["weakest", "oldest"])
+    def test_the_card_left_over_is_asked_first_the_next_day(self, order):
+        log = []
+        term.simulate(_asked(log), decks=ELEVEN, days=3, budget=10, order=order)
+        first_day = {stem for day, stem in log if day == 1}
+        second_day = [stem for day, stem in log if day == 2]
+        assert len(first_day) == 10 and len(second_day) == 10
+        assert [second_day[0]] == sorted(set("abcdefghijk") - first_day)
+
+    def test_strongest_first_never_reaches_the_card_left_over(self):
+        log = []
+        term.simulate(_asked(log), decks=ELEVEN, days=9, budget=10, order="strongest")
+        assert len({stem for _, stem in log}) == 10
+
+    def test_no_budget_answers_every_due_card(self):
+        got = term.simulate(term.sm2_capped_step, days=60)
+        assert got.answered_per_day == got.due_per_day and got.reviews == sum(got.due_per_day)
+
+    def test_a_budget_of_nothing_reviews_nothing_and_the_pile_only_grows(self):
+        got = term.simulate(_every_day, decks=SMALL, days=6, budget=0)
+        assert got.reviews == 0 and got.answered_per_day == (0,) * 6
+        assert got.due_per_day == (0, 3, 5, 5, 5, 5)
+
+    def test_nothing_is_answered_on_a_skipped_day(self):
+        got = term.simulate(_every_day, decks=ELEVEN, days=60, skip=0.5, budget=10)
+        assert all(a <= d for a, d in zip(got.answered_per_day, got.due_per_day))
+        assert 0 in got.answered_per_day[2:] and max(got.answered_per_day) == 10
+
+    def test_the_round_is_the_head_of_the_review_mixes_own_order(self, monkeypatch):
+        calls, log = [], []
+
+        def spy(rows, now, today):
+            rows = list(rows)
+            for row in rows:  # each is a `flashcards` row, due the day its plan says
+                planned = datetime.fromisoformat(row["last_reviewed"]) + timedelta(days=row["interval_days"])
+                assert row["next_due"] == planned.date().isoformat() and row["card_id"]
+            calls.append((now, today, forecast.review_order(rows, now, today)))
+            return calls[-1][2]
+
+        monkeypatch.setattr(term, "review_order", spy)
+
+        def step(row, rating, now):
+            if "card_id" in row:
+                log.append(((now - NOW).days, row["card_id"]))
+            return term.fsrs_step(row, rating, now)
+
+        got = term.simulate(step, days=30, budget=3)
+        assert max(got.due_per_day) > 20  # a real pile, so the head is a choice
+        assert len(calls) == 30
+        for day, (now, today, order) in enumerate(calls):
+            assert now == NOW + timedelta(days=day) and today == now.date()
+            assert [stem for d, stem in log if d == day] == order[:3]
+            assert got.due_per_day[day] == len(order)
+
+    def test_a_budget_below_nothing_or_an_order_nobody_knows_is_refused(self):
+        with pytest.raises(ValueError, match="budget"):
+            term.simulate(_every_day, decks=SMALL, days=3, budget=-1)
+        with pytest.raises(ValueError, match="order"):  # budget or none: a typo is never ignored
+            term.simulate(_every_day, decks=SMALL, days=3, order="alphabetical")
+        with pytest.raises(ValueError, match="order"):
+            term.waiting({}, NOW, "alphabetical")
+
+    def test_a_round_is_the_review_mixes_own_ten(self):
+        from tools.api.routers import student
+        assert inspect.signature(student.flashcards_generate).parameters["n"].default == term.ROUND
+
+    def test_more_rounds_a_day_leave_more_known(self):
+        one, three = (term.simulate(term.sm2_capped_step, days=60, budget=term.ROUND * rounds)
+                      for rounds in (1, 3))
+        assert one.reviews < three.reviews
+        assert one.known_at_the_end < three.known_at_the_end
+        assert one.due_per_day[-1] > three.due_per_day[-1]
+
+
+class TestTheOrders:
+    # Slipped 8 days into a 2-day plan, 40 into a 30-day one, and due today.
+    ROWS = {"weak": _row("weak", 2, 8), "old": _row("old", 30, 40), "today": _row("today", 5, 5),
+            "not yet": _row("not yet", 30, 3)}
+
+    def test_weakest_is_the_review_mix(self):
+        assert term.waiting(self.ROWS, NOW, "weakest") == ["weak", "old", "today"]
+        assert term.waiting(self.ROWS, NOW, "weakest") == forecast.review_order(
+            self.ROWS.values(), NOW, NOW.date())
+
+    def test_oldest_goes_by_the_date_a_card_fell_due(self):
+        assert term.waiting(self.ROWS, NOW, "oldest") == ["old", "weak", "today"]
+
+    def test_oldest_breaks_a_tie_by_the_order_the_cards_were_met(self):
+        rows = {"z": _row("z", 2, 8), "a": _row("a", 2, 8)}
+        assert term.waiting(rows, NOW, "oldest") == ["z", "a"]
+
+    def test_strongest_is_the_card_the_scheduler_thinks_is_best_held(self):
+        assert term.waiting(self.ROWS, NOW, "strongest") == ["today", "old", "weak"]
+
+    def test_every_order_serves_the_same_cards(self):
+        for order in term.ORDERS:
+            assert sorted(term.waiting(self.ROWS, NOW, order)) == ["old", "today", "weak"]
+
+    def test_weakest_is_the_default(self):
+        assert term.ORDERS[0] == "weakest"
+        assert term.waiting(self.ROWS, NOW) == term.waiting(self.ROWS, NOW, "weakest")
+
+
+class TestTheRoundReport:
+    def test_it_prints_every_budget_in_every_order_under_both_truths(self, capsys):
+        assert term.main(["--days", "20", "--seeds", "11,3", "--rounds", "1,2"]) == 0
+        out = capsys.readouterr().out
+        assert "nan" not in out and "FSRS" not in out  # the rounds table, not the schedulers
+        model, frozen = out.split("truth: frozen")[0].split("truth: model")[1], out.split("truth: frozen")[1]
+        for block in (model, frozen):
+            lines = [line.split() for line in block.splitlines() if line.startswith("  ")]
+            assert [line[:2] for line in lines[1:]] == [
+                [str(rounds), order] for rounds in (1, 2) for order in term.ORDERS] + [["every", "due"]]
+
+    def test_each_row_is_the_default_scheduler_under_that_budget(self):
+        got = term.round_report(20, [11, 3], 0.0, [2])
+        terms = [term.simulate(term.sm2_capped_step, days=20, seed=seed, budget=2 * term.ROUND,
+                               order="oldest") for seed in (11, 3)]
+        assert term._round_row("2 oldest", terms) in got
+        every = [term.simulate(term.sm2_capped_step, days=20, seed=seed) for seed in (11, 3)]
+        assert term._round_row("every due card", every) in got
+
+    def test_every_row_is_the_apps_default_step(self, monkeypatch):
+        steps = []
+        real = term.simulate
+        monkeypatch.setattr(term, "simulate", lambda step, **kw: steps.append(step) or real(step, **kw))
+        term.round_report(5, [1], 0.0, [1])
+        assert len(steps) == 2 * (len(term.ORDERS) + 1) and set(steps) == {term.sm2_capped_step}
+
+    def test_left_is_what_still_waits_after_the_last_days_study(self):
+        got = _a_term(due_per_day=(0, 4, 9), answered_per_day=(0, 3, 3))
+        assert term._round_row("x", [got]).split()[-1] == "6"
+
+    @pytest.mark.parametrize("rounds", ["0", "1,a", "", "-2"])
+    def test_rounds_that_cannot_be_played_are_refused_at_the_door(self, rounds, capsys):
+        with pytest.raises(SystemExit) as stop:
+            term.main(["--rounds", rounds])
         assert stop.value.code == 2
