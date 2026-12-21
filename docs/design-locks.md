@@ -1715,7 +1715,7 @@ like any poster. There is no second control, no sheet and no chart.
   order. It still promises no number of them in a round: a round is ten cards. Since
   2026-12-21 a slipped row the round can never ask (its question has left my role's bank, or
   a weaker row holds the same question) is left out of the forecast, by the round's own
-  rule, so the count is of cards "come first" is true of. Past the 300 rows the round itself
+  rule, so "come first" is true of every card the count holds. Past the 300 rows the round itself
   reads, slipped rows are counted unseen and the count reads "at least". The poster's
   accessible name says "come first" once too, and keeps "Cards due for review come first"
   only when no card has slipped.

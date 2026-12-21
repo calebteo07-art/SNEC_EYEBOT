@@ -106,6 +106,11 @@ journal. Epics ship one phase per run, and every phase works on its own.
     depends on have settled or failed (a short skeleton), then never change it unasked.
     Check: a stage scenario that delays `/api/progress` and the forecast and sees one
     choice, not three.
+    A way that worked in a build I did not ship (the tenth cloud run, see the journal):
+    `refetchOnMount: "always"` on the forecast, START disabled until `isFetchedAfterMount`
+    or 1.2 s, the choice taken once into state and taken again only on a poster press or on
+    coming back to the deck pick. A harness in fresh contexts cannot see a stale reading;
+    going Home and back by the tab bar inside one page can.
 
 15. **The craft gate's clipped-child rule reads scroll position.** It flags any absolutely
     positioned child outside the shell's box, and content scrolled out of the stage's own
@@ -114,12 +119,12 @@ journal. Epics ship one phase per run, and every phase works on its own.
     (the weak-spot flag is one) and move the ones that can be moved into flow.
     Check: the gate passes with the stage scrolled to its end on every game screen.
 
-16. **The slipped count includes rows that can never be asked.** The forecast counts every
-    reviewed row; the review mix can only ask a row whose question is still in my role's
-    bank, once per stem. A rewritten question, or one held twice, stays in "at least 14
-    slipped" for good. Leave those rows out of the count (the forecast would need the
-    fronts, or a `retired` mark written when a round passes a row over).
-    Check: a pytest where a slipped row without a bank stem is not counted.
+16. **Done 2026-12-21 (`527888a`): the slipped count leaves out rows that can never be
+    asked.** What is left of it: recall is still averaged over reviewed rows that are not
+    slipping and whose question has left the bank (they are never tested against it), and a
+    student with more than 300 slipped rows gets "at least". A `retired` mark written when a
+    round passes a row over would settle both without reading text.
+    Check: a pytest where a retired row is in no number of the forecast.
 
 17. **The new-card pick deals second rows once the bank is served.** `pick_next_unseen`
     wraps, and the review mix then inserts a new `flashcards` row for a stem I already hold,
@@ -134,3 +139,16 @@ journal. Epics ship one phase per run, and every phase works on its own.
     stub with real delays, and if it shows, rank in SQL (a view or an RPC over `stability`
     and `last_reviewed`) once migration 020 is applied.
     Check: the measurement, in the journal.
+
+19. **On the smallest phone START is under the tab bar.** At 320x568 the deck pick's card
+    ends below the bar for every deck: START's foot was at about 685 px under the shortest
+    topic card and the bar's top is near 500, measured before the forecast was on screen.
+    The lock's layout says "START above the fold". Decide: a shorter card at that size (drop
+    the blurb, as the phone on its side does), or amend the lock.
+    Check: a harness at 320x568 holds START's foot above the tab bar, failing first.
+
+20. **A one-card round pays like ten.** The accuracy bonus is up to 40 Lumens whatever
+    the deck's length, and a review round can now be as short as the cards that have
+    slipped. Scale the bonus by cards played out of ten, or decide it is fine and write
+    that in the lock.
+    Check: a logic test on `sessionBonus` with a short round, failing first.

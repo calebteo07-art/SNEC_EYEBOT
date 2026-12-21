@@ -2,6 +2,60 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: slipped cards the round can never ask, and two phases built twice (tenth cloud run)
+
+- **What happened, plainly.** I started on phase 3b three seconds before the eighth run
+  pushed it, and did not fetch again until my own build was finished and green. I rebased,
+  kept my backend as phase 3c, and the ninth run pushed 3c while I was verifying mine. Two
+  phases built twice; neither of mine shipped. What shipped is the one thing both reviews
+  left open. The lesson is in the playbook: fetch before every build and every full
+  harness run, not only at the start.
+- **Item, in the end:** backlog item 16. The ninth run's review found it and left it: the
+  forecast counted slipped rows the review mix can never ask, so the count never drained and
+  "at least 14 cards have slipped ... and come first" could be said of cards that never come.
+- **Test first:** seven tests in `tests/api/test_flashcards_forecast.py`; five failed on the
+  old endpoint, then passed. Two more in `tests/flashcards/test_forecast.py` for
+  `forecast.slipped`. Afterwards I broke the fix six ways on purpose (a twin counted twice,
+  a rewritten question counted, the floor not said, an unbounded scan, another student's
+  text, another student's profile): six of six caught.
+- **Shipped:** `527888a`. `GET /api/flashcards/forecast` applies the round's own rule before
+  it counts. It reads the text of the slipped rows, weakest first, a page of 100 at a time,
+  three pages at most, as `_review_cards` does, and leaves out every row whose question is
+  no longer in the role's bank or that a weaker row already holds. Recall, the week, the
+  topics and the next cards are made from the rows that remain. Past 300 slipped rows the
+  rest are counted unseen and `complete` is false, so the screen says "at least". The text
+  read on the way is reused for the next cards. A failed check leaves the forecast as it
+  was. No frontend change, no migration, no dependency.
+- **Two older tests changed, and why.** Their rows had made-up question text, so under the
+  new rule they were rightly left out. I gave them questions from the bank; what each test
+  asserts is unchanged, and one read-order assertion now lists the two reads there are.
+- **Cost:** with cards slipped, one profile read and one to three text reads more than
+  before; the read that named the next five cards is usually saved. With none slipped,
+  nothing more.
+- **What I built and did not ship, for whoever picks these up:**
+  - *A rescue card (my 3b).* Three concepts and a critique picked "the review poster is the
+    forecast", the same call the eighth run made. Mine put the forecast in Tonight's deck:
+    recall said in tens ("about 9 in 10", because a percentage reads as a grade), a strip of
+    the week, the first card up. Its review found three real things. Two are still true of
+    the screen on `solo` and are in the backlog: tonight's deck can change under START
+    (item 14, now with the fix that worked), and a round of one card pays the full bonus.
+  - *Found on the way:* at 320x568 START is under the tab bar for every deck, on the
+    lock's own screen (new backlog item). A phone on its side hides the review deck's
+    blurb, which is where "come first" would have gone in my build.
+  - *A harness finding:* fresh browser contexts cannot see a stale forecast; going Home and
+    back by the tab bar in one page can. It is in item 14.
+- **Measured:**
+  - pytest 2,849 passed (2,840 before, 9 new), exit 0.
+  - Python only in what shipped, so no frontend gate was needed for it; CI ran them all.
+  - On the builds I did not ship, for the record: every browser harness green twice (24 of
+    24 on my 3b, 23 of 23 on my 3c), which is why I trust the two findings above.
+- **CI:** my push cancelled the docs-only run on `ac2a1b9`, and the next run's push
+  (`1197eed`, phase 4's simulated term, two new files) cancelled mine at `527888a` with
+  pytest and the audit already green. Run 50796374326 on `1197eed` covers both commits and
+  is green: pytest, typecheck and build with every browser harness, supply-chain audit. I
+  held this entry until it finished.
+- Next: phase 4, the difficulty measurement, unless a run is already on it: fetch first.
+
 ## 2026-12-21: the memory engine, phase 3c: the round serves what has slipped (ninth cloud run)
 
 - **Item:** backlog item 1, phase 3c. CI was green at `9f7f307`, the journal was current and

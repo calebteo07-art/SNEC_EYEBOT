@@ -84,9 +84,12 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   fail on one weekday. Pin the clock in that screen's own harness and walk the week.
 - CI draws text 1 to 2px wider than the cloud box. A layout that fits by a pixel here
   fails there: leave 5px or more in any fit I measure.
-- Runs overlap. If the newest commit on `origin/solo` is under an hour old and has no
-  journal entry yet, another run is probably mid-item. Fetch again after the first
-  reproduce and before building: if its fix has landed, build only what it left out.
+- Runs overlap, and two can pick the same item in the same minute. On 2026-12-21 another
+  run pushed phase 3b three seconds after my first fetch and phase 3c an hour later; I built
+  both a second time before I fetched again. `git fetch origin solo` after picking, before
+  every build and before every full harness run (it takes 25 minutes, and a run starts
+  every hour). If the item has landed, read its journal entry, take what its own review
+  left open, and drop the rest: never fuse two designs.
 - A scratch `tests/*.mjs` that imports playwright is discovered as a gate. Delete it
   before running `start-harness.sh all`.
 - In the cloud the system Python is 3.13 and its pip can't install the requirements. Make a
@@ -127,3 +130,7 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   serves it before writing "come first"; the reviewer caught it, I had not looked.
 - A full `start-harness.sh all` takes about 25 minutes here and stops at the first red
   harness. After a UI change run that screen's harnesses and the craft gate first.
+- A killed `start-harness.sh all` lives on until its child harness exits and keeps the
+  port's lock. Kill the child node process too, then `stop`, before `serve`.
+- A red browser harness costs a timeout per failing scenario. Run it under `timeout`,
+  send its output to a file, and never run it twice in one command.
