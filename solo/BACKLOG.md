@@ -17,11 +17,17 @@ journal. Epics ship one phase per run, and every phase works on its own.
    Phase 4 (2026-12-21): `python -m tools.flashcards.term` measures a term under two
    truths. 190 of 1,299 cards end at difficulty 9 or more; typed answers do not feed Hard
    and Easy; most of FSRS's lead over SM-2 was the 60-day cap (journal).
-   - Phase 5: cap the default scheduler. SM-2 plans up to 320 days in a 180-day term;
-     hold deck completion's SM-2 interval to `COURSE_INTERVAL_CAP`, as FSRS is held.
-     Measured: 1.3 to 1.4 points more known at the end for 6 to 7% more reviews.
-     Check: a pytest where an SM-2 completion would plan past 60 days fails first, then
-     passes; `sm2_capped_step` in the term tool is then the app's own step and says so.
+   Phase 5 (2026-12-21): the default scheduler plans no card past 60 days
+   (`sm2.course_review`, every SM-2 writer goes through it), and the term tool's capped row
+   is the app's own step.
+   - Phase 6: bring back what was planned before the cap. A row SM-2 sent out 147 or 456
+     days stays there until it is next answered: in a simulated term about 150 of 1,299
+     cards planned before day 90 fall due after day 150, 125 of them after the term ends,
+     and a student who gets the cap at day 90 gets about 70% of its gain. Have the review
+     mix treat an SM-2 row as due at `last_reviewed` plus the cap when its `next_due` is
+     later (a read rule, no write, no migration), and the forecast count it the same way.
+     Check: a pytest where a row with `interval_days` 147, reviewed 61 days ago, is served
+     by the review mix and counted as slipped, failing first.
    - blocked: FSRS on by default. A simulation cannot show it beats a capped SM-2. It needs
      the parameters fitted to real review history, which I never touch.
 

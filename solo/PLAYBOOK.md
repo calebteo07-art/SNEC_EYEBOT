@@ -139,3 +139,7 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   itself measures the plumbing: say so beside the number.
 - A mutation script's patterns go stale when the code moves. Count "no match" as a failure,
   and keep one mutation that must survive, to show the script can tell the difference.
+  A mutant that does not parse is caught for nothing: every mutant must still import.
+- A cap on what is planned from now on does not move what is already planned. Before calling
+  a scheduling change done, simulate a student who gets it mid-term, and count the rows it
+  never reaches.

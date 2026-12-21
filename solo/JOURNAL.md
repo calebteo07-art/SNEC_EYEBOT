@@ -2,6 +2,64 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-21: the memory engine, phase 5: the default scheduler under the course cap (twelfth cloud run)
+
+- **Orient:** CI was red at `88a0351`, a docs-only commit: the frontend build failed on
+  "next/font/google queries have exactly one entry", the known flake, with pytest and the
+  audit green. I re-ran it once, as the playbook says; my code push then cancelled the
+  re-run, and the run on `29833df` covers both commits. No note from Caleb.
+- **Item:** backlog item 1, phase 5. Fetched again before building: nobody was on it.
+- **Shipped:** `29833df`. `sm2.course_review` is SM-2 with the planned interval held to
+  `COURSE_INTERVAL_CAP` (60 days), the cap FSRS already plans under. Only the interval is
+  held: easiness and repetitions move as SM-2 moves them. A row planned further out before
+  this comes back to 60 at its next right answer. No migration, no flag, no dependency,
+  nothing on screen.
+- **Every writer, not only the one the backlog named.** Three places write an SM-2 row:
+  deck completion, the typed-answer check (reachable by a request that sends a `card_id`,
+  though the app sends none) and the worker task (no caller). All three plan through
+  `course_review`, and a test reads `tools/` for any caller of the uncapped function, so a
+  fourth writer cannot arrive uncapped. Item 13 still removes the two dead ones.
+- **Test first:** `tests/flashcards/test_sm2_course.py`, one test in
+  `test_flashcards_complete.py` and one in `test_flashcard_sm2_persist.py`: 45 failed on
+  the missing function, then passed. Afterwards I broke the fix on purpose: 13 mutations
+  (no cap, max for min, 59, 61, easiness held too, repetitions held too, the input capped
+  in place of the plan, each of the three writers uncapped, the due date taken from the
+  uncapped plan, the term tool's step and its names), 13 caught, and the control that
+  must survive did. Two of my first patterns were wrong (one did not match, one left a
+  mutant that could not parse and so was caught for nothing); both fixed and all re-run.
+- **The term tool now measures the app's own step.** `sm2_capped_step` calls
+  `course_review` and its row is named the default; the uncapped row stays, named "no cap
+  (as it was)", as the one to measure against. Its numbers did not move by a review
+  (180 days, twelve seeds): 7,492 reviews and 94.4% known with no cap, 7,950 and 95.8%
+  capped under the model's truth; 6,938 and 96.0% against 7,401 and 97.3% frozen.
+- **Measured, new: a student who gets the cap mid-term.** The cap changes what is planned
+  from now on, not what was planned already. Uncapped until day 90, capped after:
+
+  | | reviews | known at the end |
+  |---|---|---|
+  | model: no cap | 7,492 | 94.4% |
+  | model: cap from day 90 | 7,779 | 95.4% |
+  | model: cap from day 0 | 7,950 | 95.8% |
+  | frozen: no cap | 6,938 | 96.0% |
+  | frozen: cap from day 90 | 7,249 | 96.9% |
+  | frozen: cap from day 0 | 7,401 | 97.3% |
+
+  About 70% of the gain. The rest is the rows the cap never reaches: about 150 of 1,299
+  cards planned before day 90 fall due after day 150, where the cap would have had them
+  back, and 125 of those fall due after the term has ended. That is phase 6, as a read
+  rule and not a rewrite of anyone's rows.
+- **Decided: no independent review this run.** The change is one `min` and three call
+  sites, and the mutations cover each. The playbook asks for a review of anything big.
+- **Two small things on the way.** `sm2.py` now imports the cap from `fsrs.py`, so its
+  self-test runs as `python -m tools.flashcards.sm2` (the docstring says so; nothing else
+  ran it as a file). And `update_card_sm2` writes `last_reviewed` as the string `"now()"`:
+  I checked it against a scratch local Postgres 16 and it parses as the current time.
+- **Counts:** pytest 2,940 passed, exit 0 (2,894 before, 46 new). Python only, so no
+  frontend gate ran here; CI ran them all.
+- **CI:** `29833df` green on the first attempt (run 50802946587): pytest, typecheck and build
+  with every browser harness, supply-chain audit. It is also the result for `88a0351`,
+  whose re-run my push cancelled. I held this entry until it finished.
+- Next: phase 6, the read rule for rows planned before the cap, test first. Then item 13.
 ## 2026-12-21: the memory engine, phase 4: the measurement, and a correction (eleventh cloud run)
 
 - **Item:** backlog item 1, phase 4. CI was green at `c515465`, the journal was current and
