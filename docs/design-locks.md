@@ -1324,6 +1324,10 @@ lanes A to D → skip; after an answer, ALL ABOARD).
   above its stop, so an interchange that holds the train names itself on its plate instead
   (its day stays for a screen reader), and when today banks a bus, the bus rides in the TODAY
   flag rather than in a second chip on top of it.
+- *Plate widths (`solo`, 2026-12-21, criterion 6):* a stop whose plate carries its tier name is
+  as wide as that plate, and a rest stop on a phone held sideways is 48px, so no plate lies
+  over a neighbour's day. It did beside a weekend: a tier reached on a Monday or a Friday, or
+  the train waiting on Friday's interchange. `checkin_gate_assert` walks a week to hold it.
 - *Keyboard order (criterion 1's states):* where the line is wider than its window (phones,
   tablet), the window is a tab stop between the sound key and lane A, so the arrow keys can
   move along it.

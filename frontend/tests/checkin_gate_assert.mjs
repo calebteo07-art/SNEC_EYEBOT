@@ -40,9 +40,10 @@ const check = (cond, msg, detail = "") => {
 
 /** A signed-in student who has NOT checked in today (seededContext stamps the day done on
  *  every load, which would make every once-a-day check pass by itself). */
-async function station(b, { viewport = { width: 1440, height: 900 }, touch = false, answer = RIGHT, status = false, progressDelay = 0 } = {}) {
+async function station(b, { viewport = { width: 1440, height: 900 }, touch = false, answer = RIGHT, status = false, progressDelay = 0,
+  now = NOW, before = BEFORE, after = AFTER } = {}) {
   const ctx = await b.newContext({ viewport, ...(touch ? { hasTouch: true, isMobile: true } : {}) });
-  await ctx.clock.setFixedTime(NOW);
+  await ctx.clock.setFixedTime(now);
   await ctx.addInitScript(([u]) => {
     if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.resolve({ scope: "/" });
     try { indexedDB.deleteDatabase("eyebot"); } catch {}
@@ -54,9 +55,8 @@ async function station(b, { viewport = { width: 1440, height: 900 }, touch = fal
   const s = { ctx, posts: 0, tapped: false, answer, art: [] };
   await ctx.route("**/api/checkin/status", (r) => r.fulfill(J({ checkin_done_today: status, streak: 9, weak_topic: null })));
   await ctx.route("**/api/progress", async (r) => {
-    const after = s.tapped;
-    if (after && progressDelay) await new Promise((t) => setTimeout(t, progressDelay));
-    await r.fulfill(J({ ...progress, streak: after ? 10 : 9, streak_detail: after ? AFTER : BEFORE }));
+    if (s.tapped && progressDelay) await new Promise((t) => setTimeout(t, progressDelay));
+    await r.fulfill(J({ ...progress, streak: s.tapped ? after.current : before.current, streak_detail: s.tapped ? after : before }));
   });
   await ctx.route("**/api/checkin/answer", (r) => {
     s.posts++;
@@ -283,6 +283,51 @@ for (const [tag, vp, touch] of [["laptop", { width: 1440, height: 900 }, false],
   check(lanes.every((l) => l.inside && l.whole), `${tag}: no long answer is clipped or spills out of its lane`);
   check(await s.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0, `${tag}: long answers push nothing sideways`);
   await s.ctx.close();
+}
+
+/* ── 4: no plate covers a neighbour's words, whatever the weekday. A stop that holds the train
+   names its tier on its plate, which is wider than the stop; beside a narrow rest stop (a
+   Monday's Sunday, a Friday's Saturday) it used to lie over the rest stop's day. Each day of
+   one week, before the tap (the train waits on yesterday's interchange) and after it (today
+   is the interchange), on every width the craft gate audits. ── */
+const covers = (p) => p.evaluate(() => {
+  const plates = [...document.querySelectorAll(".ci-st__plate")];
+  const out = [];
+  for (const plate of plates) {
+    for (const word of plate.querySelectorAll(".ci-st__day, .ci-st__code, .ci-st__pname")) {
+      const w = word.getBoundingClientRect();
+      if (w.width <= 1 || w.height <= 1) continue; // kept for a screen reader only
+      for (const other of plates) {
+        if (other === plate) continue;
+        const o = other.getBoundingClientRect();
+        const x = Math.min(w.right, o.right) - Math.max(w.left, o.left);
+        const y = Math.min(w.bottom, o.bottom) - Math.max(w.top, o.top);
+        if (x > 0.5 && y > 0.5) out.push(`"${other.textContent}" over "${word.textContent}" by ${Math.round(x)}px`);
+      }
+    }
+  }
+  return out;
+});
+for (const [tag, vp, touch] of [["phone", { width: 390, height: 844 }, true], ["phone-landscape", { width: 844, height: 390 }, true],
+  ["tablet", { width: 820, height: 1180 }, true], ["laptop", { width: 1440, height: 900 }, false]]) {
+  const bad = [];
+  for (const day of ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25"]) {
+    for (const prior of [2, 3, 9]) { // today reaches First Light; waits on First Light; reaches 20/20 Vision
+      const history = weekdaysBefore(day, prior);
+      const s = await station(b, {
+        viewport: vp, touch, now: new Date(`${day}T09:30:00+08:00`),
+        before: streakDetailFor(day, history, prior, 1), after: streakDetailFor(day, [...history, day], prior + 1, 1),
+      });
+      await open(s);
+      bad.push(...(await covers(s.page)).map((c) => `${day} IR ${prior} waiting: ${c}`));
+      await s.page.locator("button.ci-lane").nth(LANE.right).click({ force: true });
+      await s.page.waitForSelector(".ci-st--lit", { timeout: 8000 });
+      await s.page.waitForFunction((n) => document.querySelector(".ci-st--lit .ci-st__code")?.textContent === `IR ${n}`, prior + 1, { timeout: 8000 });
+      bad.push(...(await covers(s.page)).map((c) => `${day} IR ${prior + 1} lit: ${c}`));
+      await s.ctx.close();
+    }
+  }
+  check(bad.length === 0, `${tag}: Monday to Friday, no station plate covers a neighbour's words`, "\n    " + bad.join("\n    "));
 }
 
 await b.close();

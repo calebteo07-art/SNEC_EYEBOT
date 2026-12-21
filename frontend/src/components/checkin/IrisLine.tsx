@@ -53,6 +53,7 @@ function Station({ s }: { s: Stop }) {
   const named = s.tier && !s.flag;
   const name = named && !s.train;
   const plateName = named && s.train;
+  if (plateName) cls.push("ci-st--named");
   return (
     <li className={cls.join(" ")} data-key={s.key}>
       {name && (

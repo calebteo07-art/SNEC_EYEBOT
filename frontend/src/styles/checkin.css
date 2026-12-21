@@ -143,6 +143,9 @@
 .ci-line { --dot-y: 46px; --track: 10px; display: flex; margin: 0; padding: 0; list-style: none; min-width: max-content; }
 .ci-st { position: relative; flex: 1 0 86px; height: 104px; }
 .ci-st--rest, .ci-st--rest-next { flex-basis: 58px; }
+/* A stop whose plate carries its tier name is as wide as that plate ("20/20 Vision" is the
+   longest), so it never lies over a neighbour's day: beside a narrow rest stop it did. */
+.ci-st--named { flex-basis: 106px; }
 .ci-st--start { flex-basis: 84px; }
 .ci-st--gap { flex-basis: 76px; }
 /* Track, dot, train and plate paint in that DOM order, so no layer numbers are needed. */
@@ -400,6 +403,7 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-line { --dot-y: 44px; }
   .ci-st { flex: 0 0 72px; height: 98px; }
   .ci-st--rest, .ci-st--rest-next { flex-basis: 50px; }
+  .ci-st--named { flex-basis: 106px; }
   .ci-gate { grid-template-columns: minmax(0, 1fr); grid-template-areas: "gantry" "lanes" "row" "foot"; grid-template-rows: none; padding: 0 10px; align-content: start; container-type: inline-size; }
   .ci-gantry { width: 100%; padding: 18px 0 10px; }
   .ci-gantry__rod { top: 0; height: 24px; }
@@ -446,7 +450,7 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-line { --dot-y: 38px; }
   .ci-st { height: 66px; flex: 1 0 62px; }
   .ci-st__code { display: none; }
-  .ci-st--rest, .ci-st--rest-next { flex-basis: 44px; }
+  .ci-st--rest, .ci-st--rest-next { flex-basis: 48px; } /* "SAT 19" beside "SUN 20": 44px let the two plates touch */
   .ci-st__name, .ci-st__pname, .ci-st__earn, .ci-st__arc .ci-bus { display: none; }
   .ci-st__plate--named .ci-st__day { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .ci-st__flag { top: 2px; padding: 3px 6px; }
