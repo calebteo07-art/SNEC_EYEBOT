@@ -257,8 +257,10 @@ def test_admin_approve_student_success():
         )
     assert r.status_code == 200
     assert r.json()["ok"] is True
-    assert r.json()["password"] == "TmpPass1!"
     assert r.json()["email_sent"] is True
+    # The email already delivered it; the response must not be a second copy.
+    assert "password" not in r.json()
+    assert "TmpPass1!" not in r.text
 
 
 def test_account_ready_email_tells_students_to_use_a_personal_ipad_or_laptop():
@@ -372,13 +374,19 @@ def test_admin_approve_student_seeds_consent_name():
 def test_admin_approve_student_409_duplicate():
     existing = {"email": "dup@test.com", "full_name": "Dup", "role": "OA"}
 
-    with patch("tools.shared.db.get_approved", new=AsyncMock(return_value=existing)):
+    with patch("tools.shared.db.get_approved", new=AsyncMock(return_value=existing)), \
+         patch("tools.shared.db.upsert_auth", new=AsyncMock()) as mock_auth, \
+         patch("tools.api.routers.admin.generate_password", return_value="NeverMinted1!") as mock_gen:
         r = client.post(
             "/api/admin/approved",
             json={"email": "dup@test.com", "full_name": "Dup", "role": "OA"},
             cookies=_admin_headers(),
         )
     assert r.status_code == 409
+    # A re-add never resets the student's password nor hands one back.
+    mock_auth.assert_not_called()
+    mock_gen.assert_not_called()
+    assert "password" not in r.json()
 
 
 # ---------------------------------------------------------------------------

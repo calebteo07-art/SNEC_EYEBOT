@@ -156,7 +156,12 @@ async def admin_approve_student(body: ApproveStudentRequest, request: Request, c
         actor=current_user["sub"], target=email, detail=f"role={role}",
         ip=_client_ip(request),
     )
-    return {"ok": True, "email_sent": email_sent, "email_error": email_error, "password": plain_pw}
+    resp = {"ok": True, "email_sent": email_sent, "email_error": email_error}
+    # Same contract as the CSV import: the password comes back only when the email
+    # failed, so an emailed account's password exists in that email alone.
+    if not email_sent:
+        resp["password"] = plain_pw
+    return resp
 
 @router.delete("/api/admin/approved/{email}")
 # shared_limit (fixed scope) not limit(): the path is templated by {email}, and slowapi's
