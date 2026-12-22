@@ -21,6 +21,10 @@
  *    its own sentence says: glaucoma's "lost first" is the edge of the picture, the tunnel is
  *    advanced glaucoma's and retinitis pigmentosa's, the centre is dry AMD's.
  *
+ * 6. Distortion moves the middle of the picture and takes nothing from it: lines there are
+ *    wavy, nothing is greyed, and outside the middle the picture is the healthy one. It is wet
+ *    AMD's, and never drawn with dry AMD's loss.
+ *
  * It cannot see the corridor: tests/vision_assert.mjs reads the canvas in a browser.
  *
  * Run: node --experimental-strip-types frontend/tests/vision_logic.mjs */
@@ -60,10 +64,15 @@ assert.deepEqual(DRAWN_IN.distanceBlur, ["board", "night"]);
 for (const kind of ["sideLoss", "tunnel", "centreLoss"]) assert.deepEqual(DRAWN_IN[kind], views, `${kind} is drawn in every view`);
 /* And it is the last thing done to the picture: its grey covers what was drawn there. */
 assert.deepEqual(ORDER.slice(-3), ["sideLoss", "tunnel", "centreLoss"], "the field losses come after everything else");
+/* Distortion's sentences name no distance and no time of day either. The order is my choice
+   (no offered condition has it with another effect): it bends the picture with the lamps'
+   light on it, and a loss is drawn over it. */
+assert.deepEqual(DRAWN_IN.distortion, views, "distortion is drawn in every view");
+assert.equal(ORDER.at(-4), "distortion", "distortion is drawn after the lamps' light and before any loss");
 
 /* ── 1 · what is offered ── */
-assert.deepEqual(OFFERED, ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd"],
-  "the nine conditions whose every effect has a renderer: short sight beside the presbyopia its card contrasts it with, glaucoma before its advanced stage, the two tunnels together");
+assert.deepEqual(OFFERED, ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd", "wet-amd"],
+  "the ten conditions whose every effect has a renderer: short sight beside the presbyopia its card contrasts it with, glaucoma before its advanced stage, the two tunnels together, wet AMD after the dry AMD its card contrasts it with");
 /* The check of phase 2b: the list grows only with what can be drawn whole, and nothing that
    can be is held back. */
 assert.deepEqual(ledger.conditions.filter(drawable).map((c) => c.id).sort(), [...OFFERED].sort(), "every condition that can be drawn whole is offered, and no other");
@@ -77,7 +86,7 @@ assert.ok(!drawable({ ...byId.cataract, effects: [...byId.cataract.effects, { ki
   "one unknown kind makes the whole condition undrawable: it is never half drawn");
 assert.ok(!drawable({ ...byId.presbyopia, effects: [{ kind: "nearBlur", sources: [{ file: "x", quote: "A sentence that has none of the words for it." }] }] }),
   "an effect whose sentence carries none of its words has no label, so the condition is not drawable");
-assert.ok(!drawable(byId["wet-amd"]), "wet AMD's distortion has no renderer: it is never drawn as dry AMD's picture");
+assert.deepEqual(kindsOf(byId["wet-amd"]), ["distortion"], "wet AMD is its distortion and nothing of dry AMD's picture");
 assert.throws(() => plan(byId["retinal-detachment"], "board", new Set(), false), /cannot be drawn/, "planning a condition that cannot be drawn is an error, not a partial picture");
 
 /* ── 2 · every label is the sentence's own words ── */
@@ -129,6 +138,10 @@ assert.equal(label("dry-amd", "centreLoss"), "central vision loss", "not \"gradu
 assert.equal(label("cataract", "nightLoss"), "poor night vision", "and the cataract keeps its own words for the night");
 assert.equal(effectsOf(byId["dry-amd"])[0].quote, "Dry AMD progresses slowly with gradual central vision loss",
   "dry AMD's plate is the half of the card's sentence that is about dry AMD: the other half is wet AMD's distortion, which this picture does not show");
+
+/* Wet AMD: the other half of the card dry AMD's plate is cut from. */
+assert.equal(label("wet-amd", "distortion"), "distortion", "not \"sudden distortion\": sudden is about time, and the picture is still");
+assert.equal(effectsOf(byId["wet-amd"])[0].quote, "wet AMD tends to cause sudden distortion.", "wet AMD's plate is its own half of the card's sentence, and dry AMD's loss is never beside this picture");
 
 /* ── 3 · every plan, in every state ── */
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -205,12 +218,13 @@ for (const v of VIEWS) {
   assert.equal(lineOf("glaucoma", v.id), `Glaucoma. ${Place}: peripheral vision is lost first.`);
   assert.equal(lineOf("advanced-glaucoma", v.id), `Advanced glaucoma. ${Place}: tunnel vision.`);
   assert.equal(lineOf("dry-amd", v.id), `Dry age-related macular degeneration. ${Place}: central vision loss.`);
+  assert.equal(lineOf("wet-amd", v.id), `Wet age-related macular degeneration. ${Place}: distortion.`);
 }
 assert.equal(lineOf("retinitis-pigmentosa", "board"), "Retinitis pigmentosa. The queue board, far away: tunnel vision.");
 assert.equal(lineOf("retinitis-pigmentosa", "night"), "Retinitis pigmentosa. The corridor at night: night blindness and tunnel vision.");
 assert.equal(lineOf("retinitis-pigmentosa", "night", ["tunnel"]), "Retinitis pigmentosa. The corridor at night: night blindness.");
 assert.equal(lineOf("glaucoma", "label", ["sideLoss"]), "Glaucoma. The drop label, up close: clear. Every effect here is switched off.");
-assert.equal(plans, (2 ** 5 + 2 ** 1 + 2 ** 1 + 2 ** 2 + 2 ** 2 + 2 ** 1 + 2 ** 1 + 2 ** 2 + 2 ** 1) * 3 * 2, "every state of the nine conditions was planned");
+assert.equal(plans, (2 ** 5 + 2 ** 1 + 2 ** 1 + 2 ** 2 + 2 ** 2 + 2 ** 1 + 2 ** 1 + 2 ** 2 + 2 ** 1 + 2 ** 1) * 3 * 2, "every state of the ten conditions was planned");
 
 /* ── 3b · named in the notes, and not in the picture ── */
 const left = (id) => plan(byId[id], "board", new Set(), false).left;
@@ -220,7 +234,9 @@ assert.equal(left("cataract"), "", "a condition whose sentences name nothing els
 assert.equal(left("presbyopia"), "");
 assert.equal(left("myopia"), "Not in the picture: the pinhole produces a marked improvement.", "the plate's sentence ends on the pinhole, and the picture is the eye without one");
 assert.equal(left("glaucoma"), "Not in the picture: it often goes unnoticed.", "the picture shows a loss, and the sentence says the patient often does not notice one");
-for (const id of ["advanced-glaucoma", "retinitis-pigmentosa", "dry-amd"]) assert.equal(left(id), "", id);
+/* A word about time alone ("sudden", "slowly") is on the plate in its sentence and makes no
+   line of its own: "Not in the picture: sudden." is no sentence. */
+for (const id of ["advanced-glaucoma", "retinitis-pigmentosa", "dry-amd", "wet-amd"]) assert.equal(left(id), "", id);
 assert.equal(plan(byId["angle-closure"], "night", new Set(["halo", "blur"]), true).left, left("angle-closure"), "it is about the condition, so no view, switch or healthy eye changes it");
 assert.deepEqual(unseenOf({ ...byId["angle-closure"], unseen: ["NAUSEA"] }), ["nausea"], "the words are shown as the sentence writes them");
 /* An unseen word the plate cannot show beside its sentence makes the condition undrawable:
@@ -257,6 +273,7 @@ for (const v of views) {
   assert.deepEqual(ops("glaucoma", v), ["sideLoss"]);
   assert.deepEqual(ops("advanced-glaucoma", v), ["tunnel"]);
   assert.deepEqual(ops("dry-amd", v), ["centreLoss"]);
+  assert.deepEqual(ops("wet-amd", v), ["distortion"], "dry and wet AMD are never one picture");
 }
 assert.deepEqual(ops("retinitis-pigmentosa", "board"), ["tunnel"]);
 assert.deepEqual(ops("retinitis-pigmentosa", "label"), ["tunnel"]);
@@ -494,6 +511,90 @@ for (const kind of ["glare", "halo"]) {
     let steep = 0;
     for (let x = 480; x + 1 < w; x += 1) steep = Math.max(steep, Math.abs(k(x + 1, 320) - k(x, 320)));
     assert.ok(steep <= 0.03, `and its edge is a wide one (${steep.toFixed(3)} a pixel at most)`);
+  }
+}
+/* ── 4c · distortion ──
+   The middle of the picture is moved a little, this way and that, so a line there is wavy.
+   Nothing is taken away and nothing is added: no grey, no blur, no light. A picture whose
+   red is its own x and whose green is its own y says where each pixel was taken from. */
+{
+  const w = 240, h = 160;
+  const map = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) map.set([x, y, 90, 255], (y * w + x) * 4);
+  const out = render(map, w, h, ["distortion"], []);
+  const moved = (x, y) => [out[(y * w + x) * 4] - x, out[(y * w + x) * 4 + 1] - y]; // how far away it was taken from, across and down
+  const far = (x, y, ww = w, hh = h) => Math.hypot(x + 0.5 - ww / 2, y + 0.5 - hh / 2) / (Math.hypot(ww, hh) / 2);
+  const every = (fn) => { for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) fn(x, y); };
+  const turns = (list) => { const signs = list.filter((v) => v !== 0).map(Math.sign); return signs.filter((v, i) => i > 0 && v !== signs[i - 1]).length; };
+
+  /* Central: outside the middle the picture is the healthy one, byte for byte. */
+  every((x, y) => { if (far(x, y) > 0.4) assert.deepEqual(moved(x, y), [0, 0], `distortion: nothing moves at ${x},${y}, outside the middle`); });
+  const noisy = render(base, W, H, ["distortion"], LAMP);
+  let touched = 0;
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+    const same = !differs(at(noisy, x, y), at(base, x, y));
+    if (far(x, y, W, H) > 0.4) assert.ok(same, `distortion: ${x},${y} keeps its own bytes`);
+    if (!same) touched += 1;
+  }
+  assert.ok(touched / (W * H) > 0.05 && touched / (W * H) < 0.3, `distortion: the middle of the picture and no more (${(touched / (W * H)).toFixed(2)} of it)`);
+  /* A distortion, not a scramble: nothing is taken from more than a few pixels away. */
+  let reach = 0;
+  every((x, y) => { reach = Math.max(reach, ...moved(x, y).map(Math.abs)); });
+  assert.ok(reach >= 1 && reach <= 4, `distortion: the furthest a pixel moves is small (${reach} of ${w} pixels across)`);
+  /* Wavy: down a line through the middle the picture goes left, then right, then left; and
+     along one, up and down. One bend would be a bulge, and the sentence says wavy. */
+  const down = Array.from({ length: h }, (_, y) => moved(w / 2, y)[0]);
+  const along = Array.from({ length: w }, (_, x) => moved(x, h / 2)[1]);
+  assert.ok(turns(down) >= 2, `distortion: an upright line through the middle is wavy (it moves ${down.filter((v) => v !== 0)})`);
+  assert.ok(turns(along) >= 2, `distortion: and so is a level one (${along.filter((v) => v !== 0)})`);
+  /* No side: what is done on one side of the middle is done, turned round, on the other. So
+     a picture turned upside down and then distorted is the distorted picture turned upside
+     down, to a rounding. */
+  {
+    let seed = 11;
+    const rough = new Uint8ClampedArray(w * h * 4).map((_, i) => (i % 4 === 3 ? 255 : ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 8) & 255));
+    const turned = (px) => { const o = new Uint8ClampedArray(px.length); for (let i = 0; i < px.length; i += 4) o.set(px.subarray(i, i + 4), px.length - 4 - i); return o; };
+    const a = turned(render(rough, w, h, ["distortion"], [])), b2 = render(turned(rough), w, h, ["distortion"], []);
+    let apart = 0;
+    for (let i = 0; i < a.length; i += 1) apart = Math.max(apart, Math.abs(a[i] - b2[i]));
+    assert.ok(differs(turned(a), rough) && apart <= 1, `distortion: no side is picked (turned round, the two pictures are ${apart} of 255 apart at most)`);
+  }
+  /* No fold and no tear: along a row the picture is still in its order, and neighbours are
+     taken from neighbours. A hard edge would be a jump. */
+  every((x, y) => {
+    if (x + 1 < w) { const step = out[(y * w + x + 1) * 4] - out[(y * w + x) * 4]; assert.ok(step >= 0 && step <= 2, `distortion: row ${y} is in order and whole at ${x} (a step of ${step})`); }
+    if (y + 1 < h) { const step = out[((y + 1) * w + x) * 4 + 1] - out[(y * w + x) * 4 + 1]; assert.ok(step >= 0 && step <= 2, `distortion: column ${x} is in order and whole at ${y} (a step of ${step})`); }
+    assert.equal(out[(y * w + x) * 4 + 2], 90, "distortion: a colour that is the same everywhere is left as it is");
+  });
+  /* Nothing is greyed and no light is made or lost. On two flat tones the only pixels that
+     change are beside the line between them, where dry AMD's loss would leave a patch. */
+  const two = new Uint8ClampedArray(W * H * 4).map((_, i) => (i % 4 === 3 || i >= W * (H / 2) * 4 ? 255 : 0));
+  const bent = render(two, W, H, ["distortion"], LAMP);
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (Math.abs(y + 0.5 - H / 2) > 3) assert.deepEqual(at(bent, x, y), at(two, x, y), `distortion: ${x},${y}, away from any line, is untouched`);
+  assert.ok(differs(bent, two), "distortion: and the line between the two tones is bent");
+  const flat = new Uint8ClampedArray(W * H * 4).fill(140).map((v, i) => (i % 4 === 3 ? 255 : v));
+  assert.deepEqual(render(flat, W, H, ["distortion"], LAMP), flat, "distortion: an even picture is unchanged");
+  /* A lamp's light in the middle is bent with the picture, and a loss is drawn over it. */
+  const middle = [{ x: W / 2 + 4, y: H / 2, r: 3 }];
+  const lit = render(base, W, H, ["glare"], middle);
+  assert.deepEqual(render(base, W, H, ["distortion", "glare"], middle), render(lit, W, H, ["distortion"], middle), "glare and distortion: the light is bent with the picture");
+  assert.ok(differs(render(base, W, H, ["distortion", "glare"], middle), render(noisy, W, H, ["glare"], middle)), "and the other order is another picture");
+  assert.deepEqual(render(base, W, H, ["centreLoss", "distortion"], LAMP), render(noisy, W, H, ["centreLoss"], LAMP), "distortion and a loss: the loss is drawn last");
+  /* The real picture's size: the same share of it moves, by the same share of its width. */
+  {
+    const bw = 960, bh = 640;
+    const big = new Uint8ClampedArray(bw * bh * 4);
+    for (let y = 0; y < bh; y += 1) for (let x = 0; x < bw; x += 1) big.set([Math.round((x - bw / 2) / 2 + 128), 0, 0, 255], (y * bw + x) * 4);
+    const o = render(big, bw, bh, ["distortion"], []);
+    let most = 0;
+    for (let y = 0; y < bh; y += 1) for (let x = 0; x < bw; x += 1) {
+      const d = Math.abs(o[(y * bw + x) * 4] - big[(y * bw + x) * 4]) * 2;
+      /* No hard edge: the wave has died away before its rim, where a wave cut off would
+         still be moving a pixel as far as anywhere. */
+      if (far(x, y, bw, bh) > 0.34) assert.equal(d, 0, `at full size nothing moves at ${x},${y}: the wave has faded out by its rim`);
+      most = Math.max(most, d);
+    }
+    assert.ok(most >= 4 && most <= 8, `at full size the furthest a pixel moves is about half a hundredth of the picture's width (${most} pixels)`);
   }
 }
 /* The blurred picture is the slow step and the screen keeps it: handing it back changes

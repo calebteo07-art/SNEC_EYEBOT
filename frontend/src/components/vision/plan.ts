@@ -11,7 +11,7 @@
  * tests/vision_logic.mjs walks every state. */
 
 export type View = "board" | "label" | "night";
-export type Kind = "blur" | "nearBlur" | "distanceBlur" | "glare" | "halo" | "fade" | "nightLoss" | "sideLoss" | "tunnel" | "centreLoss";
+export type Kind = "blur" | "nearBlur" | "distanceBlur" | "glare" | "halo" | "fade" | "nightLoss" | "distortion" | "sideLoss" | "tunnel" | "centreLoss";
 
 export interface LedgerSource { file: string; quote: string }
 export interface LedgerEffect { kind: string; sources: LedgerSource[] }
@@ -28,9 +28,9 @@ export const VIEWS: Array<{ id: View; label: string; place: string }> = [
 /** The views each kind is drawn in. Blur and faded colours are over everything; near blur is
  *  the close view's alone and distance blur the two far views'; haloes and the night's loss
  *  are the night's (the lock); glare needs a lamp in the picture, and the close view has
- *  none. A field loss is drawn in every view: its sentences name no distance and no time of
- *  day. A kind that is not here has no renderer yet, and a condition that has it is not
- *  offered. */
+ *  none. A field loss and distortion are drawn in every view: their sentences name no
+ *  distance and no time of day. A kind that is not here has no renderer yet, and a
+ *  condition that has it is not offered. */
 export const DRAWN_IN: Record<Kind, View[]> = {
   blur: ["board", "label", "night"],
   nearBlur: ["label"],
@@ -39,6 +39,7 @@ export const DRAWN_IN: Record<Kind, View[]> = {
   halo: ["night"],
   fade: ["board", "label", "night"],
   nightLoss: ["night"],
+  distortion: ["board", "label", "night"],
   sideLoss: ["board", "label", "night"],
   tunnel: ["board", "label", "night"],
   centreLoss: ["board", "label", "night"],
@@ -46,14 +47,15 @@ export const DRAWN_IN: Record<Kind, View[]> = {
 
 /** The order the operations are applied in, whatever order the switches were pressed in:
  *  the blur first (it is the slow step, so the screen keeps it per view), then what the eye
- *  loses, then what the lamps add on top. A field loss is last: its grey covers whatever was
- *  drawn there, and is taken from the picture as it then is. */
-export const ORDER: Kind[] = ["blur", "nearBlur", "distanceBlur", "nightLoss", "fade", "glare", "halo", "sideLoss", "tunnel", "centreLoss"];
+ *  loses, then what the lamps add on top. Distortion bends the picture as it then is, the
+ *  lamps' light with it (my choice: no offered condition has both). A field loss is last: its grey covers whatever was drawn there, and
+ *  is taken from the picture as it then is. */
+export const ORDER: Kind[] = ["blur", "nearBlur", "distanceBlur", "nightLoss", "fade", "glare", "halo", "distortion", "sideLoss", "tunnel", "centreLoss"];
 
 /** Ways a source sentence names each kind, in order of preference. An effect's label is the
  *  first of these that one of its own cited sentences carries. Cataract's blur is "blur", not
  *  the sentence's "gradual blur": gradual is about time, and the picture is still (so are
- *  "early" night blindness and "gradual" central vision loss). Glaucoma keeps its "first":
+ *  "early" night blindness, "gradual" central vision loss and "sudden" distortion). Glaucoma keeps its "first":
  *  that word is the stage, and the picture is drawn as that stage. */
 export const PHRASES: Record<Kind, string[]> = {
   blur: ["blurred vision", "blur"],
@@ -63,6 +65,7 @@ export const PHRASES: Record<Kind, string[]> = {
   halo: ["haloes around lights", "haloes", "halos"],
   fade: ["faded colours", "colours appearing faded"],
   nightLoss: ["poor night vision", "night blindness"],
+  distortion: ["distortion"],
   sideLoss: ["peripheral vision is lost first"],
   tunnel: ["tunnel vision"],
   centreLoss: ["central vision loss"],
@@ -70,7 +73,7 @@ export const PHRASES: Record<Kind, string[]> = {
 
 /** The conditions on the screen: every one in the ledger that is drawable whole, and no
  *  other (tests/vision_logic.mjs). */
-export const OFFERED = ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd"];
+export const OFFERED = ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd", "wet-amd"];
 
 export interface Effect { kind: Kind; words: string; quote: string; file: string; at: number }
 export interface Switch extends Effect { here: boolean; on: boolean }

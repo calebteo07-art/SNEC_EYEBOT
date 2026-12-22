@@ -4,8 +4,9 @@
  * and gives the same picture every time. The sources name each effect and give no measure of
  * it, so every strength below is an illustration, and the plate on the screen says so. Each
  * is drawn the plainest way: a blur is an even blur, a faded colour is less colour at the
- * same lightness, light is added round a lamp with a soft fall and no rays or tint, and a
- * part of the field that is lost is an even grey with a soft edge, the same on every side. */
+ * same lightness, light is added round a lamp with a soft fall and no rays or tint, a part
+ * of the field that is lost is an even grey with a soft edge, the same on every side, and a
+ * distortion is an even wave across the middle that fades to nothing at its rim. */
 import { ORDER, type Kind } from "./plan.ts";
 
 /** A lamp in the picture: its centre and its size for the effects (scene.ts gives about a
@@ -27,6 +28,11 @@ const FIELD: Record<"sideLoss" | "tunnel" | "centreLoss", Field> = {
   tunnel: { clear: 0.17, gone: 0.42 },
   centreLoss: { clear: 0.33, gone: 0.08 },
 };
+
+/* Distortion, in shares of the distance from the middle of the picture to a corner: it
+   reaches `reach` from the middle, moves a pixel by `swing` at most, and one wave is `wave`
+   long. The sentences give "wavy" and "in the centre"; the three numbers are mine. */
+const WARP = { reach: 0.36, swing: 0.0095, wave: 0.17 };
 
 /* One box pass along rows (step 4) or columns (step 4 * w): a running sum, edges held. The
    middle of a line, where no edge is in reach, is the loop a slow phone spends its time in,
@@ -153,10 +159,41 @@ function fieldLoss(px: Uint8ClampedArray, w: number, h: number, { clear, gone, f
   }
 }
 
+/* Each pixel in the middle is taken from a little to one side: left or right by a wave that
+   runs down the picture, up or down by the same wave running across it, so a line either way
+   is wavy and none is broken. The swing is largest near the middle and falls smoothly to
+   nothing at the rim, with no edge. Nothing is added and nothing is greyed: every pixel is
+   a mix of the four it lands between. */
+function distortion(px: Uint8ClampedArray, w: number, h: number) {
+  const src = new Uint8ClampedArray(px);
+  const corner = Math.sqrt(w * w + h * h) / 2;
+  const reach = WARP.reach * corner, swing = WARP.swing * corner, turn = (2 * Math.PI) / (WARP.wave * corner);
+  const waveX = new Float32Array(w), waveY = new Float32Array(h);
+  for (let x = 0; x < w; x += 1) waveX[x] = Math.sin(turn * (x + 0.5 - w / 2));
+  for (let y = 0; y < h; y += 1) waveY[y] = Math.sin(turn * (y + 0.5 - h / 2));
+  for (let y = Math.max(0, Math.floor(h / 2 - reach)); y < Math.min(h, Math.ceil(h / 2 + reach)); y += 1) {
+    const dy = y + 0.5 - h / 2;
+    for (let x = Math.max(0, Math.floor(w / 2 - reach)); x < Math.min(w, Math.ceil(w / 2 + reach)); x += 1) {
+      const dx = x + 0.5 - w / 2;
+      const out = (dx * dx + dy * dy) / (reach * reach);
+      if (out >= 1) continue;
+      const by = swing * (1 - out) * (1 - out);
+      const sx = Math.min(w - 1, Math.max(0, x + by * waveY[y])), sy = Math.min(h - 1, Math.max(0, y + by * waveX[x]));
+      const x0 = Math.floor(sx), y0 = Math.floor(sy), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
+      const fx = sx - x0, fy = sy - y0;
+      const a = (y0 * w + x0) * 4, b = (y0 * w + x1) * 4, c = (y1 * w + x0) * 4, d = (y1 * w + x1) * 4, i = (y * w + x) * 4;
+      for (let ch = 0; ch < 3; ch += 1) {
+        const top = src[a + ch] + (src[b + ch] - src[a + ch]) * fx, foot = src[c + ch] + (src[d + ch] - src[c + ch]) * fx;
+        px[i + ch] = top + (foot - top) * fy;
+      }
+    }
+  }
+}
+
 /** The kinds that are the blur, and need `soften`. */
 export const BLURS: readonly string[] = ["blur", "nearBlur", "distanceBlur"];
 const DRAW: Record<Exclude<Kind, "blur" | "nearBlur" | "distanceBlur">, (px: Uint8ClampedArray, w: number, h: number, lights: Light[]) => void> = {
-  nightLoss, fade, glare, halo,
+  nightLoss, fade, glare, halo, distortion,
   sideLoss: (px, w, h) => fieldLoss(px, w, h, FIELD.sideLoss),
   tunnel: (px, w, h) => fieldLoss(px, w, h, FIELD.tunnel),
   centreLoss: (px, w, h) => fieldLoss(px, w, h, FIELD.centreLoss),

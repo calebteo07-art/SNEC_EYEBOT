@@ -128,8 +128,7 @@
       "id": "wet-amd",
       "name": "Wet age-related macular degeneration",
       "aliases": [
-        "wet AMD",
-        "(wet) AMD"
+        "wet AMD"
       ],
       "effects": [
         {
@@ -137,11 +136,15 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Dry AMD progresses slowly with gradual central vision loss; wet AMD tends to cause sudden distortion."
+              "quote": "wet AMD tends to cause sudden distortion."
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "New distortion and a fresh scotoma can signal active (wet) AMD; the patient should contact the clinic promptly rather than wait."
+              "quote": "A patient using an Amsler grid notices the lines have become wavy in the centre."
+            },
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "New central distortion on the Amsler grid suggests active macular disease (e.g. wet AMD) needing review."
             }
           ]
         }

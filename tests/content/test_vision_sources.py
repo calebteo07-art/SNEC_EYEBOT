@@ -246,6 +246,16 @@ def test_a_stage_of_field_loss_is_only_what_its_sentence_says():
     dry = next(c for c in load()["conditions"] if c["id"] == "dry-amd")
     quotes = [s["quote"] for e in dry["effects"] for s in e["sources"]]
     assert not any(says("distortion", q) for q in quotes), "wet AMD's distortion is never on dry AMD's plate"
+    # And the other way round. The card's sentence has two halves; each plate cites its own.
+    wet = next(c for c in load()["conditions"] if c["id"] == "wet-amd")
+    quotes = [s["quote"] for e in wet["effects"] for s in e["sources"]]
+    assert not any(says("centreLoss", q) for q in quotes), "dry AMD's loss is never on wet AMD's plate"
+    assert quotes[0] == "wet AMD tends to cause sudden distortion.", "its plate is its own half of the card"
+    # Where the distortion is and what it does to a line are said, so they may be drawn.
+    assert any(re.search(r"wavy in the centre", q) for q in quotes), "the lines are wavy, in the centre"
+    assert any(re.search(r"central distortion", q) for q in quotes)
+    # A word about time alone ("sudden", "slowly") makes no line of its own under the plate.
+    assert "unseen" not in dry and "unseen" not in wet
     # The picture shows a loss the patient often does not notice: that is said in words.
     glaucoma = next(c for c in load()["conditions"] if c["id"] == "glaucoma")
     assert glaucoma.get("unseen") == ["it often goes unnoticed"]

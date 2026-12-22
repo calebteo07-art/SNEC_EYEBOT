@@ -8,7 +8,8 @@
  *     number is the LED red: the first build read the minified `#fff` as blue). A field loss
  *     is grey where the eye sees nothing and the healthy bytes where it sees: glaucoma's
  *     "lost first" changes a small part of the picture, the tunnel most of it, dry AMD the
- *     middle (criterion 4);
+ *     middle (criterion 4). Wet AMD's distortion moves the middle and greys nothing: the
+ *     board's number is still there, and outside the middle the bytes are the healthy ones;
  *   - the words: the line is the picture's accessible name and a status, every marked word
  *     is a switch's label, every sentence on the plate is the ledger's for the condition
  *     shown, the plate says the strength is an illustration, and what a sentence names that
@@ -32,7 +33,7 @@ const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const ledger = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../src/components/vision/sources.json"), "utf8"));
 const nameOf = (id) => ledger.conditions.find((c) => c.id === id).name;
 /* The conditions on the screen, in its order, and the views: the walks below go through all. */
-const CONDITIONS = ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd"];
+const CONDITIONS = ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd", "wet-amd"];
 const VIEWS = ["board", "label", "night"];
 const quotesOf = (id) => ledger.conditions.find((c) => c.id === id).effects.flatMap((e) => e.sources.map((s) => s.quote));
 
@@ -182,7 +183,7 @@ async function healthyBytes(page) {
     group: document.querySelector('[data-testid="vision-switches"]').getAttribute("aria-label"),
   }));
   check((await page.$$eval(`${T("vision-conditions")} [role="radio"]`, (els) => els.map((e) => `${e.dataset.value}=${e.textContent}`))).join() === CONDITIONS.map((id) => `${id}=${nameOf(id)}`).join(),
-    "the nine conditions are offered, each under the ledger's name");
+    "the ten conditions are offered, each under the ledger's name");
   await condition(page, "dilated-pupil");
   check(await painted(page) === "label:nearBlur" && (await bytes(page)).hash === near, "after the drops the label is blurred, and it is presbyopia's picture byte for byte (the notes give neither blur a measure)", await painted(page));
   check(await line(page) === "After dilating drops. The drop label, up close: blurred near vision.", "the line uses the knowledge base's words", await line(page));
@@ -344,6 +345,31 @@ async function healthyBytes(page) {
     check(await painted(page) === "label:centreLoss" && (await bytes(page)).hash !== healthy.label, "up close the middle of the label is lost too: a field loss is drawn in every view", await painted(page));
     await press(page, "vision-switch-centreLoss");
     check((await bytes(page)).hash === healthy.label, "and with its switch off the label is the healthy picture, byte for byte");
+
+    /* ── Wet AMD: the middle of the picture is bent, and nothing of it is gone. ── */
+    await condition(page, "wet-amd");
+    check(await painted(page) === "label:distortion" && (await bytes(page)).hash !== healthy.label, "wet AMD bends the label up close: distortion is drawn in every view", await painted(page));
+    await view(page, "night");
+    check(await painted(page) === "night:distortion" && (await bytes(page)).hash !== healthy.night, "and the corridor at night", await painted(page));
+    await view(page, "board");
+    await keep("wet");
+    const bent = await changed("wet", "healthy");
+    check(await painted(page) === "board:distortion" && bent > 0.01 && bent < 0.3, "wet AMD changes the middle of the picture and leaves the rest", `${await painted(page)}, ${pct(bent)} of the pixels`);
+    console.log(`INFO: wet AMD changes ${pct(bent)} of the board's pixels`);
+    check(await line(page) === "Wet age-related macular degeneration. The queue board, far away: distortion.", "the line is its own sentence's word", await line(page));
+    /* How far from the middle the furthest changed pixel is, as a share of the way to a corner. */
+    const rim = await page.evaluate(() => { const p = window.__kept.wet, q = window.__kept.healthy; let far = 0; for (let y = 0; y < 640; y += 1) for (let x = 0; x < 960; x += 1) { const i = (y * 960 + x) * 4; if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2]) far = Math.max(far, Math.hypot(x + 0.5 - 480, y + 0.5 - 320) / Math.hypot(480, 320)); } return far; });
+    check(rim > 0.15 && rim < 0.4, "every pixel it changes is in the middle: outside it the bytes are the healthy picture's", rim.toFixed(3));
+    check(await ledOf("wet") > 0.8 * await ledOf("healthy") && await changed("wet", "healthy", 60) > 0.002, "the board's number is bent and still there: nothing is greyed, where dry AMD's loss covers most of it", `${await ledOf("wet")} of ${await ledOf("healthy")} red pixels`);
+    check(await changed("wet", "centre") > 0.03, "and it is not dry AMD's picture");
+    {
+      const pl = await plateOf();
+      check(pl.quotes.join("|") === "wet AMD tends to cause sudden distortion." && pl.marks.join() === "distortion" && pl.labels.join() === pl.marks.join(), "its plate is its own half of the card's sentence: dry AMD's loss is never beside this picture", `${pl.quotes.join(" | ")} / ${pl.marks}`);
+      check(await left() === "", "\"sudden\" is on the plate in its sentence and makes no line of its own", await left());
+    }
+    await press(page, "vision-switch-distortion");
+    check((await bytes(page)).hash === healthy.board, "with its switch off the board is the healthy picture, byte for byte");
+    await view(page, "label");
   }
 
   await condition(page, "cataract");
@@ -574,6 +600,20 @@ for (const motion of ["no-preference", "reduce"]) {
     }
     console.log(`INFO: a repaint of the tunnel at night at 4x CPU slowdown takes ${field.map((t) => Math.round(t)).join(", ")} ms`);
     check(Math.max(...field) < 500, "and a field loss repaints in under half a second too", `${Math.round(Math.max(...field))} ms`);
+    /* Distortion copies the picture and takes the middle of it again, pixel by pixel. */
+    await condition(page, "wet-amd");
+    const warp = [];
+    for (let i = 0; i < 4; i += 1) {
+      warp.push(await page.evaluate(() => new Promise((resolve) => {
+        const el = document.querySelector('[data-testid="vision-scene"]');
+        const was = el.dataset.painted;
+        const t0 = performance.now();
+        new MutationObserver((_, o) => { if (el.dataset.painted !== was) { o.disconnect(); resolve(performance.now() - t0); } }).observe(el, { attributes: true });
+        document.querySelector('[data-testid="vision-switch-distortion"]').click();
+      })));
+    }
+    console.log(`INFO: switching the distortion off and on at night at 4x CPU slowdown takes ${warp.map((t) => Math.round(t)).join(", ")} ms`);
+    check(Math.max(...warp) < 500, "and so does the distortion", `${Math.round(Math.max(...warp))} ms`);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
     const worst = Math.max(...times);
     console.log(`INFO: a repaint of the night view at 4x CPU slowdown takes ${times.map((t) => Math.round(t)).join(", ")} ms`);

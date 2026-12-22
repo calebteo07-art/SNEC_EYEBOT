@@ -1989,6 +1989,51 @@ retinitis pigmentosa and dry AMD. Nine conditions are offered. Three new kinds, 
     retinitis pigmentosa's "constricting peripheral fields" and advanced glaucoma's
     "Constricting isopters" (how the loss grows, and the picture is still).
 
+**Built 2026-12-22 (phase 2b, fourth part): wet AMD's distortion.** One new kind,
+`distortion`. Ten conditions are offered, wet AMD after the dry AMD its card contrasts it
+with. Held by `vision_logic.mjs` section 4c and by `vision_assert.mjs`.
+- *What distortion looks like* was chosen from four pictures on the real corridor (an even
+  wave across the middle; one bulge; a finer, stronger ripple; a wider, slower wave), ranked
+  by an independent reviewer who was not told which was built. It is **an even wave across
+  the middle of the picture**: each pixel there is taken from a little to one side, so a
+  line either way is wavy and none is broken. The swing is largest near the middle and
+  falls smoothly to nothing at the rim. Nothing is greyed, blurred or added. The bulge
+  bends lines once, magnifies, and is no wave; the fine ripple makes the board's number
+  unreadable, which is a loss nobody named; the wide wave bends the doors and the whole
+  bottle, and the sentences say the centre.
+- *Gentler than the first build.* The reviewer's pick still tore a letter on the drop
+  label and bent the "1" of "1 drop" towards a 7: a dose misread is something no sentence
+  says. The wave is now two thirds as strong and a fifth longer, and every word in the
+  picture reads.
+- *This shape is sourced, where a field loss's size was not.* The ledger cites three
+  sentences for it: the card's "wet AMD tends to cause sudden distortion", the stem "the
+  lines have become wavy in the centre" (its answer is a review for possible wet AMD) and
+  "New central distortion on the Amsler grid suggests active macular disease (e.g. wet
+  AMD)". So wavy and central are the notes'; how far the wave reaches (about a third of
+  the way to a corner, a little wider than dry AMD's patch), how far it moves a line (about
+  half a hundredth of the picture's width) and how long one wave is are illustrations, and
+  the plate's standing line says so.
+- *Drawn in every view*: the sentences name no distance and no time of day. *After the
+  lamps' light and before any loss*: my choice of order, and no offered condition has
+  distortion with another effect yet.
+- *The label is "Distortion"*, not "sudden distortion": sudden is about time, and the
+  picture is still.
+- *The plate is the other half of dry AMD's card*, "wet AMD tends to cause sudden
+  distortion.", lower-case first letter and all: it is a quote. The two sentences that give
+  the shape are cited in the ledger and are not on the plate, which shows one sentence per
+  effect.
+- *A word about time makes no line of its own.* A still picture shows no onset, and I
+  tried listing it as `unseen`: "Not in the picture: sudden." is an adjective standing
+  alone, and the reviewer called it broken copy. So "sudden" stays on the plate in its
+  sentence, unmarked, as dry AMD's "progresses slowly" and "gradual", the cataract's
+  "gradual" and retinitis pigmentosa's "early" already do. How to say an onset beside a
+  still picture is in the backlog.
+- *Known limits*, each in the backlog: the wave is centred on the middle of the picture,
+  like the losses, not on what the view is of; "the lines have become wavy in the centre"
+  would tell a student more than "distortion" does, and the plate cannot show it; the
+  bank's "a fresh scotoma" card is no longer cited, since nothing here draws a scotoma for
+  wet AMD.
+
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
 five rounds of questions and three rounds of looks:
