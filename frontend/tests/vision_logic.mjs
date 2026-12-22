@@ -50,9 +50,11 @@ for (const kind of Object.keys(DRAWN_IN)) {
 assert.deepEqual(DRAWN_IN.halo, ["night"]);
 assert.deepEqual(DRAWN_IN.nightLoss, ["night"]);
 assert.deepEqual(DRAWN_IN.nearBlur, ["label"]);
+/* And distance blur is its mirror: the two far views, never the label. */
+assert.deepEqual(DRAWN_IN.distanceBlur, ["board", "night"]);
 
 /* ── 1 · what is offered ── */
-assert.deepEqual(OFFERED, ["cataract", "presbyopia", "dilated-pupil", "angle-closure"], "the four conditions whose every effect has a renderer");
+assert.deepEqual(OFFERED, ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure"], "the five conditions whose every effect has a renderer, short sight beside the presbyopia its card contrasts it with");
 /* The check of phase 2b: the list grows only with what can be drawn whole, and nothing that
    can be is held back. */
 assert.deepEqual(ledger.conditions.filter(drawable).map((c) => c.id).sort(), [...OFFERED].sort(), "every condition that can be drawn whole is offered, and no other");
@@ -95,6 +97,13 @@ assert.equal(effectsOf(byId["dilated-pupil"]).find((e) => e.kind === "glare").qu
 assert.ok(byId["dilated-pupil"].effects.find((e) => e.kind === "glare").sources.every((s) => /glare/i.test(s.quote)), "and no sentence without the word is cited for it");
 assert.equal(label("angle-closure", "halo"), "haloes around lights");
 assert.equal(label("angle-closure", "blur"), "blurred vision");
+assert.equal(label("myopia", "distanceBlur"), "blurs distance vision");
+{
+  const e = effectsOf(byId.myopia)[0];
+  assert.equal(e.quote, "Uncorrected myopia blurs distance vision but the eye is otherwise healthy, so the pinhole produces a marked improvement.",
+    "the plate's sentence is the one that says the picture is the eye without its glasses, quoted to its full stop");
+  assert.equal(e.words, "blurs distance vision", "and its label is in the sentence's own case, never the other card's \"blurs DISTANCE vision\"");
+}
 
 /* ── 3 · every plan, in every state ── */
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -162,7 +171,11 @@ assert.equal(lineOf("dilated-pupil", "label", ["nearBlur"]), "After dilating dro
 assert.equal(lineOf("angle-closure", "board"), "Acute angle-closure glaucoma. The queue board, far away: blurred vision.");
 assert.equal(lineOf("angle-closure", "night"), "Acute angle-closure glaucoma. The corridor at night: haloes around lights and blurred vision.");
 assert.equal(lineOf("angle-closure", "night", ["blur"]), "Acute angle-closure glaucoma. The corridor at night: haloes around lights.");
-assert.equal(plans, (2 ** 5 + 2 ** 1 + 2 ** 2 + 2 ** 2) * 3 * 2, "every state of the four conditions was planned");
+assert.equal(lineOf("myopia", "board"), "Short sight (myopia). The queue board, far away: blurs distance vision.");
+assert.equal(lineOf("myopia", "night"), "Short sight (myopia). The corridor at night: blurs distance vision.");
+assert.equal(lineOf("myopia", "label"), "Short sight (myopia). The drop label, up close: clear. Your notes name no effect here.");
+assert.equal(lineOf("myopia", "board", ["distanceBlur"]), "Short sight (myopia). The queue board, far away: clear. Every effect here is switched off.");
+assert.equal(plans, (2 ** 5 + 2 ** 1 + 2 ** 1 + 2 ** 2 + 2 ** 2) * 3 * 2, "every state of the five conditions was planned");
 
 /* ── 3b · named in the notes, and not in the picture ── */
 const left = (id) => plan(byId[id], "board", new Set(), false).left;
@@ -170,6 +183,7 @@ assert.equal(left("angle-closure"), "Not in the picture: painful red eye and nau
 assert.equal(left("dilated-pupil"), "Not in the picture: photosensitivity and photophobia.", "how the light feels has no picture");
 assert.equal(left("cataract"), "", "a condition whose sentences name nothing else says nothing");
 assert.equal(left("presbyopia"), "");
+assert.equal(left("myopia"), "Not in the picture: the pinhole produces a marked improvement.", "the plate's sentence ends on the pinhole, and the picture is the eye without one");
 assert.equal(plan(byId["angle-closure"], "night", new Set(["halo", "blur"]), true).left, left("angle-closure"), "it is about the condition, so no view, switch or healthy eye changes it");
 assert.deepEqual(unseenOf({ ...byId["angle-closure"], unseen: ["NAUSEA"] }), ["nausea"], "the words are shown as the sentence writes them");
 /* An unseen word the plate cannot show beside its sentence makes the condition undrawable:
@@ -196,6 +210,11 @@ assert.deepEqual(ops("dilated-pupil", "night"), ["glare"]);
 assert.deepEqual(ops("angle-closure", "board"), ["blur"]);
 assert.deepEqual(ops("angle-closure", "label"), ["blur"]);
 assert.deepEqual(ops("angle-closure", "night"), ["blur", "halo"]);
+/* Short sight is drawn where presbyopia is not: far away, by day and by night, and nothing
+   on the label. */
+assert.deepEqual(ops("myopia", "board"), ["distanceBlur"]);
+assert.deepEqual(ops("myopia", "night"), ["distanceBlur"]);
+assert.deepEqual(ops("myopia", "label"), [], "nothing is drawn on the label for short sight: its sentences name distance alone");
 assert.equal(plan(byId.cataract, "night", new Set(), false).line, "Cataract. The corridor at night: blur, glare, haloes, faded colours and poor night vision.",
   "the line names the effects in the order the sentence and the switches do");
 assert.ok(!ops("cataract", "board").includes("halo") && !ops("cataract", "board").includes("nightLoss"), "by day the cataract's haloes and night loss are not drawn");
@@ -254,7 +273,7 @@ for (const kind of ORDER) {
 assert.throws(() => render(base, W, H, ["sparkle"], LAMP), /no way to draw/, "an operation with no renderer is an error, not a skipped step");
 
 /* Blur spreads light and makes none: the total holds, and the stripe's edge softens. */
-for (const kind of ["blur", "nearBlur"]) {
+for (const kind of ["blur", "nearBlur", "distanceBlur"]) {
   const out = render(base, W, H, [kind], LAMP);
   assert.ok(Math.abs(sum(out) - sum(base)) / sum(base) < 0.01, `${kind}: the picture is as bright as before (${sum(out)} against ${sum(base)})`);
   assert.ok(at(out, 59, 40)[0] > at(base, 59, 40)[0] + 20 && at(out, 60, 40)[0] < at(base, 60, 40)[0] - 20, `${kind}: the stripe's edge is spread across its neighbours`);
@@ -337,8 +356,10 @@ for (const kind of ["glare", "halo"]) {
 {
   const soft = soften(base, W, H);
   assert.deepEqual(base, frozen, "soften does not write to the healthy picture");
-  for (const set of [["blur"], ["nearBlur"], ["blur", "fade", "glare"]]) assert.deepEqual(render(base, W, H, set, LAMP, soft), render(base, W, H, set, LAMP), `[${set}]: a kept blur gives the same picture`);
+  for (const set of [["blur"], ["nearBlur"], ["distanceBlur"], ["blur", "fade", "glare"]]) assert.deepEqual(render(base, W, H, set, LAMP, soft), render(base, W, H, set, LAMP), `[${set}]: a kept blur gives the same picture`);
   assert.deepEqual(render(base, W, H, ["blur"], LAMP, soft), render(base, W, H, ["nearBlur"], LAMP), "blur and near blur are the same blur: the views tell them apart, not the strength");
+  assert.deepEqual(render(base, W, H, ["distanceBlur"], LAMP), soft, "distance blur is that blur too, and nothing else: no lamp's light, no colour lost");
+  assert.deepEqual(render(base, W, H, ["distanceBlur"], LAMP, soft), soft, "and from the kept blur it is the kept blur");
   assert.deepEqual(render(base, W, H, ["fade"], LAMP, soft), render(base, W, H, ["fade"], LAMP), "a kept blur is not used when no blur is on");
   assert.deepEqual(render(base, W, H, [], LAMP, soft), base, "and never for the healthy picture");
   const again = render(base, W, H, ["blur", "fade"], LAMP, soft);

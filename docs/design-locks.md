@@ -1920,6 +1920,29 @@ can be drawn whole, and `vision_logic.mjs` fails if the two lists differ.
   cataract's label is "Blur" (not "Gradual blur"), and a switch this view does not draw
   reads "not drawn here".
 
+**Built 2026-12-22 (phase 2b, second part): short sight.** One new kind, `distanceBlur`.
+Five conditions are offered, short sight after presbyopia: the card bank contrasts the two.
+- *Where it is drawn.* The queue board and the corridor at night, never the label: the
+  brief's "distance blur shows on the board and not the label", and the night is the same
+  corridor, as far away. It is presbyopia turned round: in every view one of the two is
+  blurred and the other clear, and `vision_logic.mjs` holds that.
+- *The label is a verb's words*, "Blurs distance vision", where every other is a noun's.
+  The two sentences say "blurs distance vision" and no source says "distance blur" or
+  "blurred distance vision", so the rule above (cut from the sentence) wins over the
+  grammar. The line reads "Short sight (myopia). The queue board, far away: blurs distance
+  vision."
+- *The plate's sentence* is the one that begins "Uncorrected myopia", quoted to its full
+  stop. The ledger cites it first so the label is cut from it, and not from the card that
+  writes "DISTANCE" in capitals. It ends "so the pinhole produces a marked improvement",
+  which no picture here shows, so those words are the condition's `unseen`: "Not in the
+  picture: the pinhole produces a marked improvement."
+- *A known limit: "uncorrected" is on the plate alone.* The name, the line and the switch
+  say short sight blurs distance vision, and only the sentence says this is the eye
+  without its glasses. The frame takes no words of mine, so nothing else can say it yet.
+- *The blur is the even blur* every blurred view has, byte for byte: the sources give no
+  blur a measure, and none says it grows with distance. The label view says "clear. Your
+  notes name no effect here.", which is about the notes: they say nothing about near.
+
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
 five rounds of questions and three rounds of looks:

@@ -46,8 +46,8 @@ function boxPass(src: Uint8ClampedArray, dst: Uint8ClampedArray, lines: number, 
   }
 }
 
-/** The healthy picture, blurred: an even blur, the same for "blur" and "near blur" (the
- *  sources give neither a measure). It is the one slow step, so the screen keeps it per view
+/** The healthy picture, blurred: an even blur, the same for "blur", "near blur" and
+ *  "distance blur" (the sources give none a measure; the views tell them apart). It is the one slow step, so the screen keeps it per view
  *  and hands it back to `render`. */
 export function soften(healthy: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
   const px = new Uint8ClampedArray(healthy);
@@ -112,8 +112,9 @@ function halo(px: Uint8ClampedArray, w: number, h: number, lights: Light[]) {
   });
 }
 
-const BLURS: readonly string[] = ["blur", "nearBlur"];
-const DRAW: Record<Exclude<Kind, "blur" | "nearBlur">, (px: Uint8ClampedArray, w: number, h: number, lights: Light[]) => void> = {
+/** The kinds that are the blur, and need `soften`. */
+export const BLURS: readonly string[] = ["blur", "nearBlur", "distanceBlur"];
+const DRAW: Record<Exclude<Kind, "blur" | "nearBlur" | "distanceBlur">, (px: Uint8ClampedArray, w: number, h: number, lights: Light[]) => void> = {
   nightLoss, fade, glare, halo,
 };
 
@@ -123,6 +124,6 @@ const DRAW: Record<Exclude<Kind, "blur" | "nearBlur">, (px: Uint8ClampedArray, w
 export function render(healthy: Uint8ClampedArray, w: number, h: number, ops: readonly string[], lights: Light[], soft?: Uint8ClampedArray): Uint8ClampedArray {
   for (const op of ops) if (!BLURS.includes(op) && !Object.hasOwn(DRAW, op)) throw new Error(`no way to draw "${op}"`);
   const px = ops.some((op) => BLURS.includes(op)) ? new Uint8ClampedArray(soft ?? soften(healthy, w, h)) : new Uint8ClampedArray(healthy);
-  for (const kind of ORDER) if (kind !== "blur" && kind !== "nearBlur" && ops.includes(kind)) DRAW[kind](px, w, h, lights);
+  for (const kind of ORDER) if (kind !== "blur" && kind !== "nearBlur" && kind !== "distanceBlur" && ops.includes(kind)) DRAW[kind](px, w, h, lights);
   return px;
 }

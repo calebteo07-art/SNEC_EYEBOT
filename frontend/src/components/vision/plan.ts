@@ -11,7 +11,7 @@
  * tests/vision_logic.mjs walks every state. */
 
 export type View = "board" | "label" | "night";
-export type Kind = "blur" | "nearBlur" | "glare" | "halo" | "fade" | "nightLoss";
+export type Kind = "blur" | "nearBlur" | "distanceBlur" | "glare" | "halo" | "fade" | "nightLoss";
 
 export interface LedgerSource { file: string; quote: string }
 export interface LedgerEffect { kind: string; sources: LedgerSource[] }
@@ -26,12 +26,14 @@ export const VIEWS: Array<{ id: View; label: string; place: string }> = [
 ];
 
 /** The views each kind is drawn in. Blur and faded colours are over everything; near blur is
- *  the close view's alone; haloes and the night's loss are the night's (the lock); glare
- *  needs a lamp in the picture, and the close view has none. A kind that is not here has no
- *  renderer yet, and a condition that has it is not offered. */
+ *  the close view's alone and distance blur the two far views'; haloes and the night's loss
+ *  are the night's (the lock); glare needs a lamp in the picture, and the close view has
+ *  none. A kind that is not here has no renderer yet, and a condition that has it is not
+ *  offered. */
 export const DRAWN_IN: Record<Kind, View[]> = {
   blur: ["board", "label", "night"],
   nearBlur: ["label"],
+  distanceBlur: ["board", "night"],
   glare: ["board", "night"],
   halo: ["night"],
   fade: ["board", "label", "night"],
@@ -41,7 +43,7 @@ export const DRAWN_IN: Record<Kind, View[]> = {
 /** The order the operations are applied in, whatever order the switches were pressed in:
  *  the blur first (it is the slow step, so the screen keeps it per view), then what the eye
  *  loses, then what the lamps add on top. */
-export const ORDER: Kind[] = ["blur", "nearBlur", "nightLoss", "fade", "glare", "halo"];
+export const ORDER: Kind[] = ["blur", "nearBlur", "distanceBlur", "nightLoss", "fade", "glare", "halo"];
 
 /** Ways a source sentence names each kind, in order of preference. An effect's label is the
  *  first of these that one of its own cited sentences carries. Cataract's blur is "blur", not
@@ -49,6 +51,7 @@ export const ORDER: Kind[] = ["blur", "nearBlur", "nightLoss", "fade", "glare", 
 export const PHRASES: Record<Kind, string[]> = {
   blur: ["blurred vision", "blur"],
   nearBlur: ["poor near vision", "blurred near vision", "near reading suffers"],
+  distanceBlur: ["blurs distance vision"],
   glare: ["glare"],
   halo: ["haloes around lights", "haloes", "halos"],
   fade: ["faded colours", "colours appearing faded"],
@@ -57,7 +60,7 @@ export const PHRASES: Record<Kind, string[]> = {
 
 /** The conditions on the screen: every one in the ledger that is drawable whole, and no
  *  other (tests/vision_logic.mjs). */
-export const OFFERED = ["cataract", "presbyopia", "dilated-pupil", "angle-closure"];
+export const OFFERED = ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure"];
 
 export interface Effect { kind: Kind; words: string; quote: string; file: string; at: number }
 export interface Switch extends Effect { here: boolean; on: boolean }

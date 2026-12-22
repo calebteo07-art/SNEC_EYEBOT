@@ -260,14 +260,17 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "myopia (short sight) blurs DISTANCE vision"
+              "quote": "Uncorrected myopia blurs distance vision but the eye is otherwise healthy, so the pinhole produces a marked improvement."
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Uncorrected myopia blurs distance vision but the eye is otherwise healthy"
+              "quote": "myopia (short sight) blurs DISTANCE vision"
             }
           ]
         }
+      ],
+      "unseen": [
+        "the pinhole produces a marked improvement"
       ]
     },
     {

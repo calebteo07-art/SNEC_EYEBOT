@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CheckGlyph } from "@/components/craft/glyphs.tsx";
 import { cue } from "@/lib/feedback.ts";
-import { render, soften } from "./effects.ts";
+import { BLURS, render, soften } from "./effects.ts";
 import { OFFERED, VIEWS, plan, type LedgerCondition, type Switch, type View } from "./plan.ts";
 import { H, W, drawScene, lightsOf, type Faces } from "./scene.ts";
 import ledger from "./sources.json";
@@ -142,7 +142,7 @@ export function VisionScreen() {
       kept.current[view] = pic;
     }
     const list = ops ? ops.split(" ") : [];
-    if (!pic.soft && list.some((op) => op === "blur" || op === "nearBlur")) pic.soft = soften(pic.healthy, W, H);
+    if (!pic.soft && list.some((op) => BLURS.includes(op))) pic.soft = soften(pic.healthy, W, H);
     const image = ctx.createImageData(W, H);
     image.data.set(render(pic.healthy, W, H, list, lightsOf(view), pic.soft));
     ctx.putImageData(image, 0, 0);

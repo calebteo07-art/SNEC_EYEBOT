@@ -29,7 +29,7 @@ const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const ledger = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../src/components/vision/sources.json"), "utf8"));
 const nameOf = (id) => ledger.conditions.find((c) => c.id === id).name;
 /* The conditions on the screen, in its order, and the views: the walks below go through all. */
-const CONDITIONS = ["cataract", "presbyopia", "dilated-pupil", "angle-closure"];
+const CONDITIONS = ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure"];
 const VIEWS = ["board", "label", "night"];
 const quotesOf = (id) => ledger.conditions.find((c) => c.id === id).effects.flatMap((e) => e.sources.map((s) => s.quote));
 
@@ -179,7 +179,7 @@ async function healthyBytes(page) {
     group: document.querySelector('[data-testid="vision-switches"]').getAttribute("aria-label"),
   }));
   check((await page.$$eval(`${T("vision-conditions")} [role="radio"]`, (els) => els.map((e) => `${e.dataset.value}=${e.textContent}`))).join() === CONDITIONS.map((id) => `${id}=${nameOf(id)}`).join(),
-    "the four conditions are offered, each under the ledger's name");
+    "the five conditions are offered, each under the ledger's name");
   await condition(page, "dilated-pupil");
   check(await painted(page) === "label:nearBlur" && (await bytes(page)).hash === near, "after the drops the label is blurred, and it is presbyopia's picture byte for byte (the notes give neither blur a measure)", await painted(page));
   check(await line(page) === "After dilating drops. The drop label, up close: blurred near vision.", "the line uses the knowledge base's words", await line(page));
@@ -219,8 +219,38 @@ async function healthyBytes(page) {
   }
   await view(page, "board");
   check(await painted(page) === "board:blur" && await page.getAttribute(T("vision-switch-halo"), "aria-disabled") === "true", "by day its haloes are not drawn, and the switch says so", await painted(page));
+  const blurredBoard = (await bytes(page)).hash;
   await view(page, "label");
   check(await painted(page) === "label:blur" && (await bytes(page)).hash === near, "up close it is the even blur (the same bytes as every blurred label)", await painted(page));
+
+  /* ── Short sight: presbyopia turned round. The label clear, the far board and the night blurred. ── */
+  await condition(page, "myopia");
+  check(await painted(page) === "label:" && await page.getAttribute(T("vision-scene"), "data-clear") === "true" && (await bytes(page)).hash === healthy.label,
+    "for short sight nothing is drawn on the label up close: the healthy picture, byte for byte", await painted(page));
+  check(await line(page) === "Short sight (myopia). The drop label, up close: clear. Your notes name no effect here.", "and the line reads clear", await line(page));
+  check(await page.getAttribute(T("vision-switch-distanceBlur"), "aria-disabled") === "true" && await switchSays("distanceBlur") === "Blurs distance vision not drawn here",
+    "its one switch says the blur is not drawn up close", await switchSays("distanceBlur"));
+  await view(page, "board");
+  const far = (await bytes(page)).hash;
+  check(await painted(page) === "board:distanceBlur" && far !== healthy.board, "far away the board is blurred: the clear check above could have failed", await painted(page));
+  check(far === blurredBoard, "and it is the even blur, the same bytes as every blurred board (the notes give no blur a measure)");
+  check(await line(page) === "Short sight (myopia). The queue board, far away: blurs distance vision.", "the line uses the card's words", await line(page));
+  await press(page, "vision-switch-distanceBlur");
+  check((await bytes(page)).hash === healthy.board && await line(page) === "Short sight (myopia). The queue board, far away: clear. Every effect here is switched off.",
+    "with the blur off the far board is the healthy picture, byte for byte, and the line says why", await line(page));
+  await press(page, "vision-switch-distanceBlur");
+  await view(page, "night");
+  const farNight = (await bytes(page)).hash;
+  check(await painted(page) === "night:distanceBlur" && farNight !== healthy.night, "the corridor at night is far away too, and blurred", await painted(page));
+  check(farNight === noHalo, "and it is the even blur alone, the same bytes as angle closure's night with its haloes off: no ring, nothing dimmed");
+  {
+    const pl = await plateOf();
+    check(pl.quotes.join("|") === "Uncorrected myopia blurs distance vision but the eye is otherwise healthy, so the pinhole produces a marked improvement.", "its plate is the one sentence, which says this is the eye without its glasses", pl.quotes.join(" | "));
+    check(pl.marks.join() === "blurs distance vision" && pl.labels.join() === pl.marks.join(), "its one mark is its one switch", pl.marks.join());
+    check(await left() === "Not in the picture: the pinhole produces a marked improvement.", "the sentence ends on the pinhole, and that is said as not in the picture", await left());
+    check(pl.group === "Effects: Short sight (myopia)", "the switches are grouped under its name", pl.group);
+  }
+  await view(page, "label");
 
   await condition(page, "cataract");
   check(await left() === "", "the cataract's sentences name nothing the picture leaves out, so nothing is said");
