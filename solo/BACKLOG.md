@@ -89,13 +89,29 @@ journal. Epics ship one phase per run, and every phase works on its own.
 
 3. **Done 2026-12-22 (`de0a817`): every typeface is a file in `src/fonts`, and none is preloaded.**
    The build fetches nothing; every route preloads 268.8 kB less (journal). What is left:
-   - Three things on game routes are still in the old body face: the offline banner
-     (`screens/OfflineBanner.tsx`), the tour overlay and the command palette. Each fetches
-     Inter (48 kB) when it first shows, and the banner shows when there is no network, so
-     it is drawn in the fallback unless the file is cached. Move the three to
-     `--ct-font-text`, which a game route has already loaded.
-     Check: a harness that goes offline on Home and finds the banner's glyphs in the
-     Atkinson file; no game route fetches `inter-latin-wght`.
+   - Done 2026-12-22: the offline banner, the tour and the command palette are in the face
+     of the screen they are over (`craftedFace` in `components/game/screens.ts`, `.ct-face`
+     in `craft.css`, the tour's card in `tour.css`). No redesigned screen fetches Inter or
+     JetBrains Mono for them; `outside_faces_assert.mjs` reads the glyphs. What is left:
+     - The change-password card (a portal to `<body>`, opened from the account sheet and
+       forced by `CheckInGuard`) and the error screen (`ErrorBoundary`) are still in Inter
+       over a redesigned screen. Both are from before the redesign: they need a look of
+       their own (concepts and a lock), not only a face.
+     - The tour card stays up when the session ends mid-tour: `TourProvider` never clears
+       its steps on sign-out, and `CheckInGuard` sends the student to `/` before it looks
+       at the tour. The card is then over the sign-in, in a face that screen has not
+       loaded. Clear the steps when the user goes.
+       Check: a tour harness step that answers `/api/auth/me` with 401 mid-tour and finds
+       no card on `/`.
+     - The harness reads only the tour's first card. Walk the stops (the staff room's
+       too) and read each card's glyphs.
+     - `CheckInGate.tsx` raises one toast with `toast.error` directly, in sonner's own
+       system stack; every other toast goes through `.ct-toast`.
+     - The banner itself is from before the redesign: orange on a translucent plate, over
+       the HUD on a phone, where it is hard to read, and its line has a dash my own copy
+       rules would not pass. Concepts and a lock.
+     - The arrows in the palette's hints and on the tour's button are in neither Atkinson
+       file, so the system draws them (JetBrains Mono held the hints' arrows).
    - The Tailwind theme in `styles/index.css` reads `--font-dm-sans`, `--font-jetbrains`
      and `--font-instrument`, which nothing defines, so Tailwind's base rule for `<html>`
      and for `code`, `kbd` and `pre` is void. Caleb's deletion list says delete the three

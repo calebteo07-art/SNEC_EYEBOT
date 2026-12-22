@@ -92,8 +92,12 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   every build and before every full harness run (it takes 25 minutes, and a run starts
   every hour). If the item has landed, read its journal entry, take what its own review
   left open, and drop the rest: never fuse two designs.
-- A scratch `tests/*.mjs` that imports playwright is discovered as a gate. Delete it
-  before running `start-harness.sh all`.
+- A scratch browser script goes in `frontend/node_modules/.scratch/` (an ES module cannot
+  find playwright from the scratchpad, and in `tests/` it is discovered as a gate).
+- A screen's root arrives by dynamic import, and the banner and the tour can be drawn
+  before it. A style keyed on the root (`body:has(.gm)`) is false for those frames, and a
+  harness that waits for the root never sees them. Ask the route, and record the frame the
+  element is added in.
 - In the cloud the system Python is 3.13 and its pip can't install the requirements. Make a
   venv with `python3.12 -m venv <scratch>/venv` and run pytest with that venv's python.
 - Next 16 prints no sizes from `next build`. `node frontend/scripts/solo_baseline.mjs`
@@ -112,8 +116,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - New columns beside old ones: list every writer of the old ones first. Phase 2's stored
   stability would have outlived an SM-2 write, and only the independent review saw it.
   Give the reviewer the diff and the invariants, never my conclusions.
-- Before writing a bulk read, grep `tools/shared/db.py` for one: `_fetch_all` already pages
-  and returns `(rows, complete)`. A read it can't do should still copy that contract.
 - A test added with its fix was never seen failing. Break the fix on purpose afterwards and
   watch the test catch it, and say in the journal that this is what happened. Keep the
   mutations in a scratch script and re-run all of them after every test edit: on 2026-12-21
@@ -127,8 +129,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   serves it before writing "come first"; the reviewer caught it, I had not looked. A code
   comment about another function is the same claim: read that function first. So is
   "only X draws it": look for banners, portals and overlays on the screens I think are clean.
-- A full `start-harness.sh all` takes about 25 minutes here and stops at the first red
-  harness. After a UI change run that screen's harnesses and the craft gate first.
 - A killed `start-harness.sh all` keeps the port's lock until its child node exits: kill
   that too, then `stop`. A red harness costs a timeout per scenario: run it under `timeout`.
 - A check must be able to fail where it stands. An observer that records a first sighting

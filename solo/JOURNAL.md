@@ -2,6 +2,75 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-22: the banner, the tour and the palette take the face of the screen they are over (twenty-second cloud run)
+
+- **Orient:** CI green at `ee2a45b`. No note from Caleb. `competition` is two commits
+  ahead, so no sync. Fetched again after picking, before each full harness run and before
+  pushing: nobody was on it.
+- **Item:** the first remainder of backlog item 3, the top open one. The offline banner,
+  the first-run tour and the command palette are drawn outside every screen's root, so they
+  inherited the body's font, Inter, which no redesigned screen loads.
+- **Shipped:** `82402a0`. The banner and the palette ask the route (`craftedFace` in
+  `components/game/screens.ts`) and write `.ct-face` (three lines in `craft.css`); the
+  tour's card names the Atkinson face in `tour.css`, because every stop is on a redesigned
+  screen. On the sign-in and the studio nothing changes. No dependency.
+- **Measured**, in Chromium, by which font file each glyph came from (CDP's platform
+  fonts) and which files the page asked for:
+
+  | | before | after |
+  |---|---|---|
+  | banner, offline on Home, the check-in, the staff room | system font (Inter asked for, 48.3 kB, cannot arrive) | Atkinson, already loaded; nothing asked |
+  | the tour's first card on Home | Inter, 48.3 kB fetched | Atkinson; nothing more fetched |
+  | the palette on Home | Inter and JetBrains Mono, 79.6 kB fetched | Atkinson and Atkinson Mono, 17.8 kB fetched |
+  | banner on the sign-in and the studio, the studio's palette | Inter, JetBrains Mono | the same |
+
+  The palette's hints are the first mono glyphs on Home, so it still fetches one file.
+- **My first build was wrong, and my own harness said so.** I began with one CSS rule,
+  `body:has(.gm, .ci, .sr)`. The tour check still saw Inter asked for: every tour element
+  computed to Atkinson when I looked, so I recorded the instant of the request, and the
+  first card was on screen before the game shell's root had mounted. I gave the tour its
+  own face and kept the rule for the other two.
+- **Independent review** (a fresh subagent, given the diff and six invariants, not my
+  conclusions) then found the same fault in what I had kept: every root arrives by dynamic
+  import, so an app opened while already offline draws the banner before any root, in
+  Inter, and my harness only went offline after waiting for the root. That is the banner's
+  main case. So the `:has` rule is gone and the face is chosen from the route, right from
+  the first frame. It also found three comments that said more than the code (the
+  change-password card opens over any screen, not only its own; a redesigned screen has
+  not always loaded the mono face; "the first card is drawn before the shell" is "can
+  be"), all rewritten, and holes in both tests, closed: the tour rule's pattern accepted a
+  rule behind a root, bare family names and the `font` shorthand were not read, the
+  overlay's own file was not read, the Atkinson pattern had no proof it can match, and the
+  studio's banner was not looked at. Left open, in the backlog: a session that ends
+  mid-tour leaves the card up over the sign-in (an older fault, `TourProvider` never
+  clears its steps); the harness reads only the tour's first card; the password card and
+  the error screen are still in Inter over a redesigned screen.
+- **Test first:** `outside_faces_assert.mjs`, watched failing on the old build before any
+  fix: 27 of 42 checks red, and the 15 green were the preconditions and the old screens.
+  In its final form the old build fails 38 of 62 and the new build passes 63 of 63 (the old
+  build stops one check short in the tour). It now opens each redesigned screen with the
+  browser saying "offline" from the first script and records the frame the banner is added
+  in: the root was not there yet on all three, and the banner already computed to the
+  screen's family. `tour_engine_test.mjs` has three new checks (the route helper, every
+  stop on a redesigned screen, the tour's stylesheet and files name no other face). They
+  were added with the fix, so I broke the fix 13 ways afterwards (the card's face dropped,
+  set to the old one, put behind a root; a bare `Inter`, a mono stack, the shorthand, an
+  old variable; an inline family in the overlay; a stop on the studio; the helper saying
+  yes to everything, forgetting the check-in, forgetting staff sub-pages, taking any
+  `/admin` prefix): 13 caught, no pattern missed, the control survived. The browser
+  harness's own mutants were the two builds it was run against that were wrong: the old
+  one, and my first.
+- **Looked at:** old against new at 390x844 and 1440x900 for the tour's first and third
+  cards, the palette and the banner. Line breaks in the tour card move by a word; nothing
+  is clipped. What I saw and did not touch: on a phone the banner lies over the HUD and is
+  hard to read. It is from before the redesign and needs a design of its own (backlog).
+- **Counts:** typecheck clean. Logic harnesses 62 of 62. Source scan clean. Browser
+  harnesses 25 of 25 on the cloud box in one run (one new). Pytest not run here: no Python
+  changed; CI ran it.
+- **CI:** `82402a0` green on the first attempt (run 51020848503): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4, the vision simulators, phase 1 (each condition with its source passage,
+  concepts and a lock). The font remainders left in item 3 are small and can wait.
 ## 2026-12-22: every typeface is a file in the repo, and none is preloaded (twenty-first cloud run)
 
 - **Orient:** CI was red on `a71ca13`, the last journal commit: the production build failed
