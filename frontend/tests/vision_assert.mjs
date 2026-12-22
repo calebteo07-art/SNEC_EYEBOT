@@ -419,7 +419,6 @@ async function healthyBytes(page) {
 }
 
 /* ── 2b · retinal detachment, still: the picture reduced motion shows ── */
-let stillBoard = 0; // the still picture's hash, for the moving section to come back to
 {
   const { ctx, page } = await open(1440, 900, false, { reducedMotion: "reduce" });
   const moving = () => page.getAttribute(T("vision-scene"), "data-moving");
@@ -452,7 +451,7 @@ let stillBoard = 0; // the still picture's hash, for the moving section to come 
   check(await moving() === "false" && await paintsIn(page, 600) === 0, "with reduced motion there is no loop: nothing is painted again", await moving());
   check(await line(page) === "Retinal detachment. The queue board, far away: flashes, floaters and curtain.", "the line names the three in the card's order", await line(page));
   await keep("all");
-  stillBoard = (await bytes(page)).hash;
+  const stillBoard = (await bytes(page)).hash;
   await page.waitForTimeout(700);
   check((await bytes(page)).hash === stillBoard, "and the picture is still: the same bytes most of a second later");
   {
@@ -746,9 +745,17 @@ for (const motion of ["no-preference", "reduce"]) {
   const { ctx, page } = await open(390, 844, true);
   const moving = () => page.getAttribute(T("vision-scene"), "data-moving");
   const hashNow = () => page.evaluate(() => { const el = document.querySelector('[data-testid="vision-scene"]'); const d = el.getContext("2d").getImageData(0, 0, 960, 640).data; let h = 2166136261; for (let i = 0; i < d.length; i += 1) h = Math.imul(h ^ d[i], 16777619); return h >>> 0; });
+  /* First the still picture of this very page, to come back to: a phone's context and a
+     laptop's do not draw the corridor's words to the same bytes on every machine (CI's did
+     not), so the picture section 2b kept is no measure here. */
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await condition(page, "retinal-detachment");
+  await page.waitForFunction(() => document.querySelector('[data-testid="vision-scene"]').dataset.moving === "false");
+  const stillBoard = (await bytes(page)).hash;
+  check(await paintsIn(page, 400) === 0 && (await bytes(page)).hash === stillBoard, "on a phone with reduced motion the three are drawn still");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.waitForFunction(() => document.querySelector('[data-testid="vision-scene"]').dataset.moving === "true");
-  check(await painted(page) === "board:curtain floaters flashes", "on a phone, with motion welcome, the three are on and the picture moves", await painted(page));
+  check(await painted(page) === "board:curtain floaters flashes", "with motion welcome again, the three are on and the picture moves", await painted(page));
   check(await page.$(T("vision-still")) === null, "and the plate does not say the picture is still");
   const a = await hashNow();
   await page.waitForTimeout(900);
@@ -862,14 +869,14 @@ for (const motion of ["no-preference", "reduce"]) {
   const was = await page.evaluate(() => document.documentElement.dataset.motion ?? null);
   await page.evaluate(() => { document.documentElement.dataset.motion = "reduce"; });
   await page.waitForFunction(() => document.querySelector('[data-testid="vision-scene"]').dataset.moving === "false");
-  check((await bytes(page)).hash === stillBoard, "the app's own reduced-motion switch stops the loop on the still picture, byte for byte");
+  check(await painted(page) === "board:curtain floaters flashes" && (await bytes(page)).hash === stillBoard && await paintsIn(page, 400) === 0, "the app's own reduced-motion switch stops the loop on the still picture, byte for byte", await painted(page));
   await page.evaluate((v) => { if (v === null) delete document.documentElement.dataset.motion; else document.documentElement.dataset.motion = v; }, was);
   await page.waitForFunction(() => document.querySelector('[data-testid="vision-scene"]').dataset.moving === "true");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.waitForFunction(() => document.querySelector('[data-testid="vision-scene"]').dataset.moving === "false");
   const calm = (await bytes(page)).hash;
   await page.waitForTimeout(500);
-  check(calm === stillBoard && await hashNow() === calm, "and so does the system's setting, changed while the screen is open");
+  check(calm === stillBoard && await hashNow() === calm, "and so does the system's setting, changed while the screen is open", await painted(page));
   await ctx.close();
 }
 

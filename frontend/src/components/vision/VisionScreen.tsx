@@ -114,6 +114,7 @@ export function VisionScreen() {
   const [more, setMore] = useState(false);
   const [calm, setCalm] = useState(true); // no loop until motion is known to be welcome
   const began = useRef<number | null>(null); // when the first moving picture was shown
+  const latest = useRef(0); // the last moment painted: the picture's clock never runs back
   const canvas = useRef<HTMLCanvasElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const kept = useRef<Partial<Record<View, { healthy: Uint8ClampedArray; soft?: Uint8ClampedArray }>>>({});
@@ -167,8 +168,11 @@ export function VisionScreen() {
     const rest = still(pic.healthy, W, H, list, lightsOf(view), pic.soft);
     const image = ctx.createImageData(W, H);
     const loop = !calm && list.some((op) => (MOVING as string[]).includes(op));
+    /* A frame's time is when the frame began, a press's is now, which is later: the next
+       frame after a press would step back and a rising flash would flicker. */
     const paint = (now: number) => {
-      move(image.data, rest, W, H, list, loop ? STILL_AT + (now - (began.current ??= now)) / 1000 : STILL_AT);
+      const at = latest.current = Math.max(now, latest.current);
+      move(image.data, rest, W, H, list, loop ? STILL_AT + (at - (began.current ??= at)) / 1000 : STILL_AT);
       ctx.putImageData(image, 0, 0);
     };
     paint(performance.now());
