@@ -43,7 +43,9 @@ EFFECT_WORDS = {
     "halo": r"halo",
     "fade": r"faded|yellowed",
     "nightLoss": r"night",
-    "sideLoss": r"peripheral vision is lost|tunnel vision",
+    # Each has to be said: "lost first" is not a tunnel.
+    "sideLoss": r"peripheral vision is lost",
+    "tunnel": r"tunnel vision",
     "centreLoss": r"central vision loss",
     "distortion": r"wavy|distortion",
     "curtain": r"curtain",
@@ -221,9 +223,31 @@ def test_a_true_sentence_is_not_cited_for_what_it_does_not_say():
     cataract = "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes."
     for kind in ("blur", "nightLoss", "fade", "glare", "halo"):
         assert says(kind, cataract), kind
-    for kind in ("curtain", "floaters", "flashes", "sideLoss", "centreLoss", "distortion", "nearBlur", "distanceBlur"):
+    for kind in ("curtain", "floaters", "flashes", "sideLoss", "tunnel", "centreLoss", "distortion", "nearBlur", "distanceBlur"):
         assert not says(kind, cataract), kind
     # "blur" alone is not which distance: each has to be said
     assert says("distanceBlur", "myopia (short sight) blurs DISTANCE vision")
     assert not says("nearBlur", "myopia (short sight) blurs DISTANCE vision")
     assert not says("centreLoss", "Peripheral vision is lost first"), "which part of the field has to be said"
+
+
+def test_a_stage_of_field_loss_is_only_what_its_sentence_says():
+    # The design lock: glaucoma's sentence is "lost first ... often goes unnoticed", and the
+    # tunnel belongs to the conditions whose sentence says "tunnel vision".
+    first = "Peripheral vision is lost first; central/reading vision is spared until late, so it often goes unnoticed."
+    tunnel = "Constricting isopters (tunnel vision) occur in retinitis pigmentosa and advanced glaucoma and should be flagged."
+    assert says("sideLoss", first) and not says("tunnel", first)
+    assert says("tunnel", tunnel) and not says("sideLoss", tunnel)
+    kinds = {c["id"]: [e["kind"] for e in c["effects"]] for c in load()["conditions"]}
+    assert kinds["glaucoma"] == ["sideLoss"], "glaucoma is drawn as its sentence gives it, never as a tunnel"
+    assert kinds["advanced-glaucoma"] == ["tunnel"]
+    assert "tunnel" in kinds["retinitis-pigmentosa"] and "sideLoss" not in kinds["retinitis-pigmentosa"]
+    assert kinds["dry-amd"] == ["centreLoss"] and kinds["wet-amd"] == ["distortion"], "dry and wet AMD are never one picture"
+    dry = next(c for c in load()["conditions"] if c["id"] == "dry-amd")
+    quotes = [s["quote"] for e in dry["effects"] for s in e["sources"]]
+    assert not any(says("distortion", q) for q in quotes), "wet AMD's distortion is never on dry AMD's plate"
+    # The picture shows a loss the patient often does not notice: that is said in words.
+    glaucoma = next(c for c in load()["conditions"] if c["id"] == "glaucoma")
+    assert glaucoma.get("unseen") == ["it often goes unnoticed"]
+    assert "not the words" in unseen_fault(glaucoma, "unnoticed until late"), "an option's words are not the sentence's"
+    assert "a word for 'sideLoss'" in unseen_fault(glaucoma, "Peripheral vision is lost first"), "the loss is drawn, never unseen"

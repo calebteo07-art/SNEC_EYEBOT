@@ -5,7 +5,10 @@
  *     picture byte for byte (criterion 2), every switch changes the picture and all of them
  *     off is the healthy picture again, a switch for an effect this view does not draw takes
  *     no press, and the corridor is drawn in the token colours (a lamp is white, the board's
- *     number is the LED red: the first build read the minified `#fff` as blue);
+ *     number is the LED red: the first build read the minified `#fff` as blue). A field loss
+ *     is grey where the eye sees nothing and the healthy bytes where it sees: glaucoma's
+ *     "lost first" changes a small part of the picture, the tunnel most of it, dry AMD the
+ *     middle (criterion 4);
  *   - the words: the line is the picture's accessible name and a status, every marked word
  *     is a switch's label, every sentence on the plate is the ledger's for the condition
  *     shown, the plate says the strength is an illustration, and what a sentence names that
@@ -29,7 +32,7 @@ const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const ledger = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../src/components/vision/sources.json"), "utf8"));
 const nameOf = (id) => ledger.conditions.find((c) => c.id === id).name;
 /* The conditions on the screen, in its order, and the views: the walks below go through all. */
-const CONDITIONS = ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure"];
+const CONDITIONS = ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd"];
 const VIEWS = ["board", "label", "night"];
 const quotesOf = (id) => ledger.conditions.find((c) => c.id === id).effects.flatMap((e) => e.sources.map((s) => s.quote));
 
@@ -179,7 +182,7 @@ async function healthyBytes(page) {
     group: document.querySelector('[data-testid="vision-switches"]').getAttribute("aria-label"),
   }));
   check((await page.$$eval(`${T("vision-conditions")} [role="radio"]`, (els) => els.map((e) => `${e.dataset.value}=${e.textContent}`))).join() === CONDITIONS.map((id) => `${id}=${nameOf(id)}`).join(),
-    "the five conditions are offered, each under the ledger's name");
+    "the nine conditions are offered, each under the ledger's name");
   await condition(page, "dilated-pupil");
   check(await painted(page) === "label:nearBlur" && (await bytes(page)).hash === near, "after the drops the label is blurred, and it is presbyopia's picture byte for byte (the notes give neither blur a measure)", await painted(page));
   check(await line(page) === "After dilating drops. The drop label, up close: blurred near vision.", "the line uses the knowledge base's words", await line(page));
@@ -250,7 +253,98 @@ async function healthyBytes(page) {
     check(await left() === "Not in the picture: the pinhole produces a marked improvement.", "the sentence ends on the pinhole, and that is said as not in the picture", await left());
     check(pl.group === "Effects: Short sight (myopia)", "the switches are grouped under its name", pl.group);
   }
-  await view(page, "label");
+
+  /* ── The field losses: grey where the eye sees nothing, the healthy bytes where it sees. ── */
+  {
+    /* Keep the picture on screen under a name, and count the pixels two kept pictures differ in. */
+    const keep = async (name) => { await settle(page); await page.evaluate((n) => { const el = document.querySelector('[data-testid="vision-scene"]'); (window.__kept ??= {})[n] = el.getContext("2d").getImageData(0, 0, 960, 640).data; }, name); };
+    const changed = (a, c, by = 0) => page.evaluate(([x, y, min]) => { const p = window.__kept[x], q = window.__kept[y]; let n = 0; for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > min) n += 1; return n / (p.length / 4); }, [a, c, by]);
+    const ledOf = (name) => page.evaluate((n) => { const d = window.__kept[n]; let red = 0; for (let y = 232; y < 276; y += 1) for (let x = 400; x < 560; x += 1) { const i = (y * 960 + x) * 4; if (d[i] > 200 && d[i + 1] < 110 && d[i + 2] < 110) red += 1; } return red; }, name);
+    const px = (name, x, y) => page.evaluate(([n, a, c]) => [...window.__kept[n].slice((c * 960 + a) * 4, (c * 960 + a) * 4 + 3)], [name, x, y]);
+    const CORNERS = [[0, 0], [959, 0], [0, 639], [959, 639]];
+    const oneGrey = async (name) => { const c = await Promise.all(CORNERS.map(([x, y]) => px(name, x, y))); return c.every((rgb) => rgb[0] === rgb[1] && rgb[0] === rgb[2] && rgb[0] === c[0][0]) ? c[0][0] : null; };
+    const pct = (v) => `${(v * 100).toFixed(1)}%`;
+
+    await view(page, "board");
+    await press(page, "vision-healthy");
+    await keep("healthy");
+    await press(page, "vision-healthy");
+    check(await oneGrey("healthy") === null, "the healthy corridor's corners are not one grey: the checks below can fail");
+
+    await condition(page, "glaucoma");
+    await keep("glaucoma");
+    const early = await changed("glaucoma", "healthy");
+    check(await painted(page) === "board:sideLoss" && early > 0.05 && early < 0.5 && await changed("glaucoma", "healthy", 60) < 0.2, `glaucoma's "lost first" changes a small part of the picture: it is close to the healthy one, and that is the lesson`, `${await painted(page)}, ${pct(early)} of the pixels`);
+    console.log(`INFO: glaucoma changes ${pct(early)} of the board's pixels`);
+    check(await line(page) === "Glaucoma. The queue board, far away: peripheral vision is lost first.", "the line is the sentence's words, with the stage", await line(page));
+    check(await ledOf("glaucoma") === await ledOf("healthy") && (await px("glaucoma", 480, 120)).join() === (await px("healthy", 480, 120)).join() && (await px("glaucoma", 480, 520)).join() === (await px("healthy", 480, 520)).join(),
+      "the board's number and the middle of the ceiling and of the floor are untouched");
+    const corner = await px("glaucoma", 0, 0), was = await px("healthy", 0, 0);
+    check(Math.max(...corner) - Math.min(...corner) <= 2 && corner.join() !== was.join(), "a corner, the furthest from the middle, has gone to grey", `${corner} from ${was}`);
+    {
+      const pl = await plateOf();
+      check(pl.quotes.join("|") === "Peripheral vision is lost first; central/reading vision is spared until late, so it often goes unnoticed." && pl.marks.join() === "peripheral vision is lost first" && pl.labels.join() === pl.marks.join(), "its plate is the one sentence, and its one mark is its one switch", `${pl.quotes.join(" | ")} / ${pl.marks}`);
+      check(await left() === "Not in the picture: it often goes unnoticed.", "the picture shows a loss; that the patient often does not notice it is said in words", await left());
+    }
+    await press(page, "vision-switch-sideLoss");
+    check((await bytes(page)).hash === healthy.board, "with its switch off the picture is the healthy one, byte for byte");
+
+    await condition(page, "advanced-glaucoma");
+    await keep("tunnel");
+    const late = await changed("tunnel", "healthy");
+    check(await painted(page) === "board:tunnel" && late > 0.85, "advanced glaucoma is the tunnel: most of the picture is gone", `${await painted(page)}, ${pct(late)} of the pixels`);
+    console.log(`INFO: the tunnel changes ${pct(late)} of the board's pixels`);
+    check(await line(page) === "Advanced glaucoma. The queue board, far away: tunnel vision.", "the line is its own sentence's words", await line(page));
+    const tunnelGrey = await oneGrey("tunnel");
+    check(tunnelGrey !== null && tunnelGrey > 60 && tunnelGrey < 250, "what is lost is one even grey, as light as the day's corridor: not black, not a colour", String(tunnelGrey));
+    check((await px("tunnel", 480, 320)).join() === (await px("healthy", 480, 320)).join() && await ledOf("tunnel") > 0.6 * await ledOf("healthy"), "the middle keeps its own bytes, and most of the board's number is still there", `${await ledOf("tunnel")} of ${await ledOf("healthy")} red pixels`);
+    {
+      const pl = await plateOf();
+      check(pl.quotes.join("|") === "Constricting isopters (tunnel vision) occur in retinitis pigmentosa and advanced glaucoma and should be flagged." && pl.marks.join() === "tunnel vision" && await left() === "", "its plate is the sentence that says tunnel vision, never glaucoma's \"lost first\"", `${pl.quotes.join(" | ")} / ${pl.marks}`);
+    }
+    const tunnelBoard = (await bytes(page)).hash;
+
+    await condition(page, "retinitis-pigmentosa");
+    check(await painted(page) === "board:tunnel" && (await bytes(page)).hash === tunnelBoard, "by day retinitis pigmentosa is the same tunnel, byte for byte (the notes give neither a measure)", await painted(page));
+    check(await page.getAttribute(T("vision-switch-nightLoss"), "aria-disabled") === "true" && await switchSays("nightLoss") === "Night blindness not drawn here", "its night blindness is not drawn by day, and the switch says so", await switchSays("nightLoss"));
+    await view(page, "night");
+    await keep("rp");
+    check(await painted(page) === "night:nightLoss tunnel", "at night it is night blindness and the tunnel", await painted(page));
+    check(await line(page) === "Retinitis pigmentosa. The corridor at night: night blindness and tunnel vision.", "the line is the sentence's words for both", await line(page));
+    const nightGrey = await oneGrey("rp");
+    check(nightGrey !== null && nightGrey < tunnelGrey * 0.5 && nightGrey >= 8, "at night what is lost is the night's own dark grey: never a pale fog over a dark corridor, and not black", `${nightGrey} against the day's ${tunnelGrey}`);
+    console.log(`INFO: the lost field's grey is ${tunnelGrey} by day and ${nightGrey} on the dimmed night`);
+    await press(page, "vision-switch-tunnel");
+    const dimOnly = (await bytes(page)).hash;
+    check(dimOnly !== healthy.night && await line(page) === "Retinitis pigmentosa. The corridor at night: night blindness.", "the tunnel is its own part of the picture", await line(page));
+    await press(page, "vision-switch-nightLoss");
+    check((await bytes(page)).hash === healthy.night, "with both off the night is the healthy picture, byte for byte");
+    await press(page, "vision-switch-tunnel");
+    await press(page, "vision-switch-nightLoss");
+    {
+      const pl = await plateOf();
+      check(pl.quotes.length === 1 && quotesOf("retinitis-pigmentosa").includes(pl.quotes[0]) && pl.marks.join() === "night blindness,tunnel vision" && pl.labels.join() === pl.marks.join(), "its plate is its one sentence with both effects marked", `${pl.quotes.join(" | ")} / ${pl.marks}`);
+    }
+
+    await condition(page, "dry-amd");
+    check(await line(page) === "Dry age-related macular degeneration. The corridor at night: central vision loss.", "dry AMD's line is its own words", await line(page));
+    await view(page, "board");
+    await keep("centre");
+    const middle = await changed("centre", "healthy");
+    check(await painted(page) === "board:centreLoss" && middle > 0.03 && middle < 0.3, "dry AMD loses the middle of the picture and leaves the rest", `${await painted(page)}, ${pct(middle)} of the pixels`);
+    console.log(`INFO: dry AMD changes ${pct(middle)} of the board's pixels`);
+    const gone = await px("centre", 480, 320);
+    check(gone.every((v) => v === tunnelGrey), "the middle is the same even grey the tunnel's edge is", `${gone} against ${tunnelGrey}`);
+    check((await Promise.all(CORNERS.map(async ([x, y]) => (await px("centre", x, y)).join() === (await px("healthy", x, y)).join()))).every(Boolean) && await ledOf("centre") < 0.34 * await ledOf("healthy"), "the corners keep their own bytes, and most of the board's number is under the loss", `${await ledOf("centre")} of ${await ledOf("healthy")} red pixels`);
+    {
+      const pl = await plateOf();
+      check(pl.quotes.join("|") === "Dry AMD progresses slowly with gradual central vision loss" && pl.marks.join() === "central vision loss" && await left() === "", "its plate is the half of the sentence that is about dry AMD: wet AMD's distortion is never beside this picture", `${pl.quotes.join(" | ")} / ${pl.marks}`);
+    }
+    await view(page, "label");
+    check(await painted(page) === "label:centreLoss" && (await bytes(page)).hash !== healthy.label, "up close the middle of the label is lost too: a field loss is drawn in every view", await painted(page));
+    await press(page, "vision-switch-centreLoss");
+    check((await bytes(page)).hash === healthy.label, "and with its switch off the label is the healthy picture, byte for byte");
+  }
 
   await condition(page, "cataract");
   check(await left() === "", "the cataract's sentences name nothing the picture leaves out, so nothing is said");
@@ -465,6 +559,21 @@ for (const motion of ["no-preference", "reduce"]) {
         document.querySelector('[data-testid="vision-switch-fade"]').click();
       })));
     }
+    /* A field loss reads the whole picture for its grey and writes most of it: the tunnel on
+       the dimmed night is the most a switch can ask for. */
+    await condition(page, "retinitis-pigmentosa");
+    const field = [];
+    for (let i = 0; i < 4; i += 1) {
+      field.push(await page.evaluate(() => new Promise((resolve) => {
+        const el = document.querySelector('[data-testid="vision-scene"]');
+        const was = el.dataset.painted;
+        const t0 = performance.now();
+        new MutationObserver((_, o) => { if (el.dataset.painted !== was) { o.disconnect(); resolve(performance.now() - t0); } }).observe(el, { attributes: true });
+        document.querySelector('[data-testid="vision-switch-tunnel"]').click();
+      })));
+    }
+    console.log(`INFO: a repaint of the tunnel at night at 4x CPU slowdown takes ${field.map((t) => Math.round(t)).join(", ")} ms`);
+    check(Math.max(...field) < 500, "and a field loss repaints in under half a second too", `${Math.round(Math.max(...field))} ms`);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
     const worst = Math.max(...times);
     console.log(`INFO: a repaint of the night view at 4x CPU slowdown takes ${times.map((t) => Math.round(t)).join(", ")} ms`);

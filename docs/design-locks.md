@@ -1943,6 +1943,52 @@ Five conditions are offered, short sight after presbyopia: the card bank contras
   blur a measure, and none says it grows with distance. The label view says "clear. Your
   notes name no effect here.", which is about the notes: they say nothing about near.
 
+**Built 2026-12-22 (phase 2b, third part): the field losses.** Glaucoma, advanced glaucoma,
+retinitis pigmentosa and dry AMD. Nine conditions are offered. Three new kinds, held by
+`vision_logic.mjs` section 4b and by `vision_assert.mjs`.
+- *What a lost field looks like* was chosen from four fills on the real corridor (a grey as
+  light as the picture, one fixed mid grey, black, the picture's average colour), ranked by
+  an independent reviewer the same way I had. It is **one even grey, as light as the
+  picture is on the whole**, with a soft edge: a pale grey by day, a dark one at night
+  (read from the picture after the night is dimmed). The card bank's own word for a
+  scotoma is "a blind/greyed-out spot". A fixed grey is a pale fog over the night; black
+  says more than any sentence and is lost in the night; the average colour is a tint
+  nobody named and reads as haze. Known weakness: on a pale view the grey is close to the
+  background, and dry AMD's patch on the label can be taken for a smear.
+- *Three kinds, because a stage is its own sentence's.* The ledger's one `sideLoss` is now
+  `sideLoss` for glaucoma ("Peripheral vision is lost first") and `tunnel` for advanced
+  glaucoma and retinitis pigmentosa ("tunnel vision"); the pytest's words for the two no
+  longer overlap. `centreLoss` is dry AMD's.
+  - *Lost first* is the edge of the picture and no more: it follows the frame, so all four
+    edges go alike and no side is picked. More than half of the picture is untouched and
+    under a sixth is more than half lost. Close to the healthy one, as the brief asks.
+  - *The tunnel* leaves a round middle, about a fifth of the picture's half-diagonal, and
+    everything else is gone. Retinitis pigmentosa's by day is advanced glaucoma's byte for
+    byte; at night its night blindness is drawn first and the tunnel on the dimmed night.
+  - *The centre's loss* is the tunnel turned inside out, about a third of the half-diagonal.
+  - Every size here is an illustration; the plate's standing line says so.
+- *Drawn in every view, and last.* The sentences name no distance and no time of day. The
+  grey covers whatever was drawn there, a lamp's glare included.
+- *Labels*: "Peripheral vision is lost first" (with "first": that word is the stage),
+  "Tunnel vision", "Night blindness" (not "early": that is about time), "Central vision
+  loss" (not "gradual").
+- *Dry AMD's plate is half a sentence*: "Dry AMD progresses slowly with gradual central
+  vision loss". The card goes on "; wet AMD tends to cause sudden distortion", and the
+  reviewer's must-fix was that this stood unmarked beside a picture with no distortion in
+  it. Dry and wet AMD are never one picture, and now never one plate.
+- *Glaucoma's "it often goes unnoticed" is `unseen`.* The brief says the near-healthy
+  picture is that lesson; the picture still shows grey edges, which a patient who has not
+  noticed does not see, so the words say it too.
+- *Known limits*, each in the backlog:
+  - The loss is centred on the middle of the picture, not on what the view is of: dry AMD's
+    patch sits a little below the queue board, and half of the number stays.
+  - The card bank's field cards give glaucoma an arcuate scotoma. The picture draws the
+    plate's sentence, "peripheral vision is lost first", and nothing of the arc.
+  - Words a plate shows that are neither a mark nor unseen: glaucoma's "central/reading
+    vision is spared until late" (the picture does draw it: the middle is untouched),
+    retinitis pigmentosa's "constricting peripheral fields" and advanced glaucoma's
+    "Constricting isopters" (how the loss grows, and the picture is still).
+
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
 five rounds of questions and three rounds of looks:

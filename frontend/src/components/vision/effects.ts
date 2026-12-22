@@ -4,7 +4,8 @@
  * and gives the same picture every time. The sources name each effect and give no measure of
  * it, so every strength below is an illustration, and the plate on the screen says so. Each
  * is drawn the plainest way: a blur is an even blur, a faded colour is less colour at the
- * same lightness, light is added round a lamp with a soft fall and no rays or tint. */
+ * same lightness, light is added round a lamp with a soft fall and no rays or tint, and a
+ * part of the field that is lost is an even grey with a soft edge, the same on every side. */
 import { ORDER, type Kind } from "./plan.ts";
 
 /** A lamp in the picture: its centre and its size for the effects (scene.ts gives about a
@@ -16,6 +17,16 @@ const FADE = 0.6;           // how far each colour moves to its own grey
 const NIGHT_GAMMA = 1.7;    // dim parts fall away, a lit lamp stays lit
 const GLARE = { reach: 8, gain: 150 };            // a veil: strongest on the lamp, gone 8 lamp sizes out
 const HALO = { radius: 3.5, width: 0.9, gain: 90 }; // a ring: 3.5 lamp sizes out
+/* A field loss, measured from the middle of the picture (0) to a corner (1): whole up to
+   `clear`, gone from `gone`, a smooth fall between. "Lost first" is the picture's edge and
+   no more, and it follows the frame, so all four edges go alike and no side is picked; the
+   tunnel leaves a round middle; the centre's loss is the tunnel turned inside out. */
+interface Field { clear: number; gone: number; frame?: boolean }
+const FIELD: Record<"sideLoss" | "tunnel" | "centreLoss", Field> = {
+  sideLoss: { clear: 0.6, gone: 0.95, frame: true },
+  tunnel: { clear: 0.17, gone: 0.42 },
+  centreLoss: { clear: 0.33, gone: 0.08 },
+};
 
 /* One box pass along rows (step 4) or columns (step 4 * w): a running sum, edges held. The
    middle of a line, where no edge is in reach, is the loop a slow phone spends its time in,
@@ -112,10 +123,43 @@ function halo(px: Uint8ClampedArray, w: number, h: number, lights: Light[]) {
   });
 }
 
+/* Where the eye sees nothing the picture gives way to one grey, as light as the picture is
+   on the whole: by day a pale one, at night a dark one, never a colour. The grey is read
+   from the picture as it is when the loss is drawn, so a dimmed night gives its own. How
+   much of a pixel goes is a table by its distance from the middle: in pixels, a circle, or
+   with `frame` in the picture's own proportions, so the edges are equally far. */
+function fieldLoss(px: Uint8ClampedArray, w: number, h: number, { clear, gone, frame }: Field) {
+  let light = 0;
+  for (let i = 0; i < px.length; i += 4) light += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+  const grey = Math.round(light / (px.length / 4));
+  const tall = frame ? w / h : 1;
+  const corner = Math.sqrt(w * w + h * h * tall * tall) / 2;
+  const lost = new Float32Array(Math.ceil(corner) + 2);
+  for (let d = 0; d < lost.length; d += 1) {
+    const t = Math.min(1, Math.max(0, (d / corner - clear) / (gone - clear)));
+    lost[d] = t * t * (3 - 2 * t);
+  }
+  for (let y = 0; y < h; y += 1) {
+    const dy = (y + 0.5 - h / 2) * tall;
+    for (let x = 0; x < w; x += 1) {
+      const dx = x + 0.5 - w / 2;
+      const k = lost[Math.round(Math.sqrt(dx * dx + dy * dy))];
+      if (k === 0) continue;
+      const i = (y * w + x) * 4;
+      px[i] += (grey - px[i]) * k;
+      px[i + 1] += (grey - px[i + 1]) * k;
+      px[i + 2] += (grey - px[i + 2]) * k;
+    }
+  }
+}
+
 /** The kinds that are the blur, and need `soften`. */
 export const BLURS: readonly string[] = ["blur", "nearBlur", "distanceBlur"];
 const DRAW: Record<Exclude<Kind, "blur" | "nearBlur" | "distanceBlur">, (px: Uint8ClampedArray, w: number, h: number, lights: Light[]) => void> = {
   nightLoss, fade, glare, halo,
+  sideLoss: (px, w, h) => fieldLoss(px, w, h, FIELD.sideLoss),
+  tunnel: (px, w, h) => fieldLoss(px, w, h, FIELD.tunnel),
+  centreLoss: (px, w, h) => fieldLoss(px, w, h, FIELD.centreLoss),
 };
 
 /** The healthy picture with the operations applied, as a new picture. With no operation it

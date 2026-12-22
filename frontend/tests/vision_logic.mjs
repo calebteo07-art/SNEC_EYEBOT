@@ -17,6 +17,10 @@
  *    sensitivity to light) is said in words, in the sentence's own, and never drawn or put
  *    in the line about the picture.
  *
+ * 5. A field loss is a soft-edged grey where the eye sees nothing, and a stage is only what
+ *    its own sentence says: glaucoma's "lost first" is the edge of the picture, the tunnel is
+ *    advanced glaucoma's and retinitis pigmentosa's, the centre is dry AMD's.
+ *
  * It cannot see the corridor: tests/vision_assert.mjs reads the canvas in a browser.
  *
  * Run: node --experimental-strip-types frontend/tests/vision_logic.mjs */
@@ -52,9 +56,14 @@ assert.deepEqual(DRAWN_IN.nightLoss, ["night"]);
 assert.deepEqual(DRAWN_IN.nearBlur, ["label"]);
 /* And distance blur is its mirror: the two far views, never the label. */
 assert.deepEqual(DRAWN_IN.distanceBlur, ["board", "night"]);
+/* A field loss's sentences name no distance and no time of day: every view. */
+for (const kind of ["sideLoss", "tunnel", "centreLoss"]) assert.deepEqual(DRAWN_IN[kind], views, `${kind} is drawn in every view`);
+/* And it is the last thing done to the picture: its grey covers what was drawn there. */
+assert.deepEqual(ORDER.slice(-3), ["sideLoss", "tunnel", "centreLoss"], "the field losses come after everything else");
 
 /* ── 1 · what is offered ── */
-assert.deepEqual(OFFERED, ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure"], "the five conditions whose every effect has a renderer, short sight beside the presbyopia its card contrasts it with");
+assert.deepEqual(OFFERED, ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd"],
+  "the nine conditions whose every effect has a renderer: short sight beside the presbyopia its card contrasts it with, glaucoma before its advanced stage, the two tunnels together");
 /* The check of phase 2b: the list grows only with what can be drawn whole, and nothing that
    can be is held back. */
 assert.deepEqual(ledger.conditions.filter(drawable).map((c) => c.id).sort(), [...OFFERED].sort(), "every condition that can be drawn whole is offered, and no other");
@@ -68,6 +77,7 @@ assert.ok(!drawable({ ...byId.cataract, effects: [...byId.cataract.effects, { ki
   "one unknown kind makes the whole condition undrawable: it is never half drawn");
 assert.ok(!drawable({ ...byId.presbyopia, effects: [{ kind: "nearBlur", sources: [{ file: "x", quote: "A sentence that has none of the words for it." }] }] }),
   "an effect whose sentence carries none of its words has no label, so the condition is not drawable");
+assert.ok(!drawable(byId["wet-amd"]), "wet AMD's distortion has no renderer: it is never drawn as dry AMD's picture");
 assert.throws(() => plan(byId["retinal-detachment"], "board", new Set(), false), /cannot be drawn/, "planning a condition that cannot be drawn is an error, not a partial picture");
 
 /* ── 2 · every label is the sentence's own words ── */
@@ -104,6 +114,21 @@ assert.equal(label("myopia", "distanceBlur"), "blurs distance vision");
     "the plate's sentence is the one that says the picture is the eye without its glasses, quoted to its full stop");
   assert.equal(e.words, "blurs distance vision", "and its label is in the sentence's own case, never the other card's \"blurs DISTANCE vision\"");
 }
+/* The field losses. A stage is its own sentence's: glaucoma's says "lost first" and never
+   "tunnel", and the two whose sentence says "tunnel vision" have the tunnel. */
+assert.deepEqual(kindsOf(byId.glaucoma), ["sideLoss"]);
+assert.deepEqual(kindsOf(byId["advanced-glaucoma"]), ["tunnel"]);
+assert.deepEqual(kindsOf(byId["retinitis-pigmentosa"]), ["nightLoss", "tunnel"]);
+assert.deepEqual(kindsOf(byId["dry-amd"]), ["centreLoss"]);
+assert.equal(label("glaucoma", "sideLoss"), "peripheral vision is lost first", "with \"first\": it is the stage, and the picture is drawn as that stage");
+assert.ok(!effectsOf(byId.glaucoma).some((e) => /tunnel/i.test(e.quote)), "no sentence on glaucoma's plate says tunnel");
+assert.equal(label("advanced-glaucoma", "tunnel"), "tunnel vision");
+assert.equal(label("retinitis-pigmentosa", "tunnel"), "tunnel vision");
+assert.equal(label("retinitis-pigmentosa", "nightLoss"), "night blindness", "not the sentence's \"early night blindness\": early is about time");
+assert.equal(label("dry-amd", "centreLoss"), "central vision loss", "not \"gradual central vision loss\": gradual is about time");
+assert.equal(label("cataract", "nightLoss"), "poor night vision", "and the cataract keeps its own words for the night");
+assert.equal(effectsOf(byId["dry-amd"])[0].quote, "Dry AMD progresses slowly with gradual central vision loss",
+  "dry AMD's plate is the half of the card's sentence that is about dry AMD: the other half is wet AMD's distortion, which this picture does not show");
 
 /* ── 3 · every plan, in every state ── */
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -175,7 +200,17 @@ assert.equal(lineOf("myopia", "board"), "Short sight (myopia). The queue board, 
 assert.equal(lineOf("myopia", "night"), "Short sight (myopia). The corridor at night: blurs distance vision.");
 assert.equal(lineOf("myopia", "label"), "Short sight (myopia). The drop label, up close: clear. Your notes name no effect here.");
 assert.equal(lineOf("myopia", "board", ["distanceBlur"]), "Short sight (myopia). The queue board, far away: clear. Every effect here is switched off.");
-assert.equal(plans, (2 ** 5 + 2 ** 1 + 2 ** 1 + 2 ** 2 + 2 ** 2) * 3 * 2, "every state of the five conditions was planned");
+for (const v of VIEWS) {
+  const Place = v.place.charAt(0).toUpperCase() + v.place.slice(1);
+  assert.equal(lineOf("glaucoma", v.id), `Glaucoma. ${Place}: peripheral vision is lost first.`);
+  assert.equal(lineOf("advanced-glaucoma", v.id), `Advanced glaucoma. ${Place}: tunnel vision.`);
+  assert.equal(lineOf("dry-amd", v.id), `Dry age-related macular degeneration. ${Place}: central vision loss.`);
+}
+assert.equal(lineOf("retinitis-pigmentosa", "board"), "Retinitis pigmentosa. The queue board, far away: tunnel vision.");
+assert.equal(lineOf("retinitis-pigmentosa", "night"), "Retinitis pigmentosa. The corridor at night: night blindness and tunnel vision.");
+assert.equal(lineOf("retinitis-pigmentosa", "night", ["tunnel"]), "Retinitis pigmentosa. The corridor at night: night blindness.");
+assert.equal(lineOf("glaucoma", "label", ["sideLoss"]), "Glaucoma. The drop label, up close: clear. Every effect here is switched off.");
+assert.equal(plans, (2 ** 5 + 2 ** 1 + 2 ** 1 + 2 ** 2 + 2 ** 2 + 2 ** 1 + 2 ** 1 + 2 ** 2 + 2 ** 1) * 3 * 2, "every state of the nine conditions was planned");
 
 /* ── 3b · named in the notes, and not in the picture ── */
 const left = (id) => plan(byId[id], "board", new Set(), false).left;
@@ -184,6 +219,8 @@ assert.equal(left("dilated-pupil"), "Not in the picture: photosensitivity and ph
 assert.equal(left("cataract"), "", "a condition whose sentences name nothing else says nothing");
 assert.equal(left("presbyopia"), "");
 assert.equal(left("myopia"), "Not in the picture: the pinhole produces a marked improvement.", "the plate's sentence ends on the pinhole, and the picture is the eye without one");
+assert.equal(left("glaucoma"), "Not in the picture: it often goes unnoticed.", "the picture shows a loss, and the sentence says the patient often does not notice one");
+for (const id of ["advanced-glaucoma", "retinitis-pigmentosa", "dry-amd"]) assert.equal(left(id), "", id);
 assert.equal(plan(byId["angle-closure"], "night", new Set(["halo", "blur"]), true).left, left("angle-closure"), "it is about the condition, so no view, switch or healthy eye changes it");
 assert.deepEqual(unseenOf({ ...byId["angle-closure"], unseen: ["NAUSEA"] }), ["nausea"], "the words are shown as the sentence writes them");
 /* An unseen word the plate cannot show beside its sentence makes the condition undrawable:
@@ -215,6 +252,15 @@ assert.deepEqual(ops("angle-closure", "night"), ["blur", "halo"]);
 assert.deepEqual(ops("myopia", "board"), ["distanceBlur"]);
 assert.deepEqual(ops("myopia", "night"), ["distanceBlur"]);
 assert.deepEqual(ops("myopia", "label"), [], "nothing is drawn on the label for short sight: its sentences name distance alone");
+/* A field loss is in every view. The tunnel's two conditions differ only at night. */
+for (const v of views) {
+  assert.deepEqual(ops("glaucoma", v), ["sideLoss"]);
+  assert.deepEqual(ops("advanced-glaucoma", v), ["tunnel"]);
+  assert.deepEqual(ops("dry-amd", v), ["centreLoss"]);
+}
+assert.deepEqual(ops("retinitis-pigmentosa", "board"), ["tunnel"]);
+assert.deepEqual(ops("retinitis-pigmentosa", "label"), ["tunnel"]);
+assert.deepEqual(ops("retinitis-pigmentosa", "night"), ["nightLoss", "tunnel"], "the night is dimmed first, and the tunnel closes on the dimmed night");
 assert.equal(plan(byId.cataract, "night", new Set(), false).line, "Cataract. The corridor at night: blur, glare, haloes, faded colours and poor night vision.",
   "the line names the effects in the order the sentence and the switches do");
 assert.ok(!ops("cataract", "board").includes("halo") && !ops("cataract", "board").includes("nightLoss"), "by day the cataract's haloes and night loss are not drawn");
@@ -350,6 +396,105 @@ for (const kind of ["glare", "halo"]) {
   const g = render(base, W, H, ["glare"], LAMP);
   const gg = (x) => lum(at(g, x, 20)) - lum(at(base, x, 20));
   assert.ok(gg(35) > gg(40) && gg(40) > gg(46) && gg(35) > 25, "glare: strongest beside the lamp and falling away");
+}
+/* ── 4b · the field losses ──
+   Where the eye sees nothing the picture gives way to one even grey, as light as the picture
+   is on the whole: no black, no shape, no colour. On a picture of two flat tones the share
+   of a pixel that has gone to grey can be read back from its bytes. */
+{
+  const FIELD = ["sideLoss", "tunnel", "centreLoss"];
+  const two = new Uint8ClampedArray(W * H * 4).map((_, i) => (i % 4 === 3 || i >= W * (H / 2) * 4 ? 255 : 0));
+  const lost = Object.fromEntries(FIELD.map((kind) => {
+    const out = render(two, W, H, [kind], LAMP);
+    for (let i = 0; i < out.length; i += 4) assert.ok(out[i] === out[i + 1] && out[i] === out[i + 2], `${kind}: a grey picture stays grey`);
+    return [kind, (x, y) => Math.abs(out[(y * W + x) * 4] - two[(y * W + x) * 4]) / 127.5];
+  }));
+  const far = (x, y) => Math.hypot(x + 0.5 - W / 2, y + 0.5 - H / 2) / (Math.hypot(W, H) / 2); // 0 at the centre, 1 at a corner
+  const framed = (x, y) => Math.hypot((x + 0.5 - W / 2) / W, (y + 0.5 - H / 2) / H) / Math.SQRT1_2; // the same, in the frame's proportions
+  const every = (fn) => { for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) fn(x, y); };
+  const share = (kind, test) => { let n = 0; every((x, y) => { if (test(lost[kind](x, y))) n += 1; }); return n / (W * H); };
+  const CORNERS = [[0, 0], [W - 1, 0], [0, H - 1], [W - 1, H - 1]];
+  const CENTRE = [[W / 2 - 1, H / 2 - 1], [W / 2, H / 2 - 1], [W / 2 - 1, H / 2], [W / 2, H / 2]];
+
+  /* Criterion 3: no hard edge. The loss never changes by more than an eighth from one pixel
+     to the next, across or down, on a picture a tenth of the real one's size. */
+  for (const kind of FIELD) {
+    let steep = 0;
+    every((x, y) => {
+      if (x + 1 < W) steep = Math.max(steep, Math.abs(lost[kind](x + 1, y) - lost[kind](x, y)));
+      if (y + 1 < H) steep = Math.max(steep, Math.abs(lost[kind](x, y + 1) - lost[kind](x, y)));
+    });
+    assert.ok(steep <= 0.13, `${kind}: no hard edge (the loss steps by ${steep.toFixed(3)} between neighbours at most)`);
+    assert.ok(share(kind, (k) => k > 0.2 && k < 0.8) > 0.05, `${kind}: and the edge is a band, not a line`);
+    /* The same on all four sides: the sources name no side. */
+    every((x, y) => {
+      assert.ok(Math.abs(lost[kind](x, y) - lost[kind](W - 1 - x, y)) < 0.02 && Math.abs(lost[kind](x, y) - lost[kind](x, H - 1 - y)) < 0.02, `${kind}: the loss at ${x},${y} is the loss at its mirror`);
+    });
+  }
+  /* The tunnel: the middle untouched, the corners gone, and never less lost further out. */
+  for (const [x, y] of CENTRE) assert.equal(lost.tunnel(x, y), 0, "tunnel: the middle of the picture is the healthy picture");
+  for (const [x, y] of CORNERS) assert.ok(lost.tunnel(x, y) > 0.99, "tunnel: the corners are gone");
+  every((x, y) => { if (far(x, y) < 0.15) assert.equal(lost.tunnel(x, y), 0, `tunnel: clear at ${x},${y}`); if (far(x, y) > 0.45) assert.ok(lost.tunnel(x, y) > 0.99, `tunnel: gone at ${x},${y}`); });
+  for (let x = W / 2; x + 1 < W; x += 1) assert.ok(lost.tunnel(x + 1, H / 2) >= lost.tunnel(x, H / 2) - 0.01, "tunnel: no ring of sight comes back further out");
+  assert.ok(share("tunnel", (k) => k === 0) < 0.1 && share("tunnel", (k) => k > 0.99) > 0.6, `tunnel: most of the picture is gone (${share("tunnel", (k) => k > 0.99).toFixed(2)}) and a small middle is left (${share("tunnel", (k) => k === 0).toFixed(2)})`);
+  /* Glaucoma's "lost first": the edge of the picture and no more. Close to the healthy one. */
+  every((x, y) => { if (framed(x, y) < 0.57) assert.equal(lost.sideLoss(x, y), 0, `sideLoss: clear at ${x},${y}`); });
+  for (const [x, y] of CORNERS) assert.ok(lost.sideLoss(x, y) > 0.99, "sideLoss: the corners, the furthest from the middle, are gone");
+  assert.ok(lost.sideLoss(0, H / 2) > 0.05 && lost.sideLoss(0, H / 2) < 0.5, `sideLoss: the left edge is beginning to go (${lost.sideLoss(0, H / 2).toFixed(2)})`);
+  /* It follows the frame: the top edge goes as the left edge does. A circle would lose the
+     sides of a wide picture and nothing above or below, and the sources name no side. */
+  assert.ok(Math.abs(lost.sideLoss(W / 2, 0) - lost.sideLoss(0, H / 2)) < 0.08, `sideLoss: the top edge goes as the left edge does (${lost.sideLoss(W / 2, 0).toFixed(2)} and ${lost.sideLoss(0, H / 2).toFixed(2)})`);
+  assert.ok(share("sideLoss", (k) => k === 0) > 0.5 && share("sideLoss", (k) => k > 0.5) < 0.15, `sideLoss: close to the healthy picture (untouched ${share("sideLoss", (k) => k === 0).toFixed(2)}, more than half lost ${share("sideLoss", (k) => k > 0.5).toFixed(2)})`);
+  assert.ok(share("tunnel", (k) => k > 0.5) > 4 * share("sideLoss", (k) => k > 0.5), "and the tunnel is another picture altogether");
+  /* Dry AMD: the middle gone, the rest untouched. */
+  for (const [x, y] of CENTRE) assert.ok(lost.centreLoss(x, y) > 0.99, "centreLoss: the middle of the picture is gone");
+  every((x, y) => { if (far(x, y) > 0.35) assert.equal(lost.centreLoss(x, y), 0, `centreLoss: clear at ${x},${y}`); });
+  for (let x = W / 2; x + 1 < W; x += 1) assert.ok(lost.centreLoss(x + 1, H / 2) <= lost.centreLoss(x, H / 2) + 0.01, "centreLoss: it only clears further out");
+  assert.ok(share("centreLoss", (k) => k === 0) > 0.75, `centreLoss: most of the picture is the healthy picture (${share("centreLoss", (k) => k === 0).toFixed(2)})`);
+
+  /* On the test picture, which has colour: what is lost is grey, as light as the picture on
+     the whole, and what is kept is the picture's own bytes. */
+  const meanLum = (px) => { let s = 0; for (let i = 0; i < px.length; i += 4) s += lum([px[i], px[i + 1], px[i + 2]]); return s / (px.length / 4); };
+  const grey = (rgb, of, what) => assert.ok(rgb[0] === rgb[1] && rgb[0] === rgb[2] && Math.abs(rgb[0] - meanLum(of)) <= 1, `${what}: ${rgb} against a mean lightness of ${meanLum(of).toFixed(1)}`);
+  const tunnel = render(base, W, H, ["tunnel"], LAMP);
+  grey(at(tunnel, 0, 0), base, "tunnel: a lost corner is an even grey, as light as the picture");
+  grey(at(tunnel, 65, 2), base, "tunnel: the red stripe's colour is gone with it");
+  assert.deepEqual(at(tunnel, W / 2, H / 2), at(base, W / 2, H / 2), "tunnel: the middle keeps its own bytes");
+  const centre = render(base, W, H, ["centreLoss"], LAMP);
+  grey(at(centre, W / 2, H / 2), base, "centreLoss: the lost middle is the same grey");
+  for (const [x, y] of [...CORNERS, [30, 20], [65, 2]]) assert.deepEqual(at(centre, x, y), at(base, x, y), `centreLoss: ${x},${y} keeps its own bytes`);
+  /* Retinitis pigmentosa at night: the night is dimmed first, so the grey is the dimmed
+     night's and never lighter than what is left to see. */
+  const dim = render(base, W, H, ["nightLoss"], LAMP);
+  const rp = render(base, W, H, ["tunnel", "nightLoss"], LAMP);
+  assert.deepEqual(rp, render(dim, W, H, ["tunnel"], LAMP), "night blindness and the tunnel: the tunnel is drawn on the dimmed picture");
+  grey(at(rp, 0, 0), dim, "and its grey is the dimmed picture's");
+  assert.ok(at(rp, 0, 0)[0] < at(tunnel, 0, 0)[0], "which is darker than the day's");
+  /* The loss is drawn last, so its grey covers a lamp's light too. */
+  const corner = [{ x: 3, y: 3, r: 3 }], middle = [{ x: W / 2, y: H / 2, r: 3 }];
+  for (const kind of ["glare", "halo"]) for (const [loss, lamps] of [["tunnel", corner], ["sideLoss", corner], ["centreLoss", middle]]) {
+    const lit = render(base, W, H, [kind], lamps);
+    assert.ok(differs(lit, base));
+    assert.deepEqual(render(base, W, H, [loss, kind], lamps), render(lit, W, H, [loss], lamps), `${kind} and ${loss}: the loss is drawn last`);
+    assert.ok(differs(render(base, W, H, [loss, kind], lamps), render(render(base, W, H, [loss], lamps), W, H, [kind], lamps)), `${kind} and ${loss}: and the other order is another picture`);
+  }
+  grey(at(render(base, W, H, ["glare", "tunnel"], corner), 0, 0), render(base, W, H, ["glare"], corner), "a lamp in the lost corner is under the grey");
+  /* A picture of one flat colour has nothing to lose: whatever the grey, each loss leaves it
+     opaque, and a flat grey one is left as it is. */
+  const flat = new Uint8ClampedArray(W * H * 4).fill(140).map((v, i) => (i % 4 === 3 ? 255 : v));
+  for (const kind of FIELD) assert.deepEqual(render(flat, W, H, [kind], LAMP), flat, `${kind}: an even grey picture is unchanged`);
+  /* The real picture's shape: the same share of it is lost at 960 by 640. */
+  {
+    const w = 960, h = 640;
+    const big = new Uint8ClampedArray(w * h * 4).map((_, i) => (i % 4 === 3 || i >= w * (h / 2) * 4 ? 255 : 0));
+    const out = render(big, w, h, ["tunnel"], []);
+    const k = (x, y) => Math.abs(out[(y * w + x) * 4] - big[(y * w + x) * 4]) / 127.5;
+    assert.equal(k(480, 320), 0, "at full size the middle of the tunnel is clear");
+    assert.ok(k(0, 0) > 0.99 && k(480, 0) > 0.99, "and the corners and the top edge are gone");
+    let steep = 0;
+    for (let x = 480; x + 1 < w; x += 1) steep = Math.max(steep, Math.abs(k(x + 1, 320) - k(x, 320)));
+    assert.ok(steep <= 0.03, `and its edge is a wide one (${steep.toFixed(3)} a pixel at most)`);
+  }
 }
 /* The blurred picture is the slow step and the screen keeps it: handing it back changes
    nothing, and it is not used when no blur is on. */

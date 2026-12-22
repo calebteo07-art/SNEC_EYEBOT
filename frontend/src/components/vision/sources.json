@@ -83,6 +83,9 @@
             }
           ]
         }
+      ],
+      "unseen": [
+        "it often goes unnoticed"
       ]
     },
     {
@@ -93,7 +96,7 @@
       ],
       "effects": [
         {
-          "kind": "sideLoss",
+          "kind": "tunnel",
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
@@ -115,7 +118,7 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Dry AMD progresses slowly with gradual central vision loss; wet AMD tends to cause sudden distortion."
+              "quote": "Dry AMD progresses slowly with gradual central vision loss"
             }
           ]
         }
@@ -312,7 +315,7 @@
           ]
         },
         {
-          "kind": "sideLoss",
+          "kind": "tunnel",
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
