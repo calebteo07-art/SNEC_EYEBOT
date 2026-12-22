@@ -100,6 +100,7 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   element is added in.
 - In the cloud the system Python is 3.13 and its pip can't install the requirements. Make a
   venv with `python3.12 -m venv <scratch>/venv` and run pytest with that venv's python.
+  Start it and `npm ci` first, each in its own command.
 - Next 16 prints no sizes from `next build`: `node frontend/scripts/solo_baseline.mjs` does.
 - To check a published algorithm, `pip install` its reference package into a scratch venv
   (never into `requirements*.txt`) and compare on thousands of random inputs.
@@ -157,9 +158,7 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   before reading anything that depends on where it is.
 - A content ledger: let the reviewer read the quotes against the files. Mine passed every
   mechanical check and six citations still said less than I had drawn from them.
-- In the cloud, `pip install` into the system Python fails (Debian's pip cannot be replaced):
-  make a venv in the scratch folder and run pytest with its Python. Start it and `npm ci`
-  first, each in its own command, and wait on both in the foreground before writing a test.
-- Start the full browser run after the review's fixes, never beside the review: on
-  2026-12-22 a must-fix needed a rebuild and the run in flight was thrown away. A quote
-  lengthened to its full stop brings new words: read each of them for `unseen`.
+- Start any browser gate (the craft gate too) after the review's fixes, never beside the
+  review: twice on 2026-12-22 a must-fix needed a rebuild and the run in flight was thrown
+  away. A quote lengthened to its full stop brings new words: read each of them for
+  `unseen`, and a clause after a semicolon can be another condition's symptom.

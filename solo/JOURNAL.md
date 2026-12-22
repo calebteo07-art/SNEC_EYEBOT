@@ -2,6 +2,75 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-22: the field losses on the vision screen, as a soft grey (twenty-seventh cloud run)
+
+- **Orient:** CI green at `85a5c3b`. No note from Caleb. A Tuesday, `competition` two
+  commits ahead: no sync. Fetched again after picking, before the full harness run and
+  before pushing: nobody was on it.
+- **Item:** backlog item 4, phase 2b, third part: glaucoma, advanced glaucoma, retinitis
+  pigmentosa and dry AMD.
+- **Shipped:** `df9d8d3`. No dependency. `VisionScreen.tsx` and every stylesheet untouched.
+  - `fieldLoss` in `effects.ts`: the lost part gives way to one even grey, as light as the
+    picture is on the whole, through a smooth edge. Three kinds: `sideLoss` (the picture's
+    edge, following the frame), `tunnel` (a round middle left), `centreLoss` (the middle
+    gone). Drawn in every view and last.
+  - The ledger's one `sideLoss` is split: glaucoma keeps it, advanced glaucoma and
+    retinitis pigmentosa have `tunnel`. The pytest's words for the two no longer overlap.
+  - `OFFERED` is nine. The lock has a "Built (phase 2b, third part)" section.
+- **Concepts.** Four fills for a lost field, on the real corridor in all three views
+  (`.tmp/vision-concepts/field-A.png` to `D`, on the box that made them): a grey as light
+  as the picture, one fixed mid grey, black, the picture's average colour. The reviewer
+  ranked them A, B, C, D without knowing which was built; so had I. The card bank calls a
+  scotoma "a blind/greyed-out spot"; a fixed grey is a pale fog at night; black says more
+  than any sentence; the average colour reads as haze.
+- **Decided, and why.**
+  - *Three kinds, not one with strengths.* A stage is its own sentence's (the lock), and a
+    kind is held to its words by the pytest. A strength would have been a number of mine.
+  - *"Lost first" follows the frame.* My first build measured a circle, which on a wide
+    picture loses the sides and nothing above or below: a side nobody named. The reviewer
+    saw it.
+  - *Glaucoma's label keeps "first"*, where "gradual" and "early" are dropped: it is the
+    stage, and the picture is drawn as that stage.
+  - *"It often goes unnoticed" is unseen*, though the brief says the near-healthy picture
+    is that lesson. The picture still shows grey edges. The reviewer called it a tension
+    and a dangling "it"; I kept it, and it is in the backlog.
+  - *The loss is centred on the picture's middle*, the plainest place. It is not where the
+    view is looking: dry AMD's patch sits below the board. Backlog.
+- **Independent review** (a fresh subagent, given the diff, the lock, the pictures and
+  eight invariants, not my conclusions). One must-fix: dry AMD's plate showed the whole
+  card sentence, which ends "wet AMD tends to cause sudden distortion", beside a picture
+  with no distortion. The ledger now cites the clause before the semicolon, and both tests
+  hold it. Taken from the should-fixes: the frame-shaped edge; four comments that said
+  more about eyes than any source (now about the drawing); an assertion that the tunnel
+  has lost at least what "lost first" has, which made retinitis pigmentosa a stage of
+  glaucoma (gone); "drawn last" tested for all three kinds and against the other order;
+  the night's grey held above black as well as below the day's; `Math.hypot` replaced.
+  Left, in the lock and the backlog: the arcuate scotoma the bank's field cards give
+  glaucoma; the words on three plates that are neither a mark nor unseen.
+- **Test first:** `vision_logic.mjs` and the pytest were extended before any code and
+  failed (the logic test on `DRAWN_IN.sideLoss`, the pytest on four cases). The logic
+  test's later cases were not seen failing one by one, so the mutations carry them: 32
+  against a scratch copy (a hard edge, black, a lighter grey, each kind's size and
+  direction, off centre, an oval, a circle for the edge, blue kept, each order, each view
+  list, each label, the offer and its order, four bad ledgers, the checker loosened both
+  ways), 30 caught, none unmatched, two controls survived. Run again after the review's
+  edits. The harness's new checks passed on their first run and were not seen failing,
+  apart from two I had to change when the edge took the frame's shape.
+- **Looked at:** 390x844, 320x568, 667x375 and 1440x900, seven states
+  (`.tmp/solo-shots/2026-12-22d/`), before and after the review's fixes.
+- **Cost:** a craft-gate run thrown away. I started it beside the review, again, and the
+  fixes needed a rebuild. The lesson now names every browser gate.
+- **Counts:** pytest 3,048 passed (one more). Typecheck clean. Logic harnesses 63 of 63
+  (324 plans, was 264; ten effects). Source scan clean (34 sources). Browser harnesses 26
+  of 26 on the cloud box in one run; the vision harness 254 checks (was 225), the craft
+  gate passed. Glaucoma changes 39.6% of the board's pixels at all (under 20% by more
+  than a little), the tunnel 94.5%, dry AMD 16.9%. The grey is 190 by day and 25 on the
+  dimmed night. At 4x CPU slowdown a view's first blur took 315 ms, a field loss 51 to
+  94 ms, a switch 73 to 104 ms.
+- **CI:** `df9d8d3` green on the first attempt (run 51147891283): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 2b, what is left: wet AMD's distortion, then retinal detachment's
+  three that move (the screen's first loop and its reduced-motion rule).
 ## 2026-12-22: short sight on the vision screen, and the pinhole no picture shows (twenty-sixth cloud run)
 
 - **Orient:** CI green at `a2774fe`. No note from Caleb. A Tuesday, `competition` two

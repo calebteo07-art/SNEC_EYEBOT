@@ -151,13 +151,37 @@ journal. Epics ship one phase per run, and every phase works on its own.
    is no longer cited as glare; long names wrap.
    Phase 2b, second part (2026-12-22, `aaba78a`): short sight, with `distanceBlur` on the
    board and at night and never on the label; the pinhole is its `unseen`.
-   - Phase 2b, the rest: six conditions. The field losses first (glaucoma, advanced
-     glaucoma, retinitis pigmentosa, dry AMD: `sideLoss` and `centreLoss`), then
-     distortion, and the three that move (flashes, floaters, a curtain), which bring the
-     screen's first loop and its reduced-motion rule. Give each its `unseen` as it comes
-     (a detachment's "painless", wet AMD's "sudden").
+   Phase 2b, third part (2026-12-22, `df9d8d3`): the field losses. Glaucoma (`sideLoss`),
+   advanced glaucoma and retinitis pigmentosa (`tunnel`), dry AMD (`centreLoss`): a soft
+   grey as light as the picture. Nine conditions are offered.
+   - Phase 2b, the rest: two conditions. Wet AMD's distortion, then retinal detachment's
+     three that move (flashes, floaters, a curtain), which bring the screen's first loop
+     and its reduced-motion rule. Give each its `unseen` as it comes (a detachment's
+     "painless", wet AMD's "sudden"). Wet AMD's first sentence is the card dry AMD's
+     plate cites half of: cite its own half, or the second card.
      Check: `OFFERED` equals the drawable conditions (the logic test holds it); the harness
      walks every condition.
+   - What the third part left, from its review:
+     - A loss is centred on the picture's middle, not on what the view is of. Dry AMD's
+       patch sits below the queue board and half of the number stays; on the label "4
+       times a day" stays. Give each view the point it looks at (`scene.ts` knows where
+       the board and the label are) and centre the tunnel and the centre's loss there.
+       Check: a logic test with the point off the middle, failing first; the harness's
+       red-pixel count under dry AMD near none.
+     - The bank's field cards give glaucoma an arcuate scotoma (and the knowledge base
+       "Arcuate/Bjerrum scotoma → glaucoma"). The picture draws the plate's sentence only.
+       Decide whether a second sentence and a second picture belong, or a line on the plate.
+     - On a pale view the grey is close to the background: dry AMD's patch on the label can
+       be taken for a smear, and the tunnel on the label reads as a bottle on a grey card.
+     - Glaucoma's edge is faint at 320 px, where the frame's round corners cover the part
+       that is most lost.
+     - "Not in the picture: it often goes unnoticed." has an "it" with nothing before it,
+       and the brief says the near-healthy picture is that lesson already.
+     - Words on a plate that are neither a mark nor unseen: glaucoma's "central/reading
+       vision is spared until late" (drawn, and not marked), retinitis pigmentosa's
+       "constricting peripheral fields", advanced glaucoma's "Constricting isopters".
+     - The full-size steepness check is the tunnel's alone, and the repaint timing
+       switches the tunnel off on two of its four presses.
    - What the second part left, from its review:
      - "Uncorrected" is on the plate alone: the name, the line and the switch do not say
        the picture is the eye without its glasses (the lock records it). A sourced way to
