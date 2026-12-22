@@ -6,8 +6,13 @@
  * is drawn the plainest way: a blur is an even blur, a faded colour is less colour at the
  * same lightness, light is added round a lamp with a soft fall and no rays or tint, a part
  * of the field that is lost is an even grey with a soft edge, the same on every side, and a
- * distortion is an even wave across the middle that fades to nothing at its rim. */
-import { ORDER, type Kind } from "./plan.ts";
+ * distortion is an even wave across the middle that fades to nothing at its rim.
+ *
+ * Two effects move. A picture is therefore made in two halves: `still` is everything that
+ * does not move, made once and kept, and `move` draws the floaters and the flash of one
+ * moment over it. `render` is the two together, and with no time given it is one still
+ * moment, the same every time: that is the picture reduced motion shows. */
+import { MOVING, ORDER, type Kind } from "./plan.ts";
 
 /** A lamp in the picture: its centre and its size for the effects (scene.ts gives about a
  *  third of a panel's half-width), in the picture's own pixels. */
@@ -33,6 +38,44 @@ const FIELD: Record<"sideLoss" | "tunnel" | "centreLoss", Field> = {
    reaches `reach` from the middle, moves a pixel by `swing` at most, and one wave is `wave`
    long. The sentences give "wavy" and "in the centre"; the three numbers are mine. */
 const WARP = { reach: 0.36, swing: 0.0095, wave: 0.17 };
+
+/* The curtain, in shares of the picture's width from its left edge: gone up to `gone`,
+   whole from `clear`, a smooth fall between. The card says "loss of side vision and a
+   'curtain' coming across"; which side, and how far it has come, are mine. */
+const CURTAIN = { gone: 0.1, clear: 0.3 };
+
+/* Floaters: a shower of small soft specks. Each has a home (x, y, shares of the picture),
+   a size (r, a share of the way from the middle to a corner), how much of the light behind
+   it it takes, and a slow sway about its home: `ax`, `ay` shares of the picture, once every
+   `tx`, `ty` seconds, starting `at` into the turn. The notes say floaters and a shower of
+   them; every number is mine. */
+const FLOATERS: Array<{ x: number; y: number; r: number; dark: number; ax: number; ay: number; tx: number; ty: number; at: number }> = [
+  { x: 0.12, y: 0.08, r: 0.012, dark: 0.36, ax: 0.03, ay: 0.02, tx: 9, ty: 7, at: 0 },
+  { x: 0.31, y: 0.22, r: 0.018, dark: 0.38, ax: 0.04, ay: 0.03, tx: 11, ty: 8, at: 1.3 },
+  { x: 0.52, y: 0.12, r: 0.009, dark: 0.32, ax: 0.02, ay: 0.03, tx: 7, ty: 10, at: 2.1 },
+  { x: 0.71, y: 0.27, r: 0.014, dark: 0.38, ax: 0.03, ay: 0.02, tx: 10, ty: 6.5, at: 0.7 },
+  { x: 0.9, y: 0.15, r: 0.01, dark: 0.32, ax: 0.02, ay: 0.02, tx: 8, ty: 9, at: 3.9 },
+  { x: 0.2, y: 0.5, r: 0.016, dark: 0.42, ax: 0.04, ay: 0.03, tx: 12, ty: 9, at: 4.4 },
+  { x: 0.42, y: 0.44, r: 0.011, dark: 0.36, ax: 0.03, ay: 0.04, tx: 8.5, ty: 11, at: 5.2 },
+  { x: 0.62, y: 0.56, r: 0.02, dark: 0.38, ax: 0.04, ay: 0.03, tx: 13, ty: 10, at: 2.8 },
+  { x: 0.83, y: 0.47, r: 0.012, dark: 0.36, ax: 0.03, ay: 0.03, tx: 9.5, ty: 7.5, at: 1.9 },
+  { x: 0.1, y: 0.8, r: 0.01, dark: 0.32, ax: 0.02, ay: 0.02, tx: 7.5, ty: 8, at: 0.4 },
+  { x: 0.36, y: 0.76, r: 0.015, dark: 0.38, ax: 0.03, ay: 0.03, tx: 10.5, ty: 12, at: 3.3 },
+  { x: 0.58, y: 0.86, r: 0.009, dark: 0.32, ax: 0.03, ay: 0.02, tx: 8, ty: 6, at: 5.8 },
+  { x: 0.8, y: 0.74, r: 0.017, dark: 0.38, ax: 0.04, ay: 0.03, tx: 11.5, ty: 9, at: 4.9 },
+];
+
+/* Flashes: a soft white light at an edge of the picture, there for under a third of a
+   second. Four in ten seconds, then round again, never to a beat and never two in a second
+   (the lock allows three); now at one edge, now at another, since the notes name none, and
+   always in the part of the field the curtain has left. None is at the top: light added to
+   a white ceiling cannot be seen. `r` is the light's size, a share
+   of the way from the middle to a corner. */
+const FLASH = { every: 10, rise: 0.05, fall: 0.25, r: 0.07, gain: 140 };
+const FLASHES = [{ at: 0.4, x: 0.985, y: 0.6 }, { at: 3.1, x: 0.62, y: 0.985 }, { at: 4.9, x: 0.98, y: 0.22 }, { at: 8.2, x: 0.42, y: 0.985 }];
+/** The moment a still picture shows: the first flash at its brightest, so the switch for
+ *  the flashes shows in a picture that does not move. */
+export const STILL_AT = FLASHES[0].at + FLASH.rise;
 
 /* One box pass along rows (step 4) or columns (step 4 * w): a running sum, edges held. The
    middle of a line, where no edge is in reach, is the loop a slow phone spends its time in,
@@ -129,15 +172,21 @@ function halo(px: Uint8ClampedArray, w: number, h: number, lights: Light[]) {
   });
 }
 
+/* The grey a lost field gives way to: as light as the picture is on the whole. */
+function greyOf(px: Uint8ClampedArray): number {
+  let light = 0;
+  for (let i = 0; i < px.length; i += 4) light += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+  return Math.round(light / (px.length / 4));
+}
+
 /* Where the eye sees nothing the picture gives way to one grey, as light as the picture is
    on the whole: by day a pale one, at night a dark one, never a colour. The grey is read
    from the picture as it is when the loss is drawn, so a dimmed night gives its own. How
    much of a pixel goes is a table by its distance from the middle: in pixels, a circle, or
-   with `frame` in the picture's own proportions, so the edges are equally far. */
-function fieldLoss(px: Uint8ClampedArray, w: number, h: number, { clear, gone, frame }: Field) {
-  let light = 0;
-  for (let i = 0; i < px.length; i += 4) light += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
-  const grey = Math.round(light / (px.length / 4));
+   with `frame` in the picture's own proportions, so the edges are equally far. `seen`, when
+   something moves, keeps how much of each pixel is left. */
+function fieldLoss(px: Uint8ClampedArray, w: number, h: number, { clear, gone, frame }: Field, seen: Float32Array | null) {
+  const grey = greyOf(px);
   const tall = frame ? w / h : 1;
   const corner = Math.sqrt(w * w + h * h * tall * tall) / 2;
   const lost = new Float32Array(Math.ceil(corner) + 2);
@@ -155,6 +204,71 @@ function fieldLoss(px: Uint8ClampedArray, w: number, h: number, { clear, gone, f
       px[i] += (grey - px[i]) * k;
       px[i + 1] += (grey - px[i + 1]) * k;
       px[i + 2] += (grey - px[i + 2]) * k;
+      if (seen) seen[y * w + x] *= 1 - k;
+    }
+  }
+}
+
+/* The curtain is a lost field with a side: it comes across from the left of the picture,
+   upright, the same grey with the same soft edge. */
+function curtain(px: Uint8ClampedArray, w: number, h: number, _lights: Light[], seen: Float32Array | null) {
+  const grey = greyOf(px);
+  for (let x = 0; x < w; x += 1) {
+    const t = Math.min(1, Math.max(0, (CURTAIN.clear - (x + 0.5) / w) / (CURTAIN.clear - CURTAIN.gone)));
+    const k = t * t * (3 - 2 * t);
+    if (k === 0) break; // every column further across is clear
+    for (let y = 0; y < h; y += 1) {
+      const i = (y * w + x) * 4;
+      px[i] += (grey - px[i]) * k;
+      px[i + 1] += (grey - px[i + 1]) * k;
+      px[i + 2] += (grey - px[i + 2]) * k;
+      if (seen) seen[y * w + x] *= 1 - k;
+    }
+  }
+}
+
+/* A floater takes a share of the light behind it, most at its middle and none a little way
+   out: it dims, and never adds a colour or blacks anything out. `t` seconds in, each has
+   swayed a little from its home. */
+function floaters(px: Uint8ClampedArray, w: number, h: number, t: number, seen: Float32Array | null) {
+  const corner = Math.sqrt(w * w + h * h) / 2;
+  for (const f of FLOATERS) {
+    const cx = (f.x + f.ax * Math.sin((2 * Math.PI * (t + f.at)) / f.tx)) * w, cy = (f.y + f.ay * Math.sin((2 * Math.PI * (t + 1.7 * f.at)) / f.ty)) * h;
+    const r = f.r * corner, R = 2.6 * r;
+    for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(h - 1, Math.ceil(cy + R)); y += 1) {
+      for (let x = Math.max(0, Math.floor(cx - R)); x <= Math.min(w - 1, Math.ceil(cx + R)); x += 1) {
+        const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+        const take = f.dark * Math.exp(-(dx * dx + dy * dy) / (r * r)) * (seen ? seen[y * w + x] : 1);
+        if (take < 0.004) continue;
+        const i = (y * w + x) * 4;
+        px[i] -= px[i] * take;
+        px[i + 1] -= px[i + 1] * take;
+        px[i + 2] -= px[i + 2] * take;
+      }
+    }
+  }
+}
+
+/* A flash adds white light round a point at the picture's edge, rising fast and falling a
+   little slower; between flashes it adds nothing. */
+function flashes(px: Uint8ClampedArray, w: number, h: number, t: number, seen: Float32Array | null) {
+  const now = ((t % FLASH.every) + FLASH.every) % FLASH.every;
+  const r = FLASH.r * Math.sqrt(w * w + h * h) / 2, R = 2.4 * r;
+  for (const f of FLASHES) {
+    const since = now - f.at;
+    if (since <= 0 || since >= FLASH.rise + FLASH.fall) continue;
+    const lit = since < FLASH.rise ? since / FLASH.rise : 1 - (since - FLASH.rise) / FLASH.fall;
+    const cx = f.x * w, cy = f.y * h, gain = FLASH.gain * lit * lit;
+    for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(h - 1, Math.ceil(cy + R)); y += 1) {
+      for (let x = Math.max(0, Math.floor(cx - R)); x <= Math.min(w - 1, Math.ceil(cx + R)); x += 1) {
+        const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+        const add = gain * Math.exp(-(dx * dx + dy * dy) / (r * r)) * (seen ? seen[y * w + x] : 1);
+        if (add < 0.5) continue;
+        const i = (y * w + x) * 4;
+        px[i] += add;
+        px[i + 1] += add;
+        px[i + 2] += add;
+      }
     }
   }
 }
@@ -192,19 +306,46 @@ function distortion(px: Uint8ClampedArray, w: number, h: number) {
 
 /** The kinds that are the blur, and need `soften`. */
 export const BLURS: readonly string[] = ["blur", "nearBlur", "distanceBlur"];
-const DRAW: Record<Exclude<Kind, "blur" | "nearBlur" | "distanceBlur">, (px: Uint8ClampedArray, w: number, h: number, lights: Light[]) => void> = {
-  nightLoss, fade, glare, halo, distortion,
-  sideLoss: (px, w, h) => fieldLoss(px, w, h, FIELD.sideLoss),
-  tunnel: (px, w, h) => fieldLoss(px, w, h, FIELD.tunnel),
-  centreLoss: (px, w, h) => fieldLoss(px, w, h, FIELD.centreLoss),
+/* What is done to the still picture, by kind. The blur is `soften`, and what moves is `move`. */
+const DRAW: Record<Exclude<Kind, "blur" | "nearBlur" | "distanceBlur" | "floaters" | "flashes">, (px: Uint8ClampedArray, w: number, h: number, lights: Light[], seen: Float32Array | null) => void> = {
+  nightLoss, fade, glare, halo, distortion, curtain,
+  sideLoss: (px, w, h, _lights, seen) => fieldLoss(px, w, h, FIELD.sideLoss, seen),
+  tunnel: (px, w, h, _lights, seen) => fieldLoss(px, w, h, FIELD.tunnel, seen),
+  centreLoss: (px, w, h, _lights, seen) => fieldLoss(px, w, h, FIELD.centreLoss, seen),
 };
+const LOSSES: readonly string[] = ["sideLoss", "tunnel", "centreLoss", "curtain"];
+const stills = (kind: string): kind is keyof typeof DRAW => Object.hasOwn(DRAW, kind);
 
-/** The healthy picture with the operations applied, as a new picture. With no operation it
- *  is the healthy picture byte for byte. The order is plan.ts's, whatever order is passed.
- *  `soft` is `soften(healthy)` if the caller has kept it; it is used only when a blur is on. */
-export function render(healthy: Uint8ClampedArray, w: number, h: number, ops: readonly string[], lights: Light[], soft?: Uint8ClampedArray): Uint8ClampedArray {
-  for (const op of ops) if (!BLURS.includes(op) && !Object.hasOwn(DRAW, op)) throw new Error(`no way to draw "${op}"`);
+/** A picture's still half: `px`, and `seen`, how much of each pixel the eye is left with
+ *  (kept only when a field is lost and something moves over it). */
+export interface Still { px: Uint8ClampedArray; seen: Float32Array | null }
+
+/** Everything that does not move, as a new picture: the healthy one with the still
+ *  operations applied in plan.ts's order, whatever order is passed. With no operation it is
+ *  the healthy picture byte for byte. `soft` is `soften(healthy)` if the caller has kept it;
+ *  it is used only when a blur is on. */
+export function still(healthy: Uint8ClampedArray, w: number, h: number, ops: readonly string[], lights: Light[], soft?: Uint8ClampedArray): Still {
+  for (const op of ops) if (!BLURS.includes(op) && !MOVING.includes(op as Kind) && !stills(op)) throw new Error(`no way to draw "${op}"`);
   const px = ops.some((op) => BLURS.includes(op)) ? new Uint8ClampedArray(soft ?? soften(healthy, w, h)) : new Uint8ClampedArray(healthy);
-  for (const kind of ORDER) if (kind !== "blur" && kind !== "nearBlur" && kind !== "distanceBlur" && ops.includes(kind)) DRAW[kind](px, w, h, lights);
-  return px;
+  const seen = ops.some((op) => MOVING.includes(op as Kind)) && ops.some((op) => LOSSES.includes(op)) ? new Float32Array(w * h).fill(1) : null;
+  for (const kind of ORDER) if (stills(kind) && ops.includes(kind)) DRAW[kind](px, w, h, lights, seen);
+  return { px, seen };
+}
+
+/** One moment of a picture, written into `out`: the kept half, and over it what moves,
+ *  `t` seconds in. Nothing of the frame before is left, and the kept half is not written to. */
+export function move(out: Uint8ClampedArray, kept: Still, w: number, h: number, ops: readonly string[], t: number) {
+  out.set(kept.px);
+  if (ops.includes("floaters")) floaters(out, w, h, t, kept.seen);
+  if (ops.includes("flashes")) flashes(out, w, h, t, kept.seen);
+}
+
+/** The whole picture at one moment, as a new picture. With no time given it is the still
+ *  moment, the same every time. */
+export function render(healthy: Uint8ClampedArray, w: number, h: number, ops: readonly string[], lights: Light[], soft?: Uint8ClampedArray, t = STILL_AT): Uint8ClampedArray {
+  const kept = still(healthy, w, h, ops, lights, soft);
+  if (!ops.some((op) => MOVING.includes(op as Kind))) return kept.px;
+  const out = new Uint8ClampedArray(kept.px.length);
+  move(out, kept, w, h, ops, t);
+  return out;
 }

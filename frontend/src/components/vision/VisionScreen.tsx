@@ -6,12 +6,18 @@
  * Every decision is in plan.ts (what is drawn and said, from the ledger), every pixel in
  * scene.ts (the healthy picture) and effects.ts (what a condition does to it). This file
  * holds the four choices (condition, view, switches, healthy eye), paints the canvas when
- * one changes, and writes the words. Nothing moves, so there is no loop to pause. */
+ * one changes, and writes the words.
+ *
+ * Two effects move (floaters, flashes). While one of them is drawn the picture is painted
+ * again every frame over its kept still half; switching both off, or the healthy eye on,
+ * stops it. With reduced motion (the system's or the app's own switch) there is no loop:
+ * the picture is the one still moment. */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CheckGlyph } from "@/components/craft/glyphs.tsx";
+import { motionOk } from "@/components/game/motion.ts";
 import { cue } from "@/lib/feedback.ts";
-import { BLURS, render, soften } from "./effects.ts";
-import { OFFERED, VIEWS, plan, type LedgerCondition, type Switch, type View } from "./plan.ts";
+import { BLURS, STILL_AT, move, soften, still } from "./effects.ts";
+import { MOVING, OFFERED, VIEWS, plan, type LedgerCondition, type Switch, type View } from "./plan.ts";
 import { H, W, drawScene, lightsOf, type Faces } from "./scene.ts";
 import ledger from "./sources.json";
 
@@ -106,6 +112,8 @@ export function VisionScreen() {
   const [healthy, setHealthy] = useState(false);
   const [faces, setFaces] = useState<Faces | null>(null);
   const [more, setMore] = useState(false);
+  const [calm, setCalm] = useState(true); // no loop until motion is known to be welcome
+  const began = useRef<number | null>(null); // when the first moving picture was shown
   const canvas = useRef<HTMLCanvasElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const kept = useRef<Partial<Record<View, { healthy: Uint8ClampedArray; soft?: Uint8ClampedArray }>>>({});
@@ -128,8 +136,21 @@ export function VisionScreen() {
     return () => { live = false; clearTimeout(slow); };
   }, []);
 
+  /* Reduced motion, from the system or from the app's own switch (html[data-motion]). */
+  useEffect(() => {
+    const read = () => setCalm(!motionOk());
+    read();
+    const system = window.matchMedia("(prefers-reduced-motion: reduce)");
+    system.addEventListener("change", read);
+    const app = new MutationObserver(read);
+    app.observe(document.documentElement, { attributes: true, attributeFilter: ["data-motion"] });
+    return () => { system.removeEventListener("change", read); app.disconnect(); };
+  }, []);
+
   /* Paint: the view's healthy picture (drawn once and kept), then the plan's operations. The
-     blur is the one slow step, so it is kept too, the first time a view needs it. */
+     blur is the one slow step, so it is kept too, the first time a view needs it. What does
+     not move is made once per choice; what moves is drawn over it, once if motion is reduced
+     and every frame otherwise, on one clock so a switch does not start the flashes again. */
   useEffect(() => {
     const el = canvas.current;
     const ctx = el?.getContext("2d", { willReadFrequently: true });
@@ -143,11 +164,20 @@ export function VisionScreen() {
     }
     const list = ops ? ops.split(" ") : [];
     if (!pic.soft && list.some((op) => BLURS.includes(op))) pic.soft = soften(pic.healthy, W, H);
+    const rest = still(pic.healthy, W, H, list, lightsOf(view), pic.soft);
     const image = ctx.createImageData(W, H);
-    image.data.set(render(pic.healthy, W, H, list, lightsOf(view), pic.soft));
-    ctx.putImageData(image, 0, 0);
+    const loop = !calm && list.some((op) => (MOVING as string[]).includes(op));
+    const paint = (now: number) => {
+      move(image.data, rest, W, H, list, loop ? STILL_AT + (now - (began.current ??= now)) / 1000 : STILL_AT);
+      ctx.putImageData(image, 0, 0);
+    };
+    paint(performance.now());
     el.dataset.painted = `${view}:${ops}`;
-  }, [view, ops, faces]);
+    el.dataset.moving = String(loop);
+    if (!loop) return;
+    let frame = requestAnimationFrame(function next(now) { paint(now); frame = requestAnimationFrame(next); });
+    return () => cancelAnimationFrame(frame);
+  }, [view, ops, faces, calm]);
 
   /* The words under the picture scroll in their own box on a small screen; its foot fades
      while there is more below, so the box shows that it scrolls. What is in the box changes
@@ -213,7 +243,11 @@ export function VisionScreen() {
           ))}
           {/* What the sentences name and the picture leaves out: not marked, a mark is a switch. */}
           {p.left ? <p className="vs-plate__left" data-testid="vision-left">{p.left}</p> : null}
-          <p className="vs-plate__note">How each effect looks here, and how strong, is an illustration: your notes name it and do not describe it.</p>
+          <p className="vs-plate__note">
+            How each effect looks here, and how strong, is an illustration: your notes name it and do not describe it.
+            {/* A flash that stays could be taken for a lamp, so a still picture says that it is one. */}
+            {calm && p.ops.some((op) => MOVING.includes(op)) ? <span data-testid="vision-still"> Reduced motion is on: the flashes and the floaters are shown still.</span> : null}
+          </p>
         </section>
         <Radios label="Condition" items={CONDITIONS.map((c) => ({ id: c.id, label: c.name }))} value={condition.id} onChange={pick} testid="vision-conditions" wrap />
       </div>

@@ -19,9 +19,15 @@
  *   - the fold: the page never scrolls, the picture, the views and the healthy eye are
  *     above the tab bar at every size, the words scroll in their own box, the box shows
  *     that it scrolls, and its last control comes above the tab bar (criterion 5);
- *   - nothing loops, so there is no frame rate to hold (criterion 8; the craft gate measures
- *     the page's own at 4x CPU slowdown). What can be slow is a repaint, so that is timed:
- *     a view's first blur, and a switch after it.
+ *   - retinal detachment, the one picture that moves. Still (reduced motion, and the plate
+ *     says so): the curtain is the lost field's grey over the left of the picture, the floaters only dim, the flash
+ *     only adds light at an edge, each switch is its own part and all off is the healthy
+ *     picture. Moving: the floaters drift, a flash never comes twice in a second and is
+ *     brief, the loop stops when nothing that moves is drawn and when motion is reduced
+ *     (the system's setting or the app's own switch), and it holds 24 frames a second at
+ *     4x CPU slowdown (criterion 8);
+ *   - every other condition has no loop. What can be slow there is a repaint, so that is
+ *     timed: a view's first blur, and a switch after it.
  *
  * Run: node frontend/tests/vision_assert.mjs http://127.0.0.1:3177 */
 import { chromium } from "playwright";
@@ -33,7 +39,7 @@ const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const ledger = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../src/components/vision/sources.json"), "utf8"));
 const nameOf = (id) => ledger.conditions.find((c) => c.id === id).name;
 /* The conditions on the screen, in its order, and the views: the walks below go through all. */
-const CONDITIONS = ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd", "wet-amd"];
+const CONDITIONS = ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd", "wet-amd", "retinal-detachment"];
 const VIEWS = ["board", "label", "night"];
 const quotesOf = (id) => ledger.conditions.find((c) => c.id === id).effects.flatMap((e) => e.sources.map((s) => s.quote));
 
@@ -84,6 +90,14 @@ const pixel = (page, x, y) => page.evaluate(([px, py]) => [...document.querySele
 const view = async (page, id) => { await page.click(`${T("vision-views")} [data-value="${id}"]`); await settle(page); };
 const condition = async (page, id) => { await page.click(`${T("vision-conditions")} [data-value="${id}"]`); await settle(page); };
 const press = async (page, id) => { await page.click(T(id)); await settle(page); };
+/* How many times the picture is painted in a while: none, for a picture that is still. The
+   canvas's own flag says whether the screen means to loop; this says whether anything does. */
+const paintsIn = (page, ms) => page.evaluate((wait) => new Promise((resolve) => {
+  const proto = CanvasRenderingContext2D.prototype, put = proto.putImageData;
+  let n = 0;
+  proto.putImageData = function count(...args) { n += 1; return put.apply(this, args); };
+  setTimeout(() => { proto.putImageData = put; resolve(n); }, wait);
+}), ms);
 const pressed = (page, id) => page.getAttribute(T(id), "aria-pressed");
 const line = (page) => page.textContent(T("vision-line"));
 /* The healthy picture of the view on screen: press the healthy eye, read, press it back. */
@@ -183,7 +197,7 @@ async function healthyBytes(page) {
     group: document.querySelector('[data-testid="vision-switches"]').getAttribute("aria-label"),
   }));
   check((await page.$$eval(`${T("vision-conditions")} [role="radio"]`, (els) => els.map((e) => `${e.dataset.value}=${e.textContent}`))).join() === CONDITIONS.map((id) => `${id}=${nameOf(id)}`).join(),
-    "the ten conditions are offered, each under the ledger's name");
+    "the eleven conditions are offered, each under the ledger's name");
   await condition(page, "dilated-pupil");
   check(await painted(page) === "label:nearBlur" && (await bytes(page)).hash === near, "after the drops the label is blurred, and it is presbyopia's picture byte for byte (the notes give neither blur a measure)", await painted(page));
   check(await line(page) === "After dilating drops. The drop label, up close: blurred near vision.", "the line uses the knowledge base's words", await line(page));
@@ -404,6 +418,110 @@ async function healthyBytes(page) {
   await ctx.close();
 }
 
+/* ── 2b · retinal detachment, still: the picture reduced motion shows ── */
+let stillBoard = 0; // the still picture's hash, for the moving section to come back to
+{
+  const { ctx, page } = await open(1440, 900, false, { reducedMotion: "reduce" });
+  const moving = () => page.getAttribute(T("vision-scene"), "data-moving");
+  const keep = async (name) => { await settle(page); await page.evaluate((n) => { const el = document.querySelector('[data-testid="vision-scene"]'); (window.__kept ??= {})[n] = el.getContext("2d").getImageData(0, 0, 960, 640).data; }, name); };
+  /* Of the pixels that differ between two kept pictures: how many, how many got darker and
+     lighter, whether any gained a colour, and where the one that gained the most light is. */
+  const diff = (a, c) => page.evaluate(([x, y]) => {
+    const p = window.__kept[x], q = window.__kept[y];
+    let n = 0, darker = 0, lighter = 0, tinted = 0, most = 0, mx = 0, my = 0;
+    for (let i = 0; i < p.length; i += 4) {
+      const d = [p[i] - q[i], p[i + 1] - q[i + 1], p[i + 2] - q[i + 2]];
+      if (!d[0] && !d[1] && !d[2]) continue;
+      n += 1;
+      if (d.every((v) => v <= 0)) darker += 1;
+      if (d.every((v) => v >= 0)) lighter += 1;
+      if (Math.max(...d) - Math.min(...d) > 2 && p[i] < 255 && p[i + 1] < 255 && p[i + 2] < 255 && q[i] === q[i + 1] && q[i] === q[i + 2]) tinted += 1;
+      if (d[0] + d[1] + d[2] > most) { most = d[0] + d[1] + d[2]; mx = (i / 4) % 960; my = Math.floor(i / 4 / 960); }
+    }
+    return { share: n / (p.length / 4), n, darker, lighter, tinted, mx, my };
+  }, [a, c]);
+  const px = (name, x, y) => page.evaluate(([n, a, c]) => [...window.__kept[n].slice((c * 960 + a) * 4, (c * 960 + a) * 4 + 3)], [name, x, y]);
+  const ledOf = (name) => page.evaluate((n) => { const d = window.__kept[n]; let red = 0; for (let y = 232; y < 276; y += 1) for (let x = 400; x < 560; x += 1) { const i = (y * 960 + x) * 4; if (d[i] > 200 && d[i + 1] < 110 && d[i + 2] < 110) red += 1; } return red; }, name);
+  const pct = (v) => `${(v * 100).toFixed(1)}%`;
+
+  await press(page, "vision-healthy");
+  await keep("healthy");
+  const healthyBoard = (await bytes(page)).hash;
+  await condition(page, "retinal-detachment");
+  check(await painted(page) === "board:curtain floaters flashes", "retinal detachment has its three signs on together", await painted(page));
+  check(await moving() === "false" && await paintsIn(page, 600) === 0, "with reduced motion there is no loop: nothing is painted again", await moving());
+  check(await line(page) === "Retinal detachment. The queue board, far away: flashes, floaters and curtain.", "the line names the three in the card's order", await line(page));
+  await keep("all");
+  stillBoard = (await bytes(page)).hash;
+  await page.waitForTimeout(700);
+  check((await bytes(page)).hash === stillBoard, "and the picture is still: the same bytes most of a second later");
+  {
+    const quotes = await page.$$eval(`${T("vision-plate")} blockquote`, (els) => els.map((e) => e.textContent));
+    const marks = await page.$$eval(`${T("vision-plate")} mark`, (els) => els.map((e) => e.textContent.toLowerCase()));
+    const labels = await page.$$eval(`${T("vision-switches")} .ct-label`, (els) => els.map((e) => e.textContent.toLowerCase()));
+    check(quotes.join("|") === "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment.|A painless progressing curtain with peripheral loss suggests retinal detachment needing urgent referral.", "its plate is the card's sentence and the one that says painless and urgent", quotes.join(" | "));
+    check(labels.join() === "flashes,floaters,curtain" && marks.join() === "flashes,floaters,curtain,curtain", "its three switches are the marked words, and the curtain is marked in both sentences", `${labels} / ${marks}`);
+    const left = await page.$$eval(T("vision-left"), (els) => els.map((e) => e.textContent).join("|"));
+    check(left === "Not in the picture: painless and progressing.", "that nothing hurts, and that the curtain advances, are said in words", left);
+    const note = await page.$$eval(T("vision-still"), (els) => els.map((e) => e.textContent.trim()).join("|"));
+    check(note === "Reduced motion is on: the flashes and the floaters are shown still.", "the plate says the picture is a still one: a flash that stays could be taken for a lamp", note);
+  }
+
+  /* Each switch is its own part of the picture. */
+  await press(page, "vision-switch-flashes");
+  await press(page, "vision-switch-floaters");
+  await keep("curtain");
+  check(await painted(page) === "board:curtain" && await moving() === "false", "the curtain alone", await painted(page));
+  const curtain = await diff("curtain", "healthy");
+  const side = [await px("curtain", 0, 0), await px("curtain", 0, 639), await px("curtain", 30, 320), await px("curtain", 60, 100)];
+  check(side.every((rgb) => rgb[0] === rgb[1] && rgb[0] === rgb[2] && rgb[0] === side[0][0]) && side[0][0] > 60 && side[0][0] < 250, "the left of the picture is one even grey, the lost field's: it comes across upright, and it is not black", side.join(" / "));
+  const past = await page.evaluate(() => { const p = window.__kept.curtain, q = window.__kept.healthy; let n = 0; for (let y = 0; y < 640; y += 1) for (let x = Math.ceil(960 * 0.31); x < 960; x += 1) { const i = (y * 960 + x) * 4; if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2]) n += 1; } return n; });
+  check(past === 0, "from a third of the way across, every byte is the healthy picture's", `${past} differ`);
+  check(curtain.share > 0.12 && curtain.share < 0.31, "the curtain is over the side of the picture and most of it is left", pct(curtain.share));
+  check(await ledOf("curtain") === await ledOf("healthy") && await ledOf("healthy") > 300, "the board's number is untouched: no sentence says the centre is lost", `${await ledOf("curtain")} of ${await ledOf("healthy")} red pixels`);
+  console.log(`INFO: the curtain changes ${pct(curtain.share)} of the board's pixels`);
+
+  await press(page, "vision-switch-curtain");
+  check((await bytes(page)).hash === healthyBoard && await line(page) === "Retinal detachment. The queue board, far away: clear. Every effect here is switched off.", "with all three off the board is the healthy picture, byte for byte", await line(page));
+  await press(page, "vision-switch-floaters");
+  await keep("floaters");
+  const specks = await diff("floaters", "healthy");
+  check(await painted(page) === "board:floaters" && specks.n > 0 && specks.darker === specks.n, "floaters only dim what is behind them: every pixel they change is darker", `${specks.darker} of ${specks.n}`);
+  check(specks.share > 0.002 && specks.share < 0.08 && specks.tinted === 0, "they are small and add no colour: almost all of the picture is untouched", `${pct(specks.share)}, ${specks.tinted} tinted`);
+  console.log(`INFO: the floaters change ${pct(specks.share)} of the board's pixels`);
+  await press(page, "vision-switch-floaters");
+  await press(page, "vision-switch-flashes");
+  await keep("flash");
+  const flash = await diff("flash", "healthy");
+  check(await painted(page) === "board:flashes" && flash.n > 0 && flash.lighter === flash.n && flash.tinted === 0, "a flash only adds light, and the light is white: every pixel it changes is lighter, and a grey one stays grey", `${flash.lighter} of ${flash.n}, ${flash.tinted} tinted`);
+  await press(page, "vision-switch-flashes");
+  check(await page.$(T("vision-still")) === null, "with nothing that moves drawn, the plate does not say anything is shown still");
+  await press(page, "vision-switch-flashes");
+  check(flash.share > 0.003 && flash.share < 0.05 && Math.min(flash.mx, 959 - flash.mx, flash.my, 639 - flash.my) < 64 && flash.mx > 0.4 * 960, "it is a small light at an edge of the picture, in the part the curtain has left, never the whole of it", `${pct(flash.share)}, brightest at ${flash.mx},${flash.my}`);
+  console.log(`INFO: a flash at its brightest changes ${pct(flash.share)} of the board's pixels`);
+  await press(page, "vision-switch-floaters");
+  await press(page, "vision-switch-curtain");
+  check((await bytes(page)).hash === stillBoard, "and all three back on is the picture it opened with");
+  for (const v of ["label", "night"]) {
+    await view(page, v);
+    const h = (await bytes(page)).hash;
+    check(await painted(page) === `${v}:curtain floaters flashes` && await moving() === "false", `the three are drawn in the ${v} view too, still`, await painted(page));
+    /* Each of the three is its own part of this view's picture too. */
+    for (const k of ["flashes", "floaters", "curtain"]) {
+      await press(page, `vision-switch-${k}`);
+      check((await bytes(page)).hash !== h, `${v}: switching the ${k} off changes the picture`);
+      await press(page, `vision-switch-${k}`);
+    }
+    check((await bytes(page)).hash === h, `${v}: and all back on is the same picture`);
+  }
+  /* The curtain at night is one grey from top to foot. (That a floater under it is not drawn
+     is vision_logic's to hold: in the still moment none happens to be there.) */
+  await keep("night");
+  const nightSide = await page.evaluate(() => { const d = window.__kept.night, seen = new Set(); for (let y = 0; y < 640; y += 1) for (let x = 0; x < 90; x += 1) { const i = (y * 960 + x) * 4; seen.add(`${d[i]},${d[i + 1]},${d[i + 2]}`); } return [...seen]; });
+  check(nightSide.length === 1 && Number(nightSide[0].split(",")[0]) < 100, "the left of the night is one dark grey, the dimmed picture's own", nightSide.slice(0, 4).join(" / "));
+  await ctx.close();
+}
+
 /* ── 3 · the keyboard ── */
 {
   const { ctx, page } = await open(1440, 900, false);
@@ -555,13 +673,14 @@ for (const [w, h] of [[320, 568], [390, 844], [740, 360], [667, 375], [844, 390]
   await ctx.close();
 }
 
-/* ── 5 · nothing loops, and a repaint is quick on a slow phone ── */
+/* ── 5 · no loop for a picture with nothing that moves, and a repaint is quick on a slow phone ── */
 for (const motion of ["no-preference", "reduce"]) {
   const { ctx, page } = await open(390, 844, true, { reducedMotion: motion });
   await view(page, "night");
   await page.waitForTimeout(600);
   const running = await page.evaluate(() => document.querySelector('[data-testid="vision-root"]').getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
   check(running === 0, `motion ${motion}: nothing on the screen is animating at rest`, String(running));
+  check(await page.getAttribute(T("vision-scene"), "data-moving") === "false" && await paintsIn(page, 500) === 0, `motion ${motion}: the cataract's picture has no loop, and is not painted again`);
   if (motion === "no-preference") {
     const cdp = await ctx.newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
@@ -619,6 +738,138 @@ for (const motion of ["no-preference", "reduce"]) {
     console.log(`INFO: a repaint of the night view at 4x CPU slowdown takes ${times.map((t) => Math.round(t)).join(", ")} ms`);
     check(worst < 500, "after that a switch repaints the picture in under half a second at 4x CPU slowdown", `${Math.round(worst)} ms`);
   }
+  await ctx.close();
+}
+
+/* ── 6 · retinal detachment, moving ── */
+{
+  const { ctx, page } = await open(390, 844, true);
+  const moving = () => page.getAttribute(T("vision-scene"), "data-moving");
+  const hashNow = () => page.evaluate(() => { const el = document.querySelector('[data-testid="vision-scene"]'); const d = el.getContext("2d").getImageData(0, 0, 960, 640).data; let h = 2166136261; for (let i = 0; i < d.length; i += 1) h = Math.imul(h ^ d[i], 16777619); return h >>> 0; });
+  await condition(page, "retinal-detachment");
+  await page.waitForFunction(() => document.querySelector('[data-testid="vision-scene"]').dataset.moving === "true");
+  check(await painted(page) === "board:curtain floaters flashes", "on a phone, with motion welcome, the three are on and the picture moves", await painted(page));
+  check(await page.$(T("vision-still")) === null, "and the plate does not say the picture is still");
+  const a = await hashNow();
+  await page.waitForTimeout(900);
+  check(await hashNow() !== a, "the floaters drift: most of a second later the picture is another one");
+  check(await page.evaluate(() => document.querySelector('[data-testid="vision-root"]').getAnimations({ subtree: true }).filter((x) => x.playState === "running").length) === 0, "and nothing else on the screen is animating");
+
+  /* The flashes alone, for eleven seconds: when each starts, how long it lasts, which side. */
+  await press(page, "vision-switch-curtain");
+  await press(page, "vision-switch-floaters");
+  check(await moving() === "true" && await painted(page) === "board:flashes", "the flashes alone still move", await painted(page));
+  const seen = await page.evaluate(() => new Promise((resolve) => {
+    const ctx2 = document.querySelector('[data-testid="vision-scene"]').getContext("2d");
+    const base = ctx2.getImageData(0, 0, 960, 640).data; // may hold a flash: the darkest reading of each pixel is the healthy one
+    const dark = new Float32Array(960 * 640).fill(765);
+    const frames = [];
+    const t0 = performance.now();
+    (function look(now) {
+      const d = ctx2.getImageData(0, 0, 960, 640).data;
+      let lit = 0, sx = 0;
+      for (let j = 0; j < dark.length; j += 97) { // a pixel in 97 is plenty to see a light this size
+        const v = d[j * 4] + d[j * 4 + 1] + d[j * 4 + 2];
+        if (v < dark[j]) dark[j] = v;
+        if (v > dark[j] + 45) { lit += 1; sx += j % 960; }
+      }
+      frames.push({ t: (now - t0) / 1000, lit, x: lit ? sx / lit : 0 });
+      if (now - t0 < 11000) requestAnimationFrame(look); else resolve(frames);
+    })(t0);
+  }));
+  {
+    /* The first second teaches the reader what dark is; a flash is a run of lit frames after it. */
+    const runs = [];
+    let run = null;
+    for (const f of seen.filter((x) => x.t > 1)) {
+      if (f.lit > 8) { run ??= { start: f.t, end: f.t, x: f.x, most: 0 }; run.end = f.t; if (f.lit > run.most) { run.most = f.lit; run.x = f.x; } }
+      else if (run) { runs.push(run); run = null; }
+    }
+    const gaps = runs.slice(1).map((r, i) => r.start - runs[i].start);
+    const fps = seen.length / seen.at(-1).t;
+    console.log(`INFO: ${runs.length} flashes in ten seconds at ${fps.toFixed(0)} frames a second; they start ${runs.map((r) => r.start.toFixed(1)).join(", ")} s in and last ${runs.map((r) => Math.round((r.end - r.start) * 1000)).join(", ")} ms`);
+    check(runs.length >= 3 && runs.length <= 6, "flashes keep coming: three to six in ten seconds", String(runs.length));
+    check(gaps.length > 0 && Math.min(...gaps) >= 1, "never two in one second (the lock's floor is three a second)", gaps.map((g) => g.toFixed(2)).join(", "));
+    check(runs.every((r) => r.end - r.start <= 0.45), "each is brief: under half a second", runs.map((r) => (r.end - r.start).toFixed(2)).join(", "));
+    check(runs.every((r) => r.x > 0.4 * 960) && Math.max(...runs.map((r) => r.x)) - Math.min(...runs.map((r) => r.x)) > 150, "now at one edge, now at another, and always in the part of the field that is left", runs.map((r) => Math.round(r.x)).join(", "));
+    const dark = seen.filter((f) => f.t > 1 && f.lit === 0).length / seen.filter((f) => f.t > 1).length;
+    check(dark > 0.8, "and most of the time there is none", `${(dark * 100).toFixed(0)}% of frames`);
+  }
+
+  /* The loop stops when nothing that moves is drawn, and comes back with it. */
+  await press(page, "vision-switch-flashes");
+  check(await moving() === "false" && await painted(page) === "board:", "with the flashes and the floaters off there is no loop", await painted(page));
+  await press(page, "vision-switch-curtain");
+  const curtainOnly = await hashNow();
+  await page.waitForTimeout(500);
+  check(await moving() === "false" && await hashNow() === curtainOnly && await paintsIn(page, 500) === 0, "the curtain alone is a still picture, painted once");
+  await press(page, "vision-switch-floaters");
+  await press(page, "vision-switch-flashes");
+  check(await moving() === "true", "switching them back on starts it again");
+  await press(page, "vision-healthy");
+  const healthyNow = await hashNow();
+  await page.waitForTimeout(400);
+  check(await moving() === "false" && await hashNow() === healthyNow && await paintsIn(page, 400) === 0, "the healthy eye is still, and nothing is painted");
+  await press(page, "vision-healthy");
+  await condition(page, "cataract");
+  check(await moving() === "false", "and so is another condition");
+  await condition(page, "retinal-detachment");
+  check(await moving() === "true", "coming back to retinal detachment moves again");
+
+  /* 24 frames a second at 4x CPU slowdown with all three on (criterion 8). */
+  {
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await page.waitForTimeout(500);
+    const paints = await paintsIn(page, 3000);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    console.log(`INFO: at 4x CPU slowdown the moving picture is painted ${(paints / 3).toFixed(1)} times a second`);
+    check(paints / 3 >= 24, "the moving picture holds 24 frames a second at 4x CPU slowdown", `${(paints / 3).toFixed(1)} a second`);
+    const free = await paintsIn(page, 2000);
+    check(free / 2 <= 66, "and one loop paints it, once a frame: never two at once", `${(free / 2).toFixed(1)} a second`);
+  }
+
+  /* A switch pressed again and again does not bring the flashes any faster: one clock runs
+     through every choice. Seven presses a second on the floaters for four seconds, watching
+     the four places a flash can be. */
+  {
+    const starts = await page.evaluate(() => new Promise((resolve) => {
+      const ctx2 = document.querySelector('[data-testid="vision-scene"]').getContext("2d");
+      const SPOTS = [[940, 384], [595, 628], [936, 141], [403, 628]];
+      const read = () => SPOTS.map(([x, y]) => { const d = ctx2.getImageData(x, y, 1, 1).data; return d[0] + d[1] + d[2]; });
+      const dark = read().map(() => 765);
+      const out = [];
+      let lit = false;
+      const t0 = performance.now();
+      const presser = setInterval(() => document.querySelector('[data-testid="vision-switch-floaters"]').click(), 140);
+      (function look(now) {
+        const v = read();
+        v.forEach((s, i) => { if (s < dark[i]) dark[i] = s; });
+        const on = now - t0 > 600 && v.some((s, i) => s > dark[i] + 100);
+        if (on && !lit) out.push((now - t0) / 1000);
+        lit = on;
+        if (now - t0 < 4600) requestAnimationFrame(look); else { clearInterval(presser); resolve(out); }
+      })(t0);
+    }));
+    await settle(page);
+    const gaps = starts.slice(1).map((t, i) => t - starts[i]);
+    console.log(`INFO: with a switch pressed seven times a second, flashes start ${starts.map((t) => t.toFixed(1)).join(", ")} s in`);
+    check(starts.length >= 1 && starts.length <= 3 && gaps.every((g) => g >= 1), "pressing a switch again and again brings no extra flash: still never two in a second", starts.map((t) => t.toFixed(2)).join(", "));
+    if (await pressed(page, "vision-switch-floaters") === "false") await press(page, "vision-switch-floaters");
+  }
+
+  /* Reduced motion, asked for while it runs: the app's own switch, then the system's. */
+  const was = await page.evaluate(() => document.documentElement.dataset.motion ?? null);
+  await page.evaluate(() => { document.documentElement.dataset.motion = "reduce"; });
+  await page.waitForFunction(() => document.querySelector('[data-testid="vision-scene"]').dataset.moving === "false");
+  check((await bytes(page)).hash === stillBoard, "the app's own reduced-motion switch stops the loop on the still picture, byte for byte");
+  await page.evaluate((v) => { if (v === null) delete document.documentElement.dataset.motion; else document.documentElement.dataset.motion = v; }, was);
+  await page.waitForFunction(() => document.querySelector('[data-testid="vision-scene"]').dataset.moving === "true");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForFunction(() => document.querySelector('[data-testid="vision-scene"]').dataset.moving === "false");
+  const calm = (await bytes(page)).hash;
+  await page.waitForTimeout(500);
+  check(calm === stillBoard && await hashNow() === calm, "and so does the system's setting, changed while the screen is open");
   await ctx.close();
 }
 

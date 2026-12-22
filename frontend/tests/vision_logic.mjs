@@ -25,6 +25,13 @@
  *    wavy, nothing is greyed, and outside the middle the picture is the healthy one. It is wet
  *    AMD's, and never drawn with dry AMD's loss.
  *
+ * 7. Retinal detachment is its three signs, on in every view together. The curtain comes
+ *    across from one side (the card's stem) as the same soft grey. Floaters are a
+ *    shower of small soft specks that only dim what is behind them and drift slowly; a flash
+ *    is a brief, soft, white light at an edge of the picture the curtain has left, never
+ *    more than one in any second, and most of the time there is none. What moves is drawn last and only as far
+ *    as the field is left, and with no time given the picture is one still moment.
+ *
  * It cannot see the corridor: tests/vision_assert.mjs reads the canvas in a browser.
  *
  * Run: node --experimental-strip-types frontend/tests/vision_logic.mjs */
@@ -32,9 +39,9 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  DRAWN_IN, OFFERED, ORDER, PHRASES, VIEWS, drawable, effectsOf, plan, unseenOf,
+  DRAWN_IN, MOVING, OFFERED, ORDER, PHRASES, VIEWS, drawable, effectsOf, plan, unseenOf,
 } from "../src/components/vision/plan.ts";
-import { render, soften } from "../src/components/vision/effects.ts";
+import { STILL_AT, move, render, soften, still } from "../src/components/vision/effects.ts";
 
 const SRC = path.resolve(import.meta.dirname, "../src/components/vision");
 const ledger = JSON.parse(readFileSync(path.join(SRC, "sources.json"), "utf8"));
@@ -61,18 +68,27 @@ assert.deepEqual(DRAWN_IN.nearBlur, ["label"]);
 /* And distance blur is its mirror: the two far views, never the label. */
 assert.deepEqual(DRAWN_IN.distanceBlur, ["board", "night"]);
 /* A field loss's sentences name no distance and no time of day: every view. */
-for (const kind of ["sideLoss", "tunnel", "centreLoss"]) assert.deepEqual(DRAWN_IN[kind], views, `${kind} is drawn in every view`);
-/* And it is the last thing done to the picture: its grey covers what was drawn there. */
-assert.deepEqual(ORDER.slice(-3), ["sideLoss", "tunnel", "centreLoss"], "the field losses come after everything else");
+for (const kind of ["sideLoss", "tunnel", "centreLoss", "curtain"]) assert.deepEqual(DRAWN_IN[kind], views, `${kind} is drawn in every view`);
+/* And it is the last thing done to the still picture: its grey covers what was drawn there.
+   The curtain is a field loss too. */
+const LOSSES = ["sideLoss", "tunnel", "centreLoss", "curtain"];
+assert.deepEqual(ORDER.slice(-6, -2), LOSSES, "the field losses come after everything else that is still");
+/* What moves is drawn over the still picture, and only as far as the field is left (section
+   4e): so a loss still covers it. The lock: retinal detachment's three are on in every view. */
+assert.deepEqual(MOVING, ["floaters", "flashes"], "two kinds move");
+assert.deepEqual(ORDER.slice(-2), MOVING, "and they are drawn last, over a picture that is kept");
+for (const kind of MOVING) assert.deepEqual(DRAWN_IN[kind], views, `${kind} is drawn in every view`);
 /* Distortion's sentences name no distance and no time of day either. The order is my choice
    (no offered condition has it with another effect): it bends the picture with the lamps'
    light on it, and a loss is drawn over it. */
 assert.deepEqual(DRAWN_IN.distortion, views, "distortion is drawn in every view");
-assert.equal(ORDER.at(-4), "distortion", "distortion is drawn after the lamps' light and before any loss");
+assert.equal(ORDER[ORDER.indexOf("halo") + 1], "distortion", "distortion is drawn after the lamps' light");
+assert.equal(ORDER[ORDER.indexOf("distortion") + 1], LOSSES[0], "and before any loss");
 
 /* ── 1 · what is offered ── */
-assert.deepEqual(OFFERED, ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd", "wet-amd"],
-  "the ten conditions whose every effect has a renderer: short sight beside the presbyopia its card contrasts it with, glaucoma before its advanced stage, the two tunnels together, wet AMD after the dry AMD its card contrasts it with");
+assert.deepEqual(OFFERED, ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd", "wet-amd", "retinal-detachment"],
+  "all eleven conditions of the ledger: short sight beside the presbyopia its card contrasts it with, glaucoma before its advanced stage, the two tunnels together, wet AMD after the dry AMD its card contrasts it with, and last the one whose picture moves");
+assert.equal(OFFERED.length, ledger.conditions.length, "nothing in the ledger is left undrawn");
 /* The check of phase 2b: the list grows only with what can be drawn whole, and nothing that
    can be is held back. */
 assert.deepEqual(ledger.conditions.filter(drawable).map((c) => c.id).sort(), [...OFFERED].sort(), "every condition that can be drawn whole is offered, and no other");
@@ -81,13 +97,14 @@ for (const id of OFFERED) {
   assert.ok(drawable(byId[id]), `"${id}" is offered and cannot be drawn whole`);
 }
 /* A condition is drawn whole or not at all. */
-assert.ok(!drawable(byId["retinal-detachment"]), "a condition with an effect nothing can draw yet is not drawable");
+const undrawn = { ...byId.cataract, id: "undrawn", effects: [{ kind: "sparkle", sources: [{ file: "x", quote: "sparkles everywhere in the eye" }] }] };
+assert.ok(!drawable(undrawn), "a condition with an effect nothing can draw is not drawable");
 assert.ok(!drawable({ ...byId.cataract, effects: [...byId.cataract.effects, { kind: "sparkle", sources: [{ file: "x", quote: "sparkles everywhere in the eye" }] }] }),
   "one unknown kind makes the whole condition undrawable: it is never half drawn");
 assert.ok(!drawable({ ...byId.presbyopia, effects: [{ kind: "nearBlur", sources: [{ file: "x", quote: "A sentence that has none of the words for it." }] }] }),
   "an effect whose sentence carries none of its words has no label, so the condition is not drawable");
 assert.deepEqual(kindsOf(byId["wet-amd"]), ["distortion"], "wet AMD is its distortion and nothing of dry AMD's picture");
-assert.throws(() => plan(byId["retinal-detachment"], "board", new Set(), false), /cannot be drawn/, "planning a condition that cannot be drawn is an error, not a partial picture");
+assert.throws(() => plan(undrawn, "board", new Set(), false), /cannot be drawn/, "planning a condition that cannot be drawn is an error, not a partial picture");
 
 /* ── 2 · every label is the sentence's own words ── */
 for (const id of OFFERED) {
@@ -142,6 +159,20 @@ assert.equal(effectsOf(byId["dry-amd"])[0].quote, "Dry AMD progresses slowly wit
 /* Wet AMD: the other half of the card dry AMD's plate is cut from. */
 assert.equal(label("wet-amd", "distortion"), "distortion", "not \"sudden distortion\": sudden is about time, and the picture is still");
 assert.equal(effectsOf(byId["wet-amd"])[0].quote, "wet AMD tends to cause sudden distortion.", "wet AMD's plate is its own half of the card's sentence, and dry AMD's loss is never beside this picture");
+
+
+/* Retinal detachment: the card's three signs, in its order. The curtain's plate is the
+   sentence that also says there is no pain and what to do about it. */
+assert.deepEqual(kindsOf(byId["retinal-detachment"]), ["flashes", "floaters", "curtain"]);
+assert.equal(label("retinal-detachment", "flashes"), "flashes");
+assert.equal(label("retinal-detachment", "floaters"), "floaters");
+assert.equal(label("retinal-detachment", "curtain"), "curtain", "not \"progressing curtain\": progressing is about time, and the curtain here is still");
+{
+  const [flashes, floaters, curtain] = effectsOf(byId["retinal-detachment"]);
+  assert.equal(flashes.quote, "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment.");
+  assert.equal(floaters.quote, flashes.quote, "one sentence names the flashes and the floaters");
+  assert.equal(curtain.quote, "A painless progressing curtain with peripheral loss suggests retinal detachment needing urgent referral.", "the curtain's sentence is the one that says painless and progressing");
+}
 
 /* ── 3 · every plan, in every state ── */
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -224,7 +255,13 @@ assert.equal(lineOf("retinitis-pigmentosa", "board"), "Retinitis pigmentosa. The
 assert.equal(lineOf("retinitis-pigmentosa", "night"), "Retinitis pigmentosa. The corridor at night: night blindness and tunnel vision.");
 assert.equal(lineOf("retinitis-pigmentosa", "night", ["tunnel"]), "Retinitis pigmentosa. The corridor at night: night blindness.");
 assert.equal(lineOf("glaucoma", "label", ["sideLoss"]), "Glaucoma. The drop label, up close: clear. Every effect here is switched off.");
-assert.equal(plans, (2 ** 5 + 2 ** 1 + 2 ** 1 + 2 ** 2 + 2 ** 2 + 2 ** 1 + 2 ** 1 + 2 ** 2 + 2 ** 1 + 2 ** 1) * 3 * 2, "every state of the ten conditions was planned");
+for (const v of VIEWS) {
+  const Place = v.place.charAt(0).toUpperCase() + v.place.slice(1);
+  assert.equal(lineOf("retinal-detachment", v.id), `Retinal detachment. ${Place}: flashes, floaters and curtain.`, "the three are on in every view together (the lock)");
+}
+assert.equal(lineOf("retinal-detachment", "night", ["flashes", "floaters"]), "Retinal detachment. The corridor at night: curtain.");
+assert.equal(lineOf("retinal-detachment", "label", ["curtain"]), "Retinal detachment. The drop label, up close: flashes and floaters.");
+assert.equal(plans, (2 ** 5 + 2 ** 1 + 2 ** 1 + 2 ** 2 + 2 ** 2 + 2 ** 1 + 2 ** 1 + 2 ** 2 + 2 ** 1 + 2 ** 1 + 2 ** 3) * 3 * 2, "every state of the eleven conditions was planned");
 
 /* ── 3b · named in the notes, and not in the picture ── */
 const left = (id) => plan(byId[id], "board", new Set(), false).left;
@@ -234,6 +271,7 @@ assert.equal(left("cataract"), "", "a condition whose sentences name nothing els
 assert.equal(left("presbyopia"), "");
 assert.equal(left("myopia"), "Not in the picture: the pinhole produces a marked improvement.", "the plate's sentence ends on the pinhole, and the picture is the eye without one");
 assert.equal(left("glaucoma"), "Not in the picture: it often goes unnoticed.", "the picture shows a loss, and the sentence says the patient often does not notice one");
+assert.equal(left("retinal-detachment"), "Not in the picture: painless and progressing.", "no picture shows that nothing hurts, and this one's curtain does not advance: its sentence says both");
 /* A word about time alone ("sudden", "slowly") is on the plate in its sentence and makes no
    line of its own: "Not in the picture: sudden." is no sentence. */
 for (const id of ["advanced-glaucoma", "retinitis-pigmentosa", "dry-amd", "wet-amd"]) assert.equal(left(id), "", id);
@@ -274,6 +312,11 @@ for (const v of views) {
   assert.deepEqual(ops("advanced-glaucoma", v), ["tunnel"]);
   assert.deepEqual(ops("dry-amd", v), ["centreLoss"]);
   assert.deepEqual(ops("wet-amd", v), ["distortion"], "dry and wet AMD are never one picture");
+  assert.deepEqual(ops("retinal-detachment", v), ["curtain", "floaters", "flashes"], "the curtain first: it is part of the still picture, and what moves is drawn over it");
+}
+assert.deepEqual(ops("retinal-detachment", "board", ["curtain"]), ["floaters", "flashes"]);
+for (const v of views) {
+  for (const id of OFFERED) if (id !== "retinal-detachment") assert.ok(!ops(id, v).some((k) => MOVING.includes(k)), `${id}: nothing in its picture moves`);
 }
 assert.deepEqual(ops("retinitis-pigmentosa", "board"), ["tunnel"]);
 assert.deepEqual(ops("retinitis-pigmentosa", "label"), ["tunnel"]);
@@ -596,6 +639,216 @@ for (const kind of ["glare", "halo"]) {
     }
     assert.ok(most >= 4 && most <= 8, `at full size the furthest a pixel moves is about half a hundredth of the picture's width (${most} pixels)`);
   }
+}
+/* ── 4d · the curtain ──
+   Retinal detachment's "shadow/curtain". The card's stem says "loss of side vision and a
+   'curtain' coming across", so it comes from a side, upright, as the same soft grey every
+   lost field is. Which side, and how far across it has come, are an illustration: the left
+   of the picture, and most of it left. */
+{
+  const two = new Uint8ClampedArray(W * H * 4).map((_, i) => (i % 4 === 3 || i >= W * (H / 2) * 4 ? 255 : 0));
+  const out = render(two, W, H, ["curtain"], LAMP);
+  for (let i = 0; i < out.length; i += 4) assert.ok(out[i] === out[i + 1] && out[i] === out[i + 2], "curtain: a grey picture stays grey");
+  const lost = (x, y) => Math.abs(out[(y * W + x) * 4] - two[(y * W + x) * 4]) / 127.5;
+  const cols = Array.from({ length: W }, (_, x) => lost(x, 2));
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) assert.ok(Math.abs(lost(x, y) - cols[x]) < 0.02, `curtain: column ${x} is lost alike from top to foot (it comes across upright)`);
+  for (let x = 0; x < W; x += 1) {
+    if ((x + 0.5) / W < 0.08) assert.ok(cols[x] > 0.99, `curtain: the side of the picture is gone (column ${x})`);
+    if ((x + 0.5) / W > 0.33) assert.equal(cols[x], 0, `curtain: column ${x}, past it, is the healthy picture`);
+    if (x > 0) assert.ok(cols[x] <= cols[x - 1] + 0.01, `curtain: it only clears further across (column ${x})`);
+    if (x > 0) assert.ok(Math.abs(cols[x] - cols[x - 1]) <= 0.13, `curtain: no hard edge (a step of ${Math.abs(cols[x] - cols[x - 1]).toFixed(3)} at column ${x})`);
+  }
+  const share = (test) => cols.filter(test).length / W;
+  assert.ok(share((k) => k > 0.2 && k < 0.8) > 0.05, "curtain: its edge is a band, not a line");
+  assert.ok(share((k) => k === 0) > 0.65, `curtain: two thirds of the picture and more are untouched (${share((k) => k === 0).toFixed(2)})`);
+  assert.ok(share((k) => k > 0.5) > 0.12 && share((k) => k > 0.5) < 0.25, `curtain: and a fifth or so is under it (${share((k) => k > 0.5).toFixed(2)})`);
+  assert.equal(cols[W / 2], 0, "curtain: the middle of the picture is untouched: no sentence says the centre is lost");
+  /* The grey is the lost field's: as light as the picture, never black and never a colour. */
+  const meanLum = (px) => { let s = 0; for (let i = 0; i < px.length; i += 4) s += lum([px[i], px[i + 1], px[i + 2]]); return s / (px.length / 4); };
+  const drawn = render(base, W, H, ["curtain"], LAMP);
+  for (const [x, y] of [[0, 0], [0, H - 1], [3, 30]]) {
+    const rgb = at(drawn, x, y);
+    assert.ok(rgb[0] === rgb[1] && rgb[0] === rgb[2] && Math.abs(rgb[0] - meanLum(base)) <= 1, `curtain: ${x},${y} is an even grey, as light as the picture (${rgb} against ${meanLum(base).toFixed(1)})`);
+  }
+  for (const [x, y] of [[W - 1, 0], [W - 1, H - 1], [65, 40], [W / 2, H / 2]]) assert.deepEqual(at(drawn, x, y), at(base, x, y), `curtain: ${x},${y} keeps its own bytes`);
+  /* It is a loss, so it is drawn over a lamp's light. */
+  const side = [{ x: 3, y: H / 2, r: 3 }];
+  for (const kind of ["glare", "halo"]) {
+    const lit = render(base, W, H, [kind], side);
+    assert.deepEqual(render(base, W, H, ["curtain", kind], side), render(lit, W, H, ["curtain"], side), `${kind} and the curtain: the curtain is drawn last`);
+    assert.ok(differs(render(base, W, H, ["curtain", kind], side), render(drawn, W, H, [kind], side)), `${kind} and the curtain: and the other order is another picture`);
+  }
+  const flat = new Uint8ClampedArray(W * H * 4).fill(140).map((v, i) => (i % 4 === 3 ? 255 : v));
+  assert.deepEqual(render(flat, W, H, ["curtain"], LAMP), flat, "curtain: an even grey picture is unchanged");
+  /* The real picture's size: the same columns go, and the edge is a wide one. */
+  {
+    const w = 960, h = 640;
+    const big = new Uint8ClampedArray(w * h * 4).map((_, i) => (i % 4 === 3 || i >= w * (h / 2) * 4 ? 255 : 0));
+    const o = render(big, w, h, ["curtain"], []);
+    const k = (x) => Math.abs(o[(5 * w + x) * 4] - big[(5 * w + x) * 4]) / 127.5;
+    assert.ok(k(0) > 0.99 && k(60) > 0.99 && k(300) === 0 && k(959) === 0, "at full size the left is gone and the rest is clear");
+    let steep = 0;
+    for (let x = 0; x + 1 < w; x += 1) steep = Math.max(steep, Math.abs(k(x + 1) - k(x)));
+    assert.ok(steep <= 0.03, `and the curtain's edge is a wide one (${steep.toFixed(3)} a column at most)`);
+  }
+}
+/* ── 4e · what moves: floaters and flashes ──
+   With no time given the picture is one still moment (reduced motion shows that one). Given
+   a time, the floaters have drifted and a flash is there or is not. */
+{
+  const w = 240, h = 160;
+  const flatOf = (v) => new Uint8ClampedArray(w * h * 4).fill(v).map((b, i) => (i % 4 === 3 ? 255 : b));
+  const pale = flatOf(200), dim = flatOf(60);
+  const every = (fn) => { for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) fn(x, y, (y * w + x) * 4); };
+  const steepestOf = (px) => { let worst = 0; every((x, y, i) => { if (x + 1 < w) worst = Math.max(worst, Math.abs(px[i + 4] - px[i])); if (y + 1 < h) worst = Math.max(worst, Math.abs(px[i + w * 4] - px[i])); }); return worst; };
+  /* Patches of the picture that are changed by more than `min`, counted whole. */
+  const patches = (px, was, min) => {
+    const hit = new Uint8Array(w * h);
+    every((x, y, i) => { if (Math.abs(px[i] - was) > min) hit[y * w + x] = 1; });
+    let n = 0;
+    for (let j = 0; j < hit.length; j += 1) {
+      if (hit[j] !== 1) continue;
+      n += 1;
+      const stack = [j];
+      hit[j] = 2;
+      while (stack.length) {
+        const k = stack.pop(), x = k % w;
+        for (const nb of [k - w, k + w, x > 0 ? k - 1 : -1, x + 1 < w ? k + 1 : -1]) if (nb >= 0 && nb < hit.length && hit[nb] === 1) { hit[nb] = 2; stack.push(nb); }
+      }
+    }
+    return n;
+  };
+  const share = (px, was, min) => { let n = 0; every((x, y, i) => { if (Math.abs(px[i] - was) > min) n += 1; }); return n / (w * h); };
+
+  /* Floaters. */
+  const floatAt = (t) => render(pale, w, h, ["floaters"], [], undefined, t);
+  const f0 = floatAt(STILL_AT);
+  assert.deepEqual(render(pale, w, h, ["floaters"], []), f0, "floaters: with no time given, the still moment");
+  every((x, y, i) => {
+    assert.ok(f0[i] <= 200 && f0[i] === f0[i + 1] && f0[i] === f0[i + 2] && f0[i + 3] === 255, `floaters: ${x},${y} is only dimmed, with no colour added`);
+    assert.ok(f0[i] >= 100, `floaters: a floater dims what is behind it, by under half (${f0[i]} of 200 at ${x},${y})`);
+  });
+  {
+    /* No hard edge, measured at the picture's real size (at a quarter of it a speck is two
+       pixels across and any edge is steep). A disc with an edge would step by its whole
+       darkness, 80 or more. */
+    const bw = 960, bh = 640;
+    const big = render(new Uint8ClampedArray(bw * bh * 4).fill(200).map((b, i) => (i % 4 === 3 ? 255 : b)), bw, bh, ["floaters"], []);
+    let worst = 0, darkest = 200;
+    for (let i = 0; i + 4 < big.length; i += 4) { worst = Math.max(worst, Math.abs(big[i + 4] - big[i])); darkest = Math.min(darkest, big[i]); }
+    for (let i = 0; i + bw * 4 < big.length; i += 4) worst = Math.max(worst, Math.abs(big[i + bw * 4] - big[i]));
+    assert.ok(darkest < 150 && darkest > 100 && worst <= 20, `floaters: soft specks, no hard edge (the darkest is ${darkest} of 200, and the steepest step is ${worst})`);
+  }
+  assert.ok(patches(f0, 200, 12) >= 7 && patches(f0, 200, 12) <= 24, `floaters: a shower of them, as the stem says (${patches(f0, 200, 12)})`);
+  assert.ok(share(f0, 200, 12) > 0.004 && share(f0, 200, 12) < 0.05, `floaters: small, and most of the picture is untouched (${share(f0, 200, 12).toFixed(3)} of it)`);
+  assert.deepEqual(render(dim, w, h, ["floaters"], []).map((v, i) => (i % 4 === 3 ? 255 : Math.round(v * 200 / 60))).filter((v, i) => Math.abs(v - f0[i]) > 6).length, 0, "floaters: they take a share of the light behind them, so a dark wall is dimmed by as much of itself");
+  /* They drift, slowly, and stay in the picture. */
+  let jump = 0, fewest = Infinity;
+  for (let t = 0; t < 30; t += 1) {
+    const a = floatAt(t), b2 = floatAt(t + 1 / 30);
+    for (let i = 0; i < a.length; i += 4) jump = Math.max(jump, Math.abs(a[i] - b2[i]));
+    fewest = Math.min(fewest, patches(a, 200, 12));
+  }
+  assert.ok(differs(floatAt(STILL_AT + 2), f0), "floaters: two seconds on they have moved");
+  assert.ok(jump > 0 && jump <= 30, `floaters: they drift and never jump (the most a pixel changes in a thirtieth of a second is ${jump} of 255)`);
+  assert.ok(fewest >= 6, `floaters: and they stay in the picture (never fewer than ${fewest} in half a minute)`);
+
+  /* Flashes. */
+  const flashAt = (t) => render(dim, w, h, ["flashes"], [], undefined, t);
+  const gainOf = (px) => { let most = 0, mx = 0, my = 0; every((x, y, i) => { if (px[i] - 60 > most) { most = px[i] - 60; mx = x; my = y; } }); return { most, x: mx, y: my }; };
+  /* Which edge of the picture a point is at, if it is within a tenth of one (a faint flash is a
+     flat patch of equal bytes, and the first of them is found). */
+  const edgeOf = (g) => [["left", g.x / w], ["right", 1 - g.x / w], ["top", g.y / h], ["foot", 1 - g.y / h]].filter(([, d]) => d < 0.1).map(([name]) => name)[0] ?? "none";
+  const s0 = flashAt(STILL_AT);
+  assert.deepEqual(render(dim, w, h, ["flashes"], []), s0, "flashes: with no time given, the still moment");
+  assert.ok(gainOf(s0).most > 60, `flashes: and a flash is in it, so its switch shows in a still picture (${gainOf(s0).most} of 255 added)`);
+  every((x, y, i) => assert.ok(s0[i] >= 60 && s0[i] === s0[i + 1] && s0[i] === s0[i + 2] && s0[i + 3] === 255, `flashes: ${x},${y} only gains light, and the light is white`));
+  assert.ok(steepestOf(s0) <= 30, `flashes: a soft light, no hard edge (a step of ${steepestOf(s0)} at most)`);
+  assert.ok(share(s0, 60, 3) > 0.003 && share(s0, 60, 3) < 0.04, `flashes: a small part of the picture, never the whole of it (${share(s0, 60, 3).toFixed(3)})`);
+  /* Forty seconds, sixty looks a second: when a flash starts, how long it lasts, where it is. */
+  const starts = [], sides = new Set();
+  let litFor = 0, longest = 0, run = 0, peak = { most: 0, x: 0 };
+  for (let n = 0; n < 40 * 60; n += 1) {
+    const px = flashAt(n / 60), g = gainOf(px);
+    if (g.most > 0) {
+      if (run === 0) { starts.push(n / 60); peak = g; }
+      if (g.most > peak.most) peak = g;
+      run += 1;
+      litFor += 1;
+      longest = Math.max(longest, run);
+      assert.notEqual(edgeOf(g), "none", `flashes: a flash is at an edge of the picture (its brightest point is at ${g.x},${g.y})`);
+      assert.ok(g.x / w > 0.4, `flashes: and in the part of the field the curtain has left (x ${g.x} of ${w})`);
+    } else {
+      if (run > 0) sides.add(edgeOf(peak));
+      run = 0;
+      assert.deepEqual(px, dim, `flashes: between flashes the picture is untouched (${(n / 60).toFixed(2)} s)`);
+    }
+  }
+  assert.ok(starts.length >= 10 && starts.length <= 30, `flashes: they keep coming (${starts.length} in forty seconds)`);
+  const gaps = starts.slice(1).map((t, i) => t - starts[i]);
+  assert.ok(Math.min(...gaps) >= 1.2, `flashes: never more than one in any second, where the lock's floor is three (the shortest wait is ${Math.min(...gaps).toFixed(2)} s)`);
+  assert.ok(new Set(gaps.map((g) => g.toFixed(1))).size >= 3, "flashes: and not to a beat");
+  assert.ok(longest / 60 <= 0.4, `flashes: a flash is brief (${(longest / 60).toFixed(2)} s at most)`);
+  assert.ok(litFor / (40 * 60) < 0.15, `flashes: most of the time there is none (${(litFor / 2400).toFixed(2)} of it lit)`);
+  assert.deepEqual([...sides].sort(), ["foot", "right"], "flashes: now at one edge, now at another: the notes name none");
+
+  /* The two halves of render: what is still is kept, what moves is drawn over it each frame. */
+  const all = ["curtain", "glare", "floaters", "flashes"];
+  const kept = still(base, W, H, all, LAMP);
+  assert.deepEqual(base, frozen, "still does not write to the healthy picture");
+  assert.deepEqual(kept.px, render(base, W, H, ["curtain", "glare"], LAMP), "the kept picture is everything that does not move");
+  const keptWas = new Uint8ClampedArray(kept.px);
+  const frame = new Uint8ClampedArray(base.length);
+  for (const t of [0, STILL_AT, 3.3, 7, 3.3]) {
+    move(frame, kept, W, H, all, t);
+    assert.deepEqual(frame, render(base, W, H, all, LAMP, undefined, t), `a frame at ${t} s is the whole picture at that time: nothing is left over from the frame before`);
+    assert.deepEqual(kept.px, keptWas, "and drawing a frame does not write to the kept picture");
+  }
+  assert.ok(differs(render(base, W, H, all, LAMP, undefined, 7), render(base, W, H, all, LAMP, undefined, 3.3)), "and two times are two pictures");
+  move(frame, still(base, W, H, ["curtain", "glare"], LAMP), W, H, ["curtain", "glare"], 5);
+  assert.deepEqual(frame, kept.px, "with nothing that moves, a frame is the kept picture");
+  for (const t of [0, 4.2]) assert.deepEqual(render(base, W, H, ["fade"], LAMP, undefined, t), render(base, W, H, ["fade"], LAMP), "a picture with nothing that moves is the same at every time");
+  /* A lost field is lost to what moves too: under the curtain there is no floater and no
+     flash, and where the field is whole they are as they are without it. Half lost, half
+     drawn. A map of my own says which part is seen, so the check does not lean on where a
+     floater happens to be. */
+  {
+    const right = new Float32Array(w * h).map((_, j) => (j % w >= w / 2 ? 0 : 1)); // the right half is lost: the flashes are there
+    const half = new Float32Array(w * h).fill(0.5);
+    let hiddenFloater = false, hiddenFlash = false;
+    for (let n = 0; n < 80; n += 1) {
+      const t = n / 8;
+      for (const [kind, flat, v] of [["floaters", pale, 200], ["flashes", dim, 60]]) {
+        const open = new Uint8ClampedArray(flat.length), shut = new Uint8ClampedArray(flat.length), mid = new Uint8ClampedArray(flat.length);
+        move(open, { px: flat, seen: null }, w, h, [kind], t);
+        move(shut, { px: flat, seen: right }, w, h, [kind], t);
+        move(mid, { px: flat, seen: half }, w, h, [kind], t);
+        every((x, y, i) => {
+          if (x >= w / 2) {
+            assert.equal(shut[i], v, `${kind}: nothing is drawn where the field is lost (${x},${y} at ${t} s)`);
+            if (open[i] !== v) { if (kind === "floaters") hiddenFloater = true; else hiddenFlash = true; }
+          } else assert.equal(shut[i], open[i], `${kind}: and where it is whole the picture is as it is without a loss`);
+          assert.ok(Math.abs((mid[i] - v) - (open[i] - v) / 2) <= 1, `${kind}: half lost is half drawn (${x},${y})`);
+        });
+      }
+    }
+    assert.ok(hiddenFloater && hiddenFlash, "the case: a floater and a flash were in the lost half, and were not drawn");
+  }
+  /* And the curtain gives that map: under it nothing moves. */
+  const under = still(pale, w, h, ["curtain", "floaters", "flashes"], []);
+  assert.ok(under.seen && under.seen.length === w * h, "a loss with something that moves keeps how much of each pixel is seen");
+  assert.ok(under.seen[0] < 0.01 && under.seen[w * h - 1] === 1, "nothing at the left, under the curtain, and everything at the right");
+  assert.equal(still(pale, w, h, ["curtain"], []).seen, null, "it is not kept when nothing moves");
+  assert.equal(still(pale, w, h, ["floaters"], []).seen, null, "nor when nothing is lost");
+  let showed = false;
+  for (let n = 0; n < 240; n += 1) {
+    const withCurtain = render(pale, w, h, ["curtain", "floaters"], [], undefined, n / 8), alone = render(pale, w, h, ["floaters"], [], undefined, n / 8);
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w * 0.09 - 1; x += 1) {
+      assert.equal(withCurtain[(y * w + x) * 4], 200, `under the curtain no floater is drawn (${x},${y} at ${n / 8} s)`);
+      if (alone[(y * w + x) * 4] !== 200) showed = true;
+    }
+  }
+  assert.ok(showed, "the case: without the curtain a floater does drift through the left of the picture");
 }
 /* The blurred picture is the slow step and the screen keeps it: handing it back changes
    nothing, and it is not used when no blur is on. */

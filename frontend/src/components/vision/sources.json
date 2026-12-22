@@ -163,6 +163,10 @@
             {
               "file": "tools/flashcards/static_cards.py",
               "quote": "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment."
+            },
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Flashes of light, a shower of new floaters, and a 'curtain' over the vision suggest:"
             }
           ]
         },
@@ -172,6 +176,10 @@
             {
               "file": "tools/flashcards/static_cards.py",
               "quote": "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment."
+            },
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Flashes of light, a shower of new floaters, and a 'curtain' over the vision suggest:"
             }
           ]
         },
@@ -180,14 +188,22 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
+              "quote": "A painless progressing curtain with peripheral loss suggests retinal detachment needing urgent referral."
+            },
+            {
+              "file": "tools/flashcards/static_cards.py",
               "quote": "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment."
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "A painless progressing curtain with peripheral loss suggests retinal detachment needing urgent referral."
+              "quote": "A patient over 50 with sudden painless loss of side vision and a 'curtain' coming across should be:"
             }
           ]
         }
+      ],
+      "unseen": [
+        "painless",
+        "progressing"
       ]
     },
     {

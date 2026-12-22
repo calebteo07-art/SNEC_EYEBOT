@@ -8,10 +8,12 @@
  * The line names the effects in the ledger's order, which is the switches' order.
  * What a sentence names and no picture can show (pain, nausea, how light feels) is the
  * ledger's `unseen`: it is said under the sentences, in the sentence's own words.
+ * Two kinds move (floaters drift, a flash comes and goes): the plan only names them, and
+ * effects.ts draws them at a time.
  * tests/vision_logic.mjs walks every state. */
 
 export type View = "board" | "label" | "night";
-export type Kind = "blur" | "nearBlur" | "distanceBlur" | "glare" | "halo" | "fade" | "nightLoss" | "distortion" | "sideLoss" | "tunnel" | "centreLoss";
+export type Kind = "blur" | "nearBlur" | "distanceBlur" | "glare" | "halo" | "fade" | "nightLoss" | "distortion" | "sideLoss" | "tunnel" | "centreLoss" | "curtain" | "floaters" | "flashes";
 
 export interface LedgerSource { file: string; quote: string }
 export interface LedgerEffect { kind: string; sources: LedgerSource[] }
@@ -29,8 +31,9 @@ export const VIEWS: Array<{ id: View; label: string; place: string }> = [
  *  the close view's alone and distance blur the two far views'; haloes and the night's loss
  *  are the night's (the lock); glare needs a lamp in the picture, and the close view has
  *  none. A field loss and distortion are drawn in every view: their sentences name no
- *  distance and no time of day. A kind that is not here has no renderer yet, and a
- *  condition that has it is not offered. */
+ *  distance and no time of day. So are retinal detachment's three, on together everywhere
+ *  (the lock). A kind that is not here has no renderer, and a condition that has it is not
+ *  offered. */
 export const DRAWN_IN: Record<Kind, View[]> = {
   blur: ["board", "label", "night"],
   nearBlur: ["label"],
@@ -43,20 +46,31 @@ export const DRAWN_IN: Record<Kind, View[]> = {
   sideLoss: ["board", "label", "night"],
   tunnel: ["board", "label", "night"],
   centreLoss: ["board", "label", "night"],
+  curtain: ["board", "label", "night"],
+  floaters: ["board", "label", "night"],
+  flashes: ["board", "label", "night"],
 };
+
+/** The kinds that move. They are drawn over a picture that is kept, a frame at a time; with
+ *  reduced motion they are drawn once, still. */
+export const MOVING: Kind[] = ["floaters", "flashes"];
 
 /** The order the operations are applied in, whatever order the switches were pressed in:
  *  the blur first (it is the slow step, so the screen keeps it per view), then what the eye
  *  loses, then what the lamps add on top. Distortion bends the picture as it then is, the
- *  lamps' light with it (my choice: no offered condition has both). A field loss is last: its grey covers whatever was drawn there, and
- *  is taken from the picture as it then is. */
-export const ORDER: Kind[] = ["blur", "nearBlur", "distanceBlur", "nightLoss", "fade", "glare", "halo", "distortion", "sideLoss", "tunnel", "centreLoss"];
+ *  lamps' light with it (my choice: no offered condition has both). A field loss is the
+ *  last thing done to the still picture: its grey covers whatever was drawn there, and is
+ *  taken from the picture as it then is. The curtain is a field loss. What moves comes
+ *  after, over the kept picture, and is drawn only as far as the field is left (my choice:
+ *  the grey stays one even grey, and nothing is drawn on it). */
+export const ORDER: Kind[] = ["blur", "nearBlur", "distanceBlur", "nightLoss", "fade", "glare", "halo", "distortion", "sideLoss", "tunnel", "centreLoss", "curtain", "floaters", "flashes"];
 
 /** Ways a source sentence names each kind, in order of preference. An effect's label is the
  *  first of these that one of its own cited sentences carries. Cataract's blur is "blur", not
  *  the sentence's "gradual blur": gradual is about time, and the picture is still (so are
- *  "early" night blindness, "gradual" central vision loss and "sudden" distortion). Glaucoma keeps its "first":
- *  that word is the stage, and the picture is drawn as that stage. */
+ *  "early" night blindness, "gradual" central vision loss, "sudden" distortion and a
+ *  "progressing" curtain). Glaucoma keeps its "first": that word is the stage, and the
+ *  picture is drawn as that stage. */
 export const PHRASES: Record<Kind, string[]> = {
   blur: ["blurred vision", "blur"],
   nearBlur: ["poor near vision", "blurred near vision", "near reading suffers"],
@@ -69,11 +83,14 @@ export const PHRASES: Record<Kind, string[]> = {
   sideLoss: ["peripheral vision is lost first"],
   tunnel: ["tunnel vision"],
   centreLoss: ["central vision loss"],
+  curtain: ["curtain"],
+  floaters: ["floaters"],
+  flashes: ["flashes"],
 };
 
 /** The conditions on the screen: every one in the ledger that is drawable whole, and no
  *  other (tests/vision_logic.mjs). */
-export const OFFERED = ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd", "wet-amd"];
+export const OFFERED = ["cataract", "presbyopia", "myopia", "dilated-pupil", "angle-closure", "glaucoma", "advanced-glaucoma", "retinitis-pigmentosa", "dry-amd", "wet-amd", "retinal-detachment"];
 
 export interface Effect { kind: Kind; words: string; quote: string; file: string; at: number }
 export interface Switch extends Effect { here: boolean; on: boolean }

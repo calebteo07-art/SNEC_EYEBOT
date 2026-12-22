@@ -2034,6 +2034,75 @@ with. Held by `vision_logic.mjs` section 4c and by `vision_assert.mjs`.
   bank's "a fresh scotoma" card is no longer cited, since nothing here draws a scotoma for
   wet AMD.
 
+**Built 2026-12-22 (phase 2b, fifth part): retinal detachment, and the first picture that
+moves.** Three new kinds, `curtain`, `floaters` and `flashes`. All eleven conditions of the
+ledger are offered, retinal detachment last. Held by `vision_logic.mjs` sections 4d and 4e
+and by `vision_assert.mjs` sections 2b and 6.
+- *Chosen from six pictures* on the real corridor in all three views (four curtains: from
+  above, from the side, a dark shadow from above, an arch; two sets of floaters; two
+  flashes), ranked by an independent reviewer who was not told which was built. I had built
+  the curtain from above, and the reviewer ranked it second: its soft edge fell on the line
+  between the ceiling and the wall and read as a grey ceiling, and as a header band on the
+  label. What is built is the reviewer's first.
+- *The curtain comes across from one side*, upright, as the lost field's own even grey with
+  its soft edge. The card whose explanation is on the plate has the stem "sudden painless
+  loss of side vision and a 'curtain' coming across", and the ledger cites it; another stem
+  says "like a curtain coming down", and I took the card the plate quotes. Which side (the
+  left) and how far it has come (gone over the first tenth of the picture's width, whole
+  from three tenths) are illustrations. The middle is untouched: no sentence says the
+  centre is lost. A dark shadow by day read as a letterbox, and an arch as the start of
+  glaucoma's tunnel.
+- *The curtain does not advance.* Its sentence says "progressing"; a speed would be mine.
+- *Floaters are a shower of small soft specks*: thirteen, round, each taking a third or so
+  of the light behind it at its middle and none a little way out. "A shower of new
+  floaters" is a stem's words; that they are dim and round, their sizes and their slow sway
+  about a home are illustrations. Five larger ones read as patches of field loss, and
+  threads would be detail nobody named. They only dim, so at night they are faint.
+- *A flash is a soft white light at an edge of the picture*, there for under a third of a
+  second: four in ten seconds, then round again, the waits 2.7, 1.8, 3.3 and 2.2 seconds.
+  "Flashes of light" is a stem's words; where, how big and how often are illustrations. It
+  is at the right edge and the foot by turns (no sentence names a place), always in the
+  part of the field the curtain has left, and never at the top, where light added to a
+  white ceiling cannot be seen. An arc of light looked more like a flash and was a shape of
+  mine. The floor "at most three a second" is held at one a second and less.
+- *What moves is drawn last and only as far as the field is left.* The still half of the
+  picture is made once per choice and kept; each frame is that picture with the floaters
+  and the flash of the moment over it, each scaled by how much of the pixel the curtain has
+  left. So under the curtain there is no floater and no flash, and the curtain's grey never
+  flickers with them.
+- *The loop* runs only while floaters or flashes are drawn. Switching both off, the healthy
+  eye, or another condition stops it: the switches are the way to stop what moves. One
+  clock runs through every choice, so pressing a switch cannot start a flash early (the
+  harness presses one seven times a second and counts the flashes). A still picture is
+  painted once: the harness counts the paints.
+- *Reduced motion*, the system's or the app's own switch, read while the screen is open:
+  no loop. The picture is one still moment with the first flash at its brightest, so the
+  "Flashes" switch still changes the picture. A flash that stays can be taken for a lamp,
+  so the plate's standing line gains "Reduced motion is on: the flashes and the floaters
+  are shown still." These are words of mine about the picture, like the line they follow.
+- *Labels*: "Flashes", "Floaters", "Curtain" (not "progressing curtain"). The line reads
+  "Retinal detachment. The queue board, far away: flashes, floaters and curtain."
+- *The plate is two sentences*: the card's "Flashes, floaters and a progressing
+  shadow/curtain are classic warning signs of retinal detachment." and, for the curtain, "A
+  painless progressing curtain with peripheral loss suggests retinal detachment needing
+  urgent referral." The curtain is marked in both.
+- *"Not in the picture: painless and progressing."* Nothing in a picture says that nothing
+  hurts, and this curtain is still. The fourth part ruled that a word about time makes no
+  line of its own; here it stands beside another word and the line reads. I first listed
+  "needing urgent referral" and the reviewer called it over-reach: it is what to do, not
+  what the patient sees, and listing it implies a picture could show it. It stays on the
+  plate in its sentence.
+- *Known limits*, each in the backlog:
+  - The brief says "in one eye" is said in words. No sentence on the plate says it (a stem
+    the ledger does not cite does), so it is not said yet.
+  - "Flashes, floaters and curtain" wants an article; the frame takes only the sentence's
+    words, and the sentence's "a" belongs to "a progressing shadow/curtain".
+  - "With peripheral loss" is on the plate, drawn (the curtain comes from the edge) and
+    not marked.
+  - The floaters are in the same places in all three views, which shows under reduced
+    motion.
+  - A flash over a pale wall or the label's paper is faint: white light on white.
+
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
 five rounds of questions and three rounds of looks:

@@ -261,3 +261,21 @@ def test_a_stage_of_field_loss_is_only_what_its_sentence_says():
     assert glaucoma.get("unseen") == ["it often goes unnoticed"]
     assert "not the words" in unseen_fault(glaucoma, "unnoticed until late"), "an option's words are not the sentence's"
     assert "a word for 'sideLoss'" in unseen_fault(glaucoma, "Peripheral vision is lost first"), "the loss is drawn, never unseen"
+
+
+def test_retinal_detachment_is_its_three_signs_and_what_no_picture_shows():
+    rd = next(c for c in load()["conditions"] if c["id"] == "retinal-detachment")
+    assert [e["kind"] for e in rd["effects"]] == ["flashes", "floaters", "curtain"], "the card's own order"
+    quotes = {e["kind"]: [s["quote"] for s in e["sources"]] for e in rd["effects"]}
+    signs = "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment."
+    assert quotes["flashes"][0] == signs and quotes["floaters"][0] == signs, "one sentence names all three"
+    # The curtain's plate is the sentence that also says there is no pain and that the
+    # curtain is progressing: a still picture shows neither, so the plate carries the words.
+    assert quotes["curtain"][0] == "A painless progressing curtain with peripheral loss suggests retinal detachment needing urgent referral."
+    assert rd.get("unseen") == ["painless", "progressing"]
+    assert "not the words" in unseen_fault(rd, "painful"), "its sentences say painless, never painful"
+    assert "a word for 'curtain'" in unseen_fault(rd, "progressing curtain"), "the curtain is drawn, never unseen"
+    # Which way the curtain comes and that floaters come as many are said, so they may be drawn.
+    assert any("loss of side vision and a 'curtain' coming across" in q for q in quotes["curtain"]), "the curtain comes across from the side: the stem of the card the plate's sentence explains"
+    assert any("a shower of new floaters" in q for q in quotes["floaters"]), "floaters come as a shower"
+    assert any("Flashes of light" in q for q in quotes["flashes"]), "a flash is light"
