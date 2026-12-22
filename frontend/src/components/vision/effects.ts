@@ -1,0 +1,128 @@
+/* What each effect does to the picture (docs/design-locks.md, "Through their eyes").
+ *
+ * Pure arithmetic over RGBA bytes, so it is tested without a browser (tests/vision_logic.mjs)
+ * and gives the same picture every time. The sources name each effect and give no measure of
+ * it, so every strength below is an illustration, and the plate on the screen says so. Each
+ * is drawn the plainest way: a blur is an even blur, a faded colour is less colour at the
+ * same lightness, light is added round a lamp with a soft fall and no rays or tint. */
+import { ORDER, type Kind } from "./plan.ts";
+
+/** A lamp in the picture: its centre and its size for the effects (scene.ts gives about a
+ *  third of a panel's half-width), in the picture's own pixels. */
+export interface Light { x: number; y: number; r: number }
+
+const BLUR_RADIUS = 6;      // pixels of a 960-wide picture, three box passes
+const FADE = 0.6;           // how far each colour moves to its own grey
+const NIGHT_GAMMA = 1.7;    // dim parts fall away, a lit lamp stays lit
+const GLARE = { reach: 8, gain: 150 };            // a veil: strongest on the lamp, gone 8 lamp sizes out
+const HALO = { radius: 3.5, width: 0.9, gain: 90 }; // a ring: 3.5 lamp sizes out
+
+/* One box pass along rows (step 4) or columns (step 4 * w): a running sum, edges held. The
+   middle of a line, where no edge is in reach, is the loop a slow phone spends its time in,
+   so it does nothing but add, subtract and store (a clamped array rounds what it is given). */
+function boxPass(src: Uint8ClampedArray, dst: Uint8ClampedArray, lines: number, length: number, lineStep: number, step: number, r: number) {
+  const span = 2 * r + 1, scale = 1 / span, last = length - 1;
+  for (let line = 0; line < lines; line += 1) {
+    const start = line * lineStep;
+    for (let ch = 0; ch < 3; ch += 1) {
+      const o = start + ch;
+      let acc = 0;
+      for (let k = -r; k <= r; k += 1) acc += src[o + Math.min(last, Math.max(0, k)) * step];
+      let i = 0;
+      for (; i <= r && i < length; i += 1) {
+        dst[o + i * step] = acc * scale;
+        acc += src[o + Math.min(last, i + r + 1) * step] - src[o];
+      }
+      let lead = o + (i + r + 1) * step, trail = o + (i - r) * step, at = o + i * step;
+      for (; i < last - r; i += 1, lead += step, trail += step, at += step) {
+        dst[at] = acc * scale;
+        acc += src[lead] - src[trail];
+      }
+      for (; i < length; i += 1) {
+        dst[o + i * step] = acc * scale;
+        acc += src[o + last * step] - src[o + Math.max(0, i - r) * step];
+      }
+    }
+  }
+}
+
+/** The healthy picture, blurred: an even blur, the same for "blur" and "near blur" (the
+ *  sources give neither a measure). It is the one slow step, so the screen keeps it per view
+ *  and hands it back to `render`. */
+export function soften(healthy: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
+  const px = new Uint8ClampedArray(healthy);
+  const tmp = new Uint8ClampedArray(px);
+  for (let pass = 0; pass < 3; pass += 1) {
+    boxPass(px, tmp, h, w, w * 4, 4, BLUR_RADIUS);
+    boxPass(tmp, px, w, h, 4, w * 4, BLUR_RADIUS);
+  }
+  return px;
+}
+
+function fade(px: Uint8ClampedArray) {
+  for (let i = 0; i < px.length; i += 4) {
+    const grey = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+    px[i] += (grey - px[i]) * FADE;
+    px[i + 1] += (grey - px[i + 1]) * FADE;
+    px[i + 2] += (grey - px[i + 2]) * FADE;
+  }
+}
+
+/* Each pixel keeps its colour and loses light: the curve is read at its lightness and all
+   three channels are scaled alike, so nothing shifts in hue or gains colour. */
+function nightLoss(px: Uint8ClampedArray) {
+  const keep = new Float32Array(256);
+  for (let v = 1; v < 256; v += 1) keep[v] = (v / 255) ** (NIGHT_GAMMA - 1);
+  for (let i = 0; i < px.length; i += 4) {
+    const k = keep[Math.round(0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2])];
+    px[i] = Math.floor(px[i] * k);
+    px[i + 1] = Math.floor(px[i + 1] * k);
+    px[i + 2] = Math.floor(px[i + 2] * k);
+  }
+}
+
+/* Add white light round each lamp: `gain(d)` is how much, d pixels from its centre. */
+function addLight(px: Uint8ClampedArray, w: number, h: number, lights: Light[], reach: (l: Light) => number, gain: (d: number, l: Light) => number) {
+  for (const l of lights) {
+    const R = Math.ceil(reach(l));
+    for (let y = Math.max(0, Math.floor(l.y - R)); y <= Math.min(h - 1, Math.ceil(l.y + R)); y += 1) {
+      for (let x = Math.max(0, Math.floor(l.x - R)); x <= Math.min(w - 1, Math.ceil(l.x + R)); x += 1) {
+        const add = gain(Math.hypot(x - l.x, y - l.y), l);
+        if (add < 0.5) continue;
+        const i = (y * w + x) * 4;
+        px[i] += add;
+        px[i + 1] += add;
+        px[i + 2] += add;
+      }
+    }
+  }
+}
+
+function glare(px: Uint8ClampedArray, w: number, h: number, lights: Light[]) {
+  addLight(px, w, h, lights, (l) => l.r * GLARE.reach, (d, l) => {
+    const t = 1 - d / (l.r * GLARE.reach);
+    return t > 0 ? GLARE.gain * t * t : 0;
+  });
+}
+
+function halo(px: Uint8ClampedArray, w: number, h: number, lights: Light[]) {
+  addLight(px, w, h, lights, (l) => l.r * (HALO.radius + 3 * HALO.width), (d, l) => {
+    const t = (d - l.r * HALO.radius) / (l.r * HALO.width);
+    return HALO.gain * Math.exp(-t * t);
+  });
+}
+
+const BLURS: readonly string[] = ["blur", "nearBlur"];
+const DRAW: Record<Exclude<Kind, "blur" | "nearBlur">, (px: Uint8ClampedArray, w: number, h: number, lights: Light[]) => void> = {
+  nightLoss, fade, glare, halo,
+};
+
+/** The healthy picture with the operations applied, as a new picture. With no operation it
+ *  is the healthy picture byte for byte. The order is plan.ts's, whatever order is passed.
+ *  `soft` is `soften(healthy)` if the caller has kept it; it is used only when a blur is on. */
+export function render(healthy: Uint8ClampedArray, w: number, h: number, ops: readonly string[], lights: Light[], soft?: Uint8ClampedArray): Uint8ClampedArray {
+  for (const op of ops) if (!BLURS.includes(op) && !Object.hasOwn(DRAW, op)) throw new Error(`no way to draw "${op}"`);
+  const px = ops.some((op) => BLURS.includes(op)) ? new Uint8ClampedArray(soft ?? soften(healthy, w, h)) : new Uint8ClampedArray(healthy);
+  for (const kind of ORDER) if (kind !== "blur" && kind !== "nearBlur" && ops.includes(kind)) DRAW[kind](px, w, h, lights);
+  return px;
+}

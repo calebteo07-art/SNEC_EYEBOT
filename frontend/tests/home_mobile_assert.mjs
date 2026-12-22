@@ -6,7 +6,7 @@
      1. THE FOLD. At 390x844 the HUD, Iris and all three quests with their keys sit above the
         tab bar, with nothing to scroll for.
      2. NOTHING SCROLLS SIDEWAYS from 390px down to 320px, and the HUD stays on one row.
-     3. THE TAB BAR is pinned to the bottom, carries five tabs of at least 44px, and marks
+     3. THE TAB BAR is pinned to the bottom, carries six tabs of at least 44px (Vision is the sixth, `solo` 2026-12-22), and marks
         Home as the current page.
      4. ON ITS SIDE (844x390, 740x360, 667x375) the tabs become a left rail, the HUD stays on
         one row, the room and the board sit side by side, and the first quest's key is on
@@ -88,7 +88,7 @@ try {
       const r = a.getBoundingClientRect();
       return { href: a.getAttribute("href"), w: Math.round(r.width), h: Math.round(r.height), current: a.getAttribute("aria-current") };
     }));
-    check(tabs.length === 5 && tabs.every((t) => t.w >= 44 && t.h >= 44), "five tabs, each at least 44px", JSON.stringify(tabs.map((t) => `${t.w}x${t.h}`)));
+    check(tabs.length === 6 && tabs.every((t) => t.w >= 44 && t.h >= 44), "six tabs, each at least 44px", JSON.stringify(tabs.map((t) => `${t.w}x${t.h}`)));
     check(tabs.filter((t) => t.current === "page").map((t) => t.href).join() === "/homepage", "Home is marked as the current page");
     check(await sideways(p) === 0, "nothing scrolls sideways at 390px");
     const under = await coveredPlates(p);

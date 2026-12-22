@@ -66,6 +66,7 @@ const SCREENS = {
   flashcards: ["flashcards.css"],
   waiting: ["waiting.css"],
   league: ["league.css"],
+  vision: ["vision.css"],
   staffroom: ["staffroom.css", "staffroom-today.css", "staffroom-students.css", "staffroom-folder.css",
     "staffroom-topics.css", "staffroom-accounts.css", "staffroom-audit.css"],
 };
@@ -75,7 +76,7 @@ const RAIL_SHEET = "rail.css", STUDIO_SHEET = "studio.css";
 const STUDIO = "aurora/screens/EyeconStudio.tsx", RAIL = "aurora/components/AtlasRail.tsx", SHELL = "aurora/AppShell.tsx";
 const ORDER = [...Object.values(SCREENS).flat(), RAIL_SHEET, STUDIO_SHEET];
 /* The stylesheet that paints each scene. The lobby is the game shell's own (game.css). */
-const SCENE_ART = { lobby: null, classroom: "tutor.css", theatre: "flashcards.css", consult: "patients.css", waiting: "waiting.css", night: "league.css" };
+const SCENE_ART = { lobby: null, classroom: "tutor.css", theatre: "flashcards.css", consult: "patients.css", waiting: "waiting.css", night: "league.css", dim: "vision.css" };
 const CEREMONY = "components/league/Ceremony.tsx";
 const GATE = "components/game/CeremonyGate.tsx";
 

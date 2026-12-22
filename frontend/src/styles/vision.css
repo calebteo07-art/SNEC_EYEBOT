@@ -1,0 +1,229 @@
+/* The vision simulator, "Through their eyes" (docs/design-locks.md, locked on `solo`
+ * 2026-12-22). A dark room with one lit picture in it: the corridor as a patient sees it.
+ * Under the picture, in the lock's order: the views and the healthy eye, the line that says
+ * what went wrong, a switch per effect, the plate with the sentence from my notes, and the
+ * conditions. The picture itself is a canvas (components/vision); this file is everything
+ * round it.
+ *
+ * Every colour is a --ct- token. No gold: it is kept for the drill's answer. Nothing
+ * animates but a press, so there is no loop to declare. Tiers are the shell's own. */
+
+.gm[data-screen="vision"] {
+  height: 100dvh;
+  min-height: 0;
+  background: var(--ct-brand-1000);
+}
+.gm[data-screen="vision"] .gm-main { display: grid; min-height: 0; }
+.gm-scene[data-scene="dim"] .gm-scene__art { background: var(--ct-brand-1000); }
+
+.vs {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--ct-space-3);
+  width: 100%;
+  max-width: var(--ct-max-wide);
+  min-width: 0;
+  min-height: 0;
+  margin-inline: auto;
+  color: var(--ct-text);
+}
+
+/* ── The picture, the views and the healthy eye. ── */
+.vs-stage {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--ct-space-2);
+  min-width: 0;
+}
+/* 960 by 640 whatever the screen; never so tall that the line under it leaves the screen. */
+.vs-scene {
+  /* The frame is an outline, so the box is the picture's own 3 by 2 and nothing is stretched. */
+  --vs-fit: calc(100% - 2 * var(--gm-out));
+  display: block;
+  width: min(var(--vs-fit), 42dvh);
+  height: auto;
+  aspect-ratio: 3 / 2;
+  margin: var(--gm-out);
+  outline: var(--gm-out) solid var(--ct-brand-800);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-brand-950);
+}
+.vs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ct-space-2);
+  max-width: 100%;
+}
+
+/* ── Radio groups: the views and the conditions. The chosen one has a filled dot. ── */
+.vs-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-1);
+  max-width: 100%;
+  padding: var(--ct-space-1);
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-lg);
+  background: var(--ct-surface);
+}
+.vs-radio,
+.vs-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  max-width: 100%;
+  min-height: var(--ct-target);
+  padding: var(--ct-space-1) var(--ct-space-3);
+  border: 2px solid transparent;
+  border-radius: var(--ct-radius-md);
+  background: transparent;
+  color: var(--ct-text-muted);
+  font: 600 var(--ct-size-14) / 1.2 var(--ct-font-text);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.vs-radio { padding-inline: var(--ct-space-2); }
+.vs-radio[aria-checked="true"] {
+  border-color: var(--ct-accent-text);
+  background: var(--ct-accent-soft);
+  color: var(--ct-text);
+}
+.vs-radio__dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-radius: var(--ct-radius-full);
+}
+/* Filled with its own border, which a forced-colours mode keeps. */
+.vs-radio[aria-checked="true"] .vs-radio__dot { border-width: 7px; border-color: var(--ct-accent-text); }
+
+/* ── Toggles: an effect's switch, and the healthy eye. On holds a tick in its box. ── */
+.vs-toggle {
+  border-color: var(--ct-line);
+  background: var(--ct-surface);
+}
+.vs-toggle[aria-pressed="true"] {
+  border-color: var(--ct-accent-text);
+  background: var(--ct-accent-soft);
+  color: var(--ct-text);
+}
+.vs-toggle__box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-radius: var(--ct-radius-sm);
+}
+.vs-toggle__box svg { width: 14px; height: 14px; }
+.vs-toggle[aria-pressed="true"] .vs-toggle__box { border-color: var(--ct-accent-text); color: var(--ct-accent-text); }
+/* An effect this view does not draw: the switch says so in words and takes no press. */
+.vs-toggle[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--ct-line);
+  background: transparent;
+  color: var(--ct-text-quiet);
+  cursor: default;
+}
+.vs-toggle[aria-disabled="true"] .vs-toggle__box { border-color: currentColor; color: currentColor; }
+.vs-toggle__away { font-weight: 400; }
+@media (hover: hover) and (pointer: fine) {
+  .vs-radio:hover { color: var(--ct-text); }
+  .vs-toggle:not([aria-disabled="true"]):hover { border-color: var(--ct-accent-text); color: var(--ct-text); }
+}
+
+/* ── Under the picture: the line, the switches, the plate, the conditions. ── */
+.vs-panel {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--ct-space-3);
+  min-width: 0;
+  min-height: 0;
+  /* Room for the focus ring at the sides, and a focused control scrolls clear of the fade. */
+  padding: var(--ct-space-2);
+  scroll-padding-block-end: 48px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ct-brand-700) transparent;
+}
+.vs-panel[data-more="true"] {
+  mask-image: linear-gradient(to bottom, var(--ct-white) calc(100% - 40px), transparent);
+}
+.vs-line {
+  max-width: var(--ct-max-reading);
+  margin: 0;
+  color: var(--ct-text);
+  font: 600 var(--ct-size-16) / 1.35 var(--ct-font-text);
+  text-wrap: pretty;
+}
+.vs-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-2);
+  max-width: 100%;
+}
+.vs-plate {
+  display: grid;
+  gap: var(--ct-space-2);
+  width: 100%;
+  max-width: var(--ct-max-reading);
+  padding: var(--ct-space-3) var(--ct-space-4);
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-surface);
+}
+.vs-plate__h {
+  margin: 0;
+  color: var(--ct-text-muted);
+  font: 600 var(--ct-size-14) / 1.2 var(--ct-font-display);
+  letter-spacing: 0.02em;
+}
+.vs-quote { display: grid; gap: 2px; margin: 0; }
+.vs-quote blockquote {
+  margin: 0;
+  color: var(--ct-text);
+  font: 400 var(--ct-size-16) / 1.45 var(--ct-font-text);
+}
+/* The words an effect is drawn from: heavier and underlined, so the mark is not colour alone. */
+.vs-quote mark {
+  background: transparent;
+  color: var(--ct-accent-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.vs-quote figcaption,
+.vs-plate__note {
+  margin: 0;
+  color: var(--ct-text-muted);
+  font: 400 var(--ct-size-14) / 1.4 var(--ct-font-text);
+}
+.vs-plate__note { padding-top: var(--ct-space-2); border-top: 2px solid var(--ct-line); }
+
+/* ── Wide enough for two columns (a laptop, a tablet, a phone on its side): the picture
+   keeps its place and the words scroll beside it. ── */
+@media (orientation: landscape) and (min-width: 640px) {
+  .vs {
+    grid-template-columns: minmax(0, 1.25fr) minmax(260px, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--ct-space-4);
+  }
+  .vs-scene { width: min(var(--vs-fit), 84dvh); }
+}
+/* The shortest screens: a small phone held upright, and any phone on its side, where the
+   picture gets what the HUD and the two rows under it leave. Never under 200px wide. */
+@media (orientation: portrait) and (max-height: 600px) {
+  .vs-scene { width: min(var(--vs-fit), max(200px, 36dvh)); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .vs-scene { width: min(var(--vs-fit), max(200px, (100dvh - 196px) * 1.5)); }
+}

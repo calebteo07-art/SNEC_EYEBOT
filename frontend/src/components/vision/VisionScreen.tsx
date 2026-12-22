@@ -1,0 +1,219 @@
+"use client";
+/* The vision simulator (/vision), "Through their eyes" (docs/design-locks.md, `solo`). One
+ * clinic corridor, seen as a patient with a condition sees it, with the sentence from my own
+ * notes beside every effect.
+ *
+ * Every decision is in plan.ts (what is drawn and said, from the ledger), every pixel in
+ * scene.ts (the healthy picture) and effects.ts (what a condition does to it). This file
+ * holds the four choices (condition, view, switches, healthy eye), paints the canvas when
+ * one changes, and writes the words. Nothing moves, so there is no loop to pause. */
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { CheckGlyph } from "@/components/craft/glyphs.tsx";
+import { cue } from "@/lib/feedback.ts";
+import { render, soften } from "./effects.ts";
+import { OFFERED, VIEWS, plan, type LedgerCondition, type Switch, type View } from "./plan.ts";
+import { H, W, drawScene, lightsOf, type Faces } from "./scene.ts";
+import ledger from "./sources.json";
+
+const CONDITIONS = OFFERED.map((id) => (ledger.conditions as LedgerCondition[]).find((c) => c.id === id)!);
+const CARDS = "tools/flashcards/static_cards.py";
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* A radio group with roving focus: arrows move and choose, as a native one does. The chosen
+   one carries a filled dot, so the choice is never colour alone. */
+function Radios<T extends string>({ label, items, value, onChange, testid }: {
+  label: string; items: Array<{ id: T; label: string; name?: string }>; value: T; onChange: (id: T) => void; testid: string;
+}) {
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const move = (e: KeyboardEvent, i: number) => {
+    const last = items.length - 1;
+    const next = e.key === "ArrowRight" || e.key === "ArrowDown" ? (i === last ? 0 : i + 1)
+      : e.key === "ArrowLeft" || e.key === "ArrowUp" ? (i === 0 ? last : i - 1)
+      : e.key === "Home" ? 0 : e.key === "End" ? last : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    onChange(items[next].id);
+    refs.current[next]?.focus();
+  };
+  return (
+    <div className="vs-radios" role="radiogroup" aria-label={label} data-testid={testid}>
+      {items.map((it, i) => (
+        <button
+          key={it.id}
+          ref={(el) => { refs.current[i] = el; }}
+          type="button"
+          role="radio"
+          aria-checked={it.id === value}
+          aria-label={it.name}
+          tabIndex={it.id === value ? 0 : -1}
+          className="vs-radio"
+          data-value={it.id}
+          onClick={() => { cue("tap"); onChange(it.id); }}
+          onKeyDown={(e) => move(e, i)}
+        >
+          <span className="vs-radio__dot" aria-hidden="true" />
+          <span className="ct-label">{it.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* A toggle: a box that holds a tick when it is on, and aria-pressed. */
+function Toggle({ on, away, onPress, testid, children }: { on: boolean; away?: boolean; onPress: () => void; testid: string; children: string }) {
+  return (
+    <button
+      type="button"
+      className="vs-toggle"
+      aria-pressed={on}
+      aria-disabled={away || undefined}
+      data-testid={testid}
+      onClick={() => { if (away) return; cue("tap"); onPress(); }}
+    >
+      <span className="vs-toggle__box" aria-hidden="true">{on ? <CheckGlyph /> : null}</span>
+      <span className="ct-label">{children}</span>
+      {away ? <>{" "}<span className="vs-toggle__away">not drawn here</span></> : null}
+    </button>
+  );
+}
+
+/* The plate: each sentence an effect's label is cut from, once, with every effect's words
+   marked wherever that sentence carries them. */
+function sentences(switches: Switch[]) {
+  return [...new Set(switches.map((s) => s.quote))].map((quote) => {
+    const low = quote.toLowerCase();
+    const marks = switches.map((s) => ({ at: low.indexOf(s.words.toLowerCase()), len: s.words.length }))
+      .filter((m) => m.at >= 0).sort((a, b) => a.at - b.at);
+    const parts: Array<{ text: string; marked: boolean }> = [];
+    let from = 0;
+    for (const m of marks) {
+      if (m.at < from) continue; // inside a longer mark already made
+      if (m.at > from) parts.push({ text: quote.slice(from, m.at), marked: false });
+      parts.push({ text: quote.slice(m.at, m.at + m.len), marked: true });
+      from = m.at + m.len;
+    }
+    if (from < quote.length) parts.push({ text: quote.slice(from), marked: false });
+    const file = switches.find((s) => s.quote === quote)!.file;
+    return { quote, parts, from: file === CARDS ? "From your flashcards" : "From the knowledge base" };
+  });
+}
+
+export function VisionScreen() {
+  const [condition, setCondition] = useState(CONDITIONS[0]);
+  const [view, setView] = useState<View>("board");
+  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  const [healthy, setHealthy] = useState(false);
+  const [faces, setFaces] = useState<Faces | null>(null);
+  const [more, setMore] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const kept = useRef<Partial<Record<View, { healthy: Uint8ClampedArray; soft?: Uint8ClampedArray }>>>({});
+
+  const p = useMemo(() => plan(condition, view, off, healthy), [condition, view, off, healthy]);
+  const plate = useMemo(() => sentences(p.switches), [p.switches]);
+  const ops = p.ops.join(" ");
+
+  /* The picture's words are in the screen's own faces, and no face is preloaded: ask for
+     them, then draw. If they are slow the picture is drawn in what there is after a second
+     and a half, and drawn again when they come. */
+  useEffect(() => {
+    const style = getComputedStyle(canvas.current!);
+    const f = { display: style.getPropertyValue("--ct-font-display").trim(), text: style.getPropertyValue("--ct-font-text").trim() };
+    let live = true;
+    const draw = () => { if (live) { kept.current = {}; setFaces({ ...f }); } };
+    const slow = setTimeout(draw, 1500);
+    const arrived = () => { clearTimeout(slow); draw(); };
+    Promise.all([document.fonts.load(`700 40px ${f.display}`), document.fonts.load(`700 34px ${f.text}`), document.fonts.load(`400 17px ${f.text}`)]).then(arrived, arrived);
+    return () => { live = false; clearTimeout(slow); };
+  }, []);
+
+  /* Paint: the view's healthy picture (drawn once and kept), then the plan's operations. The
+     blur is the one slow step, so it is kept too, the first time a view needs it. */
+  useEffect(() => {
+    const el = canvas.current;
+    const ctx = el?.getContext("2d", { willReadFrequently: true });
+    if (!el || !ctx || !faces) return;
+    let pic = kept.current[view];
+    if (!pic) {
+      const style = getComputedStyle(el);
+      drawScene(ctx, view, (name) => style.getPropertyValue(name), faces);
+      pic = { healthy: ctx.getImageData(0, 0, W, H).data };
+      kept.current[view] = pic;
+    }
+    const list = ops ? ops.split(" ") : [];
+    if (!pic.soft && list.some((op) => op === "blur" || op === "nearBlur")) pic.soft = soften(pic.healthy, W, H);
+    const image = ctx.createImageData(W, H);
+    image.data.set(render(pic.healthy, W, H, list, lightsOf(view), pic.soft));
+    ctx.putImageData(image, 0, 0);
+    el.dataset.painted = `${view}:${ops}`;
+  }, [view, ops, faces]);
+
+  /* The words under the picture scroll in their own box on a small screen; its foot fades
+     while there is more below, so the box shows that it scrolls. What is in the box changes
+     with every choice (the line rewraps, a switch gains "not drawn here"), so it is read
+     again after each. */
+  useEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    const read = () => setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+    read();
+    el.addEventListener("scroll", read, { passive: true });
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    return () => { el.removeEventListener("scroll", read); watch.disconnect(); };
+  }, [condition, view, off, healthy]);
+
+  const pick = (id: string) => {
+    setCondition(CONDITIONS.find((c) => c.id === id)!);
+    setOff(new Set());
+    setHealthy(false);
+  };
+  /* Pressing a switch is asking to see the condition, so it leaves the healthy eye. */
+  const flip = (kind: string) => {
+    setOff((was) => { const next = new Set(was); if (!next.delete(kind)) next.add(kind); return next; });
+    setHealthy(false);
+  };
+
+  return (
+    <div className="vs gm-dark" data-surface="dark" data-testid="vision-root">
+      <div className="vs-stage">
+        <h1 className="gm-sr">Through their eyes</h1>
+        <canvas
+          ref={canvas}
+          className="vs-scene"
+          width={W}
+          height={H}
+          role="img"
+          aria-label={p.line}
+          data-testid="vision-scene"
+          data-clear={p.clear}
+        />
+        <div className="vs-bar">
+          <Radios label="View" items={VIEWS.map((v) => ({ id: v.id, label: v.label, name: cap(v.place) }))} value={view} onChange={setView} testid="vision-views" />
+          <Toggle on={healthy} onPress={() => setHealthy((h) => !h)} testid="vision-healthy">Healthy eye</Toggle>
+        </div>
+      </div>
+      <div className="vs-panel" ref={panel} data-more={more} data-testid="vision-panel">
+        <p className="vs-line" role="status" data-testid="vision-line">{p.line}</p>
+        <div className="vs-switches" role="group" aria-label={`What ${condition.name.toLowerCase()} does`} data-testid="vision-switches">
+          {p.switches.map((s) => (
+            <Toggle key={s.kind} on={s.on} away={!s.here} onPress={() => flip(s.kind)} testid={`vision-switch-${s.kind}`}>{cap(s.words)}</Toggle>
+          ))}
+        </div>
+        <section className="vs-plate" aria-labelledby="vs-plate-h" data-testid="vision-plate">
+          <h2 className="vs-plate__h" id="vs-plate-h">Your notes say</h2>
+          {plate.map((q) => (
+            <figure key={q.quote} className="vs-quote">
+              <blockquote>
+                {q.parts.map((part, i) => (part.marked ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>))}
+              </blockquote>
+              <figcaption>{q.from}</figcaption>
+            </figure>
+          ))}
+          <p className="vs-plate__note">How each effect looks here, and how strong, is an illustration: your notes name it and do not describe it.</p>
+        </section>
+        <Radios label="Condition" items={CONDITIONS.map((c) => ({ id: c.id, label: c.name }))} value={condition.id} onChange={pick} testid="vision-conditions" />
+      </div>
+    </div>
+  );
+}

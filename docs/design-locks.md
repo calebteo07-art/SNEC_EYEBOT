@@ -1774,7 +1774,8 @@ This lock is Claude's, on the `solo` branch only. It was chosen from three conce
 one code-drawn corridor (one scene with a switch per effect; a wipe between the healthy eye
 and the condition; the condition across three jobs a patient has in a clinic) and critiqued
 by an independent reviewer, who ranked the first, took the three jobs into it as views,
-dropped the wipe, and sent six citations back. Nothing is built yet: this is the brief.
+dropped the wipe, and sent six citations back. This is the brief; what phase 2 built from it
+is at the end.
 
 **Job.** Show me what a patient with a condition sees, in a place I work in, so that when a
 patient says "haloes round the lights" I have seen them. Every effect on screen is one a
@@ -1851,8 +1852,42 @@ with reduced motion the flashes and floaters are still. No new dependency: canva
 hidden. It never asks a pair whose ledger effects are the same (retinitis pigmentosa and
 advanced glaucoma; presbyopia and the drops' near blur) as a picture alone.
 
-**Out of scope.** Where the screen sits in the tab bar (phase 2 settles it with the
-harness); the drill; any condition, effect or severity the ledger does not hold; Iris.
+**Out of scope.** The drill; any condition, effect or severity the ledger does not hold; Iris.
+
+**Built 2026-12-22 (phase 2): cataract and presbyopia.** What the build settled, each held
+by `frontend/tests/vision_logic.mjs` (the rules) or `vision_assert.mjs` (the screen):
+- *The tab bar.* Vision is a sixth tab, after the League. It amends the foundation's "five
+  places": the tab bar is the only way round a phone, and a door on Home or in the waiting
+  room would have re-laid a locked screen. Six tabs are 44 px or more down to 320 px
+  (seven for staff). Its art is a pair of spectacles drawn in code, like Admin's shield,
+  where the other five are rendered objects: rendered art needs a generator and a key.
+- *The picture* is a canvas, always 960 by 640, drawn in code from the `--ct-` tokens
+  (`scene.ts`). An effect is arithmetic on its bytes (`effects.ts`), so "Clear" is the
+  healthy picture byte for byte, and the same picture on every device.
+- *Where each effect is drawn* (`DRAWN_IN` in `plan.ts`). Blur and faded colours: every
+  view. Near blur: the label. Haloes and poor night vision: the night. Glare: the two views
+  with a lamp in them, never the label. A switch for an effect this view does not draw stays
+  in the row, dashed, reads "not in this view" and takes no press.
+- *Every label is cut from the sentence* (`PHRASES`): "Gradual blur", "Glare", "Haloes",
+  "Faded colours", "Poor night vision", "Poor near vision". The line is a fixed frame round
+  those words: "Cataract, the corridor at night: gradual blur, glare, haloes, faded colours
+  and poor night vision." A condition with an effect that has no renderer or no words is
+  not offered: never half drawn.
+- *Strengths are illustrations*, and the plate says so once, under the sentences: an even
+  blur for "blur" and "near blur" alike, colour at 40% for "faded", white light falling
+  away from a lamp for "glare", one white ring for "haloes" (no rays, no tint: the sources
+  name none), the dim parts of the night dimmer for "poor night vision".
+- *The views are one short word each* ("Board", "Label", "Night"), so the three fit a row
+  at 320 px; the line says the rest ("the queue board, far away").
+- *The healthy eye* is a toggle beside the views. Pressing a switch leaves it: a switch is
+  asking to see the condition.
+- *The fold.* The page never scrolls. The picture, the views and the healthy eye stay put;
+  the line, the switches, the plate and the conditions scroll in their own box, whose foot
+  fades while there is more below. From 640 px wide in landscape the box is a column beside
+  the picture. The picture shrinks on a short screen and is never under 200 px wide.
+- *Nothing moves.* Cataract and presbyopia have no effect that animates, so there is no
+  loop. The blur is the one slow step and is kept per view.
+- *The words in the picture are props*: a ticket number, a room, a label with no drug on it.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over

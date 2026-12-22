@@ -27,6 +27,7 @@ const STUDY: Destination[] = [
   { href: "/flashcards", label: "Flashcards" },
   { href: "/chat", label: "Tutor" },
   { href: "/cases", label: "Virtual Patients" },
+  { href: "/vision", label: "Vision" },
 ];
 /* Trainers/admins get one extra palette destination — the Admin page. */
 const ADMIN_DEST: Destination = { href: "/admin", label: "Admin" };

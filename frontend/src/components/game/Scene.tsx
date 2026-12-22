@@ -14,10 +14,12 @@
  * waiting: the waiting hall's seafoam wall, drawn in code (waiting.css). Its signs, chart,
  * board, seats and counter belong to the screen.
  * night: the League's violet night sky and its stars, one painted layer (league.css). The
- * cockpit display, its lanes and their moving stars belong to the screen. */
+ * cockpit display, its lanes and their moving stars belong to the screen.
+ * dim: the vision simulator's dark room, one flat colour (vision.css). The lit picture in it
+ * belongs to the screen. */
 import type { CSSProperties } from "react";
 
-export type SceneName = "lobby" | "classroom" | "consult" | "theatre" | "waiting" | "night";
+export type SceneName = "lobby" | "classroom" | "consult" | "theatre" | "waiting" | "night" | "dim";
 
 const FLAGS = 17;
 
@@ -80,7 +82,7 @@ export function Scene({ name }: { name: SceneName }) {
         <Pennants />
       ) : name === "theatre" ? (
         <Theatre />
-      ) : name === "consult" || name === "waiting" || name === "night" ? null : (
+      ) : name === "consult" || name === "waiting" || name === "night" || name === "dim" ? null : (
         <>
           <div className="gm-scene__ray" />
           <div className="gm-scene__motes"><i /><i /><i /><i /><i /><i /><i /></div>

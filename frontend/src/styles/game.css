@@ -818,6 +818,11 @@
   .gm-nav__spacer { display: none; }
   .gm-tab { min-height: 50px; padding: 2px 0; }
   .gm-tab__ico { width: 30px; height: 30px; }
+  /* Staff have a seventh tab since Vision joined, and seven at 50px are taller than a 360px
+     phone: Admin was cut off at the foot of the rail. Seven are 44px each, with a smaller
+     picture, and all of them are on screen. */
+  .gm-nav__plate:has(.gm-tab:nth-of-type(7)) .gm-tab { min-height: 44px; padding: 1px 0; }
+  .gm-nav__plate:has(.gm-tab:nth-of-type(7)) .gm-tab__ico { width: 24px; height: 24px; }
   /* One HUD row is all a sideways phone can spare, so the clocks say less ("22h 04m left"). */
   .gm-hud { flex-wrap: nowrap; padding-top: var(--ct-space-2); padding-bottom: var(--ct-space-2); }
   .gm-hud__ticker { flex-wrap: nowrap; min-width: 0; }

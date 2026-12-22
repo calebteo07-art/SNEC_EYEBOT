@@ -13,6 +13,7 @@ export const GAME_SCREENS: Record<string, GameScreen> = {
   "/flashcards": { scene: "theatre", screen: "flashcards" },
   "/cases": { scene: "waiting", screen: "cases" },
   "/leaderboard": { scene: "night", screen: "league" },
+  "/vision": { scene: "dim", screen: "vision" },
 };
 
 /* The consult room is the screen with a case in its address, so it is matched by shape. The
