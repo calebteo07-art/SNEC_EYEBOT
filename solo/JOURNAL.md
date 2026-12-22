@@ -2,6 +2,66 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-22: short sight on the vision screen, and the pinhole no picture shows (twenty-sixth cloud run)
+
+- **Orient:** CI green at `a2774fe`. No note from Caleb. A Tuesday, `competition` two
+  commits ahead: no sync. Fetched again before the full harness run and before pushing:
+  nobody was on it.
+- **Item:** backlog item 4, phase 2b, second part: short sight, and the one new kind it
+  needs, distance blur.
+- **Shipped:** `aaba78a`. No dependency.
+  - `distanceBlur` in `plan.ts` and `effects.ts`: drawn at the board and at night, never on
+    the label. It is the even blur, byte for byte: the sources give no blur a measure.
+  - `OFFERED` is five, short sight after presbyopia (the card bank contrasts the two).
+  - The ledger cites the "Uncorrected myopia" sentence first, to its full stop, and lists
+    its pinhole as `unseen`. The lock has a "Built (phase 2b, second part)" section.
+- **Decided, and why.**
+  - *The label is "Blurs distance vision"*, a verb's words where the others are a noun's.
+    Both sentences say it that way and none says "distance blur"; a label is cut from the
+    sentence, so the rule wins over the grammar. "Distance vision" alone under a tick would
+    have read as distance vision being on.
+  - *The whole far picture is blurred alike*, the near bench with the board. No source
+    says blur grows with distance, and a graded blur would be a measure I do not have.
+  - *The night is a far view.* It is the same corridor; the brief names the board and the
+    label only, and the lock now says so.
+  - *The label view says "clear. Your notes name no effect here."* That is about the notes.
+    No source says a short-sighted eye sees near things well, and the screen does not.
+- **Independent review** (a fresh subagent, given the diff and nine invariants, not my
+  conclusions). One must-fix, and it was mine from an hour before: I had lengthened the
+  quote to its full stop, which brought in "so the pinhole produces a marked improvement",
+  and listed nothing as unseen. A blurred board beside "a marked improvement" misleads. The
+  words are the condition's `unseen` now. Taken from the should-fixes: three assertions
+  that could not fail on their own are gone; the night picture is held to angle closure's
+  night with its haloes off, byte for byte (it was only "not the healthy picture"); two
+  test messages said short sight "leaves the label clear", more than the sources do; two
+  comments rewrapped. Recorded as a known limit in the lock and the backlog: "uncorrected"
+  is on the plate alone.
+- **Test first:** `vision_logic.mjs` was extended before the code and failed on the missing
+  `DRAWN_IN.distanceBlur`; its later cases were not seen failing one by one, so the
+  mutations carry them: 14 (drawn on the label, not drawn at night, not offered, at the end
+  of the list, the label cut to two words, out of the order, drawing the healthy picture,
+  no renderer, fading colour too, the quote cut short, the other card cited first, the
+  pinhole not listed, the unseen line dropped), 13 caught, none unmatched, the control
+  survived. All were run again after the review's edits, against a scratch copy, so no
+  source file was rewritten. The harness's new checks were not run against the old build:
+  it has no short-sight radio, so the first click would have timed out.
+- **Looked at:** 390x844, 320x568, 667x375 and 1440x900, all three views
+  (`.tmp/solo-shots/2026-12-22c/`), before the review's fix; the fix adds one line to the
+  plate, which the harness's fold and label checks walked at every size.
+- **Cost:** one full browser run thrown away. I started it beside the review, and the
+  must-fix needed a rebuild. `pip install` into the system Python failed on this box, so
+  pytest ran from a venv (Python 3.13 here; CI runs 3.12). Both are lessons now.
+- **Counts:** pytest 3,047 passed (unchanged: the ledger's tests are per citation and the
+  citations are the same two). Typecheck clean. Logic harnesses 63 of 63 (264 plans, was
+  252; seven effects). Source scan clean (34 sources). Browser harnesses 26 of 26 on the
+  cloud box in one run; the vision harness 225 checks (was 212), the craft gate passed. No
+  stylesheet changed. At 4x CPU slowdown a view's first blur took 395 ms and a switch 80 to
+  106 ms.
+- **CI:** `aaba78a` green on the first attempt (run 51121517161): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 2b, the field losses: `sideLoss` for glaucoma, advanced glaucoma and
+  retinitis pigmentosa, `centreLoss` for dry AMD. They are new on screen (a shape with a
+  soft edge), so read the lock's "a stage is drawn only as its own sentence gives it" first.
 ## 2026-12-22: two more conditions on the vision screen, and what no picture shows (twenty-fifth cloud run)
 
 - **Orient:** CI green at `5718b03` (the journal push after it was still running and went

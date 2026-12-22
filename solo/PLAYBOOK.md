@@ -157,6 +157,9 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   before reading anything that depends on where it is.
 - A content ledger: let the reviewer read the quotes against the files. Mine passed every
   mechanical check and six citations still said less than I had drawn from them.
-- A background install moves only while a command of mine is running. Start `pip` and
-  `npm ci` first, each in its own command, and wait on them in the foreground before writing
-  a test: on 2026-12-22 the pytest's new cases first ran after the code they test.
+- In the cloud, `pip install` into the system Python fails (Debian's pip cannot be replaced):
+  make a venv in the scratch folder and run pytest with its Python. Start it and `npm ci`
+  first, each in its own command, and wait on both in the foreground before writing a test.
+- Start the full browser run after the review's fixes, never beside the review: on
+  2026-12-22 a must-fix needed a rebuild and the run in flight was thrown away. A quote
+  lengthened to its full stop brings new words: read each of them for `unseen`.

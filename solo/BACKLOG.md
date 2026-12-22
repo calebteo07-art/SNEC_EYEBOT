@@ -149,13 +149,25 @@ journal. Epics ship one phase per run, and every phase works on its own.
    Phase 2b, first part (2026-12-22, `51c7ef4`): after dilating drops and acute angle
    closure; `unseen` in the ledger and "Not in the picture" on the plate; photosensitivity
    is no longer cited as glare; long names wrap.
-   - Phase 2b, the rest: seven conditions. Distance blur first (short sight: one new kind,
-     drawn on the board and at night, never on the label). Then the field losses,
+   Phase 2b, second part (2026-12-22, `aaba78a`): short sight, with `distanceBlur` on the
+   board and at night and never on the label; the pinhole is its `unseen`.
+   - Phase 2b, the rest: six conditions. The field losses first (glaucoma, advanced
+     glaucoma, retinitis pigmentosa, dry AMD: `sideLoss` and `centreLoss`), then
      distortion, and the three that move (flashes, floaters, a curtain), which bring the
      screen's first loop and its reduced-motion rule. Give each its `unseen` as it comes
      (a detachment's "painless", wet AMD's "sudden").
      Check: `OFFERED` equals the drawable conditions (the logic test holds it); the harness
      walks every condition.
+   - What the second part left, from its review:
+     - "Uncorrected" is on the plate alone: the name, the line and the switch do not say
+       the picture is the eye without its glasses (the lock records it). A sourced way to
+       say it in the frame would close it.
+     - The label is a verb's words ("Blurs distance vision"), so the switch on the label
+       view reads "Blurs distance vision not drawn here", the weakest string on the screen.
+     - A blur kind is named in three places in `effects.ts` (`BLURS`, the `Exclude` type,
+       the chain in `render`). Make it one before a fourth blur.
+     - The even blur also blurs the corridor's near walls and floor. No source says blur
+       grows with distance; left as the plainest way.
    - What the first part left, from its review:
      - `unseenIn` in `plan.ts` matches inside a word; only the pytest's whole-word rule
        refuses "pain" for "painful". Give the TypeScript the same rule.
