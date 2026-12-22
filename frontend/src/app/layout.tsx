@@ -1,74 +1,81 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Inter, JetBrains_Mono, Outfit, Playfair_Display, Bricolage_Grotesque, Manrope, Bungee } from "next/font/google";
 import localFont from "next/font/local";
 import "@/styles/index.css";
 import { Providers } from "./providers";
 
-/* AURORA type system — Google Sans isn't on the public Google Fonts CDN, so
- * we use the documented analog (path b): Inter (display/body) + JetBrains
- * Mono (mono), both via next/font/google (zero external CDN at runtime).
- * Swappable to self-hosted Google Sans later without touching consumers,
- * since they read the --font-sans / --font-mono CSS vars. */
-const sans = Inter({
-  subsets: ["latin"],
+/* Every face is a file in src/fonts (OFL, latin, variable weight), so the build fetches
+   nothing: next/font/google downloaded these while `next build` ran, and CI went red
+   whenever Google did not answer. tests/fonts_local_logic.mjs holds it.
+
+   The five below are from before the redesign. The sign-in, the change-password card and
+   the studio draw them, and so does anything left in the body font on a game route (the
+   offline banner, the tour, the command palette). None is on every page, so none is
+   preloaded: a page fetches one when its first glyph is drawn, and shows the fallback
+   until then. The files are the latin ones next/font/google served, and each weight is
+   declared on its own as Google declared it, so a weight outside the list resolves as it
+   did. The other subsets (latin-ext, Vietnamese, Greek, Cyrillic) are not here: a letter
+   outside latin falls to the next font in the list, as it does in the three faces below.
+   They go when their last screen migrates (docs/notes/crafted-toy-deletion-list.md).
+
+   Inter: the body face of the old shell (--font-sans). */
+const sans = localFont({
+  src: "../fonts/inter-latin-wght.woff2",
+  weight: "100 900",
+  style: "normal",
   variable: "--font-sans-src",
   display: "swap",
+  preload: false,
 });
-const mono = JetBrains_Mono({
-  weight: ["400", "500"],
-  subsets: ["latin"],
+/* JetBrains Mono: --font-mono, the old shell's small labels and the command palette's keys. */
+const mono = localFont({
+  src: [
+    { path: "../fonts/jetbrains-mono-latin-wght.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/jetbrains-mono-latin-wght.woff2", weight: "500", style: "normal" },
+  ],
   variable: "--font-mono-src",
   display: "swap",
+  preload: false,
 });
-/* Sleek geometric display face for the login (larger, smoother wordmark + card). */
-const display = Outfit({
-  weight: ["300", "400", "500", "600"],
-  subsets: ["latin"],
+/* Outfit: the sign-in's wordmark and card. */
+const display = localFont({
+  src: [
+    { path: "../fonts/outfit-latin-wght.woff2", weight: "300", style: "normal" },
+    { path: "../fonts/outfit-latin-wght.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/outfit-latin-wght.woff2", weight: "500", style: "normal" },
+    { path: "../fonts/outfit-latin-wght.woff2", weight: "600", style: "normal" },
+  ],
   variable: "--font-outfit",
   display: "swap",
+  preload: false,
 });
-/* Flamboyant high-contrast editorial serif — the dashboard greeting flourish
-   (italic) and the Flashcards "Living Retina" plates (upright display + italic
-   accents), so both styles are loaded. */
-const flourish = Playfair_Display({
-  weight: ["600", "700", "800"],
-  style: ["normal", "italic"],
-  subsets: ["latin"],
-  variable: "--font-flourish",
-  display: "swap",
-});
-/* Warm, characterful display face for the redesigned home (greeting, tile titles,
-   big streak/stat numerals). Loaded here so it's available app-wide via the var. */
-const homeDisplay = Bricolage_Grotesque({
-  weight: ["500", "600", "700", "800"],
-  subsets: ["latin"],
+/* Bricolage Grotesque: the studio's display face. */
+const homeDisplay = localFont({
+  src: [
+    { path: "../fonts/bricolage-grotesque-latin-wght.woff2", weight: "500", style: "normal" },
+    { path: "../fonts/bricolage-grotesque-latin-wght.woff2", weight: "600", style: "normal" },
+    { path: "../fonts/bricolage-grotesque-latin-wght.woff2", weight: "700", style: "normal" },
+    { path: "../fonts/bricolage-grotesque-latin-wght.woff2", weight: "800", style: "normal" },
+  ],
   variable: "--font-bricolage-src",
   display: "swap",
+  preload: false,
 });
-/* Manrope — the Eyecon Studio's body sans (studio.css pins it). It was the old Tutor's
-   reading face too; the Tutor is on the three Crafted toy faces now, so Manrope goes the
-   day the Studio migrates. */
-const manrope = Manrope({
-  weight: ["400", "500", "600", "700"],
-  subsets: ["latin"],
+/* Manrope: the studio's body face (studio.css pins it). */
+const manrope = localFont({
+  src: [
+    { path: "../fonts/manrope-latin-wght.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/manrope-latin-wght.woff2", weight: "500", style: "normal" },
+    { path: "../fonts/manrope-latin-wght.woff2", weight: "600", style: "normal" },
+    { path: "../fonts/manrope-latin-wght.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-manrope-src",
   display: "swap",
-});
-/* Bungee — loud arcade signage face for the Leaderboard hero (title + filter chips), the
-   "game scoreboard" aesthetic. Single-weight (400) display font; scoped via --font-arcade. */
-const arcade = Bungee({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-arcade",
-  display: "swap",
+  preload: false,
 });
 
 /* Crafted toy type (docs/design-locks.md, 2026-12-14): the three faces the new system
-   allows, self-hosted from src/fonts (OFL, latin, variable weight) so the build never
-   fetches them. preload:false keeps them off legacy pages until a screen migrates and
-   actually uses them; the old families above go once their last consumer does
-   (docs/notes/crafted-toy-deletion-list.md). */
+   allows. preload:false keeps each off a page until a screen there draws it. */
 const ctDisplay = localFont({
   src: "../fonts/fredoka-wght.woff2",
   weight: "300 700",
@@ -145,7 +152,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${mono.variable} ${display.variable} ${flourish.variable} ${homeDisplay.variable} ${manrope.variable} ${arcade.variable} ${ctDisplay.variable} ${ctText.variable} ${ctCode.variable}`}
+      className={`${sans.variable} ${mono.variable} ${display.variable} ${homeDisplay.variable} ${manrope.variable} ${ctDisplay.variable} ${ctText.variable} ${ctCode.variable}`}
       data-motion=""
     >
       <body>

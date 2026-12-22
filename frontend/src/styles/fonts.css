@@ -2,7 +2,7 @@
  *
  * This file used to declare the whole typography system in terms of --font-dm-sans,
  * --font-jetbrains and --font-instrument. AURORA replaced those fonts, and layout.tsx
- * now ships Inter / Outfit / Manrope / Bricolage / JetBrains / Playfair / Bungee under
+ * now ships Inter / Outfit / Manrope / Bricolage / JetBrains under
  * entirely different variable names — but the declarations here were never updated.
  *
  * That is not a harmless dangling reference. A custom property whose value contains an

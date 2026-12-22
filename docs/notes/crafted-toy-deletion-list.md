@@ -7,8 +7,9 @@ Tick it off in the commit that deletes it, and say which screen freed it.
 Line counts as of 2026-12-14 (frontend/src).
 
 ## Delete now: no live consumer
-- [ ] `Playfair_Display` in `app/layout.tsx` (6 font files; every consumer is a dead selector in `aurora.css`)
-- [ ] `Bungee` in `app/layout.tsx` (0 consumers of `--font-arcade`)
+- [x] `Playfair_Display` in `app/layout.tsx` (6 font files; every consumer is a dead selector in `aurora.css`).
+      Gone 2026-12-22 on `solo`, when the faces became files in `src/fonts`: its dead selectors went on the same day.
+- [x] `Bungee` in `app/layout.tsx` (0 consumers of `--font-arcade`). Gone 2026-12-22 on `solo`, same commit.
 - [ ] `components/ui/button.tsx` (67 lines, orphaned shadcn button; `craft/Button` replaces it)
 - [ ] `index.css` `@theme inline` font aliases pointing at `--font-dm-sans`, `--font-jetbrains`,
       `--font-instrument` (none exist; the same trap shipped Times New Roman once)

@@ -43,8 +43,8 @@ Everything in step 2 for the whole change, plus, for any `frontend/` change:
    `bash scripts/start-harness.sh all` (`SKIP_BUILD=1` reuses the build).
 
 After `git merge origin/competition`, run step 3 in full. After the push, check CI with
-`gh run list --branch solo`. A first attempt that fails only on
-`next/font/google` gets one re-run; any other failure is real.
+`gh run list --branch solo`. The build fetches no font since 2026-12-22
+(`frontend/tests/fonts_local_logic.mjs`), so a red build is never a font fetch: read it.
 
 ## 4. State that must stick
 
