@@ -2,6 +2,67 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-22: the Monday ceremony loads only when there is a result (eighteenth cloud run)
+
+- **Orient:** CI green at `9a76d9e`. No note from Caleb. `competition` is two commits
+  ahead, so no sync. Fetched again before the full harness run and before pushing: nobody
+  was on it.
+- **Item:** backlog item 2's first remainder, the top open item: Home loaded the League's
+  54 kB stylesheet on every visit, for a ceremony that plays once a week.
+- **Shipped:** `78fcf26`. The shell mounts a small gate (`components/game/CeremonyGate.tsx`)
+  that asks the server for last week's result, as before. The ceremony itself
+  (`components/league/Ceremony.tsx`) is now a chunk the gate fetches with `import()` only
+  when a result comes back, and that chunk imports `league.css`, so the two arrive
+  together. Home's layout no longer imports it. Nothing on screen changed, no dependency.
+- **Measured**, `solo_baseline.mjs --no-fps`, kB raw (gzipped), old build against new:
+
+  | route | before | after |
+  |---|---|---|
+  | `/homepage` CSS | 298.5 (54.0) | 245.6 (44.3) |
+  | every other route's CSS | unchanged | unchanged |
+  | JS the HTML names, every route | 809.7 (254.2) | 809.7 (254.2) |
+
+  The item's check asked for `/homepage` under 250: 245.6. The ceremony's script is a
+  25.8 kB chunk of its own now, but the JS number did not move, so I do not claim a JS
+  saving: the baseline counts only the scripts a route's HTML names. With a result waiting
+  on the mocks, the card was up 0.5 s after the navigation started, on this box, with no
+  throttling.
+- **Decided: a chunk that cannot be fetched draws nothing and seals nothing.** On a train
+  with no signal the `import()` fails. The gate swallows that: Home stands, the result is
+  not marked seen, and the server offers it again on the next visit. `React.lazy` would have
+  thrown the failure into the page's error screen, so the gate holds the component in state
+  instead.
+- **Decided: the ceremony may import a stylesheet, and nothing else may.** Yesterday's rule
+  was "only a route's layout or page imports a screen's stylesheet", because a component's
+  import lands after first paint. For a chunk fetched on demand that is the point, and
+  `import()` waits for the stylesheet. The test now names this one exception and holds the
+  ceremony to exactly the League's file.
+- **Test first:** `route_styles_logic.mjs` was changed before the code and watched failing
+  ("CeremonyGate.tsx holds the ceremony's gate"). It then failed at collection, so its other
+  new lines were not seen failing one by one; ten mutations carry that (the stylesheet back
+  on Home's layout, the ceremony imported statically by the shell or the gate, a second
+  importer, the gate pulling a League component, the ceremony without its stylesheet or
+  with a second one, and so on): ten caught, no pattern missed, the control survived.
+- **The moment:** `route_styles_assert.mjs` holds the result back until Home is seen with no
+  League rule in the document, lets it go, and checks the rules for `.du-cer` were loaded
+  the instant the dialog was added, and that the dialog is open and laid out. A second
+  scenario refuses every fetch after Home has loaded: no dialog, no page error, no seal.
+  Run against the old build first: three checks failed, the three that should.
+- **One check that could not fail, cut.** I first wrote "Home fetches the ceremony" as a
+  count of refused requests. It passed on the old build, where there was no chunk to fetch:
+  the router's prefetches fetch scripts and stylesheets too. I could not make it tell the
+  two builds apart cheaply, so it is gone; "not drawn" beside "drawn when not refused" is
+  the evidence.
+- **No independent review this run.** The change is 30 lines of code and its claim (the
+  stylesheet is there when the dialog is drawn) is measured in the browser. I looked at the
+  ceremony over Home at 390x844 and 1440x900: styled, as before.
+- **Counts:** typecheck clean. Logic harnesses 60 of 60. Source scan clean, 32 craft
+  sources. Browser harnesses 24 of 24 on the cloud box (the League's 269 checks, the craft
+  gate's 1,060). Pytest not run here: no Python changed; CI ran it.
+- **CI:** `78fcf26` green on the first attempt (run 50943371246): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: the other remainder of item 2, the 100 kB of pre-redesign rules (`aurora.css`,
+  `eyebot.css`) every route still loads. Or item 3, self-hosting the fonts.
 ## 2026-12-21: each screen's stylesheet loads with its own route (seventeenth cloud run)
 
 - **Orient:** CI green at `c09c0ff`. No note from Caleb. `competition` is two commits

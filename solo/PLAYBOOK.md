@@ -134,7 +134,9 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - A check must be able to fail where it stands. An observer that records a first sighting
   cannot test a second visit, and a step whose stylesheet is already loaded proves nothing:
   assert the precondition first. For "looks the same", record the old build twice before
-  changing anything, so the noise floor is known.
+  changing anything, so the noise floor is known. Run every new browser check against the
+  old build, the ones I expect to pass too: on 2026-12-22 "the chunk is fetched" passed
+  there, on the router's prefetches.
 - A against B needs a row for every way they differ. Phase 2 gave FSRS two points that the
   60-day cap had earned; only the reviewer capped SM-2 too. And a model marked against
   itself measures the plumbing: say so beside the number.
