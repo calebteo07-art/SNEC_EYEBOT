@@ -83,7 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return (
       <>
         <GameShell scene={game.scene} screen={game.screen}>{children}</GameShell>
-        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} destinations={destinations} />
+        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} destinations={destinations} crafted />
         <LeagueCeremony enabled={!!user && CEREMONY_ROUTES.includes(pathname)} />
       </>
     );

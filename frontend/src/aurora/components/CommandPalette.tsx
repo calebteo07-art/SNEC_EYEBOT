@@ -11,10 +11,13 @@ export function CommandPalette({
   open,
   onClose,
   destinations,
+  crafted = false,
 }: {
   open: boolean;
   onClose: () => void;
   destinations: Destination[];
+  /** Drawn over a redesigned screen: take its faces, not the old shell's (craft.css, .ct-face). */
+  crafted?: boolean;
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -61,7 +64,7 @@ export function CommandPalette({
       className="aurora-palette-backdrop"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="aurora-palette" role="dialog" aria-modal="true" aria-label="Command palette" onKeyDown={onKeyDown}>
+      <div className={crafted ? "aurora-palette ct-face" : "aurora-palette"} role="dialog" aria-modal="true" aria-label="Command palette" onKeyDown={onKeyDown}>
         <input
           ref={inputRef}
           className="aurora-palette-input"

@@ -14,9 +14,10 @@
  *   - the five faces from before the redesign keep the weights Google declared for them,
  *     one rule per weight, so a weight outside the list resolves as it always did;
  *   - every face says `preload: false`. The five old ones are drawn by the sign-in, the
- *     change-password card, the studio, and whatever is left in the body font on a game
- *     route (the offline banner, the tour, the command palette); the redesign's three
- *     are not on the sign-in. No face is on every page, so none is fetched ahead;
+ *     change-password card (over any screen) and the studio; the offline banner, the
+ *     tour and the command palette take the face of the screen they are over
+ *     (tests/outside_faces_assert.mjs); the redesign's three are not on the sign-in. No
+ *     face is on every page, so none is fetched ahead;
  *   - every variable a face defines is on <html> and is read by some stylesheet, and no
  *     stylesheet reads a `--…-src` variable no face defines. The second half is the trap
  *     tests/font_fallback_assert.mjs describes: a var() nothing defines voids the whole

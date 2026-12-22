@@ -20,6 +20,20 @@
   white-space: nowrap;
 }
 
+/* ── What stands outside a screen, in that screen's face. ──
+   The offline banner and the command palette are drawn outside every screen's root, so they
+   inherit the body's font: Inter, the old shell's face, which a redesigned screen never
+   loads. Each used to fetch it when it first showed, and the banner shows when nothing can
+   be fetched. The component asks `craftedFace` (components/game/screens.ts) about the
+   route and writes this class, so the face is right from the first frame, before the
+   screen's own root has mounted. On the sign-in and the studio the class is not written
+   and both stay in the faces those screens have loaded. The palette's key hints are the
+   first mono glyphs on most screens, so opening it fetches Atkinson Mono (17.8 kB) where
+   it used to fetch JetBrains Mono (31.3 kB). tests/outside_faces_assert.mjs holds it. */
+.ct-face,
+.ct-face .aurora-palette-input { font-family: var(--ct-font-text); }
+.ct-face .aurora-palette-hint { font-family: var(--ct-font-code); }
+
 /* ── Button: a solid edge under a face that presses down onto it. ── */
 .ct-btn {
   --btn-face: var(--ct-accent);

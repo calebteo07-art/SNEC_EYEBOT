@@ -8,10 +8,12 @@ import { Providers } from "./providers";
    nothing: next/font/google downloaded these while `next build` ran, and CI went red
    whenever Google did not answer. tests/fonts_local_logic.mjs holds it.
 
-   The five below are from before the redesign. The sign-in, the change-password card and
-   the studio draw them, and so does anything left in the body font on a game route (the
-   offline banner, the tour, the command palette). None is on every page, so none is
-   preloaded: a page fetches one when its first glyph is drawn, and shows the fallback
+   The five below are from before the redesign. The sign-in and the studio draw them, and
+   so does the change-password card, which can open over any screen. The body's font is
+   still Inter, so what is drawn outside a redesigned screen's root inherits it unless it
+   is given that screen's face: the offline banner, the tour and the command palette are
+   (tests/outside_faces_assert.mjs); the password card and the error screen are not yet.
+   None is on every page, so none is preloaded: a page fetches one when its first glyph is drawn, and shows the fallback
    until then. The files are the latin ones next/font/google served, and each weight is
    declared on its own as Google declared it, so a weight outside the list resolves as it
    did. The other subsets (latin-ext, Vietnamese, Greek, Cyrillic) are not here: a letter
@@ -27,7 +29,8 @@ const sans = localFont({
   display: "swap",
   preload: false,
 });
-/* JetBrains Mono: --font-mono, the old shell's small labels and the command palette's keys. */
+/* JetBrains Mono: --font-mono, the old shell's small labels and, on the studio, the command
+   palette's keys. */
 const mono = localFont({
   src: [
     { path: "../fonts/jetbrains-mono-latin-wght.woff2", weight: "400", style: "normal" },

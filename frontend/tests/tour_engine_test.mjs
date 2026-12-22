@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { activeSteps, shouldStartTour, TOUR_STEPS, TOUR_KEY } from "../src/aurora/tour/tourSteps.ts";
 import { LUMEN_BADGES } from "../src/aurora/components/home/lumenBadges.ts";
+import { craftedFace } from "../src/components/game/screens.ts";
 
 let passed = 0;
 const it = (name, fn) => { fn(); passed++; console.log("  ✓", name); };
@@ -115,5 +116,39 @@ it("does not fire off the dashboard hub", () => assert.equal(shouldStartTour({ .
 it("does not fire when unauthenticated", () => assert.equal(shouldStartTour({ ...base, isAuthenticated: false }), false));
 
 it("persistence key is the harness-seeded one", () => assert.equal(TOUR_KEY, "eyebot_tour_seen"));
+
+/* The tour's face. Its card is a portal to <body>, whose font is the old shell's Inter, and
+   a redesigned screen loads Atkinson instead. The card names that face outright, which is
+   only right while every stop is on a redesigned screen. A stop on the sign-in or the
+   studio would draw the card in a face that screen has not loaded. This reads the stops'
+   own routes: a card left up over another route (a session that ends mid-tour) is not seen
+   here. (tests/outside_faces_assert.mjs looks at the glyphs in a browser.) */
+const TOUR_DIR = join(SRC, "aurora", "tour");
+const TOUR_CSS = readFileSync(join(TOUR_DIR, "tour.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+it("craftedFace knows the redesigned screens from the two in the old faces", () => {
+  for (const r of ["/homepage", "/chat", "/flashcards", "/cases", "/cases/C001/talk", "/leaderboard", "/checkin", "/admin", "/admin/students/S001", "/craft"])
+    assert.equal(craftedFace(r), true, `${r} is drawn in the redesign's faces`);
+  for (const r of ["/", "/studio", "/administrator", "/checkin/x"])
+    assert.equal(craftedFace(r), false, `${r} is not`);
+});
+it("every stop is on a redesigned screen", () => {
+  for (const s of TOUR_STEPS) assert.ok(craftedFace(s.route), `stop "${s.id}" is on ${s.route}, which does not load the tour's face`);
+});
+it("the card is in the redesign's text face, and nothing in the tour names another", () => {
+  /* The rule for .tour-card alone, no condition in front of it: the card can be up before
+     the screen's root is. */
+  const card = /(?:^|\})\s*\.tour-card\s*\{([^}]*)\}/.exec(TOUR_CSS);
+  assert.ok(card, "tour.css has a rule whose whole selector is .tour-card");
+  assert.match(card[1], /(?:^|;)\s*font-family:\s*var\(--ct-font-text\)\s*;/, ".tour-card sets font-family: var(--ct-font-text)");
+  const fams = [...TOUR_CSS.matchAll(/(?:^|[;{\s])font-family\s*:([^;}]*)/g)].map((m) => m[1].trim());
+  assert.ok(fams.length >= 1, "the scan finds font-family declarations");
+  for (const v of fams) assert.ok(v === "var(--ct-font-text)" || v === "inherit", `tour.css sets font-family: ${v}`);
+  assert.doesNotMatch(TOUR_CSS, /(?:^|[;{\s])font\s*:/, "tour.css uses the font shorthand, which names a family");
+  assert.doesNotMatch(TOUR_CSS, /var\(--font-/, "tour.css reads an old shell font variable");
+  for (const f of readdirSync(TOUR_DIR).filter((n) => /\.tsx?$/.test(n))) {
+    const text = readFileSync(join(TOUR_DIR, f), "utf8");
+    assert.doesNotMatch(text, /fontFamily|["'`\s]font-(sans|mono|serif)\b|--font-/, `${f} sets a font family of its own`);
+  }
+});
 
 console.log(`\n${passed} tour-engine checks passed.`);
