@@ -87,10 +87,38 @@ journal. Epics ship one phase per run, and every phase works on its own.
    - The staff room loads all seven of its files on every part. Not worth a cut unless
      staff phones show it.
 
-3. **Self-host the fonts.** Move `next/font/google` in `frontend/src/app/layout.tsx` to
-   `next/font/local` with the same CSS variables, so CI can't fail on Google Fonts.
-   Check: `npm run build` and `npm run build:safe` both pass, the font fallback test
-   passes, and before/after screenshots match.
+3. **Done 2026-12-22 (`de0a817`): every typeface is a file in `src/fonts`, and none is preloaded.**
+   The build fetches nothing; every route preloads 268.8 kB less (journal). What is left:
+   - Three things on game routes are still in the old body face: the offline banner
+     (`screens/OfflineBanner.tsx`), the tour overlay and the command palette. Each fetches
+     Inter (48 kB) when it first shows, and the banner shows when there is no network, so
+     it is drawn in the fallback unless the file is cached. Move the three to
+     `--ct-font-text`, which a game route has already loaded.
+     Check: a harness that goes offline on Home and finds the banner's glyphs in the
+     Atkinson file; no game route fetches `inter-latin-wght`.
+   - The Tailwind theme in `styles/index.css` reads `--font-dm-sans`, `--font-jetbrains`
+     and `--font-instrument`, which nothing defines, so Tailwind's base rule for `<html>`
+     and for `code`, `kbd` and `pre` is void. Caleb's deletion list says delete the three
+     lines. Before that, list every `code`, `kbd` and `pre` on screen and what face each
+     would then get (Tailwind's default mono would pull an old face onto a game screen),
+     and take the three names off `KNOWN_UNDEFINED` in `fonts_local_logic.mjs`.
+     Check: computed `font-family` of every `code`, `kbd` and `pre`, before and after.
+   - `font_fallback_assert.mjs` visits neither `/` nor `/studio`, the two screens that
+     draw the old faces (it waits for a shell the sign-in does not have), and its comment
+     still names the two faces that are gone. Add both routes.
+     Check: the harness fails on a build with `--font-outfit` undefined.
+   - `"Outfit"` in `aurora/studio.css` line 23 is a family name nothing defines any more
+     (the face is called `display` now, and comes before it in the list). Delete the word.
+   - A letter outside latin (ā, ł, ễ, Greek) in the old faces now falls to the next font in
+     the list, as it always has in the redesign's three. The places that can show one: the
+     name chip on the studio's rail, the sign-in's and the password card's error text. If
+     a student's name ever needs it, add latin-ext to the Atkinson text face first: that
+     is where names are drawn.
+   - The sign-in's first visit on a device shows the fallback and then swaps (the two
+     files used to be preloaded). `next/font/local` also measures the fallback's metrics
+     from the file, so they differ from Google's table by under a point (Inter's
+     size-adjust 107.12% to 107.89%). If the swap shows, preload Inter and Outfit from
+     the sign-in's own route, not from the root layout.
 
 4. **Epic: see what patients see.** Vision simulators for the conditions the knowledge
    base describes (for example cataract, glaucoma field loss, macular degeneration,

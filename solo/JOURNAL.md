@@ -2,6 +2,95 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-22: every typeface is a file in the repo, and none is preloaded (twenty-first cloud run)
+
+- **Orient:** CI was red on `a71ca13`, the last journal commit: the production build failed
+  on `next/font/google` (8 errors, every one a font fetch), the third time in two days. The
+  playbook makes a red run the item, and backlog item 3 is its cure, so this run is item 3.
+  No note from Caleb. `competition` is two commits ahead, so no sync. Fetched again after
+  picking, before the full harness run and before pushing: nobody was on it.
+- **Shipped:** `de0a817`. `app/layout.tsx` took seven families from `next/font/google`.
+  Five are now `next/font/local` faces on the same CSS variables (Inter, JetBrains Mono,
+  Outfit, Bricolage Grotesque, Manrope), from the latin files Google served: I copied them
+  out of the old build, and the new build gives them the same content hashes. Each weight
+  is declared on its own as Google declared it. The other two, Playfair Display and
+  Bungee, had no reader (`--font-flourish` and `--font-arcade` appear nowhere), and
+  Caleb's deletion list already said to delete them; they are ticked there. No
+  dependency. The five OFL texts are from the fonts' own folders in Google's fonts
+  repository.
+- **The check the item asked for, made able to fail.** With the network to Google cut
+  (`HTTPS_PROXY` at a dead port) and `.next` deleted, the old tree's build exits 1 and the
+  new tree's exits 0. My first try at this passed the old tree: a warm `.next` holds the
+  fetched fonts. That is a lesson now.
+- **Measured: what each route preloads and fetches.** A scratch recording in Chromium of
+  13 addresses at 390x844 and 1440x900: the preload links, every `.woff2` response, and
+  for every element with text the font file its glyphs came from (CDP's platform fonts).
+
+  | | before | after |
+  |---|---|---|
+  | preloaded on every route | 8 files, 268.8 kB | none |
+  | Home, the tutor, a consult, the staff room, not-found: fonts fetched | 332.5 kB | 63.7 kB |
+  | check-in, the craft page | 350.3 kB | 81.5 kB |
+  | the waiting room, the League | 387.9 kB | 119.1 kB |
+  | flashcards | 350.3 to 387.9 kB | 81.5 to 119.1 kB |
+  | the sign-in | 268.8 kB | 80.5 kB |
+  | the studio (phone / desktop with the palette open) | 268.8 kB | 145.8 / 177.2 kB |
+
+  A game screen at rest draws no glyph in any of the five old faces, before or after: it
+  was paying 268.8 kB for nothing. The repo grows by 177.2 kB of font files.
+- **Does it look the same?** Once a face has loaded, yes. Every element's glyph runs (which
+  file, how many glyphs) are the same on every address whose text is fixed; the tutor's
+  greeting and the flashcards marquee differ, and they differ old against old as well. The
+  boxes were noisy (old against old, 22 of 26 recordings differ, on animated elements), so
+  for the three screens that draw the old faces (sign-in, studio, the password card) I
+  compared index by index: the new build differs from the old only at the elements where
+  the old differs from itself.
+- **What does change, said plainly.** (1) The sign-in's first visit on a device shows the
+  fallback and then swaps; Inter and Outfit used to be preloaded. (2) Google served seven
+  subsets of Inter under `unicode-range`; I kept latin only, as the redesign's three faces
+  do. No character in `src/` needs another subset (scanned against the old build's
+  ranges), but a name or a server message with ā, ł or ễ on the studio's rail or in the
+  sign-in's error text now falls to the next font. (3) `next/font/local` measures the
+  fallback's metrics from the file, and they differ from Google's table by under a point
+  (Inter's size-adjust 107.12% to 107.89%); that shows only before the swap. (4) The
+  families are named `sans`, `mono`, `display`, `homeDisplay` and `manrope` now; nothing
+  reads the old names. All four are in the backlog with what would undo each.
+- **Test first:** `fonts_local_logic.mjs`, watched failing on the old tree ("layout.tsx
+  imports next/font/google"). It then found something I had not looked for: the Tailwind
+  theme in `styles/index.css` reads three font variables nothing defines, the same trap
+  that once put 83% of a phone's text in Times. Nothing is drawn wrong by it today (body
+  sets its own face, no component uses the utilities), fixing it changes what `code` and
+  `kbd` inherit, and so the test names the three as known and fails when they are gone.
+  It is in the backlog. 27 mutations (the Google import back, in backticks, in a script;
+  a face preloaded, with the old line left in a trailing comment; a missing file, a file
+  outside the folder, junk in the folder, an undeclared file; a variable off `<html>`,
+  renamed, shared by two faces, read by nothing; a stylesheet reading an undefined one;
+  Outfit as one range, a weight dropped; a licence missing, swapped, not the OFL; and so
+  on): 27 caught, no pattern missed, the control survived. One was caught for the wrong
+  reason (my rename left junk in the folder), so I deleted an Atkinson licence by hand and
+  watched the right assertion fire.
+- **Independent review** (a fresh subagent, given the diff and six invariants, not my
+  conclusions). It found my main comment false: I had written that only the sign-in, the
+  password card and the studio draw the old faces. The offline banner, the tour and the
+  command palette are in the body font on game routes, so they draw Inter too, and the
+  banner shows exactly when Inter cannot be fetched. I had only recorded screens at rest.
+  The comment and the test's header now say so, and moving the three to the Atkinson face
+  is the first remainder in the backlog. It also caught `verify.md` saying "every failure
+  is real" (CI still installs packages from the network), fixed, and seven holes in the
+  test, closed: licences matched by first word (either Atkinson licence could go), weights
+  unchecked, a trailing `//` comment hiding `preload: true`, a loose `<html>` pattern, an
+  unquoted `@import url(https…)`, a backtick import, and `scripts/` unscanned. On weight
+  resolution, the licences and readers of the two deleted faces it found nothing. Left
+  open, in the backlog: `font_fallback_assert.mjs` visits neither screen that draws the old
+  faces.
+- **Counts:** pytest 3,011 passed. Typecheck clean. Logic harnesses 62 of 62 (one new).
+  Source scan clean. Browser harnesses 24 of 24 on the cloud box in one run (comments and
+  the new test changed after that build; CI built the pushed tree).
+- **CI:** `de0a817` green on the first attempt (run 50998821784): pytest, typecheck and build
+  with every browser harness, supply-chain audit. The build fetched nothing. I held this
+  entry until it finished.
+- Next: the first remainder of item 3 (the offline banner, the tour and the palette onto
+  the Atkinson face), or item 4, the vision simulators, the next epic.
 ## 2026-12-22: the old shell's rules load on the studio alone (twentieth cloud run)
 
 - **Orient:** CI green at `b7616d3`; the run on `d711922` (the journal) was still going when

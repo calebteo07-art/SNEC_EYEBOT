@@ -54,9 +54,8 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 9. **Ship.** Commit in my voice. Then `git fetch origin solo && git rebase origin/solo`
    (my own unpushed commits only). If that pulled anything in, re-run the gates. Then
    `git push origin HEAD:solo`. Watch CI:
-   `gh run list --branch solo --limit 1`, then `gh run watch <id> --exit-status`. A first
-   attempt that fails only on `next/font/google` gets one re-run. Anything else red is
-   the next run's first item.
+   `gh run list --branch solo --limit 1`, then `gh run watch <id> --exit-status`. A red
+   run is the next run's first item (the build fetches no font now: never re-run it).
 10. **Journal.** Put the newest entry on top: the date, the item, the commits, the result,
    the numbers (pytest count, harnesses, anything measured), and what's next. Update the
    backlog, then commit and push both.
@@ -69,7 +68,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   `HARNESS_PORT=3177` (3000 is shared on the laptop).
 - A gate piped into `head` or `tail` reports the pipe's exit status. Read the gate's own.
 - Run pytest from the clone root, so Python imports this clone and not another checkout.
-- Grid items need `min-width: 0`, and `overflow: hidden` flex children squash.
 - If persisted client state changes shape, bump `PERSIST_SCHEMA_VERSION`.
 - In the cloud `/opt/pw-browsers` holds another Chromium build than this repo's Playwright
   asks for. Symlink its `chromium-*`, `chromium_headless_shell-*` and `ffmpeg-*` folders into
@@ -127,7 +125,8 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   print the element. Remember the gate's keyboard walk leaves the page scrolled.
 - Copy about what a round will serve is a claim about the server. Read the query that
   serves it before writing "come first"; the reviewer caught it, I had not looked. A code
-  comment about another function is the same claim: read that function first.
+  comment about another function is the same claim: read that function first. So is
+  "only X draws it": look for banners, portals and overlays on the screens I think are clean.
 - A full `start-harness.sh all` takes about 25 minutes here and stops at the first red
   harness. After a UI change run that screen's harnesses and the craft gate first.
 - A killed `start-harness.sh all` keeps the port's lock until its child node exits: kill
@@ -151,3 +150,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - Tests that fail at collection were not seen failing one by one: say so, and let the
   mutations carry it. A 12-seed table from the term tool takes eight minutes: start it in
   the background as soon as the code passes. A scratch script needs `PYTHONPATH=<clone>`.
+- To prove a build needs no network, `rm -rf frontend/.next` first and build with
+  `HTTPS_PROXY=http://127.0.0.1:9`: a warm `.next` passed the old tree with the network cut.
+  `next/font` takes literals only (no helper, no variable in its arguments).
