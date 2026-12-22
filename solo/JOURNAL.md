@@ -2,6 +2,97 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-22: the corridor through a patient's eyes, for cataract and presbyopia (twenty-fourth cloud run)
+
+- **Orient:** CI green at `2488bc6`. No note from Caleb. `competition` is two commits
+  ahead, so no sync. Fetched again after picking, before each build and before pushing:
+  nobody was on it.
+- **Item:** backlog item 4, "see what patients see", phase 2: the screen at `/vision` with
+  cataract and presbyopia, built from the lock and the ledger of phase 1.
+- **Shipped:** `5718b03`. No dependency.
+  - `components/vision/plan.ts`: what is drawn and said for a condition, a view and the
+    switches. A label is cut out of the condition's own sentence ("Blur", "Glare", "Haloes",
+    "Faded colours", "Poor night vision", "Poor near vision"); the line is a fixed frame
+    round those words. A condition with an effect that has no renderer or no words is not
+    offered, so nothing is half drawn.
+  - `effects.ts`: each effect as arithmetic on the picture's bytes, tested without a
+    browser. `scene.ts`: the corridor, drawn in code in the token colours, always 960 by 640.
+  - `VisionScreen.tsx` and `styles/vision.css`: the picture, three views, a healthy-eye
+    toggle, the line, a switch per effect, the plate, the conditions.
+  - The lock has a "Built" section with every decision below.
+- **Decided, and why.**
+  - *The tab bar:* Vision is a sixth tab. The tab bar is the only way round a phone, and a
+    door on Home or in the waiting room would have re-laid a locked screen. I changed
+    `home_mobile_assert`'s count from five to six: the same check, as strict, on a new
+    number. Its art is spectacles drawn in code, where the other five are rendered objects:
+    rendered art needs a generator and a key. That one is Caleb's to replace.
+  - *Canvas, not CSS filters:* the lock asks for it, and bytes can be compared. "Clear" is
+    the healthy picture byte for byte because both are the same bytes.
+  - *Glare by day:* the sentence shown for it ("…faded colours, glare and haloes") gives it
+    no time of day; the one that says "night-time glare" is not used for the label. Glare
+    needs a lamp in view, so the label view has none.
+  - *Strengths:* all illustrations, said once on the plate. No slider.
+- **Four faults my own checks or eyes found before the review.**
+  - Every lamp was blue. The build's minifier writes `#ffffff` as `#fff` and my parser read
+    three digits as a small number. Seen in the first screenshot; the harness now reads a
+    lamp pixel and the LED red.
+  - Small phones and phones on their side overflowed (the line under the fold at 360x640
+    and 320x568, the page scrolling at 844x390). The harness's fold loop failed 8 of 151 on
+    the first build. The views are one word each now and the picture shrinks on a short screen.
+  - A repaint took 422 to 462 ms at 4x CPU slowdown. The blur is kept per view now: a
+    view's first blurred picture takes 346 to 372 ms, a switch after it 77 to 156 ms.
+  - Staff have seven tabs with Vision, and on a 360px-high phone on its side Admin was cut
+    off at the foot of the rail (377px of tabs). Seven are 44px each there now. The check
+    failed on the build before the fix (740x360 and 667x375).
+- **Independent review** (a fresh subagent, given the diff and ten invariants, not my
+  conclusions). Five must-fixes and thirteen should-fixes. Taken:
+  - The plate disclaimed only strength; the ring, the veil and "darker" are invented looks
+    too. It now reads "How each effect looks here, and how strong, is an illustration: your
+    notes name it and do not describe it."
+  - "Clear: nothing presbyopia does shows on…" was bad English and a claim about the
+    disease. A clear view now says "Presbyopia. The corridor at night: clear. Your notes
+    name no effect here." Every line has the one frame: whose eye, where, what.
+  - "Gradual blur" labelled a still picture with a word about time: the label is "Blur".
+  - The fade at the box's foot was read only when the condition changed; it is read after
+    every choice. A focused control scrolls clear of it (`scroll-padding`).
+  - The plate marked "faded colours" in one sentence and not the other: every effect's
+    words are marked wherever a shown sentence carries them.
+  - The corridor was painted on a cleared canvas, and 2,178 seam pixels let the page
+    through (the harness counted them on the old build). One opaque coat first.
+  - Poor night vision ran each channel through the curve, which made colours more
+    saturated: it scales all three alike now, and a test holds the hue.
+  - "Not in this view" became "not drawn here" (about the picture, and short enough for
+    320px); view radios are named by their place ("The drop label, up close"); the chosen
+    radio's dot is filled by its border, which forced colours keep; fonts that are slow no
+    longer leave the canvas blank; five comments that said more than the code.
+  - Its test notes: the lines are pinned word for word, the blur is compared with a plain
+    box blur at ten sizes, lamps outside the picture are tested, the harness waits for the
+    exact picture, console errors are read in every context, the first blur is timed.
+  - Left, in the backlog: a browser that randomises canvas readback, 568x320 on its side,
+    haloes by day, long condition names, and the rest of its list.
+- **Test first:** `vision_logic.mjs` was written before `plan.ts` and `effects.ts` and failed
+  on the missing modules; its cases were not seen failing one by one, so the mutations carry
+  it: 31 ways of breaking the two modules (an effect drawn in a view it has no place in,
+  the healthy eye ignored, a switch ignored, the line naming everything, a label not from
+  its sentence, a half-drawable condition offered, the two clear lines swapped, a tinted
+  light, a hard-edged glare, a halo as a disc, the caller's order, the input written to, a
+  hue shift at night, among others): 31 caught, none unmatched, the control (glare at 140
+  for 150) survived. The first pass had two survivors (the view's words, a tinted light)
+  and both have tests now. It also caught a real bug in my faster blur: a clamped array
+  rounds, and I had added a half before storing.
+  `vision_assert.mjs` failed on real builds three times, as above. Two of its checks have
+  never been seen failing (a label cut to an ellipsis, the fade going stale): the old build
+  passed both at every size I run.
+- **Looked at:** 390x844, 320x568, 844x390 and 1440x900 (`.tmp/solo-shots/2026-12-22/`), all
+  three views, both conditions.
+- **Counts:** pytest 3,045 passed. Typecheck clean. Logic harnesses 63 of 63 (one new).
+  Source scan clean (34 sources). Browser harnesses 26 of 26 on the cloud box in one run
+  (one new, 189 checks); the craft gate passes `/vision` at all four sizes. `/vision` loads
+  98.2 kB of CSS raw (20.5 gzipped), the lightest game screen; JS as every route, 810.0 kB raw.
+- **CI:** `5718b03` green on the first attempt (run 51071169248): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 2b, the other nine conditions. Start with the two that need no new
+  renderer (after dilating drops, acute angle closure), then the field losses.
 ## 2026-12-22: the vision simulators get a source ledger and a lock (twenty-third cloud run)
 
 - **Orient:** CI green at `19e1d3f`. No note from Caleb. `competition` is two commits

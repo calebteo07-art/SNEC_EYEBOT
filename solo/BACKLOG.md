@@ -143,12 +143,37 @@ journal. Epics ship one phase per run, and every phase works on its own.
    `tests/content/test_vision_sources.py`) and the lock, "Through their eyes"
    (`docs/design-locks.md`). The concept mock is `.tmp/vision-concepts/mock.html` on the
    box that made it, and is not in the repo: the lock is what to build from.
-   - Phase 2: the screen at `/vision` with cataract and presbyopia: the corridor in three
-     views, effect switches, the plate, compare. Read the lock's nine criteria first.
-     Check: its harness (criterion 1 as a logic test that fails on an effect with no ledger
-     kind; "Clear" equals healthy by pixels), the craft gate, 24 fps at 4x slowdown, and a
-     reduced-motion fallback. Decide where it sits in the tab bar.
-   - Phase 2b: the other nine conditions, each with its own sentence and stage.
+   Phase 2 (2026-12-22, `5718b03`): the screen at `/vision` with cataract and presbyopia, a
+   sixth tab, `plan.ts`, `effects.ts`, `scene.ts`, held by `vision_logic.mjs` and
+   `vision_assert.mjs`. The lock's "Built" section has every decision.
+   - Phase 2b: the other nine conditions, each with its own sentence and stage. After
+     dilating drops and acute angle closure need no new renderer, only words in `PHRASES`
+     (and "photosensitivity" is not lamp glare: decide its picture). Then distance blur,
+     the field losses, distortion, and the three that move (flashes, floaters, a curtain),
+     which bring the screen's first loop and its reduced-motion rule.
+     Check: `OFFERED` grows only with `drawable`; the harness walks every condition.
+   - What phase 2 left, from its review:
+     - A long condition name ("Retinitis pigmentosa", "Advanced glaucoma") in the
+       conditions' radios is one line with an ellipsis. Let it wrap before 2b adds one.
+     - 568x320 on its side stays one column (the two-column rule starts at 640px) and is
+       not in the harness's sizes. Measure it, then decide.
+     - Everything on the canvas is a readback, so a browser that randomises canvas reads
+       (a strict privacy mode) shows noise. Draw the healthy picture straight, and say so
+       in words when a known pixel reads wrong.
+     - Haloes are drawn at night only (the lock), beside day lamps that get glare. The
+       sentence gives haloes no time of day. Decide in the lock.
+     - A switch for an effect not drawn here still says "pressed", and under the healthy
+       eye every switch does. Valid, mildly misleading.
+     - Two harness checks were never seen failing: a label cut to an ellipsis, and the
+       fade going stale. Plant each in a scratch build and watch.
+     - Criterion 7 is checked by attributes, not by the accessibility tree; the 200% zoom
+       check reads only the page and the line; forced colours and the slow-font path have
+       no test.
+     - A view's first blurred picture takes about 350 ms at 4x CPU slowdown. Blur the
+       other two views while the page is idle, or blur at half size.
+     - At night the two lamps' glare joins into one patch over the top of the board.
+     - The Vision tab's art is drawn in code. Rendered art, like the other five, needs
+       the generator and a key: Caleb's.
    - Phase 3: a recognition drill, "name what this patient sees", scored. It never asks a
      pair with the same ledger effects as a picture alone. Check: logic tests and the harness.
    - Left out of the ledger, with why: hemianopia and optic neuritis (the lock). Not yet

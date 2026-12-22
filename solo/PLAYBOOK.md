@@ -100,12 +100,9 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   element is added in.
 - In the cloud the system Python is 3.13 and its pip can't install the requirements. Make a
   venv with `python3.12 -m venv <scratch>/venv` and run pytest with that venv's python.
-- Next 16 prints no sizes from `next build`. `node frontend/scripts/solo_baseline.mjs`
-  measures JS and CSS per route and the League opening's frame rate; compare against the
-  2026-12-21 baseline in the journal.
+- Next 16 prints no sizes from `next build`: `node frontend/scripts/solo_baseline.mjs` does.
 - To check a published algorithm, `pip install` its reference package into a scratch venv
-  (never into `requirements*.txt`) and compare on thousands of random inputs. Source files
-  and wikis download from `raw.githubusercontent.com`.
+  (never into `requirements*.txt`) and compare on thousands of random inputs.
 - A layout check that flakes may be right. Before touching its wait, record every commit with
   a `MutationObserver` in the page and read the frames: the 2026-12-21 flake was a real stale
   frame (state reset in an effect) on top of a real overflow. Reset derived state while
@@ -145,13 +142,18 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   and keep one mutation that must survive, to show the script can tell the difference.
   A mutant that does not parse is caught for nothing: every mutant must still import.
 - Tests that fail at collection were not seen failing one by one: say so, and let the
-  mutations carry it. A 12-seed table from the term tool takes eight minutes: start it in
-  the background as soon as the code passes. A scratch script needs `PYTHONPATH=<clone>`.
+  mutations carry it. A scratch script needs `PYTHONPATH=<clone>`.
 - To prove a build needs no network, `rm -rf frontend/.next` first and build with
   `HTTPS_PROXY=http://127.0.0.1:9`: a warm `.next` passed the old tree with the network cut.
   `next/font` takes literals only (no helper, no variable in its arguments).
 - A mutation script rewrites the files it mutates and writes the originals back at the end.
   Never edit those files while it runs (my edit would be undone), and never start the full
   pytest beside it. A mutant that a correct ledger hides is a rule with no test of its own.
+- A colour token read by script comes back as the minifier wrote it: `#ffffff` is `#fff`
+  in the build. Parse both, and have the harness read one pixel of a known colour. A clamped
+  array rounds what it is given: never add a half first.
+- A new tab is a seventh for staff. Measure the bar as an admin too, on a phone on its
+  side. A harness walk that presses controls in a scroller leaves it scrolled: put it back
+  before reading anything that depends on where it is.
 - A content ledger: let the reviewer read the quotes against the files. Mine passed every
   mechanical check and six citations still said less than I had drawn from them.
