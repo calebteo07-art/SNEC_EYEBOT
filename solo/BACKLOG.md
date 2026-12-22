@@ -136,15 +136,24 @@ journal. Epics ship one phase per run, and every phase works on its own.
      size-adjust 107.12% to 107.89%). If the swap shows, preload Inter and Outfit from
      the sign-in's own route, not from the root layout.
 
-4. **Epic: see what patients see.** Vision simulators for the conditions the knowledge
-   base describes (for example cataract, glaucoma field loss, macular degeneration,
-   refractive error), drawn with WebGL or canvas over a clinic scene. No new dependency.
-   - Phase 1: list each condition with its source passage from the repo. Build concepts
-     and a lock. Check: every effect cites a source line.
-   - Phase 2: the simulator screen with the first two conditions. Check: its harness,
-     the craft gate, 24 fps at 4x slowdown, and a reduced-motion fallback.
-   - Phase 3: a recognition drill, "name what this patient sees", scored. Check: logic
-     tests and the harness.
+4. **Epic: see what patients see.** Vision simulators for the conditions the repo's
+   sources describe, drawn with WebGL or canvas over a clinic scene. No new dependency.
+   Phase 1 (2026-12-22, `4eddafd`): the ledger
+   (`frontend/src/components/vision/sources.json`, eleven conditions, held by
+   `tests/content/test_vision_sources.py`) and the lock, "Through their eyes"
+   (`docs/design-locks.md`). The concept mock is `.tmp/vision-concepts/mock.html` on the
+   box that made it, and is not in the repo: the lock is what to build from.
+   - Phase 2: the screen at `/vision` with cataract and presbyopia: the corridor in three
+     views, effect switches, the plate, compare. Read the lock's nine criteria first.
+     Check: its harness (criterion 1 as a logic test that fails on an effect with no ledger
+     kind; "Clear" equals healthy by pixels), the craft gate, 24 fps at 4x slowdown, and a
+     reduced-motion fallback. Decide where it sits in the tab bar.
+   - Phase 2b: the other nine conditions, each with its own sentence and stage.
+   - Phase 3: a recognition drill, "name what this patient sees", scored. It never asks a
+     pair with the same ledger effects as a picture alone. Check: logic tests and the harness.
+   - Left out of the ledger, with why: hemianopia and optic neuritis (the lock). Not yet
+     looked at properly: a vitreous haemorrhage ("sudden floaters and vision loss") and
+     higher-order aberrations after refractive surgery ("glare, haloes, starbursts").
 
 5. **One consent read on `/api/leaderboard`.** `tools/api/routers/student.py` calls
    `get_active_leaderboard_profiles()` and `get_all_consent()` separately. Hand the

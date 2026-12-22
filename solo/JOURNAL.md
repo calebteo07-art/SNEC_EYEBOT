@@ -2,6 +2,67 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-22: the vision simulators get a source ledger and a lock (twenty-third cloud run)
+
+- **Orient:** CI green at `19e1d3f`. No note from Caleb. `competition` is two commits
+  ahead, so no sync. Fetched again after picking, before the gates and before pushing:
+  nobody was on it.
+- **Item:** backlog item 4, the next epic, "see what patients see", phase 1: each condition
+  with its source passage, concepts and a lock. No picture is built yet.
+- **Shipped:** `4eddafd`.
+  - `frontend/src/components/vision/sources.json`, the ledger: eleven conditions (cataract,
+    glaucoma, advanced glaucoma, dry AMD, wet AMD, retinal detachment, after dilating
+    drops, acute angle closure, short sight, presbyopia, retinitis pigmentosa), thirteen
+    kinds of effect, 24 citations, each a sentence from the card bank or the knowledge base.
+    Nothing imports it yet.
+  - `tests/content/test_vision_sources.py` holds it: a quote must be in a card's stem or
+    explanation or one knowledge-base line; that passage must name the condition, and for a
+    card only the stem, the explanation or a correct option counts (three of four options
+    are wrong on purpose); and the quote must carry a word for the effect it is cited for.
+  - The lock, "Through their eyes" (`/vision`), in `docs/design-locks.md`.
+- **Where the sources are.** The knowledge-base file says little about what a patient sees
+  (two usable lines: the Amsler grid and the dilation warning). The card bank says a lot:
+  2,250 cards, and I read every stem and explanation that carries a symptom word.
+- **Concepts.** Three static mocks on one code-drawn corridor, shot at 390x844 and 1440x900
+  (`.tmp/solo-shots/2026-12-22/`): A, one scene with a switch per effect; B, a wipe between
+  the healthy eye and the condition; C, the condition across three jobs (read the queue
+  board, read the drop label, walk the corridor at night).
+- **Independent review** (a fresh subagent, given the charter, the foundation lock, the
+  ledger and the screenshots, not my ranking). It ranked A, then C, then B, and asked for
+  A's frame with C's three jobs as views of one full-size scene. B goes: a wipe only works
+  for an effect over the whole field, it cuts a field defect in half, and the line reads as
+  a hemianopia. Its faults with my pictures are the lock's rules now: I had drawn glaucoma
+  as a grey fog beside a sentence that says the loss "often goes unnoticed"; I had fused dry
+  and wet AMD, which the sentence contrasts; the curtain's side and edge, the patch's size
+  and every strength were invented; C gave each of a detachment's symptoms to a different
+  job, which teaches something false; a crop that cuts a word looks like field loss; chip
+  state was colour only and compare was hold-only.
+- **It sent six citations back, and I changed the ledger for each.** `dim` is `nightLoss`
+  now, drawn in the night view only (the sources say "poor night vision", not a dark
+  scene). Cataract's faded colours cite the explanation first, the stem second. AMD is two
+  conditions, and the two fragments about the Amsler grid are gone. Glaucoma keeps only
+  "lost first"; the tunnel is advanced glaucoma's. Hemianopia is out (the source never says
+  which half) and so is optic neuritis (its sentence is about optic-nerve disease in
+  general, and the loss is in one eye). I also tightened the words: "central" alone and
+  "peripheral" alone no longer license a field loss.
+- **Test first:** the test was written before the ledger and failed on the missing file
+  (2 failed; the parametrised cases cannot exist without a ledger, so they were not seen
+  failing one by one). The mutations carry it: 14 ways of breaking the ledger (a word
+  changed in a quote, a wrong option cited, a cataract sentence cited for glaucoma, for a
+  curtain, an empty source list, an unknown kind, a file outside the sources, a repeated
+  id, a kind nothing cites, a two-word quote, a one-letter alias, a condition with no
+  effect, a dilation sentence under angle closure, an extra key) and 5 ways of breaking the
+  checker (options made quotable, wrong options allowed to name the condition, the quote
+  check made always true, the word check made always true, a loosened word): 19 caught,
+  no pattern missed, the control (the list reversed) survived. The first pass had one
+  survivor, the word check removed, because nothing tested the rule except a ledger that
+  obeyed it; it has its own test now.
+- **Counts:** pytest 3,045 passed (34 new). Typecheck clean. Logic harnesses 62 of 62. No
+  component or stylesheet changed, so no browser harness ran here; CI built the tree.
+- **CI:** `4eddafd` green on the first attempt (run 51037980755): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 2, the screen with the first two conditions. Cataract and presbyopia
+  between them use all three views and five kinds of effect.
 ## 2026-12-22: the banner, the tour and the palette take the face of the screen they are over (twenty-second cloud run)
 
 - **Orient:** CI green at `ee2a45b`. No note from Caleb. `competition` is two commits

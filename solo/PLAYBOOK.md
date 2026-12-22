@@ -141,9 +141,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - Before deleting a rule, a class or a function nothing uses, grep `frontend/tests/` and
   `tests/` for its name. A harness can hold what no component uses, and I never edit one to
   pass: on 2026-12-22 `aurora_assert.mjs` held a class I had cut, and it cost a full run.
-- A against B needs a row for every way they differ. Phase 2 gave FSRS two points that the
-  60-day cap had earned; only the reviewer capped SM-2 too. And a model marked against
-  itself measures the plumbing: say so beside the number.
 - A mutation script's patterns go stale when the code moves. Count "no match" as a failure,
   and keep one mutation that must survive, to show the script can tell the difference.
   A mutant that does not parse is caught for nothing: every mutant must still import.
@@ -153,3 +150,8 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - To prove a build needs no network, `rm -rf frontend/.next` first and build with
   `HTTPS_PROXY=http://127.0.0.1:9`: a warm `.next` passed the old tree with the network cut.
   `next/font` takes literals only (no helper, no variable in its arguments).
+- A mutation script rewrites the files it mutates and writes the originals back at the end.
+  Never edit those files while it runs (my edit would be undone), and never start the full
+  pytest beside it. A mutant that a correct ledger hides is a rule with no test of its own.
+- A content ledger: let the reviewer read the quotes against the files. Mine passed every
+  mechanical check and six citations still said less than I had drawn from them.
