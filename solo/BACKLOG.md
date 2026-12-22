@@ -47,11 +47,31 @@ journal. Epics ship one phase per run, and every phase works on its own.
      stylesheet to it. What those files still style: the sign-in, the change-password
      card, the studio with its shell and rail, the command palette, the API failure
      notice and the staff drill-down helpers (calendar, heatmap, stat card).
-   - Still over 200 kB raw: `/admin` 205.1 and `/cases` 211.1. `aurora/studio.css` (13 kB
-     of source) loads on every route and only `/studio` draws it: move it to that route,
-     the way the screens' files moved. That alone may not clear 200 for `/cases`; measure
-     what else the shared 139.4 kB holds (Tailwind's layer, `game.css`, `craft.css`).
-     Check: every route under 200 kB raw; `route_styles_logic.mjs` knows the file.
+   - Done 2026-12-22 (`e77b2ee`): the old shell's rules (`aurora/rail.css`, cut from
+     `aurora.css`) and `aurora/studio.css` load on `/studio` alone. Every other route is
+     22.5 kB raw lighter and every route is under 200: `/cases` 188.7, `/admin` 182.6.
+     The shared part is 116.9 kB.
+   - Rules for components no route seems to import: my import walk from every page reached
+     none of `aurora/components/StatCard.tsx`, `ProgressBar.tsx`, `Heatmap.tsx`,
+     `EngagementBlock.tsx`, `CoBrand.tsx`, `Lumen.tsx`, `aurora/MotionSurface.tsx`,
+     `screens/adminShared.tsx`, `fx/TransitionProvider.tsx` or `components/ui/button.tsx`.
+     The walk was a rough one: confirm it (the route styles test's `closure` is the careful
+     reader), then delete the files nothing imports together with their rules in
+     `aurora.css` (the stat card, the progress bar, the co-brand lockup, the diagnostic
+     helpers, the engagement calendar), after grepping `tests/` for each name.
+     Check: typecheck and build green; `dead_styles_logic.mjs` fails on a rule left behind.
+   - The studio's own springs never play. `.lib-card`, `.studio-nav` and `.studio-surprise`
+     each set a transition, and the card and Surprise me a pressed transform, that
+     `.aurora-press` has always overridden at the same weight. `e77b2ee` kept that outcome
+     on purpose and restated it at the end of `studio.css`. Decide: let the springs win
+     (drop `aurora-press` from the three and the restated rules, with a design lock
+     amendment), or delete the springs. `route_styles_assert.mjs` holds today's outcome and
+     changes with the decision.
+   - `ApiErrorNotice` is drawn by the studio alone now, and its rules load on every route
+     (about 1 kB). Leave it shared unless the studio moves to the game shell: then it goes
+     with the rail.
+   - When the studio moves to the game shell, `aurora/rail.css`, `AtlasRail.tsx` and the
+     old shell in `AppShell.tsx` have no screen left and go together.
    - About 60 custom properties and one `@property` have no reader now (`--angle`,
      `--fx-paper`, `--fx-z-wipe`, `--grad-ocean`, `--grad-gemini`, and in `eyebot.css`
      `--faint`, `--r-full`, `--sh-sm`, `--surface-2`, `--surface-3`, `--sidebar-w`,

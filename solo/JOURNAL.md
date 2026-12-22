@@ -2,6 +2,109 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-22: the old shell's rules load on the studio alone (twentieth cloud run)
+
+- **Orient:** CI green at `b7616d3`; the run on `d711922` (the journal) was still going when
+  I started and nothing was red. No note from Caleb. `competition` is two commits ahead, so
+  no sync. Fetched again after picking, before the full harness run and before pushing:
+  nobody was on it.
+- **Item:** backlog item 2's next remainder, the top open item: `/admin` (205.1 kB) and
+  `/cases` (211.1 kB) were still over 200 kB of CSS, and `aurora/studio.css` loaded on
+  every route.
+- **Shipped:** `e77b2ee`. The backlog named the studio's own stylesheet. Reading who draws
+  what found twice as much: the studio is the one screen `AppShell` still stands in the old
+  shell (the Atlas Rail, the mesh, the edge handle, the phone's bottom bar and its account
+  sheet), because every other route under `(shell)` has a game screen and returns before
+  the rail. So 107 rules and five `@keyframes` came out of `aurora.css` into a new
+  `aurora/rail.css`, rule for rule and in order, and the studio's layout imports that file
+  and `aurora/studio.css`. `index.css` imports neither. No dependency.
+- **Measured**, `solo_baseline.mjs --no-fps`, first-load CSS in kB raw (gzipped), old build
+  against new:
+
+  | route | before | after |
+  |---|---|---|
+  | `/` (sign-in), not-found | 139.4 (25.4) | 116.9 (20.9) |
+  | `/homepage` | 159.7 (29.7) | 137.3 (25.2) |
+  | `/checkin` | 174.1 (32.1) | 151.6 (27.6) |
+  | `/chat` | 180.6 (33.8) | 158.1 (29.3) |
+  | `/flashcards` | 191.0 (34.7) | 168.5 (30.2) |
+  | `/leaderboard` | 192.3 (35.1) | 169.8 (30.6) |
+  | `/admin` and its four parts | 205.1 (36.8) | 182.6 (32.3) |
+  | `/cases` | 211.1 (39.2) | 188.7 (34.7) |
+  | `/studio` | 139.4 (25.4) | 138.2 (26.2) |
+
+  Every route but the studio is 22.5 kB raw (4.5 gzipped) lighter, and the item's check is
+  met: every route is under 200 kB raw. The studio is 1.2 kB raw lighter and 0.8 kB gzipped
+  heavier (two files compress apart). JS did not move. Since the seventeenth run began,
+  `/cases` has gone from 598.8 kB to 188.7.
+- **Moving a file moves it in the cascade, and that changed two things I had to put back.**
+  The two files sat in the middle of the global stylesheet and now load after all of it. A
+  rule of theirs that used to lose a tie to a later global rule of the same weight now wins.
+  My first recording of every element's computed style, old build against new, caught one:
+  the command palette's focus ring on the studio changed colour, because
+  `:where(.aurora-shell) :focus-visible` had always lost its outline to `fx.css`'s ring. I
+  then listed every equal-weight pair that can land on one element (a script over the
+  moved rules and everything that used to follow them) and found the second, which the
+  recording could not see because I had switched transitions off to steady it: a card
+  carries `.lib-card` and `.aurora-press`, and the press-down primitive's transition and
+  pressed scale had always won over the studio's own springs. Both are written back to
+  the old outcome: the dead outline is deleted from the shell's focus rule, and the
+  primitive's two results are restated last in `studio.css`. Whether the springs should
+  win instead is a design question, and it is in the backlog.
+- **Does the studio look the same?** 46 recordings a build (the studio at rest, rail pinned,
+  account sheet, palette, palette with keyboard focus, a card held down, a selected card
+  held down, Surprise me and Save held down, keyboard focus in the rail, the same with full
+  motion, and nine other addresses, each at 390x844 and 1440x900): every element's box and
+  whole computed style with `::before` and `::after`, transitions left on. Old against old,
+  for the noise floor: 34 of 46 identical (the HUD's ticker counts down, and the tutor draws
+  a random greeting). New against old, recorded side by side: 44 of 46, all 28 studio states
+  identical, and the two that differ are the tutor's greeting. None of the 51 moved classes
+  is on any element of the 18 recordings of other screens.
+- **Test first:** `route_styles_logic.mjs` was extended before the cut and watched failing
+  ("index.css imports studio.css: every route would load it"). It now holds: the studio's
+  route imports both files in order and no other route does; `index.css` reaches neither,
+  however deep its imports; the rail is drawn only in `AppShell`, past the game branch, and
+  only `(shell)/layout.tsx` mounts `AppShell`; every selector in the two files requires a
+  class only the rail or the studio writes; and no rule every route loads can match only
+  them. 26 mutations (either file back in `index.css` or behind a nested import, an import
+  dropped or out of order, Home loading the rail's file, a rail rule back in `aurora.css`,
+  in a media query, in `index.css` itself, a shared class's rule in `rail.css`, a negated
+  one, a game component writing a rail class or drawing the rail, `gameScreen` answering
+  nothing, a new route in the old shell, and so on): 26 caught, no pattern missed, the
+  control survived.
+- **The moment:** `route_styles_assert.mjs` now goes from Home to the studio through the
+  profile menu inside one page: Home has no rule for the rail or the studio, and both
+  files' rules are loaded when their roots are first drawn. It holds the two ties too: the
+  three pressed controls' transition, a card's and Surprise me's pressed scale, and the
+  focus ring. Against the old build 9 checks fail, the nine that should (the rules are on
+  every route). Against a build I made without the two fixes, 6 fail, the six about the
+  ties. Against the new build, all pass.
+- **Independent review** (a fresh subagent, given the diff and five invariants, not my
+  conclusions). On the move it found nothing: the rules of the three files are the old two
+  files' rules with only the edits named above; no moved class, keyframe or custom property
+  is used off the studio; and its own tie search found the same two pairs and no third. On
+  the test it found seven holes, and I closed six: a rule written in `index.css` itself, a
+  nested `@import`, `gameScreen`'s body not pinned, a `[segment]` key in the screen map,
+  another layout mounting `AppShell`, and a class inside `:not()` counting as carried. Still
+  open, and written into the test's own comment: a class written on a line with no quote
+  mark is not seen (the dead-styles test reads lines the same way). It also caught three
+  comments of mine that said more than the code does, fixed, and noted that a stylesheet
+  stays in the document after a client navigation away, so "on /studio alone" is per
+  document load. That is harmless here because every selector needs a rail or studio class.
+- **Two things that cost time.** A server I had started on a port kept serving the first
+  build after I copied the second over its folder and started another, which died on the
+  taken port without a word; I compared a stale build for a few minutes before checking
+  the stylesheet names. And 46 recordings in one JSON string passed Node's string limit
+  after eight minutes of recording: one file per recording now.
+- **Counts:** typecheck clean. Logic harnesses 61 of 61. Source scan clean. Browser
+  harnesses 24 of 24 on the cloud box in one run (three comments changed after that build;
+  CI built the pushed tree). Pytest not run here: no Python changed; CI ran it.
+- **CI:** `e77b2ee` green on the second attempt (run 50983785830): pytest, typecheck and build
+  with every browser harness, supply-chain audit. The first attempt's build failed on
+  `next/font/google` alone (24 errors, every one a font fetch), which the playbook gives one
+  re-run, and which item 3 exists to end. I held this entry until it finished.
+- Next: item 3, self-hosting the fonts. Or what is left of item 2: the helpers in
+  `aurora.css` that no route seems to import any more.
 ## 2026-12-22: the rules nothing can match are gone from every route (nineteenth cloud run)
 
 - **Orient:** CI green at `3e34807`. No note from Caleb. `competition` is two commits

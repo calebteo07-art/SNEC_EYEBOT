@@ -71,11 +71,17 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - Run pytest from the clone root, so Python imports this clone and not another checkout.
 - Grid items need `min-width: 0`, and `overflow: hidden` flex children squash.
 - If persisted client state changes shape, bump `PERSIST_SCHEMA_VERSION`.
-- In the cloud, Playwright's browser download is blocked and `/opt/pw-browsers` holds a
-  different build than this repo's Playwright asks for. Symlink the installed
-  `chromium-*`, `chromium_headless_shell-*` and `ffmpeg-*` folders into a scratch folder
-  under the build numbers the launch error names, and run with
-  `PLAYWRIGHT_BROWSERS_PATH=<that folder>`. Every harness then runs locally.
+- In the cloud `/opt/pw-browsers` holds another Chromium build than this repo's Playwright
+  asks for. Symlink its `chromium-*`, `chromium_headless_shell-*` and `ffmpeg-*` folders into
+  a scratch folder under the numbers the launch error names; `PLAYWRIGHT_BROWSERS_PATH=` it.
+- A stylesheet moved from `index.css` to a route moves to the end of the cascade. List every
+  equal-weight pair (moved rule, rule that used to follow it) that can land on one element
+  before building, and write the old winner back. A computed-style recording finds these
+  only in the states it visits and with transitions left on: on 2026-12-22 mine had them off.
+- To compare two builds, copy each `.next/standalone` (with `static` and `public`) to a
+  scratch folder and serve each on its own port. Before trusting a port, compare its
+  stylesheet names with the build's: a server started earlier keeps the port and the old
+  files. Write one file per recording (46 in one JSON string is past Node's limit).
 - In the cloud, `gh run list` and `gh run watch` are refused. Use
   `gh api "repos/<owner>/<repo>/actions/runs?branch=solo&per_page=3"` and poll it.
 - The craft gate serves the real day, so a screen that draws dates can pass all week and
@@ -105,9 +111,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - A push to `solo` cancels the CI run before it, and the new run covers both commits (say
   so in the journal). Hold a docs-only push until the code push's run has finished, and if
   another run's push cancels mine, read the result on its commit.
-- A scheduler simulated with a fixed chance of a right answer looks worse the more it
-  reacts to misses. Draw each answer from a forgetting curve, and report reviews and
-  end-of-term recall together.
 - New columns beside old ones: list every writer of the old ones first. Phase 2's stored
   stability would have outlived an SM-2 write, and only the independent review saw it.
   Give the reviewer the diff and the invariants, never my conclusions.
@@ -145,9 +148,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - A mutation script's patterns go stale when the code moves. Count "no match" as a failure,
   and keep one mutation that must survive, to show the script can tell the difference.
   A mutant that does not parse is caught for nothing: every mutant must still import.
-- Before adding a rule beside a function, look for the one function every reader already
-  goes through: phase 6 was one `min` there, not a rule in two places. And a simulated
-  student who answers everything due overstates a change the app serves ten at a time.
 - Tests that fail at collection were not seen failing one by one: say so, and let the
   mutations carry it. A 12-seed table from the term tool takes eight minutes: start it in
   the background as soon as the code passes. A scratch script needs `PYTHONPATH=<clone>`.
