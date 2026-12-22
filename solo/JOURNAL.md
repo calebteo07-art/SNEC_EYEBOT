@@ -2,6 +2,103 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-22: the rules nothing can match are gone from every route (nineteenth cloud run)
+
+- **Orient:** CI green at `3e34807`. No note from Caleb. `competition` is two commits
+  ahead, so no sync. Fetched again after picking, before each harness run and before
+  pushing: nobody was on it.
+- **Item:** backlog item 2's last remainder, the top open item: the stylesheets from before
+  the redesign, which every route still loaded.
+- **Shipped:** `b7616d3`. Seven shared stylesheets lost every rule whose selector names a
+  class no component writes: the old dashboard, chat, flashcards, dark console, mascot logo
+  and screen wipe. 761 rules of 1,039 and 35 `@keyframes` of 51. No kept rule changed, no
+  dependency, nothing on screen changed. The item named `aurora.css` and `eyebot.css`; the
+  same reading found five more shared files with dead rules (`gemini-gradients.css`,
+  `motion.css`, `brand-mascot.css`, `fx.css`, `studio.css`) and none at all in the
+  redesign's own 20 files, so I cut those five too. Half of item 7 went with it (the
+  `.console-dark` rules).
+- **Measured**, source bytes, the seven files: 185.1 kB to 65.7 (`aurora.css` 80.2 to 33.4,
+  `eyebot.css` 60.9 to 11.2, `gemini-gradients.css` 15.5 to 4.2). And
+  `solo_baseline.mjs --no-fps`, first-load CSS in kB raw (gzipped), old build against new:
+
+  | route | before | after |
+  |---|---|---|
+  | `/` (sign-in), `/studio`, not-found | 225.2 (40.0) | 139.4 (25.4) |
+  | `/homepage` | 245.6 (44.3) | 159.7 (29.7) |
+  | `/checkin` | 259.9 (46.7) | 174.1 (32.1) |
+  | `/chat` | 266.4 (48.4) | 180.6 (33.8) |
+  | `/flashcards` | 276.8 (49.3) | 191.0 (34.7) |
+  | `/leaderboard` | 278.1 (49.7) | 192.3 (35.1) |
+  | `/admin` and its four parts | 290.9 (51.4) | 205.1 (36.8) |
+  | `/cases` | 296.9 (53.8) | 211.1 (39.2) |
+
+  Every route is 85.8 kB raw (14.6 gzipped) lighter. JS did not move.
+- **The item's check is not fully met.** It asked for every route under 200 kB raw. The
+  staff room is at 205.1 and the waiting room at 211.1. What keeps them there is their own
+  screens' files, which have no dead rule, on top of 139.4 kB that every route shares. The
+  next cut is in the backlog.
+- **How I decided a rule was dead.** An element can carry a class only if the source writes
+  it. No markup comes from the server and nothing sets `innerHTML`. So a class is live if
+  its name is a whole word in a `.ts` or `.tsx` file outside comments, or starts with a
+  prefix the source builds names from. A rule is dead if its selector names a class that is
+  not live. That errs towards keeping. Seven plain words passed by coincidence (`app`,
+  `sidebar`, `main`, `content`, `msg`, `stat-card`, `card`); I read every use and none is a
+  class, so their rules went too. A one-off script did the cut with postcss, which is
+  already in `node_modules`; nothing was added.
+- **Test first:** `dead_styles_logic.mjs`, written before the cut and watched failing on the
+  old files ("aurora.css styles 154 class(es) no element can carry"). It holds every
+  stylesheet under `src/`, not only the old ones. It then caught two things my script had
+  missed: `shimmer` and `bar-grow`, keyframes whose last user was itself a rule I had just
+  cut. 13 mutations (a dead class back, inside a media query, as a descendant, in a selector
+  list, behind `:not()`, in a redesign file, a rule for `.card`, an unused keyframes block,
+  a component that stops writing a class, a plain word that becomes a class, and so on): 13
+  caught, no pattern missed, the control survived. My first mutation run reported three
+  survivors; they were quoting errors in my script and it now counts a script error as a
+  failure.
+- **Does every screen look the same?** I recorded 23 addresses and states (sign-in, its
+  typed and forgot steps, check-in, Home, Home with the command palette and with the
+  change-password card, the tutor, flashcards, the waiting room, a consult, the League, the
+  studio, the staff room's seven views, the craft page, not-found) at 390x844 and
+  1440x900: for every element, its box and its whole computed style, with `::before` and
+  `::after`. The old build twice, for the noise floor: 45 of 46 recordings identical, one
+  staff audit page shifted a row. The new build against the old: 46 of 46 identical. I also
+  asked every recorded page for each of the 422 cut classes: none was on any element.
+- **Two things that nearly fooled me.** The first old-against-old comparison differed on
+  every element of every page. The cause was mine: Chromium lists custom properties in a
+  different order from one process to the next, and I hashed them in the order given.
+  Sorted, the noise went. And one screen did differ in a first new-against-old run: the
+  flashcards marquee's headline, on desktop. Six more recordings of the new build gave the
+  old layout three times and the other three times: the marquee picks its line itself, as
+  the seventeenth run found.
+- **A harness held a class no component writes, and I broke it.** The first full harness
+  run went red on its first harness: `aurora_assert.mjs` builds an element with
+  `aurora-gemini-accent` and holds it to a gradient, an animation and a reduced-motion
+  freeze. I had cut it. I restored the rule and its keyframes (I do not edit a harness to
+  get a pass), and the new test names it as the one held class, checking that the harness
+  still holds it and that the source still does not write it. Whether to use the accent or
+  delete it with its checks is in the backlog. That run cost 25 minutes; a grep of
+  `tests/` for the cut names would have cost a second, and is now a lesson.
+- **Independent review** (a fresh subagent, given the diff and five invariants, not my
+  conclusions). On the cut it found nothing: of the removed selectors, all but the seven
+  plain words and two comment-only names appear nowhere in `src` or `public`; it listed
+  every dynamic class the source builds and none can produce a removed name; every kept
+  rule is identical and in the same order; no removed keyframes block is named anywhere.
+  On the test it found holes, and I closed what I could: words are now read only from
+  between a line's first and last quote mark (a planted `.header`, `.topbar` and
+  `.skeleton` now fail; they passed before), and `--name-${…}` is no longer a class
+  prefix. Still open, and written into the test's own comment: a word in any string counts
+  (`.title` and `.grade-card` pass), a prefix an id uses covers classes too (`pt-`, `p-`),
+  each class is checked alone and never the combination, and `[class*=…]` is not read. The
+  test is a floor. It also named stale comments, fixed, and about 60 custom properties
+  nothing reads now, which are in the backlog.
+- **Counts:** pytest 3,011 passed. Typecheck clean. Logic harnesses 61 of 61 (one new).
+  Source scan clean. Browser harnesses 24 of 24 on the cloud box, in two halves: the
+  container restarted during the fifteenth, so I served the same build again and ran the
+  last ten one by one.
+- **CI:** `b7616d3` green on the first attempt (run 50965462473): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 3, self-hosting the fonts. Or the 11 kB that keeps two routes over 200,
+  starting with the studio's own stylesheet, which every route loads.
 ## 2026-12-22: the Monday ceremony loads only when there is a result (eighteenth cloud run)
 
 - **Orient:** CI green at `9a76d9e`. No note from Caleb. `competition` is two commits

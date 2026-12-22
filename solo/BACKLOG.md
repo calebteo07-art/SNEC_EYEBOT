@@ -41,10 +41,29 @@ journal. Epics ship one phase per run, and every phase works on its own.
    598.8 kB raw on every route became 225.2 to 298.5 (journal). What is left of it:
    - Done 2026-12-22 (`78fcf26`): the Monday ceremony, with the League's stylesheet, is
      fetched only when there is a result to play. `/homepage` is 245.6 kB raw.
-   - About 100 kB of what every route still loads is from before the redesign
-     (`aurora.css` 54, `eyebot.css` 47 minified). List which rules the sign-in, the studio
-     and the shared shell still use, and move or delete the rest.
-     Check: the list here; every route under 200 kB raw, harnesses green.
+   - Done 2026-12-22 (`b7616d3`): the rules no element can match are gone from the seven
+     stylesheets from before the redesign, 761 of them. Every route is 85.8 kB raw lighter;
+     the shared part is 139.4 kB. `frontend/tests/dead_styles_logic.mjs` holds every
+     stylesheet to it. What those files still style: the sign-in, the change-password
+     card, the studio with its shell and rail, the command palette, the API failure
+     notice and the staff drill-down helpers (calendar, heatmap, stat card).
+   - Still over 200 kB raw: `/admin` 205.1 and `/cases` 211.1. `aurora/studio.css` (13 kB
+     of source) loads on every route and only `/studio` draws it: move it to that route,
+     the way the screens' files moved. That alone may not clear 200 for `/cases`; measure
+     what else the shared 139.4 kB holds (Tailwind's layer, `game.css`, `craft.css`).
+     Check: every route under 200 kB raw; `route_styles_logic.mjs` knows the file.
+   - About 60 custom properties and one `@property` have no reader now (`--angle`,
+     `--fx-paper`, `--fx-z-wipe`, `--grad-ocean`, `--grad-gemini`, and in `eyebot.css`
+     `--faint`, `--r-full`, `--sh-sm`, `--surface-2`, `--surface-3`, `--sidebar-w`,
+     `--topbar-h`, among others). List the ones no stylesheet and no inline style reads,
+     delete them, and extend the test to hold it.
+     Check: the test fails on an unread property first.
+   - `.aurora-gemini-accent` (in `aurora/tokens.css`) is written by no component.
+     `aurora_assert.mjs` builds one and checks it, so it stays, and the test lists it as
+     held. Decide: use it, or delete it together with its three checks and say why.
+   - The test is a floor (its comment lists the holes): a word in any string counts as a
+     class, a prefix an id uses covers classes, and a selector's classes are checked one
+     by one. Closing them means reading where a string ends up, which is a parser.
    - The staff room loads all seven of its files on every part. Not worth a cut unless
      staff phones show it.
 
@@ -77,8 +96,8 @@ journal. Epics ship one phase per run, and every phase works on its own.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
 7. **Staff-console leftovers.** `deltaPct` in
-   `frontend/src/aurora/components/admin/masteryView.ts` and the `.console-dark` rules in
-   `frontend/src/aurora/aurora.css`.
+   `frontend/src/aurora/components/admin/masteryView.ts`. (The `.console-dark` rules went
+   on 2026-12-22 with `b7616d3`.)
    Check: grep shows no users; typecheck, logic, build and harnesses green.
 
 8. **Epic: study anywhere.** `frontend/public/sw.js` and `manifest.json` exist. Make

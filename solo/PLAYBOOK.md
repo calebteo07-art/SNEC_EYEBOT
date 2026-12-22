@@ -118,8 +118,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   mutations in a scratch script and re-run all of them after every test edit: on 2026-12-21
   two survived (tests that proved nothing) and one flipped back to surviving because I had
   cut two tests while editing the file's tail.
-- A stub that answers "everything I hold is served" hides what a short or wrapped read does.
-  When a function's input comes from another read, test it with that read wrong too.
 - A gate that fails gets a probe before a fix. On 2026-12-21 I guessed which element a craft
   rule had flagged, fixed the wrong one and spent a build on it. Re-run the rule's own test
   in the page (the detector's source is under `~/.npm/_npx/*/node_modules/impeccable`) and
@@ -136,7 +134,11 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   assert the precondition first. For "looks the same", record the old build twice before
   changing anything, so the noise floor is known. Run every new browser check against the
   old build, the ones I expect to pass too: on 2026-12-22 "the chunk is fetched" passed
-  there, on the router's prefetches.
+  there, on the router's prefetches. And sort before hashing a computed style: Chromium
+  lists custom properties in a different order in each process.
+- Before deleting a rule, a class or a function nothing uses, grep `frontend/tests/` and
+  `tests/` for its name. A harness can hold what no component uses, and I never edit one to
+  pass: on 2026-12-22 `aurora_assert.mjs` held a class I had cut, and it cost a full run.
 - A against B needs a row for every way they differ. Phase 2 gave FSRS two points that the
   60-day cap had earned; only the reviewer capped SM-2 too. And a model marked against
   itself measures the plumbing: say so beside the number.
@@ -146,9 +148,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - Before adding a rule beside a function, look for the one function every reader already
   goes through: phase 6 was one `min` there, not a rule in two places. And a simulated
   student who answers everything due overstates a change the app serves ten at a time.
-- A mean over the cards met rewards meeting fewer. Phase 8's held student "knew" 95.8%
-  against the app's 72.5% and 22% against 72.5% of the bank: divide by what there was to
-  learn, and give the smaller-effort row a twin at equal work.
 - Tests that fail at collection were not seen failing one by one: say so, and let the
   mutations carry it. A 12-seed table from the term tool takes eight minutes: start it in
   the background as soon as the code passes. A scratch script needs `PYTHONPATH=<clone>`.
