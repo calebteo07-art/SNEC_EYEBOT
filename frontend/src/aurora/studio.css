@@ -204,6 +204,10 @@
 }
 
 /* ── footer nav ──────────────────────────────────────────── */
+/* The API failure notice (aurora.css), centred in an otherwise empty feature. The studio
+   is the one screen that asks for it this way, so the rule lives here; a second screen
+   that does needs it back in aurora.css. */
+.aurora-api-error--page { max-width: 520px; margin: clamp(24px, 8vh, 72px) auto; }
 .studio-error-inline { color: var(--st-coral); font-size: var(--step--1); text-align: center; margin: 0; font-weight: 700; }
 .studio-foot {
   position: sticky;
@@ -306,3 +310,15 @@ html[data-motion="reduce"] .lib-card[data-sel="true"] { animation: none; }
   .studio-wordmark .sw-spark,
   .lib-card[data-sel="true"] { animation: none; }
 }
+
+/* ── the press-down the cards and the two buttons carry ──
+   .aurora-press (aurora/motion.css) weighs the same as .lib-card, .studio-nav and
+   .studio-surprise. Until 2026-12-22 it loaded after this file, so its transition was the
+   one drawn on all three, and its pressed scale on a card and on Surprise me (Save's own
+   pressed scale weighs more and always won), not the springs written above. This file loads after
+   it now, so the same two outcomes are written here, last and at the same weight, and
+   nothing on screen moves differently. (Under reduced motion .aurora-press still wins
+   outright: its reset is !important.) Whether the springs above should win instead is a
+   design decision of its own. */
+.lib-card, .studio-nav, .studio-surprise { transition: transform .12s var(--mo-ease); }
+.lib-card:active, .studio-surprise:active { transform: scale(.97); }

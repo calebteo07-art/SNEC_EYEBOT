@@ -2,7 +2,7 @@
 /* Atlas Rail — the persistent navigation spine. Groups STUDY / INSIGHT and a
    role-gated OVERSIGHT. Top strip carries the wordmark, the day streak and the
    ⌘K trigger; the profile + sign-out sit at the base. Collapses to a bottom bar
-   on mobile (see aurora.css @media), where the base becomes a sheet raised by the
+   on mobile (see rail.css @media), where the base becomes a sheet raised by the
    trailing account button — the bar has no room for it inline, and hiding it (as
    this rail used to) left phone users with no way to sign out at all. */
 import { useCallback, useEffect, useState } from "react";

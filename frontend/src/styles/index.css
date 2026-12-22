@@ -4,7 +4,6 @@
    it is discoverable from the style entrypoint rather than being an orphan file. */
 @import "../aurora/breakpoints.css";
 @import "../aurora/aurora.css";
-@import "../aurora/studio.css";
 @import "../aurora/tour/tour.css";
 @import "../aurora/motion.css";
 @import "../aurora/brand-mascot.css";
@@ -21,7 +20,8 @@
 @import "./game.css";
 /* Each screen's own file is NOT imported here: a route file of the route that draws a screen
    (its layout, or its page) imports its stylesheet (home-lobby, tutor, patients, waiting,
-   checkin, flashcards, league, and the staff room's seven), so a route's HTML names only the
+   checkin, flashcards, league, the staff room's seven, and for the studio its own file and
+   the old shell's, aurora/studio.css and aurora/rail.css), so a route's HTML names only the
    rules it can use. They now load after everything in this file, the rules below included
    (they used to sit above those); no rule of theirs ties with one of these.
    tests/route_styles_logic.mjs holds every route to exactly the files its screens need. */

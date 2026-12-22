@@ -1,12 +1,13 @@
 /* No stylesheet holds a rule that nothing can match.
  *
  * styles/index.css imports the stylesheets from before the redesign (aurora/aurora.css,
- * styles/eyebot.css and six smaller ones), so every route loads them. Until 2026-12-22
+ * styles/eyebot.css and five smaller ones), so every route loads them. Until 2026-12-22
  * most of their rules styled screens that no longer exist (the old dashboard, the old
  * chat, the old flashcards, the dark console, the screen wipe): every student downloaded
  * and parsed them on every visit. What is left styles the sign-in, the change-password
- * card, the studio and its shell and rail, the command palette, the API failure notice
- * and the staff drill-down helpers.
+ * card, the command palette, the API failure notice and the staff drill-down helpers.
+ * (The studio's rules and its shell's, aurora/studio.css and aurora/rail.css, load on
+ * /studio alone now: tests/route_styles_logic.mjs.)
  *
  * This holds every stylesheet under src/ to that, the redesign's own files too (they
  * already passed). A rule is kept only if an element can carry every class its selector
