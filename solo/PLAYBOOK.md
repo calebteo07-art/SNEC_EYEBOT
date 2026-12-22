@@ -162,3 +162,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   review: twice on 2026-12-22 a must-fix needed a rebuild and the run in flight was thrown
   away. A quote lengthened to its full stop brings new words: read each of them for
   `unseen`, and a clause after a semicolon can be another condition's symptom.
+- Never edit a file a reviewer is reading: on 2026-12-22 I changed a strength mid-review and
+  its pictures and half its findings were of the old one. And a tolerance is sized to a
+  strength: after changing one, run the mutations again (two survived the gentler wave).

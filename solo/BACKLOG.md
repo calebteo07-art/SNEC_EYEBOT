@@ -154,13 +154,27 @@ journal. Epics ship one phase per run, and every phase works on its own.
    Phase 2b, third part (2026-12-22, `df9d8d3`): the field losses. Glaucoma (`sideLoss`),
    advanced glaucoma and retinitis pigmentosa (`tunnel`), dry AMD (`centreLoss`): a soft
    grey as light as the picture. Nine conditions are offered.
-   - Phase 2b, the rest: two conditions. Wet AMD's distortion, then retinal detachment's
-     three that move (flashes, floaters, a curtain), which bring the screen's first loop
-     and its reduced-motion rule. Give each its `unseen` as it comes (a detachment's
-     "painless", wet AMD's "sudden"). Wet AMD's first sentence is the card dry AMD's
-     plate cites half of: cite its own half, or the second card.
+   Phase 2b, fourth part (2026-12-22, `ced4f04`): wet AMD's `distortion`, an even wave across
+   the middle of the picture. Ten conditions are offered.
+   - Phase 2b, the rest: retinal detachment's three that move (flashes, floaters, a
+     curtain), which bring the screen's first loop and its reduced-motion rule. Its
+     sentence says "painless": give it its `unseen`.
      Check: `OFFERED` equals the drawable conditions (the logic test holds it); the harness
      walks every condition.
+   - What the fourth part left, from its review:
+     - How to say an onset beside a still picture. "Sudden", "progresses slowly",
+       "gradual" and "early" are on four plates, unmarked and unlisted. Listing one as
+       `unseen` gave "Not in the picture: sudden.", which is no sentence. The frame would
+       need quotation marks round the notes' words, or a line of its own for time; either
+       changes every plate, so it wants concepts.
+     - The plate shows one sentence per effect, so "the lines have become wavy in the
+       centre", which says more to a student than "distortion", is cited and never shown.
+       A second sentence on a plate is a change to the lock.
+     - The wave is centred on the middle of the picture, as the losses are (below).
+     - The harness's new checks passed on their first run and were not seen failing; the
+       four timings of the distortion are two off and two on.
+     - The bank's "New distortion and a fresh scotoma can signal active (wet) AMD" is no
+       longer cited: nothing draws a scotoma for wet AMD. Decide whether it should.
    - What the third part left, from its review:
      - A loss is centred on the picture's middle, not on what the view is of. Dry AMD's
        patch sits below the queue board and half of the number stays; on the label "4

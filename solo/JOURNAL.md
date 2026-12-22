@@ -2,6 +2,73 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-22: wet AMD's distortion on the vision screen (twenty-eighth cloud run)
+
+- **Orient:** CI green at `985f50f`. No note from Caleb. A Tuesday, `competition` two
+  commits ahead: no sync. Fetched again after picking, before the full harness run and
+  before pushing: nobody was on it.
+- **Item:** backlog item 4, phase 2b, fourth part: wet AMD, and the one new kind it needs.
+- **Shipped:** `ced4f04`. No dependency. `VisionScreen.tsx` and every stylesheet untouched.
+  - `distortion` in `effects.ts`: each pixel in the middle of the picture is taken from a
+    little to one side, by a wave running down the picture and the same wave running
+    across it, mixed from the four pixels it lands between. The swing falls smoothly to
+    nothing at the rim. Drawn in every view, after the lamps' light and before any loss.
+  - The ledger cites wet AMD's own half of the card dry AMD's plate is cut from, then the
+    two sentences that say "wavy in the centre" and "central distortion". The "fresh
+    scotoma" card and the alias only it needed are gone.
+  - `OFFERED` is ten. The lock has a "Built (phase 2b, fourth part)" section.
+- **Concepts.** Four pictures on the real corridor in all three views
+  (`.tmp/vision-concepts/warp-A` to `D`, on the box that made them): an even wave in the
+  middle, one bulge, a finer and stronger ripple, a wider and slower wave. A fresh
+  reviewer ranked them under other names, not knowing which was built: the wave, the wide
+  wave, the bulge, the ripple, with the last two rejected outright (magnifying is not
+  wavy; unreadable text is a loss). They also said the wave was too strong: it tore a "t"
+  on the drop label and bent the "1" of "1 drop" towards a 7. I cut the swing by a third
+  and lengthened the wave by a fifth, and looked again: every word reads.
+- **Decided, and why.**
+  - *The shape is the notes'.* "Wavy" and "in the centre" are cited; the reach, the swing
+    and the wavelength are mine, and the plate's standing line says so.
+  - *The plate is the card's other half*, "wet AMD tends to cause sudden distortion.", so
+    the two AMDs are the two halves of one sentence, each beside its own picture.
+  - *"Sudden" is not listed as unseen.* I built it listed, with dry AMD's "progresses
+    slowly" beside it, and the reviewer called "Not in the picture: sudden." broken copy.
+    It is. Words about time stay on the plate in their sentence, as "gradual" and "early"
+    already do, and the question of how to say an onset is in the backlog.
+  - *After the lamps, before a loss.* My choice; no offered condition has both yet.
+- **Independent review** (a second fresh subagent, given the diff, the lock, the pictures
+  and eight invariants, not my conclusions). Three must-fixes: the lock and one test
+  message still gave the first strength's measure; "Not in the picture: sudden."; and the
+  no-side check, which with the gentler wave allowed a pixel of slack against a swing of
+  1.4 pixels and could barely fail. It now turns a rough picture upside down and compares
+  the two results byte for byte (a side picked: 216 of 255 apart). Taken from the
+  should-fixes: two assertions that could not fail and one that dry AMD's loss would have
+  passed are gone; "as the eye is given it" and "the onset is what tells the two apart"
+  were more than a source says; "strongest at the middle" was false at the very middle;
+  the screenshots are retaken with the words in view. It read each cited card whole and
+  found the quotes exact and the halves of the sentence independent.
+- **Test first:** the pytest failed first on wet AMD's plate (the whole card was cited),
+  and `vision_logic.mjs` on `DRAWN_IN.distortion`. Its pixel cases passed on their first
+  run, so the mutations carry them: 23 against a scratch copy (reach, a scramble, too
+  faint, one bend, a hard rim, each direction alone, a side picked, greyed, brighter,
+  drawn as dry AMD's loss, reading its own writes, the nearest pixel, each order, a view
+  dropped, "sudden" in the label, the offer and its order, two bad ledgers), 21 caught,
+  none unmatched, two controls survived. After the wave was made gentler the hard rim
+  survived; a check at full size that nothing moves in the last twentieth before the rim
+  catches it. Run again after every test edit. The harness's new checks passed on their
+  first run and were not seen failing.
+- **Looked at:** 390x844, 320x568, 667x375 and 1440x900, all three views
+  (`.tmp/solo-shots/2026-12-22e/`), after the review's fixes.
+- **Counts:** pytest 3,049 passed (one more citation). Typecheck clean. Logic harnesses 63
+  of 63 (336 plans, was 324; eleven effects). Browser harnesses 26 of 26 on the cloud box
+  in one run after the fixes; the vision harness 265 checks (was 254), the craft gate
+  passed. Wet AMD changes 2.2% of the board's pixels (dry AMD 16.9%), and no pixel further
+  than 0.36 of the way to a corner; the furthest a pixel moves is 5.5 of 960. At 4x CPU
+  slowdown the distortion repaints in 18 to 44 ms and a view's first blur in 412 ms.
+- **CI:** `ced4f04` green on the first attempt (run 51172197556): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 2b, the last of it: retinal detachment's flashes, floaters and
+  curtain. They move, so it starts with concepts, the reduced-motion rule and the lock's
+  "flashes at most three a second".
 ## 2026-12-22: the field losses on the vision screen, as a soft grey (twenty-seventh cloud run)
 
 - **Orient:** CI green at `85a5c3b`. No note from Caleb. A Tuesday, `competition` two
