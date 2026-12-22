@@ -1,0 +1,319 @@
+{
+  "about": "What a vision simulator may draw, and the passage in this repo that says so. An effect that is not here is not drawn. tests/content/test_vision_sources.py holds every quote to its file.",
+  "conditions": [
+    {
+      "id": "cataract",
+      "name": "Cataract",
+      "aliases": [
+        "cataract"
+      ],
+      "effects": [
+        {
+          "kind": "blur",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes."
+            }
+          ]
+        },
+        {
+          "kind": "glare",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes."
+            },
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Gradual painless blur with night-time glare in an older adult is typical of cataract."
+            }
+          ]
+        },
+        {
+          "kind": "halo",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes."
+            }
+          ]
+        },
+        {
+          "kind": "fade",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Faded colours and poor night vision are typical cataract symptoms."
+            },
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Colours appearing faded or yellowed and poor night vision in an older adult suggest:"
+            }
+          ]
+        },
+        {
+          "kind": "nightLoss",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes."
+            },
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Faded colours and poor night vision are typical cataract symptoms."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "glaucoma",
+      "name": "Glaucoma",
+      "aliases": [
+        "glaucoma"
+      ],
+      "effects": [
+        {
+          "kind": "sideLoss",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Peripheral vision is lost first; central/reading vision is spared until late, so it often goes unnoticed."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "advanced-glaucoma",
+      "name": "Advanced glaucoma",
+      "aliases": [
+        "advanced glaucoma"
+      ],
+      "effects": [
+        {
+          "kind": "sideLoss",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Constricting isopters (tunnel vision) occur in retinitis pigmentosa and advanced glaucoma and should be flagged."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dry-amd",
+      "name": "Dry age-related macular degeneration",
+      "aliases": [
+        "Dry AMD"
+      ],
+      "effects": [
+        {
+          "kind": "centreLoss",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Dry AMD progresses slowly with gradual central vision loss; wet AMD tends to cause sudden distortion."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wet-amd",
+      "name": "Wet age-related macular degeneration",
+      "aliases": [
+        "wet AMD",
+        "(wet) AMD"
+      ],
+      "effects": [
+        {
+          "kind": "distortion",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Dry AMD progresses slowly with gradual central vision loss; wet AMD tends to cause sudden distortion."
+            },
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "New distortion and a fresh scotoma can signal active (wet) AMD; the patient should contact the clinic promptly rather than wait."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "retinal-detachment",
+      "name": "Retinal detachment",
+      "aliases": [
+        "retinal detachment"
+      ],
+      "effects": [
+        {
+          "kind": "flashes",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment."
+            }
+          ]
+        },
+        {
+          "kind": "floaters",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment."
+            }
+          ]
+        },
+        {
+          "kind": "curtain",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment."
+            },
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "A painless progressing curtain with peripheral loss suggests retinal detachment needing urgent referral."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dilated-pupil",
+      "name": "After dilating drops",
+      "aliases": [
+        "dilation",
+        "dilated"
+      ],
+      "effects": [
+        {
+          "kind": "nearBlur",
+          "sources": [
+            {
+              "file": "workflows/ophthalmology_kb.md",
+              "quote": "blurred near vision and photosensitivity after dilation"
+            }
+          ]
+        },
+        {
+          "kind": "glare",
+          "sources": [
+            {
+              "file": "workflows/ophthalmology_kb.md",
+              "quote": "blurred near vision and photosensitivity after dilation"
+            },
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Dilated pupils let in more light, causing glare/photophobia; sunglasses ease the discomfort outdoors."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "angle-closure",
+      "name": "Acute angle-closure glaucoma",
+      "aliases": [
+        "angle-closure",
+        "angle closure"
+      ],
+      "effects": [
+        {
+          "kind": "halo",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "A patient reports a painful red eye with haloes around lights, nausea and blurred vision."
+            }
+          ]
+        },
+        {
+          "kind": "blur",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "A patient reports a painful red eye with haloes around lights, nausea and blurred vision."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "myopia",
+      "name": "Short sight (myopia)",
+      "aliases": [
+        "myopia"
+      ],
+      "effects": [
+        {
+          "kind": "distanceBlur",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "myopia (short sight) blurs DISTANCE vision"
+            },
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Uncorrected myopia blurs distance vision but the eye is otherwise healthy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "presbyopia",
+      "name": "Presbyopia",
+      "aliases": [
+        "presbyopia"
+      ],
+      "effects": [
+        {
+          "kind": "nearBlur",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "presbyopia commonly leaves distance perfect while near reading suffers."
+            },
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Good distance vision with poor near vision is the typical pattern of presbyopia."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "retinitis-pigmentosa",
+      "name": "Retinitis pigmentosa",
+      "aliases": [
+        "retinitis pigmentosa"
+      ],
+      "effects": [
+        {
+          "kind": "nightLoss",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Retinitis pigmentosa causes early night blindness and constricting peripheral fields (tunnel vision)."
+            }
+          ]
+        },
+        {
+          "kind": "sideLoss",
+          "sources": [
+            {
+              "file": "tools/flashcards/static_cards.py",
+              "quote": "Retinitis pigmentosa causes early night blindness and constricting peripheral fields (tunnel vision)."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

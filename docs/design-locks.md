@@ -1769,6 +1769,91 @@ layout harness also brings the weak-spot flag on screen with the bill up, at eve
 **Out of scope.** Which cards the review mix serves and in what order (it is still "due by
 date, oldest first", not "slipped, weakest first": that is the next phase); the scheduler.
 
+## The vision simulator (`/vision`), "Through their eyes" (`solo`) — LOCKED on `solo` 2026-12-22
+This lock is Claude's, on the `solo` branch only. It was chosen from three concepts mocked on
+one code-drawn corridor (one scene with a switch per effect; a wipe between the healthy eye
+and the condition; the condition across three jobs a patient has in a clinic) and critiqued
+by an independent reviewer, who ranked the first, took the three jobs into it as views,
+dropped the wipe, and sent six citations back. Nothing is built yet: this is the brief.
+
+**Job.** Show me what a patient with a condition sees, in a place I work in, so that when a
+patient says "haloes round the lights" I have seen them. Every effect on screen is one a
+sentence in my own notes names, and the sentence is beside it.
+
+**The ledger is the law.** `frontend/src/components/vision/sources.json` lists each condition,
+the effects that may be drawn for it, and the passage of the card bank or the knowledge base
+that says so; `tests/content/test_vision_sources.py` holds every quote to its file. The
+screen draws an effect only from the ledger, and the plate quotes the ledger's own sentence.
+Eleven conditions stand on 2026-12-22: cataract, glaucoma, advanced glaucoma, dry AMD, wet
+AMD, retinal detachment, after dilating drops, acute angle closure, short sight, presbyopia,
+retinitis pigmentosa. Left out because their sentence cannot be drawn honestly: hemianopia
+(the source never says which half) and optic neuritis (the sentence is about optic-nerve
+disease in general, and the loss is in one eye).
+
+**What it is.** One scene, full width: a clinic corridor, code-drawn in the token colours
+(no generated art). Under it, in this order: one line of plain words saying what went wrong
+in this view; a row of effect switches, one per effect the ledger gives the condition; the
+plate, "Your notes say", with the sentence and its effect words marked; the conditions.
+- **Three views of the same corridor**, a radio group: the queue board far away, the drop
+  label up close, the corridor at night. Distance blur shows on the board and not the label,
+  near blur the other way round, and `nightLoss` and haloes are drawn in the night view
+  only. A view is a whole scene at full size, never a thumbnail and never a crop that cuts
+  a word (a cut word reads as field loss).
+- **Effect switches** are toggles. Each can be switched off to see the scene without it, so
+  I learn which word is which part of the picture. On and off differ by more than colour.
+- **Compare** is a toggle too ("Healthy eye" / the condition), by press or Space. Never
+  hold-only, never a drag.
+- A view the condition does not touch reads "Clear" and is the healthy scene, pixel for pixel.
+
+**It shows no more than the sentence says.**
+- What a sentence names but does not describe (how big the grey area is, which side the
+  curtain comes from, how strong the blur is) is drawn in the plainest way, with a soft edge
+  and no invented detail, and the plate says "an illustration" for it. There is no severity
+  slider: the sources give no scale.
+- A stage is drawn only as its own sentence gives it. Glaucoma's sentence is "lost first …
+  often goes unnoticed": its picture is close to the healthy one, and that is the lesson.
+  The tunnel belongs to advanced glaucoma and retinitis pigmentosa, whose sentence says so.
+- Dry and wet AMD are two conditions and never one picture.
+- Retinal detachment's three effects are on in every view together; "in one eye" is said in
+  words, since the scene has no second eye.
+- Acute angle closure's picture leaves out the pain, the red eye and the nausea, so the
+  words carry them, and it is never asked as a picture alone.
+- The outcome line uses the ledger sentence's words. No invented consequence ("misses the
+  chair").
+
+**The picture is never the only carrier.** The condition, each effect and its state, the
+outcome line and the source sentence are real text. A change of condition, view or switch
+is announced politely. The scene's accessible name is the outcome line, not "a corridor".
+A student who cannot see a subtle blur learns from the words, at 200% zoom and at 320 px.
+
+**Floors, from the foundation.** Text on solid plates, never on the scene. No gold key on
+this screen: gold is kept for the drill's answer. 44 px targets on a coarse pointer, the
+focus ring on the dark surface, nowrap labels. Flashes at most three a second, always;
+with reduced motion the flashes and floaters are still. No new dependency: canvas or WebGL.
+
+**Acceptance criteria.**
+1. Every effect, tint and outcome string on screen maps to a ledger kind for the condition
+   shown; a test fails on one that does not.
+2. A view tagged "Clear" renders the same pixels as the healthy scene.
+3. No hard edge on any field loss; "an illustration" is on the plate wherever shape, side or
+   size is drawn and not sourced.
+4. Glaucoma, advanced glaucoma, dry AMD and wet AMD each show their own sentence and stage.
+5. Everything is reachable with no page scroll at 390x844 less the browser's bars and above
+   the tab bar; a row that overflows wraps or shows that it scrolls.
+6. Keyboard: conditions and views are arrow-key radio groups, effects and compare are
+   `aria-pressed` toggles. State is carried by more than colour.
+7. A screen-reader pass gives the condition, the effects, the outcome and the source
+   without the image.
+8. Reduced motion: no loop. 24 fps or more at 4x CPU throttle with every effect on.
+9. The craft gate passes on the route at all four sizes.
+
+**For the drill (phase 3).** It is this screen with the name, the plate and the switches
+hidden. It never asks a pair whose ledger effects are the same (retinitis pigmentosa and
+advanced glaucoma; presbyopia and the drops' near blur) as a picture alone.
+
+**Out of scope.** Where the screen sits in the tab bar (phase 2 settles it with the
+harness); the drill; any condition, effect or severity the ledger does not hold; Iris.
+
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
 five rounds of questions and three rounds of looks:

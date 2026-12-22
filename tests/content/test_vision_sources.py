@@ -1,0 +1,182 @@
+"""Every effect a vision simulator may draw quotes a passage that is in this repo.
+
+The simulators (solo backlog, "see what patients see") show a student what a patient with a
+condition sees. The charter's limit is that a simulator depicts only what the repo's sources
+describe, so the list of effects is a ledger, `frontend/src/components/vision/sources.json`,
+and this file is what holds it to the sources:
+
+- a quote is the text of a flashcard's stem or explanation, or of one line of the knowledge
+  base. A card's options are never a source: three of every four are wrong on purpose;
+- the passage it is quoted from names the condition. For a card that means its stem, its
+  explanation or a CORRECT option: a card about cataract lists "Acute glaucoma" as a wrong
+  answer, and that must not make it a source about glaucoma;
+- the quote itself carries a word for the effect it is cited for, so a true sentence about
+  the condition cannot be cited for something it does not say.
+
+It cannot judge the picture. It can only make sure no effect is drawn without a sentence a
+student can be shown beside it.
+"""
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from tools.flashcards.static_cards import FLASHCARDS
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+LEDGER = ROOT / "frontend" / "src" / "components" / "vision" / "sources.json"
+
+CARDS = "tools/flashcards/static_cards.py"
+KB = "workflows/ophthalmology_kb.md"
+
+# The words a quote must carry to be cited for an effect. Adding an effect means adding its
+# words here, in the test, where a looser ledger cannot loosen them.
+EFFECT_WORDS = {
+    "blur": r"blur",
+    "distanceBlur": r"blurs? distance",
+    "nearBlur": r"near",
+    "glare": r"glare|photosensitivity",
+    "halo": r"halo",
+    "fade": r"faded|yellowed",
+    "nightLoss": r"night",
+    "sideLoss": r"peripheral vision is lost|tunnel vision",
+    "centreLoss": r"central vision loss",
+    "distortion": r"wavy|distortion",
+    "curtain": r"curtain",
+    "floaters": r"floaters",
+    "flashes": r"flashes",
+}
+
+MIN_QUOTE = 25
+
+
+def _cards():
+    for topics in FLASHCARDS.values():
+        for levels in topics.values():
+            for cards in levels.values():
+                yield from cards
+
+
+def _card_passages():
+    """(texts a quote may come from, text that may name the condition), one per card."""
+    for card in _cards():
+        quotable = [card["stem"], card["explanation"]]
+        right = [card["options"][i] for i in card["correct"]]
+        yield quotable, " ".join(quotable + right)
+
+
+def _kb_passages():
+    for line in (ROOT / KB).read_text(encoding="utf-8").splitlines():
+        yield [line], line
+
+
+PASSAGES = {CARDS: list(_card_passages()), KB: list(_kb_passages())}
+
+
+def find_passage(file: str, quote: str, aliases: list[str]) -> str | None:
+    """Why this citation does not stand, or None when it does."""
+    if file not in PASSAGES:
+        return f"{file} is not a source (the card bank and the knowledge base are)"
+    holders = [context for quotable, context in PASSAGES[file] if any(quote in t for t in quotable)]
+    if not holders:
+        return "the quote is in no stem, explanation or knowledge-base line of that file"
+    named = [c for c in holders if any(a.lower() in c.lower() for a in aliases)]
+    if not named:
+        return f"the passage holding the quote names none of {aliases}"
+    return None
+
+
+def says(kind: str, quote: str) -> bool:
+    """Whether a quote carries a word for the effect it is cited for."""
+    return re.search(EFFECT_WORDS[kind], quote, re.I) is not None
+
+
+def load():
+    return json.loads(LEDGER.read_text(encoding="utf-8"))
+
+
+def citations():
+    for cond in load()["conditions"]:
+        for effect in cond["effects"]:
+            for src in effect["sources"]:
+                yield cond, effect, src
+
+
+def test_the_ledger_is_well_formed():
+    conds = load()["conditions"]
+    assert len(conds) >= 2, "phase 2 needs two conditions at least"
+    ids = [c["id"] for c in conds]
+    assert len(ids) == len(set(ids)), "condition ids repeat"
+    for c in conds:
+        assert set(c) == {"id", "name", "aliases", "effects"}, c["id"]
+        assert re.fullmatch(r"[a-z]+(-[a-z]+)*", c["id"]), c["id"]
+        assert c["name"].strip() and c["aliases"], c["id"]
+        assert all(len(a) >= 3 for a in c["aliases"]), f"{c['id']}: an alias too short to mean anything"
+        assert c["effects"], f"{c['id']} has no effect: nothing to draw is no simulator"
+        kinds = [e["kind"] for e in c["effects"]]
+        assert len(kinds) == len(set(kinds)), f"{c['id']} lists an effect twice"
+        for e in c["effects"]:
+            assert set(e) == {"kind", "sources"}, f"{c['id']}/{e.get('kind')}"
+            assert e["kind"] in EFFECT_WORDS, f"{c['id']}: unknown effect {e['kind']!r}"
+            assert e["sources"], f"{c['id']}/{e['kind']} cites nothing"
+            for s in e["sources"]:
+                assert set(s) == {"file", "quote"}, f"{c['id']}/{e['kind']}"
+
+
+def test_every_effect_word_is_in_use():
+    used = {e["kind"] for c in load()["conditions"] for e in c["effects"]}
+    assert used == set(EFFECT_WORDS), "an effect nothing cites, or one this file has no words for"
+
+
+@pytest.mark.parametrize(
+    "cond,effect,src",
+    [pytest.param(c, e, s, id=f"{c['id']}/{e['kind']}/{i}") for i, (c, e, s) in enumerate(citations())]
+    if LEDGER.exists() else [],
+)
+def test_a_citation_quotes_the_repo(cond, effect, src):
+    quote = src["quote"]
+    assert len(quote) >= MIN_QUOTE and quote == quote.strip(), "a quote is a passage, not a word"
+    assert says(effect["kind"], quote), (
+        f"the quote has no word for {effect['kind']!r}: it cannot be cited for it"
+    )
+    why = find_passage(src["file"], quote, cond["aliases"])
+    assert why is None, why
+
+
+# ── the checker itself, on passages I know ──────────────────────────────────
+# Without these the three rules above are only as good as a ledger that happens to obey them.
+
+def test_a_wrong_option_is_not_a_source():
+    # "Flashing lights and dark floaters" is a wrong answer on a card about cataract.
+    assert find_passage(CARDS, "Flashing lights and dark floaters", ["cataract"]) is not None
+
+
+def test_a_wrong_option_does_not_name_the_condition():
+    # The card is about cataract; "Acute glaucoma" is one of its wrong answers.
+    quote = "Faded colours and poor night vision are typical cataract symptoms."
+    assert find_passage(CARDS, quote, ["cataract"]) is None
+    assert "names none" in find_passage(CARDS, quote, ["glaucoma"])
+    stem = "Colours appearing faded or yellowed and poor night vision in an older adult suggest:"
+    assert find_passage(CARDS, stem, ["cataract"]) is None, "a correct option names the condition"
+    assert "names none" in find_passage(CARDS, stem, ["glaucoma"])
+
+
+def test_an_invented_sentence_and_an_outside_file_are_refused():
+    assert "in no stem" in find_passage(CARDS, "Cataract makes everything look purple and striped.", ["cataract"])
+    assert "not a source" in find_passage("README.md", "EyeBot", ["EyeBot"])
+    assert find_passage(KB, "blurred near vision and photosensitivity after dilation", ["dilation"]) is None
+    # two knowledge-base lines are never one passage
+    assert find_passage(KB, "Amsler Grid Chart\nDetects central visual field defects", ["AMD"]) is not None
+
+
+def test_a_true_sentence_is_not_cited_for_what_it_does_not_say():
+    cataract = "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes."
+    for kind in ("blur", "nightLoss", "fade", "glare", "halo"):
+        assert says(kind, cataract), kind
+    for kind in ("curtain", "floaters", "flashes", "sideLoss", "centreLoss", "distortion", "nearBlur", "distanceBlur"):
+        assert not says(kind, cataract), kind
+    # "blur" alone is not which distance: each has to be said
+    assert says("distanceBlur", "myopia (short sight) blurs DISTANCE vision")
+    assert not says("nearBlur", "myopia (short sight) blurs DISTANCE vision")
+    assert not says("centreLoss", "Peripheral vision is lost first"), "which part of the field has to be said"
