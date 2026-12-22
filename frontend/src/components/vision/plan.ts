@@ -6,6 +6,8 @@
  * about them. It holds no words of its own for an effect: a label is cut out of the
  * condition's own sentence, so an effect with no sentence has no label and cannot be drawn.
  * The line names the effects in the ledger's order, which is the switches' order.
+ * What a sentence names and no picture can show (pain, nausea, how light feels) is the
+ * ledger's `unseen`: it is said under the sentences, in the sentence's own words.
  * tests/vision_logic.mjs walks every state. */
 
 export type View = "board" | "label" | "night";
@@ -13,7 +15,7 @@ export type Kind = "blur" | "nearBlur" | "glare" | "halo" | "fade" | "nightLoss"
 
 export interface LedgerSource { file: string; quote: string }
 export interface LedgerEffect { kind: string; sources: LedgerSource[] }
-export interface LedgerCondition { id: string; name: string; aliases: string[]; effects: LedgerEffect[] }
+export interface LedgerCondition { id: string; name: string; aliases: string[]; effects: LedgerEffect[]; unseen?: string[] }
 
 /** The three views of the one corridor. `place` is how the outcome line names the view; the
  *  label is one short word, so the three fit one row on a 320 px phone. */
@@ -53,12 +55,13 @@ export const PHRASES: Record<Kind, string[]> = {
   nightLoss: ["poor night vision"],
 };
 
-/** The conditions on the screen. Each is drawable whole (tests/vision_logic.mjs). */
-export const OFFERED = ["cataract", "presbyopia"];
+/** The conditions on the screen: every one in the ledger that is drawable whole, and no
+ *  other (tests/vision_logic.mjs). */
+export const OFFERED = ["cataract", "presbyopia", "dilated-pupil", "angle-closure"];
 
 export interface Effect { kind: Kind; words: string; quote: string; file: string; at: number }
 export interface Switch extends Effect { here: boolean; on: boolean }
-export interface Plan { ops: Kind[]; clear: boolean; line: string; switches: Switch[] }
+export interface Plan { ops: Kind[]; clear: boolean; line: string; switches: Switch[]; left: string }
 
 const isKind = (kind: string): kind is Kind => Object.hasOwn(DRAWN_IN, kind);
 
@@ -73,9 +76,24 @@ function effectOf(e: LedgerEffect): Effect | null {
   return null;
 }
 
-/** Whether every effect the ledger gives a condition can be drawn and named. */
+/* One of the ledger's unseen, as a sentence on the plate writes it. Null when no sentence
+   shown has the words, or when they overlap a label: what is drawn is not unseen. */
+function unseenIn(words: string, effects: Effect[]): string | null {
+  const low = words.toLowerCase();
+  if (effects.some((e) => e.words.toLowerCase().includes(low) || low.includes(e.words.toLowerCase()))) return null;
+  for (const e of effects) {
+    const at = e.quote.toLowerCase().indexOf(low);
+    if (at >= 0) return e.quote.slice(at, at + words.length);
+  }
+  return null;
+}
+
+/** Whether every effect the ledger gives a condition can be drawn and named, and everything
+ *  it lists as unseen can be shown in a sentence on the plate. */
 export function drawable(c: LedgerCondition): boolean {
-  return c.effects.length > 0 && c.effects.every((e) => effectOf(e) !== null);
+  const effects = c.effects.map(effectOf);
+  if (effects.length === 0 || !effects.every((e): e is Effect => e !== null)) return false;
+  return (c.unseen ?? []).every((u) => unseenIn(u, effects) !== null);
 }
 
 /** A condition's effects, each with its label, the sentence the label is cut from, and where
@@ -85,6 +103,16 @@ export function effectsOf(c: LedgerCondition): Effect[] {
     const effect = effectOf(e);
     if (!effect) throw new Error(`${c.id} cannot be drawn: "${e.kind}" has no renderer or no words in its sentence`);
     return effect;
+  });
+}
+
+/** What the condition's sentences name and the picture leaves out, in the sentences' words. */
+export function unseenOf(c: LedgerCondition): string[] {
+  const effects = effectsOf(c);
+  return (c.unseen ?? []).map((u) => {
+    const words = unseenIn(u, effects);
+    if (words === null) throw new Error(`${c.id} cannot be drawn: "${u}" is in no sentence on its plate, or is a label`);
+    return words;
   });
 }
 
@@ -104,5 +132,8 @@ export function plan(c: LedgerCondition, view: View, off: ReadonlySet<string>, h
     : drawn.length > 0 ? `${c.name}. ${where} ${listed(drawn.map((s) => s.words.toLowerCase()))}.`
     : switches.some((s) => s.here) ? `${c.name}. ${where} clear. Every effect here is switched off.`
     : `${c.name}. ${where} clear. Your notes name no effect here.`;
-  return { ops, clear: ops.length === 0, line, switches };
+  /* About the condition and its sentences, so no view, switch or healthy eye changes it. */
+  const unseen = unseenOf(c);
+  const left = unseen.length > 0 ? `Not in the picture: ${listed(unseen)}.` : "";
+  return { ops, clear: ops.length === 0, line, switches, left };
 }

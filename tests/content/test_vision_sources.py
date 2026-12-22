@@ -11,7 +11,10 @@ and this file is what holds it to the sources:
   explanation or a CORRECT option: a card about cataract lists "Acute glaucoma" as a wrong
   answer, and that must not make it a source about glaucoma;
 - the quote itself carries a word for the effect it is cited for, so a true sentence about
-  the condition cannot be cited for something it does not say.
+  the condition cannot be cited for something it does not say;
+- what a condition's sentences name and no picture can show (pain, nausea, a sensitivity to
+  light) is listed as `unseen`, so the screen can say it is left out. Each is words of one of
+  the condition's own cited sentences, and none is a word for an effect.
 
 It cannot judge the picture. It can only make sure no effect is drawn without a sentence a
 student can be shown beside it.
@@ -36,7 +39,7 @@ EFFECT_WORDS = {
     "blur": r"blur",
     "distanceBlur": r"blurs? distance",
     "nearBlur": r"near",
-    "glare": r"glare|photosensitivity",
+    "glare": r"glare",
     "halo": r"halo",
     "fade": r"faded|yellowed",
     "nightLoss": r"night",
@@ -109,7 +112,7 @@ def test_the_ledger_is_well_formed():
     ids = [c["id"] for c in conds]
     assert len(ids) == len(set(ids)), "condition ids repeat"
     for c in conds:
-        assert set(c) == {"id", "name", "aliases", "effects"}, c["id"]
+        assert set(c) - {"unseen"} == {"id", "name", "aliases", "effects"}, c["id"]
         assert re.fullmatch(r"[a-z]+(-[a-z]+)*", c["id"]), c["id"]
         assert c["name"].strip() and c["aliases"], c["id"]
         assert all(len(a) >= 3 for a in c["aliases"]), f"{c['id']}: an alias too short to mean anything"
@@ -122,6 +125,30 @@ def test_the_ledger_is_well_formed():
             assert e["sources"], f"{c['id']}/{e['kind']} cites nothing"
             for s in e["sources"]:
                 assert set(s) == {"file", "quote"}, f"{c['id']}/{e['kind']}"
+
+
+def unseen_fault(cond: dict, words: str) -> str | None:
+    """Why these words cannot be listed as named and not drawn, or None when they can."""
+    if len(words) < 4 or words != words.strip():
+        return "too short to mean anything"
+    quotes = [s["quote"] for e in cond["effects"] for s in e["sources"]]
+    if not any(re.search(rf"\b{re.escape(words)}\b", q, re.I) for q in quotes):
+        return "not the words of any sentence the condition cites"
+    drawn = [kind for kind in EFFECT_WORDS if says(kind, words)]
+    if drawn:
+        return f"a word for {drawn[0]!r}: that is drawn, or it is not this condition's"
+    return None
+
+
+def test_what_is_named_and_not_drawn_is_in_the_condition_s_own_sentences():
+    listed = [(c, w) for c in load()["conditions"] for w in c.get("unseen", [])]
+    assert listed, "angle closure's pain and nausea are named and cannot be drawn"
+    for cond, words in listed:
+        assert unseen_fault(cond, words) is None, f"{cond['id']}: {words!r}: {unseen_fault(cond, words)}"
+    for cond in load()["conditions"]:
+        unseen = cond.get("unseen", [])
+        assert isinstance(unseen, list) and len(unseen) == len({w.lower() for w in unseen}), cond["id"]
+        assert "unseen" not in cond or unseen, f"{cond['id']}: an empty list says nothing"
 
 
 def test_every_effect_word_is_in_use():
@@ -168,6 +195,26 @@ def test_an_invented_sentence_and_an_outside_file_are_refused():
     assert find_passage(KB, "blurred near vision and photosensitivity after dilation", ["dilation"]) is None
     # two knowledge-base lines are never one passage
     assert find_passage(KB, "Amsler Grid Chart\nDetects central visual field defects", ["AMD"]) is not None
+
+
+def test_the_unseen_check_refuses_what_it_should():
+    closure = next(c for c in load()["conditions"] if c["id"] == "angle-closure")
+    assert unseen_fault(closure, "nausea") is None
+    assert unseen_fault(closure, "painful red eye") is None
+    assert "not the words" in unseen_fault(closure, "headache"), "a symptom its sentences do not name"
+    assert "not the words" in unseen_fault(closure, "pain"), "half a word is not the sentence's words"
+    assert "a word for 'halo'" in unseen_fault(closure, "haloes around lights"), "an effect is drawn, never unseen"
+    assert "too short" in unseen_fault(closure, "red")
+    cataract = next(c for c in load()["conditions"] if c["id"] == "cataract")
+    assert "not the words" in unseen_fault(cataract, "nausea"), "another condition's sentence does not count"
+
+
+def test_a_sensitivity_to_light_is_not_cited_as_glare():
+    # Glare is light spread over the picture. Photosensitivity and photophobia are how the
+    # light feels, and no picture shows that: the drops' glare stands on the card that says glare.
+    assert not says("glare", "blurred near vision and photosensitivity after dilation")
+    assert says("glare", "Dilated pupils let in more light, causing glare/photophobia; sunglasses ease the discomfort outdoors.")
+    assert not says("glare", "photophobia")
 
 
 def test_a_true_sentence_is_not_cited_for_what_it_does_not_say():

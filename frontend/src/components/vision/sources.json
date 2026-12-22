@@ -1,5 +1,5 @@
 {
-  "about": "What a vision simulator may draw, and the passage in this repo that says so. An effect that is not here is not drawn. tests/content/test_vision_sources.py holds every quote to its file.",
+  "about": "What a vision simulator may draw, and the passage in this repo that says so. An effect that is not here is not drawn. `unseen` is what a condition's sentences name and no picture can show: it is said in words. tests/content/test_vision_sources.py holds every quote to its file.",
   "conditions": [
     {
       "id": "cataract",
@@ -197,7 +197,7 @@
           "sources": [
             {
               "file": "workflows/ophthalmology_kb.md",
-              "quote": "blurred near vision and photosensitivity after dilation"
+              "quote": "blurred near vision and photosensitivity after dilation (lasts 4–6 hours)"
             }
           ]
         },
@@ -205,15 +205,15 @@
           "kind": "glare",
           "sources": [
             {
-              "file": "workflows/ophthalmology_kb.md",
-              "quote": "blurred near vision and photosensitivity after dilation"
-            },
-            {
               "file": "tools/flashcards/static_cards.py",
               "quote": "Dilated pupils let in more light, causing glare/photophobia; sunglasses ease the discomfort outdoors."
             }
           ]
         }
+      ],
+      "unseen": [
+        "photosensitivity",
+        "photophobia"
       ]
     },
     {
@@ -242,6 +242,10 @@
             }
           ]
         }
+      ],
+      "unseen": [
+        "painful red eye",
+        "nausea"
       ]
     },
     {

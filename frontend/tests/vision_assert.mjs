@@ -8,7 +8,8 @@
  *     number is the LED red: the first build read the minified `#fff` as blue);
  *   - the words: the line is the picture's accessible name and a status, every marked word
  *     is a switch's label, every sentence on the plate is the ledger's for the condition
- *     shown, and the plate says the strength is an illustration (criteria 1, 3 and 7);
+ *     shown, the plate says the strength is an illustration, and what a sentence names that
+ *     no picture shows (angle closure's pain and nausea) is said under it (criteria 1, 3, 7);
  *   - the keyboard: arrows move both radio groups, Space flips a switch and the healthy
  *     eye (criterion 6);
  *   - the fold: the page never scrolls, the picture, the views and the healthy eye are
@@ -26,6 +27,10 @@ import { admin, student, seededContext } from "./_mocks.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const ledger = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../src/components/vision/sources.json"), "utf8"));
+const nameOf = (id) => ledger.conditions.find((c) => c.id === id).name;
+/* The conditions on the screen, in its order, and the views: the walks below go through all. */
+const CONDITIONS = ["cataract", "presbyopia", "dilated-pupil", "angle-closure"];
+const VIEWS = ["board", "label", "night"];
 const quotesOf = (id) => ledger.conditions.find((c) => c.id === id).effects.flatMap((e) => e.sources.map((s) => s.quote));
 
 let passed = 0, failed = 0;
@@ -163,7 +168,62 @@ async function healthyBytes(page) {
   check(near !== healthy.label && await painted(page) === "label:nearBlur", "up close the label is blurred: the clear check above could have failed", await painted(page));
   check(await line(page) === "Presbyopia. The drop label, up close: poor near vision.", "and the line uses the sentence's words", await line(page));
   check(await healthyBytes(page) === healthy.label, "the healthy eye reads the label");
+
+  /* ── After dilating drops: far away only the lamps' glare, up close the blur. ── */
+  const switchSays = async (k) => (await page.locator(T(`vision-switch-${k}`)).innerText()).replace(/\s+/g, " ");
+  const left = () => page.$$eval(T("vision-left"), (els) => els.map((e) => e.textContent).join("|"));
+  const plateOf = () => page.evaluate(() => ({
+    quotes: [...document.querySelectorAll('[data-testid="vision-plate"] blockquote')].map((e) => e.textContent),
+    marks: [...document.querySelectorAll('[data-testid="vision-plate"] mark')].map((e) => e.textContent.toLowerCase()),
+    labels: [...document.querySelectorAll('[data-testid="vision-switches"] .ct-label')].map((e) => e.textContent.toLowerCase()),
+    group: document.querySelector('[data-testid="vision-switches"]').getAttribute("aria-label"),
+  }));
+  check((await page.$$eval(`${T("vision-conditions")} [role="radio"]`, (els) => els.map((e) => `${e.dataset.value}=${e.textContent}`))).join() === CONDITIONS.map((id) => `${id}=${nameOf(id)}`).join(),
+    "the four conditions are offered, each under the ledger's name");
+  await condition(page, "dilated-pupil");
+  check(await painted(page) === "label:nearBlur" && (await bytes(page)).hash === near, "after the drops the label is blurred, and it is presbyopia's picture byte for byte (the notes give neither blur a measure)", await painted(page));
+  check(await line(page) === "After dilating drops. The drop label, up close: blurred near vision.", "the line uses the knowledge base's words", await line(page));
+  check(await page.getAttribute(T("vision-switch-glare"), "aria-disabled") === "true" && (await switchSays("glare")).endsWith(" not drawn here"), "no lamp is in the close view: the glare switch says so");
+  await view(page, "board");
+  const drops = (await bytes(page)).hash;
+  check(await painted(page) === "board:glare" && drops !== healthy.board, "far away the drops leave the board sharp and the lamps glaring", await painted(page));
+  check(await line(page) === "After dilating drops. The queue board, far away: glare.", "and the line says glare alone", await line(page));
+  check(await page.getAttribute(T("vision-switch-nearBlur"), "aria-disabled") === "true", "the near blur is not drawn far away");
+  await press(page, "vision-switch-glare");
+  check((await bytes(page)).hash === healthy.board, "with the glare off the far board is the healthy picture, byte for byte");
+  await press(page, "vision-switch-glare");
+  await view(page, "night");
+  check(await painted(page) === "night:glare" && (await bytes(page)).hash !== healthy.night, "at night the drops' glare is drawn, and nothing else", await painted(page));
+  {
+    const pl = await plateOf();
+    check(pl.quotes.length === 2 && pl.quotes.every((q) => quotesOf("dilated-pupil").includes(q)), "the drops' plate is the knowledge base's line and the card's sentence", pl.quotes.join(" | "));
+    check(pl.marks.join() === "blurred near vision,glare" && pl.labels.join() === pl.marks.join(), "its two marks are its two switches", pl.marks.join());
+    check(await left() === "Not in the picture: photosensitivity and photophobia.", "how the light feels is named under the sentences, and is not a mark or a switch", await left());
+    check(pl.group === "Effects: After dilating drops", "the switches are grouped under the condition's name", pl.group);
+  }
+
+  /* ── Acute angle closure: blurred everywhere, haloes at night, and the rest in words. ── */
+  await condition(page, "angle-closure");
+  const closure = (await bytes(page)).hash;
+  check(await painted(page) === "night:blur halo" && closure !== healthy.night, "angle closure at night is blur and haloes", await painted(page));
+  check(await line(page) === "Acute angle-closure glaucoma. The corridor at night: haloes around lights and blurred vision.", "the line is the stem's words", await line(page));
+  await press(page, "vision-switch-halo");
+  const noHalo = (await bytes(page)).hash;
+  check(noHalo !== closure && noHalo !== healthy.night, "the haloes are their own part of the picture");
+  await press(page, "vision-switch-halo");
+  {
+    const pl = await plateOf();
+    check(pl.quotes.length === 1 && quotesOf("angle-closure").includes(pl.quotes[0]) && pl.marks.join() === "haloes around lights,blurred vision", "its plate is the one stem, with both effects marked", `${pl.quotes.join(" | ")} / ${pl.marks}`);
+    check(await left() === "Not in the picture: painful red eye and nausea.", "the pain, the red eye and the nausea are said in words: the picture leaves them out", await left());
+    check(pl.group === "Effects: Acute angle-closure glaucoma", "the switches are grouped under its name", pl.group);
+  }
+  await view(page, "board");
+  check(await painted(page) === "board:blur" && await page.getAttribute(T("vision-switch-halo"), "aria-disabled") === "true", "by day its haloes are not drawn, and the switch says so", await painted(page));
+  await view(page, "label");
+  check(await painted(page) === "label:blur" && (await bytes(page)).hash === near, "up close it is the even blur (the same bytes as every blurred label)", await painted(page));
+
   await condition(page, "cataract");
+  check(await left() === "", "the cataract's sentences name nothing the picture leaves out, so nothing is said");
   check(await painted(page) === "label:blur fade" && (await bytes(page)).hash !== near, "the cataract's label is its own picture (blur and faded colours, no glare: no lamp is in view)", await painted(page));
 
   /* ── 2 · the words ── */
@@ -186,7 +246,7 @@ async function healthyBytes(page) {
   check(words.labels.length === 5 && words.labels.every((l) => words.marks.some((m) => m.toLowerCase() === l.toLowerCase())) && words.marks.every((m) => words.labels.some((l) => m.toLowerCase() === l.toLowerCase())), "every switch's label is a marked word on the plate, and every mark is a switch's label", `${words.labels} / ${words.marks}`);
   check(words.quotes.length > 0 && words.quotes.every((q) => quotesOf("cataract").includes(q)), "every sentence on the plate is one the ledger cites for cataract", words.quotes.join(" | "));
   check(words.plate.includes("Your notes say") && words.plate.includes("How each effect looks here, and how strong, is an illustration: your notes name it and do not describe it."), "the plate is headed \"Your notes say\" and says the look and the strength are an illustration");
-  check(words.h1 === "Through their eyes" && /cataract/.test(words.group), "the screen has its heading, and the switches are grouped under the condition's name");
+  check(words.h1 === "Through their eyes" && words.group === "Effects: Cataract", "the screen has its heading, and the switches are grouped under the condition's name");
   await condition(page, "presbyopia");
   const pq = await page.$$eval(`${T("vision-plate")} blockquote`, (els) => els.map((e) => e.textContent));
   check(pq.length === 1 && quotesOf("presbyopia").includes(pq[0]) && !quotesOf("cataract").includes(pq[0]), "presbyopia's plate is presbyopia's own sentence", pq.join(" | "));
@@ -274,23 +334,27 @@ for (const s of SIZES) {
   check(m.scene.w >= 200 && Math.abs(m.scene.w / m.scene.h - 1.5) < 0.02, `${s.tag}: the picture keeps its shape and is at least 200px wide (${Math.round(m.scene.w)}x${Math.round(m.scene.h)})`);
   check(m.panel.bottom <= m.fold + 0.5 && m.line.top >= m.panel.top - 0.5 && m.line.bottom <= m.fold - 5, `${s.tag}: the line is on screen, above the tab bar`, `line ${Math.round(m.line.top)}-${Math.round(m.line.bottom)}, panel ends ${Math.round(m.panel.bottom)}`);
   check(m.wide === 0, `${s.tag}: nothing reaches past the right edge`);
-  /* Every view and both conditions: no label is cut to an ellipsis (the board and the label
-     give three switches their "not drawn here"), and the box's fade follows what is in it. */
+  /* Every view of every condition: no label is cut to an ellipsis or runs out of its own
+     control (the board and the label give switches their "not drawn here", and a condition's
+     name can be longer than the row), and the box's fade follows what is in it. */
   const cut = [], stale = [];
-  for (const [c, v] of [["cataract", "board"], ["cataract", "label"], ["presbyopia", "board"], ["presbyopia", "label"], ["cataract", "night"]]) {
+  for (const [c, v] of [...CONDITIONS.flatMap((id) => VIEWS.map((vw) => [id, vw])), ["cataract", "night"]]) {
     await condition(page, c);
     await view(page, v);
     const r = await page.evaluate(() => {
       const p = document.querySelector('[data-testid="vision-panel"]');
+      const out = (e) => { const a = e.getBoundingClientRect(), b = e.closest("button").getBoundingClientRect(), w = e.closest("button").querySelector(".vs-toggle__away")?.getBoundingClientRect(); return w && (w.right > b.right + 0.5 || w.bottom > b.bottom + 0.5) || a.right > b.right + 0.5 || a.bottom > b.bottom + 0.5 || b.right > p.getBoundingClientRect().right + 0.5 && p.contains(e); };
       return {
-        cut: [...document.querySelectorAll('[data-testid="vision-root"] .ct-label')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent),
+        cut: [...document.querySelectorAll('[data-testid="vision-root"] .ct-label')].filter((e) => e.scrollWidth > e.clientWidth || out(e)).map((e) => e.textContent)
+          /* and no row is pushed wider than the box's own room by a name that will not fold */
+          .concat([...p.children].filter((e) => e.getBoundingClientRect().right > p.getBoundingClientRect().right - parseFloat(getComputedStyle(p).paddingRight) + 0.5).map((e) => `row ${e.dataset.testid}`)),
         scrolls: p.scrollTop + p.clientHeight < p.scrollHeight - 4, more: p.dataset.more,
       };
     });
     cut.push(...r.cut.map((t) => `${c}/${v}: ${t}`));
     if (String(r.scrolls) !== r.more) stale.push(`${c}/${v}: scrolls ${r.scrolls}, data-more ${r.more}`);
   }
-  check(cut.length === 0, `${s.tag}: no label is cut short in any view of either condition`, cut.join("; "));
+  check(cut.length === 0, `${s.tag}: no label is cut short or out of its control in any view of any condition`, cut.join("; "));
   check(stale.length === 0, `${s.tag}: the fade follows the box's contents through every view and condition`, stale.join("; "));
   if (!s.fine) check(m.small === 0, `${s.tag}: every control is at least 44px`, `${m.small} smaller`);
   check(m.tabs === 6, `${s.tag}: six tabs`, String(m.tabs));
@@ -302,7 +366,7 @@ for (const s of SIZES) {
     const mask = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="vision-panel"]')).maskImage);
     check(mask.includes("gradient"), `${s.tag}: its foot fades while there is more below`, mask);
     /* The last control comes above the tab bar by scrolling the box alone. */
-    await page.locator(`${T("vision-conditions")} [data-value="presbyopia"]`).scrollIntoViewIfNeeded();
+    await page.locator(`${T("vision-conditions")} [role="radio"]`).last().scrollIntoViewIfNeeded();
     await page.evaluate(() => { const p = document.querySelector('[data-testid="vision-panel"]'); p.scrollTop = p.scrollHeight; });
     await page.waitForFunction(() => document.querySelector('[data-testid="vision-panel"]').dataset.more === "false");
     const end = await page.evaluate(() => {
@@ -332,6 +396,12 @@ for (const [w, h] of [[320, 568], [390, 844], [740, 360], [667, 375], [844, 390]
   const { ctx, page } = await open(720, 450, false);
   const m = await page.evaluate(() => ({ doc: [document.documentElement.scrollHeight, window.innerHeight, document.documentElement.scrollWidth, window.innerWidth], line: document.querySelector('[data-testid="vision-line"]').getBoundingClientRect().bottom }));
   check(m.doc[0] <= m.doc[1] && m.doc[2] <= m.doc[3] && m.line <= 450, "at 200% zoom the page still does not scroll and the line is on screen", JSON.stringify(m));
+  /* The longest names, where the column is narrowest: whole, on as many lines as they need. */
+  const names = await page.$$eval('[data-testid="vision-conditions"] .ct-label', (els) => els.map((e) => {
+    const a = e.getBoundingClientRect(), g = e.closest('[role="radiogroup"]').getBoundingClientRect();
+    return { text: e.textContent, cut: e.scrollWidth > e.clientWidth || getComputedStyle(e).textOverflow === "ellipsis" && getComputedStyle(e).overflow !== "visible", out: a.right > g.right + 0.5 || a.left < g.left - 0.5 };
+  }));
+  check(names.length === CONDITIONS.length && names.every((n) => !n.cut && !n.out), "at 200% zoom every condition's name is whole and inside its group", names.filter((n) => n.cut || n.out).map((n) => n.text).join(", "));
   await ctx.close();
 }
 

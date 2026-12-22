@@ -13,6 +13,10 @@
  * 3. No effect has a hard edge, and none touches what its sentence does not name (a halo is
  *    round a lamp, blur moves no light in or out of the picture).
  *
+ * 4. What a condition's sentences name and the picture cannot show (pain, nausea, a
+ *    sensitivity to light) is said in words, in the sentence's own, and never drawn or put
+ *    in the line about the picture.
+ *
  * It cannot see the corridor: tests/vision_assert.mjs reads the canvas in a browser.
  *
  * Run: node --experimental-strip-types frontend/tests/vision_logic.mjs */
@@ -20,7 +24,7 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  DRAWN_IN, OFFERED, ORDER, PHRASES, VIEWS, drawable, effectsOf, plan,
+  DRAWN_IN, OFFERED, ORDER, PHRASES, VIEWS, drawable, effectsOf, plan, unseenOf,
 } from "../src/components/vision/plan.ts";
 import { render, soften } from "../src/components/vision/effects.ts";
 
@@ -48,7 +52,10 @@ assert.deepEqual(DRAWN_IN.nightLoss, ["night"]);
 assert.deepEqual(DRAWN_IN.nearBlur, ["label"]);
 
 /* ── 1 · what is offered ── */
-assert.deepEqual(OFFERED, ["cataract", "presbyopia"], "phase 2 offers cataract and presbyopia");
+assert.deepEqual(OFFERED, ["cataract", "presbyopia", "dilated-pupil", "angle-closure"], "the four conditions whose every effect has a renderer");
+/* The check of phase 2b: the list grows only with what can be drawn whole, and nothing that
+   can be is held back. */
+assert.deepEqual(ledger.conditions.filter(drawable).map((c) => c.id).sort(), [...OFFERED].sort(), "every condition that can be drawn whole is offered, and no other");
 for (const id of OFFERED) {
   assert.ok(byId[id], `"${id}" is offered and is not in the ledger`);
   assert.ok(drawable(byId[id]), `"${id}" is offered and cannot be drawn whole`);
@@ -81,6 +88,13 @@ assert.equal(label("cataract", "halo"), "haloes");
 assert.equal(label("cataract", "fade"), "faded colours");
 assert.equal(label("cataract", "nightLoss"), "poor night vision");
 assert.equal(label("presbyopia", "nearBlur"), "poor near vision");
+assert.equal(label("dilated-pupil", "nearBlur"), "blurred near vision");
+assert.equal(label("dilated-pupil", "glare"), "glare");
+assert.equal(effectsOf(byId["dilated-pupil"]).find((e) => e.kind === "glare").quote, "Dilated pupils let in more light, causing glare/photophobia; sunglasses ease the discomfort outdoors.",
+  "the drops' glare is cut from the card that says glare, never from \"photosensitivity\"");
+assert.ok(byId["dilated-pupil"].effects.find((e) => e.kind === "glare").sources.every((s) => /glare/i.test(s.quote)), "and no sentence without the word is cited for it");
+assert.equal(label("angle-closure", "halo"), "haloes around lights");
+assert.equal(label("angle-closure", "blur"), "blurred vision");
 
 /* ── 3 · every plan, in every state ── */
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -122,6 +136,16 @@ for (const id of OFFERED) {
     }
     /* Whatever the frame, the line never names an effect that is not drawn. */
     for (const k of mine) if (!p.ops.includes(k)) assert.ok(!new RegExp(`\\b${esc(words[k])}\\b`).test(p.line.replace(c.name, "")), `${where}: the line names "${words[k]}", which is not drawn`);
+    /* What is named and cannot be drawn: the same in every state, in a sentence the plate
+       shows, never a switch and never in the line about the picture. */
+    const unseen = unseenOf(c);
+    assert.deepEqual(unseen.map((u) => u.toLowerCase()), (c.unseen ?? []).map((u) => u.toLowerCase()), `${where}: the unseen are the ledger's, in its order`);
+    for (const u of unseen) {
+      assert.ok(p.switches.some((s) => s.quote.includes(u)), `${where}: "${u}" is in no sentence on the plate, letter for letter`);
+      assert.ok(!p.switches.some((s) => s.words.toLowerCase().includes(u.toLowerCase()) || u.toLowerCase().includes(s.words.toLowerCase())), `${where}: "${u}" is a switch's words`);
+      assert.ok(!p.line.toLowerCase().includes(u.toLowerCase()), `${where}: the line is about the picture and names "${u}"`);
+    }
+    assert.equal(p.left, unseen.length ? `Not in the picture: ${unseen.length === 1 ? unseen[0] : `${unseen.slice(0, -1).join(", ")} and ${unseen.at(-1)}`}.` : "", where);
   }
 }
 /* The lines as a student reads them, word for word (the loop above shares the code's frame). */
@@ -131,7 +155,31 @@ assert.equal(lineOf("presbyopia", "label"), "Presbyopia. The drop label, up clos
 assert.equal(lineOf("presbyopia", "night"), "Presbyopia. The corridor at night: clear. Your notes name no effect here.");
 assert.equal(lineOf("cataract", "label", ["blur", "fade"]), "Cataract. The drop label, up close: clear. Every effect here is switched off.");
 assert.equal(lineOf("cataract", "night", [], true), "A healthy eye. The corridor at night.");
-assert.equal(plans, (2 ** 5 + 2 ** 1) * 3 * 2, "every state of both conditions was planned");
+assert.equal(lineOf("dilated-pupil", "board"), "After dilating drops. The queue board, far away: glare.");
+assert.equal(lineOf("dilated-pupil", "label"), "After dilating drops. The drop label, up close: blurred near vision.");
+assert.equal(lineOf("dilated-pupil", "night"), "After dilating drops. The corridor at night: glare.");
+assert.equal(lineOf("dilated-pupil", "label", ["nearBlur"]), "After dilating drops. The drop label, up close: clear. Every effect here is switched off.");
+assert.equal(lineOf("angle-closure", "board"), "Acute angle-closure glaucoma. The queue board, far away: blurred vision.");
+assert.equal(lineOf("angle-closure", "night"), "Acute angle-closure glaucoma. The corridor at night: haloes around lights and blurred vision.");
+assert.equal(lineOf("angle-closure", "night", ["blur"]), "Acute angle-closure glaucoma. The corridor at night: haloes around lights.");
+assert.equal(plans, (2 ** 5 + 2 ** 1 + 2 ** 2 + 2 ** 2) * 3 * 2, "every state of the four conditions was planned");
+
+/* ── 3b · named in the notes, and not in the picture ── */
+const left = (id) => plan(byId[id], "board", new Set(), false).left;
+assert.equal(left("angle-closure"), "Not in the picture: painful red eye and nausea.", "the pain, the red eye and the nausea are carried by words (the lock)");
+assert.equal(left("dilated-pupil"), "Not in the picture: photosensitivity and photophobia.", "how the light feels has no picture");
+assert.equal(left("cataract"), "", "a condition whose sentences name nothing else says nothing");
+assert.equal(left("presbyopia"), "");
+assert.equal(plan(byId["angle-closure"], "night", new Set(["halo", "blur"]), true).left, left("angle-closure"), "it is about the condition, so no view, switch or healthy eye changes it");
+assert.deepEqual(unseenOf({ ...byId["angle-closure"], unseen: ["NAUSEA"] }), ["nausea"], "the words are shown as the sentence writes them");
+/* An unseen word the plate cannot show beside its sentence makes the condition undrawable:
+   here the sentences that say "older adult" are cited, and no label is cut from them. */
+const hidden = { ...byId.cataract, unseen: ["older adult"] };
+assert.ok(byId.cataract.effects.some((e) => e.sources.some((s) => s.quote.includes("older adult"))) && !effectsOf(byId.cataract).some((e) => e.quote.includes("older adult")), "the case: cited, and not on the plate");
+assert.ok(!drawable(hidden), "named in a sentence the plate does not show: not drawable");
+assert.throws(() => plan(hidden, "board", new Set(), false), /cannot be drawn/);
+assert.ok(!drawable({ ...byId.cataract, unseen: ["nausea"] }), "words of no sentence of its own: not drawable");
+assert.ok(!drawable({ ...byId["angle-closure"], unseen: ["blurred vision"] }), "a switch's own words are drawn, so they are never unseen");
 
 /* What the lock says each view shows. */
 const ops = (id, view, off = []) => plan(byId[id], view, new Set(off), false).ops;
@@ -140,6 +188,14 @@ assert.deepEqual(ops("presbyopia", "night"), [], "and the corridor at night");
 assert.deepEqual(ops("presbyopia", "label"), ["nearBlur"], "and blurs the label up close");
 assert.ok(plan(byId.presbyopia, "board", new Set(), false).clear);
 assert.deepEqual(ops("cataract", "night"), ["blur", "nightLoss", "fade", "glare", "halo"]);
+/* After the drops: far away only the lamps' glare, up close only the blur. */
+assert.deepEqual(ops("dilated-pupil", "board"), ["glare"]);
+assert.deepEqual(ops("dilated-pupil", "label"), ["nearBlur"]);
+assert.deepEqual(ops("dilated-pupil", "night"), ["glare"]);
+/* Angle closure: blurred everywhere, haloes where the lock draws them. */
+assert.deepEqual(ops("angle-closure", "board"), ["blur"]);
+assert.deepEqual(ops("angle-closure", "label"), ["blur"]);
+assert.deepEqual(ops("angle-closure", "night"), ["blur", "halo"]);
 assert.equal(plan(byId.cataract, "night", new Set(), false).line, "Cataract. The corridor at night: blur, glare, haloes, faded colours and poor night vision.",
   "the line names the effects in the order the sentence and the switches do");
 assert.ok(!ops("cataract", "board").includes("halo") && !ops("cataract", "board").includes("nightLoss"), "by day the cataract's haloes and night loss are not drawn");

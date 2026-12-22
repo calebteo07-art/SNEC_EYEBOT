@@ -20,9 +20,10 @@ const CARDS = "tools/flashcards/static_cards.py";
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* A radio group with roving focus: arrows move and choose, as a native one does. The chosen
-   one carries a filled dot, so the choice is never colour alone. */
-function Radios<T extends string>({ label, items, value, onChange, testid }: {
-  label: string; items: Array<{ id: T; label: string; name?: string }>; value: T; onChange: (id: T) => void; testid: string;
+   one carries a filled dot, so the choice is never colour alone. `wrap` lets a long label
+   take a second line where the row is narrow: a condition's name is never cut short. */
+function Radios<T extends string>({ label, items, value, onChange, testid, wrap }: {
+  label: string; items: Array<{ id: T; label: string; name?: string }>; value: T; onChange: (id: T) => void; testid: string; wrap?: boolean;
 }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const move = (e: KeyboardEvent, i: number) => {
@@ -36,7 +37,7 @@ function Radios<T extends string>({ label, items, value, onChange, testid }: {
     refs.current[next]?.focus();
   };
   return (
-    <div className="vs-radios" role="radiogroup" aria-label={label} data-testid={testid}>
+    <div className={wrap ? "vs-radios vs-radios--wrap" : "vs-radios"} role="radiogroup" aria-label={label} data-testid={testid}>
       {items.map((it, i) => (
         <button
           key={it.id}
@@ -195,7 +196,7 @@ export function VisionScreen() {
       </div>
       <div className="vs-panel" ref={panel} data-more={more} data-testid="vision-panel">
         <p className="vs-line" role="status" data-testid="vision-line">{p.line}</p>
-        <div className="vs-switches" role="group" aria-label={`What ${condition.name.toLowerCase()} does`} data-testid="vision-switches">
+        <div className="vs-switches" role="group" aria-label={`Effects: ${condition.name}`} data-testid="vision-switches">
           {p.switches.map((s) => (
             <Toggle key={s.kind} on={s.on} away={!s.here} onPress={() => flip(s.kind)} testid={`vision-switch-${s.kind}`}>{cap(s.words)}</Toggle>
           ))}
@@ -210,9 +211,11 @@ export function VisionScreen() {
               <figcaption>{q.from}</figcaption>
             </figure>
           ))}
+          {/* What the sentences name and the picture leaves out: not marked, a mark is a switch. */}
+          {p.left ? <p className="vs-plate__left" data-testid="vision-left">{p.left}</p> : null}
           <p className="vs-plate__note">How each effect looks here, and how strong, is an illustration: your notes name it and do not describe it.</p>
         </section>
-        <Radios label="Condition" items={CONDITIONS.map((c) => ({ id: c.id, label: c.name }))} value={condition.id} onChange={pick} testid="vision-conditions" />
+        <Radios label="Condition" items={CONDITIONS.map((c) => ({ id: c.id, label: c.name }))} value={condition.id} onChange={pick} testid="vision-conditions" wrap />
       </div>
     </div>
   );

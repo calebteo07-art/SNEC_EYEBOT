@@ -88,6 +88,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 .vs-radio { padding-inline: var(--ct-space-2); }
+/* A condition's name is as long as it is ("Acute angle-closure glaucoma"): where the row is
+   narrower it takes a second line, and is never cut to an ellipsis. */
+.vs-radios--wrap .vs-radio { white-space: normal; text-align: start; }
+.vs-radios--wrap .ct-label { overflow: visible; white-space: normal; text-wrap: balance; }
 .vs-radio[aria-checked="true"] {
   border-color: var(--ct-accent-text);
   background: var(--ct-accent-soft);
@@ -105,6 +109,10 @@
 
 /* ── Toggles: an effect's switch, and the healthy eye. On holds a tick in its box. ── */
 .vs-toggle {
+  /* Where the row is narrower than a label with "not drawn here" after it, those words take
+     a line of their own: the switch never runs out of its row. */
+  flex-wrap: wrap;
+  row-gap: 0;
   border-color: var(--ct-line);
   background: var(--ct-surface);
 }
@@ -206,6 +214,12 @@
   margin: 0;
   color: var(--ct-text-muted);
   font: 400 var(--ct-size-14) / 1.4 var(--ct-font-text);
+}
+/* What the sentences name and no picture shows: as plain to read as the sentences. */
+.vs-plate__left {
+  margin: 0;
+  color: var(--ct-text);
+  font: 600 var(--ct-size-14) / 1.4 var(--ct-font-text);
 }
 .vs-plate__note { padding-top: var(--ct-space-2); border-top: 2px solid var(--ct-line); }
 

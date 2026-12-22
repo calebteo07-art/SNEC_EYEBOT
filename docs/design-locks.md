@@ -1889,6 +1889,37 @@ by `frontend/tests/vision_logic.mjs` (the rules) or `vision_assert.mjs` (the scr
   loop. The blur is the one slow step and is kept per view.
 - *The words in the picture are props*: a ticket number, a room, a label with no drug on it.
 
+**Built 2026-12-22 (phase 2b, first part): after dilating drops and acute angle closure.**
+Both needed no new renderer. Four conditions are offered now: every one in the ledger that
+can be drawn whole, and `vision_logic.mjs` fails if the two lists differ.
+- *Named and not in the picture.* A sentence can name what no picture shows: pain, nausea,
+  how light feels. The ledger lists those words per condition as `unseen`, the tests hold
+  each to one of the condition's own cited sentences and refuse a word for an effect, and
+  the plate says them under the sentences: "Not in the picture: painful red eye and
+  nausea." It is how angle closure's words carry what its picture leaves out. They are not
+  marked (a mark is a switch) and never in the line, which is about the picture. A
+  condition whose unseen words are in no sentence the plate shows is not offered.
+- *Photosensitivity has no picture.* The knowledge base's "photosensitivity after
+  dilation" is how the light feels. It is no longer cited for glare, and the test's words
+  for glare no longer accept it. The drops' glare stands on the card that says "glare",
+  and "photosensitivity" and "photophobia" are said as not in the picture.
+- *After dilating drops:* glare where a lamp is in view (the board, the night), the near
+  blur on the label, which is presbyopia's picture byte for byte. The knowledge base's line
+  is quoted to its end, "(lasts 4–6 hours)", so the plate says the effect passes. *Acute angle closure:*
+  blur in every view, haloes at night only (the rule above stands; whether haloes belong
+  by day is still open).
+- *A condition's name wraps* to a second line where its row is narrow, and is never cut.
+  This refines the floor "nowrap labels" for these two places only: a name and "not drawn
+  here" may take a second line, and no label on this screen is ever an ellipsis.
+  A switch's "not drawn here" goes under its label when the two do not fit one line (a
+  phone on its side: phase 2 let "Poor night vision not drawn here" run 11 px out of the
+  column at 667x375, and the harness now measures every label against its own control).
+- *The switches' group* is named "Effects: " and the condition's name, which reads for
+  every name ("What after dilating drops does" did not).
+- Two corrections to the list above, which the build had already left behind: the
+  cataract's label is "Blur" (not "Gradual blur"), and a switch this view does not draw
+  reads "not drawn here".
+
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
 five rounds of questions and three rounds of looks:
