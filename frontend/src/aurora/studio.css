@@ -52,46 +52,6 @@
     linear-gradient(180deg, #FFF7EE, #FFEAD8 42%, #FFF3E6);
 }
 
-/* ── top bar ─────────────────────────────────────────────── */
-.studio-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  position: sticky;
-  top: 0;
-  z-index: 6;
-  padding: 0.5rem 0;
-  background: linear-gradient(color-mix(in srgb, var(--st-cream) 90%, transparent) 72%, transparent);
-  backdrop-filter: blur(9px);
-}
-.studio-top-spacer { width: 2.25rem; height: 2.25rem; }
-.studio-x {
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 999px;
-  border: 2px solid color-mix(in srgb, var(--st-coral) 30%, white);
-  background: white;
-  color: var(--st-coral);
-  font-size: 0.9rem;
-  font-weight: 800;
-  box-shadow: 0 6px 16px -8px rgba(255, 61, 110, 0.6);
-}
-.studio-save {
-  border: 0;
-  border-radius: 999px;
-  padding: 0.6rem 1.25rem;
-  font-weight: 800;
-  font-size: var(--step--1);
-  color: white;
-  background: var(--st-hot);
-  box-shadow: 0 10px 22px -10px rgba(255, 61, 110, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-  transition: transform 0.15s var(--st-spring), box-shadow 0.15s ease, filter 0.15s ease;
-}
-.studio-save:not(:disabled):hover { filter: brightness(1.05); transform: translateY(-1px); }
-.studio-save:not(:disabled):active { transform: scale(0.95); }
-.studio-save:disabled { background: var(--st-peach); color: color-mix(in srgb, var(--st-ink) 45%, white); box-shadow: none; }
-
 /* ── banner: the beautifully-set wordmark + fun pitch ────── */
 .studio-banner {
   display: flex;
@@ -286,8 +246,6 @@
   transition: transform 0.15s var(--st-spring);
 }
 .studio-surprise:active { transform: rotate(-6deg) scale(0.95); }
-
-.studio-error { color: var(--st-coral); text-align: center; padding: 2rem 1rem; font-weight: 700; }
 .studio-loading { color: var(--st-ink-soft); text-align: center; font-weight: 600; }
 
 /* ── save celebration ────────────────────────────────────── */
