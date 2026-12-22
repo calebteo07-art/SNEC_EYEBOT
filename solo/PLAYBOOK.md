@@ -157,3 +157,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   before reading anything that depends on where it is.
 - A content ledger: let the reviewer read the quotes against the files. Mine passed every
   mechanical check and six citations still said less than I had drawn from them.
+- A background install moves only while a command of mine is running. Start `pip` and
+  `npm ci` first, each in its own command, and wait on them in the foreground before writing
+  a test: on 2026-12-22 the pytest's new cases first ran after the code they test.

@@ -146,15 +146,26 @@ journal. Epics ship one phase per run, and every phase works on its own.
    Phase 2 (2026-12-22, `5718b03`): the screen at `/vision` with cataract and presbyopia, a
    sixth tab, `plan.ts`, `effects.ts`, `scene.ts`, held by `vision_logic.mjs` and
    `vision_assert.mjs`. The lock's "Built" section has every decision.
-   - Phase 2b: the other nine conditions, each with its own sentence and stage. After
-     dilating drops and acute angle closure need no new renderer, only words in `PHRASES`
-     (and "photosensitivity" is not lamp glare: decide its picture). Then distance blur,
-     the field losses, distortion, and the three that move (flashes, floaters, a curtain),
-     which bring the screen's first loop and its reduced-motion rule.
-     Check: `OFFERED` grows only with `drawable`; the harness walks every condition.
+   Phase 2b, first part (2026-12-22, `51c7ef4`): after dilating drops and acute angle
+   closure; `unseen` in the ledger and "Not in the picture" on the plate; photosensitivity
+   is no longer cited as glare; long names wrap.
+   - Phase 2b, the rest: seven conditions. Distance blur first (short sight: one new kind,
+     drawn on the board and at night, never on the label). Then the field losses,
+     distortion, and the three that move (flashes, floaters, a curtain), which bring the
+     screen's first loop and its reduced-motion rule. Give each its `unseen` as it comes
+     (a detachment's "painless", wet AMD's "sudden").
+     Check: `OFFERED` equals the drawable conditions (the logic test holds it); the harness
+     walks every condition.
+   - What the first part left, from its review:
+     - `unseenIn` in `plan.ts` matches inside a word; only the pytest's whole-word rule
+       refuses "pain" for "painful". Give the TypeScript the same rule.
+     - "Not in the picture: photosensitivity and photophobia" is two words for one thing,
+       and can read as two symptoms. No sourced wording fixes it yet.
+     - Nothing can test that a condition's `unseen` is complete: each new condition's
+       sentences are read by the reviewer for words left neither marked nor listed.
+     - The harness's 200% zoom check of the names has never been seen failing.
+     - A wrapped "not drawn here" starts under the tick box, not under the label.
    - What phase 2 left, from its review:
-     - A long condition name ("Retinitis pigmentosa", "Advanced glaucoma") in the
-       conditions' radios is one line with an ellipsis. Let it wrap before 2b adds one.
      - 568x320 on its side stays one column (the two-column rule starts at 640px) and is
        not in the harness's sizes. Measure it, then decide.
      - Everything on the canvas is a readback, so a browser that randomises canvas reads

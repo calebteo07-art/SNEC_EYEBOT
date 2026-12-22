@@ -2,6 +2,74 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-22: two more conditions on the vision screen, and what no picture shows (twenty-fifth cloud run)
+
+- **Orient:** CI green at `5718b03` (the journal push after it was still running and went
+  green). No note from Caleb. A Tuesday, `competition` not far ahead: no sync. Fetched
+  again after picking, before each build, before the full harness run and before pushing:
+  nobody was on it.
+- **Item:** backlog item 4, phase 2b, first part: the two conditions that need no new
+  renderer, after dilating drops and acute angle closure. With it, the long-name wrap the
+  backlog asked for before 2b, and the decision about photosensitivity.
+- **Shipped:** `51c7ef4`. No dependency.
+  - `OFFERED` is four. Both new conditions were drawable from the ledger as it stood; the
+    logic test now fails if `OFFERED` is not exactly the ledger's drawable conditions.
+  - `unseen` in the ledger: words a condition's cited sentences name that no picture shows.
+    `plan.ts` gives the plate one line for them, "Not in the picture: painful red eye and
+    nausea."; the pytest holds each to one of the condition's own sentences, whole words,
+    and refuses a word for an effect; a condition whose unseen words are in no sentence
+    the plate shows is not offered.
+  - The lock has a "Built (phase 2b, first part)" section.
+- **Decided, and why.**
+  - *Photosensitivity has no picture.* It is how light feels. The knowledge base's line was
+    cited for glare and the test's words for glare accepted "photosensitivity"; I took the
+    citation out and tightened the test. The drops' glare stands on the card that says
+    "glare", and "photosensitivity and photophobia" are said as not in the picture.
+  - *Angle closure's pain and nausea* are the lock's rule ("the words carry them"). The
+    plate already quoted the stem; a student skimming the marks would still learn "haloes
+    and blur". The line under the sentences says what the picture left out.
+  - *Haloes stay night-only* for angle closure too. The lock's open question about day
+    haloes is still open; the switch says "not drawn here" by day.
+  - *The switches' group* is "Effects: " and the name. "What after dilating drops does" was
+    not English. I changed the harness's check from a pattern to the exact string.
+- **What the harness found.** I made the cut-label check also measure each label against
+  its own button and each row against the box, to hold the new long names. It failed on my
+  first build at 740x360 and 667x375, and one of the failures was phase 2's: the cataract's
+  "Poor night vision not drawn here" ran 11px out of the column on a phone on its side. I
+  probed the geometry before fixing (the lesson held): the switch now wraps those words
+  under the label.
+- **Independent review** (a fresh subagent, given the diff and seven invariants, not my
+  conclusions). It read the three citations against the files and found no clinical or
+  logic fault. One must-fix: the lock was not amended (I wrote it while it read; it also
+  asked that the "nowrap labels" floor be named as refined, which it now is). Taken from
+  its should-fixes: the knowledge-base quote runs to its end, "(lasts 4–6 hours)", so the
+  plate says the drops' effect passes; `Plan.unseen` was read only by tests and is gone; a
+  type guard replaced a cast; two comments said more than the code; the harness checks
+  that "not drawn here" stays inside its button. Left, in the backlog: `unseenIn` in
+  TypeScript matches inside a word (only the pytest refuses "pain" for "painful");
+  "photosensitivity and photophobia" are two words for one thing.
+- **Test first:** `vision_logic.mjs` was extended before `plan.ts` and failed on the missing
+  export, so its cases were not seen failing one by one; the pytest's new cases were written
+  before the ledger changed and first ran after it (the install was still going). The
+  mutations carry both: 26, of which 24 are caught (a condition dropped from the offer, a
+  label allowed as unseen, the ledger's casing shown, the line left empty or reworded or
+  cut to one, unseen in the picture's line, the glare citation put back, the halo phrases
+  reordered, each of the checker's four rules removed, eight bad ledgers) and two controls
+  survive. All 26 were run again after the review's edits. The harness's label check failed
+  on a real build twice; its row check I ran against the old rules written back into the
+  page, and it failed at 667x375 and nowhere else. The 200% zoom name check has not been
+  seen failing: under the old rules the row grew instead of cutting the name.
+- **Looked at:** 390x844, 320x568, 667x375 and 1440x900, both new conditions
+  (`.tmp/solo-shots/2026-12-22b/`).
+- **Counts:** pytest 3,047 passed (two more: three new, one citation fewer). Typecheck
+  clean. Logic harnesses 63 of 63 (252 plans, was 204). Browser harnesses 26 of 26 on the
+  cloud box in one run; the vision harness 212 checks (was 189), the craft gate passed.
+  `/vision` loads 98.4 kB of CSS raw (20.5 gzipped, was 98.2); JS 810.0 kB raw, unchanged.
+  At 4x CPU slowdown a view's first blur took 394 ms and a switch 98 to 161 ms.
+- **CI:** `51c7ef4` green on the first attempt (run 51094337393): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 2b, second part: distance blur for short sight (a new kind, the board
+  and the night blurred and the label clear), then the field losses.
 ## 2026-12-22: the corridor through a patient's eyes, for cataract and presbyopia (twenty-fourth cloud run)
 
 - **Orient:** CI green at `2488bc6`. No note from Caleb. `competition` is two commits
