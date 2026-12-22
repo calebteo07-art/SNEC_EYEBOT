@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "@/styles/home-lobby.css";
-import "@/styles/league.css";
 
-/* Metadata, and this route's stylesheets: the lobby's, and the League's because the Monday
-   ceremony plays over the lobby (AppShell, CEREMONY_ROUTES).
+/* Metadata, and this route's stylesheet: the lobby's. The Monday ceremony plays over the lobby
+   and brings the League's stylesheet with it, only when there is a result
+   (components/game/CeremonyGate.tsx).
    The page below is a client component and cannot export metadata (rule 2). */
 export const metadata: Metadata = {
   title: "Home",

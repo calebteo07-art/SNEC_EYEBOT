@@ -11,7 +11,7 @@ import { useReducedMotion } from "@/aurora/motion";
 import { syncStreakFromBackend } from "@/lib/legacy/gamification";
 import { AtlasRail } from "./components/AtlasRail";
 import { CommandPalette, type Destination } from "./components/CommandPalette";
-import { LeagueCeremony } from "@/components/league/Ceremony.tsx";
+import { LeagueCeremony } from "@/components/game/CeremonyGate.tsx";
 import { RouteReveal } from "@/fx/Reveal";
 import { GameShell } from "@/components/game/GameShell.tsx";
 import { gameScreen } from "@/components/game/screens.ts";

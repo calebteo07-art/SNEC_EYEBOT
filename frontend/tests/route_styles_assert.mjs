@@ -15,11 +15,16 @@
  *   2. The tab bar, one page, from the Tutor to Cards, Patients, the League and Home: the
  *      same, with no document load in between. Every step needs a stylesheet the page has
  *      not loaded yet (the walk starts where the League's is absent, and ends on Home).
- *   3. Home also carries the League's rules, because the Monday ceremony plays over it.
+ *   3. The Monday ceremony over Home. Home does not carry the League's rules; the ceremony's
+ *      chunk brings them when the server holds a result. The result is held back until the
+ *      page is seen to have none of them, then let go: the rules are there when the dialog
+ *      is added. And if the chunk cannot be fetched, nothing is drawn, nothing breaks and the
+ *      result is not sealed.
  *
  * Run: node frontend/tests/route_styles_assert.mjs [base] */
 import { chromium } from "playwright";
 import { student, admin, seededContext } from "./_mocks.mjs";
+import { resultFor } from "./_league_fixtures.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 let failed = 0;
@@ -28,7 +33,7 @@ const check = (cond, msg) => { if (cond) console.log("PASS:", msg); else { faile
 /* A screen's root class. The consult room opens on its briefing card (.pt-doc); its room
    (.pt) is drawn only once the consult starts, and stands for the stylesheet below. */
 const ROOTS = ["hl", "tu", "fc", "wr", "pt", "du", "ci", "sr"];
-const WATCHED = [...ROOTS, "pt-doc"];
+const WATCHED = [...ROOTS, "pt-doc", "du-cer"];
 
 /* Runs in the page, before the app. `window.__styled[cls]` is whether a rule for `.cls` was
    loaded at the instant the first element with that class was added. */
@@ -68,7 +73,7 @@ const hasRules = (page, cls) => page.evaluate((c) => window.__ruled(c), cls);
 
 /* ── 1 · hard loads ── */
 const LOADS = [
-  { route: "/homepage", user: student, draws: ["hl"], never: ["tu", "fc", "wr", "pt", "ci", "sr"] },
+  { route: "/homepage", user: student, draws: ["hl"], never: ["tu", "fc", "wr", "pt", "du", "ci", "sr"] },
   { route: "/chat", user: student, draws: ["tu"], never: ["hl", "fc", "wr", "pt", "du", "ci", "sr"] },
   { route: "/flashcards", user: student, draws: ["fc"], never: ["hl", "tu", "wr", "pt", "du", "ci", "sr"] },
   { route: "/cases", user: student, draws: ["wr"], never: ["hl", "tu", "fc", "du", "ci", "sr"] },
@@ -89,7 +94,6 @@ for (const l of LOADS) {
   const extra = [];
   for (const cls of l.never) if (await hasRules(page, cls)) extra.push(`.${cls}`);
   check(extra.length === 0, `${l.route}: no other screen's rules are in the document${extra.length ? ` (found ${extra.join(", ")})` : ""}`);
-  if (l.route === "/homepage") check(await hasRules(page, "du"), "/homepage: the League's rules are loaded, for the Monday ceremony");
   await ctx.close();
 }
 
@@ -108,6 +112,51 @@ for (const l of LOADS) {
     check(await styledAt(page, cls) === true, `tab bar to /${tab}: the rules for .${cls} were loaded when it was first drawn`);
   }
   check(await page.evaluate(() => window.__samePage === true), "the whole walk was one page: no document load between screens");
+  await ctx.close();
+}
+
+/* ── 3 · the Monday ceremony over Home ── */
+const J = (body) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+const SHOWN = '[data-testid="league-result"], [data-testid="league-replay"]';
+async function homeWithResult() {
+  const { ctx, page } = await open(student);
+  const s = { asked: null, letGo: null, seen: 0, errors: [] };
+  s.asked = new Promise((got) => { s.got = got; });
+  await ctx.route("**/api/league/result", async (r) => {
+    s.got();
+    await new Promise((res) => { s.letGo = res; });
+    try { await r.fulfill(J(resultFor("held"))); } catch { /* the page has gone */ }
+  });
+  await ctx.route("**/api/league/result/seen", (r) => { s.seen += 1; return r.fulfill(J({ ok: true })); });
+  page.on("pageerror", (e) => s.errors.push(String(e).slice(0, 200)));
+  await page.goto(base + "/homepage", { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await page.waitForSelector(".hl", { state: "attached", timeout: 30_000 });
+  await Promise.race([s.asked, new Promise((res) => setTimeout(res, 30_000))]);
+  return { ctx, page, s };
+}
+{
+  const { ctx, page, s } = await homeWithResult();
+  check(!!s.letGo, "Home asks the server for last week's result");
+  check(!(await hasRules(page, "du")) && !(await hasRules(page, "du-cer")),
+    "before the result arrives, Home has no rules for the League or its ceremony (so the step can fail)");
+  s.letGo?.();
+  await page.waitForSelector(SHOWN, { state: "attached", timeout: 30_000 }).catch(() => {});
+  check(await styledAt(page, "du-cer") === true, "the ceremony over Home: the rules for .du-cer were loaded when the dialog was first drawn");
+  check(await page.evaluate(() => { const d = document.querySelector("dialog.du-cer"); return !!d && d.open && getComputedStyle(d).position === "fixed"; }),
+    "the ceremony over Home is open and laid out by its own rules");
+  check(s.errors.length === 0, `the ceremony over Home raises no page error${s.errors.length ? ` (${s.errors.join(" | ")})` : ""}`);
+  await ctx.close();
+}
+{
+  const { ctx, page, s } = await homeWithResult();
+  // Everything Home needs is loaded by now; what is fetched from here on is the ceremony.
+  await ctx.route("**/_next/static/**", (r) => r.abort());
+  s.letGo?.();
+  await page.waitForTimeout(3000);
+  check(await page.locator(SHOWN).count() === 0, "a ceremony that cannot be fetched is not drawn");
+  check(s.seen === 0, "and the result is not sealed: it is still the server's to show next time");
+  check(await page.locator(".hl").count() === 1 && s.errors.length === 0,
+    `and Home stands, with no page error${s.errors.length ? ` (${s.errors.join(" | ")})` : ""}`);
   await ctx.close();
 }
 

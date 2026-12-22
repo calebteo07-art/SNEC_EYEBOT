@@ -7,11 +7,16 @@
  * Promoted or placed, with the field: the replay first (about 3 s), then the card. Everyone else
  * gets the card first, with "Watch the replay". No field from the server means no replay. Under
  * reduced motion the card shows at once. One native <dialog> plays both, so the focus trap and
- * the inert page behind come from the platform. */
+ * the inert page behind come from the platform.
+ *
+ * This file is a chunk of its own: components/game/CeremonyGate.tsx asks the server for the
+ * result and imports this only when there is one. It is drawn over Home, whose route does not
+ * load the League's stylesheet, so it imports that itself and the two arrive together. Nothing
+ * else may import this file (tests/route_styles_logic.mjs). */
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/screens/AuthContext";
 import { useAvatar } from "@/hooks/useAvatar";
-import { useLeaderboard, useLeagueResult, useMarkResultSeen, type LeagueResult } from "@/hooks/useLeaderboard";
+import { useLeaderboard, useMarkResultSeen, type LeagueResult } from "@/hooks/useLeaderboard";
 import { GameKey } from "@/components/game/GameKey.tsx";
 import { motionOk } from "@/components/game/motion.ts";
 import { playSound } from "@/lib/sound.ts";
@@ -22,6 +27,7 @@ import {
 import { Comms, IrisLine } from "./Comms.tsx";
 import { Lanes } from "./Lanes.tsx";
 import { G, Pilot, TIER, useFit } from "./parts.tsx";
+import "@/styles/league.css";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "2026-12-07" → "7 Dec". The week key is an SGT calendar date, so it is read as a date. */
@@ -34,16 +40,10 @@ const divisionOf = (name: string) => {
   return i < 0 ? 1 : i + 1;
 };
 
-/** Mounted by AppShell on /homepage and /leaderboard. */
-export function LeagueCeremony({ enabled }: { enabled: boolean }) {
-  const { data } = useLeagueResult(enabled);
-  if (!enabled || !data) return null;
-  return <Show key={data.week_start} result={data} />;
-}
-
 const REPLAY_MS = 3400;
 
-function Show({ result }: { result: LeagueResult }) {
+/** One result, played once. The gate keys it by the week. */
+export function CeremonyShow({ result }: { result: LeagueResult }) {
   const ref = useRef<HTMLDialogElement>(null);
   const primary = useRef<HTMLElement>(null);
   const skip = useRef<HTMLElement>(null);

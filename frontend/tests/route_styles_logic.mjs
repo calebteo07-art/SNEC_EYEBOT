@@ -14,9 +14,15 @@
  * and the two must be the same set. A stylesheet too few is an unstyled screen; one too
  * many is the weight this change removed.
  *
- * Two things the import graph cannot see are written down here and checked:
- *   - AppShell imports the League's Monday ceremony for every route but draws it only on
- *     CEREMONY_ROUTES, so the League's stylesheet is needed on exactly those;
+ * The Monday ceremony is the one screen that is not a route's. It plays over Home and the
+ * League, once a week, and only when the server holds a result. Until 2026-12-22 Home
+ * loaded the League's stylesheet on every visit for it. Now the shell holds a small gate
+ * (components/game/CeremonyGate.tsx) that asks for the result, and the ceremony itself is a
+ * chunk the gate imports only when there is one. That chunk carries the League's
+ * stylesheet with it, so this test stops at it on every route, and holds that nothing
+ * reaches it any other way.
+ *
+ * One thing the import graph cannot see is written down here and checked:
  *   - the scene behind a screen is chosen by the route's scene name (screens.ts). Scene.tsx
  *     paints the classroom with the tutor's classes and the theatre with the flashcards',
  *     and the consult, the waiting room and the night are painted by a
@@ -54,17 +60,19 @@ const ORDER = Object.values(SCREENS).flat();
 /* The stylesheet that paints each scene. The lobby is the game shell's own (game.css). */
 const SCENE_ART = { lobby: null, classroom: "tutor.css", theatre: "flashcards.css", consult: "patients.css", waiting: "waiting.css", night: "league.css" };
 const CEREMONY = "components/league/Ceremony.tsx";
+const GATE = "components/game/CeremonyGate.tsx";
 
 /* ── imports, as the bundler follows them ── */
 const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-function importsOf(file) {
+function staticImportsOf(file) {
   const src = stripComments(read(file));
   const out = [];
   for (const m of src.matchAll(/(?:import|export)\s+(type\s+)?[^"';]*?\bfrom\s+["']([^"']+)["']/g)) if (!m[1]) out.push(m[2]);
   for (const m of src.matchAll(/import\s+["']([^"']+)["']/g)) out.push(m[1]);
-  for (const m of src.matchAll(/import\(\s*["']([^"']+)["']\s*\)/g)) out.push(m[1]);
   return out;
 }
+const dynamicImportsOf = (file) => [...stripComments(read(file)).matchAll(/import\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]);
+const importsOf = (file) => [...staticImportsOf(file), ...dynamicImportsOf(file)];
 function resolve(from, spec) {
   const base = spec.startsWith("@/") ? path.join(SRC, spec.slice(2)) : spec.startsWith(".") ? path.resolve(path.dirname(from), spec) : null;
   if (!base) return null; // a package
@@ -116,8 +124,20 @@ const global = [...indexCss.matchAll(/@import\s+["']([^"']+)["']/g)].map((m) => 
 const shell = read(path.join(SRC, "aurora/AppShell.tsx"));
 const ceremonyRoutes = JSON.parse(shell.match(/const CEREMONY_ROUTES = (\[[^\]]*\])/)[1]);
 assert.ok(ceremonyRoutes.length > 0, "AppShell names the routes the ceremony plays on");
-assert.ok(importsOf(path.join(SRC, "aurora/AppShell.tsx")).some((s) => s.endsWith("league/Ceremony.tsx")),
-  "AppShell is where the ceremony is imported (if it moved, this file's cut has to move with it)");
+
+/* ── 0 · the ceremony arrives only through its gate, with its own stylesheet ── */
+const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
+const reaches = (file, specs) => specs.some((s) => { const r = resolve(file, s); return r && rel(r) === CEREMONY; });
+assert.ok(existsSync(path.join(SRC, GATE)), `${GATE} holds the ceremony's gate`);
+assert.ok(staticImportsOf(path.join(SRC, "aurora/AppShell.tsx")).some((s) => { const r = resolve(path.join(SRC, "aurora/AppShell.tsx"), s); return r && rel(r) === GATE; }),
+  "AppShell imports the ceremony's gate (if it moved, this file's cut has to move with it)");
+for (const f of sources) {
+  assert.ok(!reaches(f, staticImportsOf(f)), `${rel(f)} imports the ceremony statically: every route that loads it would carry the ceremony's code, and the League's rules would be missing when it draws`);
+  if (rel(f) !== GATE) assert.ok(!reaches(f, dynamicImportsOf(f)), `${rel(f)} imports the ceremony: only ${GATE} may`);
+}
+assert.ok(reaches(path.join(SRC, GATE), dynamicImportsOf(path.join(SRC, GATE))), `${GATE} imports the ceremony with import(), when there is a result`);
+assert.deepEqual(sheetsImportedBy(path.join(SRC, CEREMONY)), SCREENS.league,
+  "the ceremony's chunk imports the League's stylesheet itself: it is drawn over Home, whose route does not load it");
 
 const scenes = stripComments(read(path.join(SRC, "components/game/screens.ts")));
 const sceneOf = Object.fromEntries([...scenes.matchAll(/"(\/[^"]*)":\s*\{\s*scene:\s*"(\w+)"/g)].map((m) => [m[1], m[2]]));
@@ -148,8 +168,7 @@ const servedAnywhere = new Set();
 for (const page of pages) {
   const route = routeOf(page);
   const layouts = layoutsOf(page);
-  const onCeremonyRoute = ceremonyRoutes.includes(route);
-  const files = closure([page, ...layouts, ...boundariesOf(page)], onCeremonyRoute ? null : CEREMONY);
+  const files = closure([page, ...layouts, ...boundariesOf(page)], CEREMONY);
 
   const need = new Set();
   for (const f of files) {
@@ -177,8 +196,11 @@ assert.deepEqual([...artPrefixes].sort(), ["fc", "tu"], "Scene.tsx paints with t
 /* ── 3 · a screen stylesheet is imported by a route file, never by a component ──
    A layout's or a page's import is a <link> in the route's HTML and is awaited on a client
    navigation. A component's import arrives with its chunk, after the first paint. (A page
-   imports one only when its layout also wraps a route that does not draw it.) */
-for (const f of walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f))) {
+   imports one only when its layout also wraps a route that does not draw it.)
+   The ceremony is the one exception, and the reason is the same: its chunk is fetched when a
+   result arrives, and the import() that fetches it waits for the stylesheet it names. */
+for (const f of sources) {
+  if (rel(f) === CEREMONY) continue; // held to exactly the League's stylesheet in part 0
   const sheets = sheetsImportedBy(f).filter((s) => ORDER.includes(s));
   if (sheets.length) assert.match(rel(f), /^app\/.*\/(layout|page)\.tsx$/, `${rel(f)} imports ${sheets.join(", ")}: only a route's layout.tsx or page.tsx may`);
 }
