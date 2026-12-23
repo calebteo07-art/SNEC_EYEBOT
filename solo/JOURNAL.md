@@ -2,6 +2,87 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-23: the recognition drill on the vision screen (thirtieth cloud run)
+
+- **Orient:** CI green at `6fc53f2` (the docs push after it was still running, and
+  finished green). No note from Caleb. A Wednesday, `competition` two commits ahead: no
+  sync. Fetched again after picking, before each build and before pushing: nobody was on it.
+- **Item:** backlog item 4, phase 3: the recognition drill.
+- **Shipped:** `d9f1a00`. No dependency.
+  - `drill.ts`: what a picture looks like apart from its name (the operations drawn, the
+    three blurs as one), `alike` (some view draws both the same), `kin` (trouble in a part
+    of the picture, or over the whole of it), a seeded `round` of ten, `said` (the line
+    with the name taken off) and `tally`.
+  - `VisionScreen.tsx`: a door beside the healthy eye, "Test me". Inside: "Patient 3 of
+    10", "Which of these does the picture show?", four names. An answer shows "Right." or
+    "Not this one.", the answer in gold, my own answer dashed, then the line and the plate.
+    The round ends on "8 of 10 right." and each miss as "It was" and "You said".
+  - The lock has a "Built (phase 3)" section; the route's description no longer says
+    "cataract or presbyopia".
+- **Concepts.** Three on the real screen, made by rewriting the live page's panel in a
+  browser (`.tmp/vision-concepts/drill-A`, `B`, `C`, on the box that made them): a mode
+  switch with a list; a door with a two-by-two grid; choose, then confirm with a gold key.
+  A fresh reviewer ranked the door first (all four options above the fold at 390 px), the
+  switch second, the confirm step last (twenty presses, and gold on an action). From that
+  review I took: "The answer" and "Your answer" in words, the count in words, gold on the
+  answer and a cream key, the next key where no scroll is needed, a line that says to try
+  all three views, the accessible name without the condition, and wrong options drawn
+  from the answer's near neighbours.
+- **Decided, and why.**
+  - *Alike is the pictures', not the ledger's.* The lock named two pairs. The rule that
+    gives them is "some view draws both the same bytes", and it also gives short sight
+    with angle closure. The test holds it against rendered pictures, 165 pairs.
+  - *Angle closure is out altogether*, as an answer and as an option: the lock keeps it
+    from a picture alone, and offering it beside a cataract invites a guess from words
+    the picture does not show.
+  - *Ten, not fewer.* The reviewer thought four conditions were built; eleven are.
+  - *Glaucoma stays in.* Its near-healthy picture is the lesson; watching it is in the
+    backlog.
+  - *The reviewer's larger asks are the next phase*: the contrast on a wrong answer (my
+    answer's sentence and picture), "not sure", misses coming back. Phase 3b in the backlog.
+  - *The question changed twice.* "What does this patient have?" cannot be answered "After
+    dilating drops"; the second reviewer saw it on screen.
+- **Independent review** (a second fresh subagent, given the diff, the lock and ten
+  invariants, not my conclusions). It ran 30,003 seeds against the round's rules and a
+  whole-document scan for the name while asking: nothing. Three must-fixes, all fixed:
+  after an answer Tab went past "Next patient" (the key was before the verdict in the
+  page's order; it is after it now and drawn above); an answer given under the healthy eye
+  was told over the healthy corridor; at the score the healthy eye could bring the last
+  patient's picture back with no name (it is held on now). Taken from the should-fixes:
+  the question and the score's wording; a double press tested as two presses before the
+  screen draws again (a double click's second press landed after the re-render and proved
+  nothing); the name scan reads every text node, spoken attribute and the title; `alike`
+  is checked against rendered bytes where the test had repeated its body; two claims in
+  the lock made exact. Left, in the backlog: the count is read last by a screen reader.
+- **Test first:** `vision_drill_logic.mjs` failed first at import, so its cases were not
+  seen failing one by one and the mutations carry them: 28 against a scratch copy (blur
+  kinds apart, alike by every view, a clear view counted, angle closure asked, three
+  choices, an alike option, the answer twice, a fixed or a clear opening view, no kin, one
+  kin, kin for everyone or turned round, the answer first, the seed ignored, no shuffle,
+  the given order, the name left in the words, a miss counted right or forgetting what was
+  chosen, any answer taken, and more), 26 caught, none unmatched, two controls survived.
+  Run again after the last test edit. The harness's section passed on its first whole run,
+  so I planted six faults in the screen, a build each: the name in the accessible name, a
+  gold key, the healthy eye kept across an answer, the healthy eye live at the score, a
+  second answer taken, no focus moved. Five were caught. **The gold key survived**: the
+  check read ink and borders, and a key's face is a gradient. It reads fills and shadows
+  now, and the fault planted again is caught.
+- **One existing check changed:** the keyboard walk expected Tab from the healthy eye to
+  reach the first switch. The door is between them now, so the walk checks the door and
+  then the switch: one check more, none fewer.
+- **Looked at:** 390x844, 320x568, 667x375 and 1440x900, asking, told and the score
+  (`.tmp/solo-shots/2026-12-23a/`), after the review's fixes.
+- **Not run here:** the other browser harnesses, apart from the craft gate and the
+  route-styles harness. The change is the vision screen's own files; CI runs them all.
+- **Counts:** pytest 3,053 passed (unchanged: no Python and no ledger change). Typecheck
+  clean. Logic harnesses 64 of 64 (was 63). Source lint clean. The vision harness 520
+  checks (was 320), the craft gate and the route-styles harness passed. `/vision`'s
+  first load is 810.1 kB of script raw (254.6 gzipped) and 100.6 kB of styles (20.9). At 390x844 the four options and the question fit the box with no scroll
+  (274 of 274 px); at 320x568 the box is 98 px.
+- **CI:** `d9f1a00` green on the first attempt (run 51218086571): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it
+  finished. The box restarted while I waited; nothing was lost.
+- Next: item 4 phase 3b, the contrast on a wrong answer. It starts with concepts.
 ## 2026-12-22: retinal detachment, the first picture that moves (twenty-ninth cloud run)
 
 - **Orient:** CI green at `ad73327`. No note from Caleb. A Tuesday, `competition` two

@@ -159,6 +159,37 @@ journal. Epics ship one phase per run, and every phase works on its own.
    Phase 2b, fifth part (2026-12-22, `160486e` and `6fc53f2`): retinal detachment's `curtain`, `floaters`
    and `flashes`, the first picture that moves, and its reduced-motion rule. All eleven
    conditions are offered: phase 2b is done.
+   Phase 3 (2026-12-23): the recognition drill. `drill.ts` makes a round of ten (every
+   offered condition but acute angle closure, each beside three that are not alike to it,
+   two of them its kin), and the screen asks "Which of these does the picture show?" with
+   the name, the plate and the switches hidden. Held by `vision_drill_logic.mjs` and
+   `vision_assert.mjs` section 7. The lock has a "Built (phase 3)" section.
+   - Phase 3b, next: a wrong answer shows the contrast. Beside the answer's sentence, the
+     sentence of the condition I chose, and a way to see my answer's picture in the same
+     view ("See glaucoma here"); the switches come back after the answer. Both reviews asked
+     for it. Concepts first: it is new on screen.
+     Check: the harness, on a wrong answer, finds the chosen condition's own ledger sentence
+     and its picture's bytes; a right answer shows neither.
+   - What phase 3 left, from its reviews:
+     - No "not sure": a guess can score, which undercuts trusting what I know.
+     - A miss does not come back later in the round, and nothing reaches the memory engine
+       (a missed condition's cards could be due sooner). Nothing of a round is kept at all.
+     - Acute angle closure could be asked with its unseen words beside the picture ("a
+       painful red eye, nausea"): a question of another sort, and the lock would need it.
+     - Glaucoma's picture is close to the healthy one by design, so as a picture alone it
+       is the hardest of the ten. Watch whether it reads as a coin toss.
+     - For a screen reader, short sight's question is "blurs distance vision", a verb's
+       words (the second part's weakness below, now a whole question).
+     - `alike` ignores a view both conditions leave clear, on purpose. If a near-only
+       condition is ever added it can stand beside presbyopia, both clear on the board:
+       decide then whether a round should open such a question on the view that tells.
+     - At 320x568 the box under the picture is about 100 px: the question shows and the
+       options are a scroll away. The same box holds the explore screen's words; a shorter
+       picture at that size, in the drill only, would be a change to the lock's layout.
+     - In the page's order the count ("Patient 3 of 10") comes after the options, so a
+       screen reader hears it last. A heading that carries it would read first.
+     - The harness reads names by text and by spoken attributes; it does not read the
+       accessibility tree.
    - What the fifth part left, from its reviews:
      - "In one eye" is said nowhere (the lock's brief asks for it in words). The stem "like
        a curtain coming down' in one eye" is not cited; a plate shows one sentence per
@@ -248,8 +279,6 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - At night the two lamps' glare joins into one patch over the top of the board.
      - The Vision tab's art is drawn in code. Rendered art, like the other five, needs
        the generator and a key: Caleb's.
-   - Phase 3: a recognition drill, "name what this patient sees", scored. It never asks a
-     pair with the same ledger effects as a picture alone. Check: logic tests and the harness.
    - Left out of the ledger, with why: hemianopia and optic neuritis (the lock). Not yet
      looked at properly: a vitreous haemorrhage ("sudden floaters and vision loss") and
      higher-order aberrations after refractive surgery ("glare, haloes, starbursts").

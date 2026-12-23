@@ -154,9 +154,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - A colour token read by script comes back as the minifier wrote it: `#ffffff` is `#fff`
   in the build. Parse both, and have the harness read one pixel of a known colour. A clamped
   array rounds what it is given: never add a half first.
-- A new tab is a seventh for staff. Measure the bar as an admin too, on a phone on its
-  side. A harness walk that presses controls in a scroller leaves it scrolled: put it back
-  before reading anything that depends on where it is.
 - A content ledger: let the reviewer read the quotes against the files. Mine passed every
   mechanical check and six citations still said less than I had drawn from them.
 - Start any browser gate (the craft gate too) after the review's fixes, never beside the
@@ -166,6 +163,11 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - A flag the code sets about itself (`data-moving`) proves what the code believes. Count the
   thing itself (the paints) for "nothing runs". And light added to white cannot be seen: put
   a drawn light where the picture is not already white, and count it in the harness.
+- A check on a colour reads every place a colour can be: ink, border, fill, gradient and
+  shadow. On 2026-12-23 "gold on the answer alone" read two of them and a planted gold key
+  passed. Plant the fault a check is named for, a build each, before trusting it. And a
+  double click is not two fast presses: the screen draws between them. Press twice in one
+  `evaluate`. Concepts are quickest made by rewriting the live page's panel in a browser.
 - Never edit a file a reviewer is reading: on 2026-12-22 I changed a strength mid-review and
   its pictures and half its findings were of the old one. And a tolerance is sized to a
   strength: after changing one, run the mutations again (two survived the gentler wave).
