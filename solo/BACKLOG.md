@@ -164,12 +164,35 @@ journal. Epics ship one phase per run, and every phase works on its own.
    two of them its kin), and the screen asks "Which of these does the picture show?" with
    the name, the plate and the switches hidden. Held by `vision_drill_logic.mjs` and
    `vision_assert.mjs` section 7. The lock has a "Built (phase 3)" section.
-   - Phase 3b, next: a wrong answer shows the contrast. Beside the answer's sentence, the
-     sentence of the condition I chose, and a way to see my answer's picture in the same
-     view ("See glaucoma here"); the switches come back after the answer. Both reviews asked
-     for it. Concepts first: it is new on screen.
-     Check: the harness, on a wrong answer, finds the chosen condition's own ledger sentence
-     and its picture's bytes; a right answer shows neither.
+   Phase 3b (2026-12-23): after a wrong answer the answer and my own are two rows that
+   switch whose picture is shown, each saying what it draws in this view; the plate holds
+   both conditions' sentences; the switches are back after every answer. `here` in
+   `drill.ts`. The lock has a "Built (phase 3b)" section.
+   - Next, phase 3c: "not sure", and a miss that comes back before the round ends. A guess
+     can score today, and a mix-up is shown once and never asked again. Concepts first
+     (where "not sure" sits beside four names; how a returning patient is announced).
+     Check: a logic test where a missed condition is asked again later in the round, on
+     another view, failing first; the harness finds "Not sure" scoring as a miss that
+     shows the answer with no "Your answer" row.
+   - What phase 3b left, from its reviews:
+     - Once the box is scrolled past the rows and the line, nothing in view names the
+       picture but the plate's headings. A caption by the views would cost the fold at
+       390 px: measure it, then decide.
+     - At 320x568 a wrong answer shows "Not this one." and the rows are a scroll away,
+       with only the box's fade to say so. The row there leaves out what it draws.
+     - A view my answer leaves clear shows the healthy picture under "Your answer" and
+       says "Clear. Your notes name no effect here.", which can read as "my notes are
+       empty". It does not point to the view that would show it.
+     - What a row says it draws is the whole condition in this view, whatever the
+       switches under it are set to.
+     - The harness never holds the moving picture (retinal detachment) inside the
+       contrast: the wrong answer it picks stands still, and the round is the clock's. A
+       seed the harness chooses (a pinned `Date.now`) would let it ask for that patient.
+       The reviewer ran it by hand: the loop started and stopped with the rows.
+     - A row's accessible name ends with its state's words, beside `aria-checked`: a
+       screen reader hears "Show this picture, not checked".
+     - Under the healthy eye the switches and the plate stay the last shown condition's,
+       as they do on the explore screen.
    - What phase 3 left, from its reviews:
      - No "not sure": a guess can score, which undercuts trusting what I know.
      - A miss does not come back later in the round, and nothing reaches the memory engine

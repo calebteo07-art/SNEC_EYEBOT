@@ -2,6 +2,95 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-23: the contrast after a wrong answer in the drill (thirty-first cloud run)
+
+- **Orient:** CI green at `e7631a9`. No note from Caleb. A Wednesday, `competition` five
+  commits ahead: no sync. Fetched again after picking, before each build and before
+  pushing: nobody was on it.
+- **Item:** backlog item 4, phase 3b: a wrong answer shows the contrast.
+- **Shipped:** `26c4108`. No dependency.
+  - `drill.ts`: `here`, what a condition draws in a view as a sentence of its own (the
+    line with the name and the place taken off).
+  - `VisionScreen.tsx`: after a wrong answer "The answer" and "Your answer" are a radio
+    group, "Picture shown". Each row has its name, what it draws in this view, and "In the
+    picture now" or "Show this picture". A press or an arrow shows that condition's own
+    picture in the same view; the line, the switches and the marked sentences follow it,
+    and the other condition's sentences are under them, by name and unmarked. The switches
+    are back after every answer.
+  - The lock has a "Built (phase 3b)" section; it names the three lines of phase 3 it amends.
+- **Concepts.** Three on the real screen, made by rewriting the live page's panel in a
+  browser and drawing my answer's picture into the canvas (`.tmp/vision-concepts/contrast-A`,
+  `B`, `C`, on the box that made them): the two rows as the switch; a separate key "See …
+  here" with both plates always shown; two cards, each with its sentence and its own key. A
+  fresh reviewer ranked the rows first (the picture changes under a thumb that has not
+  moved), the key second (a third thing apart from the names, and nothing said which plate
+  was on screen), the cards last (my answer under the fold, no switches). From that review:
+  both conditions' sentences on the plate, the showing one first; what each draws in this
+  view on its row (the cards' idea); "In the picture now" in words, and the shown row told
+  by a ring and a fill, never by gold; the state on the label's line, so a row is 80 px;
+  "Next patient" before the rows in the keyboard's order; the healthy eye is neither row's.
+- **Decided, and why.**
+  - *The row says the whole condition in this view*, not what the switches under it have
+    left: the line is the one that follows the switches. Two things following the switches
+    would say the same words twice.
+  - *The other condition's sentences carry no mark.* A mark is a switch, and the switches
+    on screen are the picture's.
+  - *No caption by the views.* The reviewer asked for one, since a scrolled box names the
+    picture only in the plate's headings. The row with the views has no room at 390 px
+    without taking the fold. In the backlog, to be measured.
+  - *On the smallest phone a row leaves out what it draws.* The box there is 98 px and a
+    row must fit it whole to be pressed: with the sentence it was 124 px, and the fold
+    check failed. Without it, 80.
+  - *Half a second in which a row takes no press.* The second reviewer double-tapped a
+    lower option and landed on "Your answer", which showed my own picture first. A timer is
+    a blunt tool; moving the rows would have moved "Next patient" off the fold.
+- **Independent review** (a second fresh subagent, given the diff, the lock and twelve
+  invariants, not my conclusions; it drove the served build with seeds it pinned). Two
+  must-fixes, both fixed: leaving from the score opened the explore screen on my wrong
+  answer; and the double tap above. Taken from the should-fixes: a switch I turned off on
+  my answer was still off on the condition asked after leaving; a row pressed in the same
+  task as "Next patient" put the old picture under the new question (the row's press is
+  dropped now); the lock said both rows were above the fold, and they are not at every
+  size; a check that could not fail is gone; the fold walk has a right answer again; Home
+  and End work on the rows. It found nothing against the name staying hidden, the gold, a
+  right answer, the moving picture (it flipped retinal detachment by hand: 18 to 30 paints
+  shown, none hidden) or the layout at five sizes. Left, in the backlog: the rest.
+- **Test first:** the logic test failed first at import, so its cases were not seen
+  failing one by one: eight mutations of `here` against a scratch copy, seven caught, the
+  control survived. The harness's new section ran first against the old build and stopped
+  at its first read. Then eleven faults planted in the screen, five builds: gold on the
+  shown row, the other's sentences marked, the row's words from a fixed view, a row
+  claiming the picture under the healthy eye, the wrong condition's sentences under, no
+  half second, the shown row resetting its switches, the healthy eye kept, a press after
+  the round moved on, and the two ways of leaving. All eleven caught, nine by a named
+  check and two by a wait that never came true.
+- **The harness had two faults of its own**, both of one kind: it pressed a switch the
+  view on screen does not draw, which waits for ever. Each showed only for some rounds
+  (the round is the clock's), one as a crash under a planted fault and one as a red run
+  in three. Both now pick a view the condition changes. After the last edit to those
+  lines I planted three faults again in one build: the first was caught and its crash hid
+  the two leaving checks, which were last seen failing one edit earlier. Four whole runs
+  after the fix, 580 of 580 each.
+- **One existing check changed:** "there is nothing left to answer with" held that the
+  switches were hidden after an answer. They are back by design, so it holds that they
+  are the answer's. The keyboard check at the third patient is the same assertion, moved
+  into the walk that goes on to the rows.
+- **Looked at:** 390x844, 320x568, 390x664, 667x375 and 1440x900, the answer's picture
+  and mine, the box at its top and its end (`.tmp/solo-shots/2026-12-23b/`), before the
+  review's fixes; they changed no pixel of a still state.
+- **Not run here:** the other browser harnesses, apart from the craft gate and the
+  route-styles harness. The change is the vision screen's own files; CI runs them all.
+- **Counts:** pytest 3,053 passed (unchanged: no Python and no ledger change). Typecheck
+  clean. Logic harnesses 64 of 64; the drill's holds 233 contrasts (every pair that can
+  share a question, in every view the answer changes, says two different things). Source
+  lint and the slop detector clean. The vision harness 580 checks (was 520), the craft gate
+  and the route-styles harness passed. `/vision`'s first load is 810.1 kB of script raw
+  (254.6 gzipped, unchanged to the decimal) and 101.7 kB of styles (21.0; was 100.6 and
+  20.9). A row is 80 px with a one-line name; at 320x568 it fits the 98 px box.
+- **CI:** `26c4108` green on the first attempt (run 51240117257): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 3c, "not sure" and a miss that comes back in the round. It starts
+  with concepts.
 ## 2026-12-23: the recognition drill on the vision screen (thirtieth cloud run)
 
 - **Orient:** CI green at `6fc53f2` (the docs push after it was still running, and

@@ -171,3 +171,7 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - Never edit a file a reviewer is reading: on 2026-12-22 I changed a strength mid-review and
   its pictures and half its findings were of the old one. And a tolerance is sized to a
   strength: after changing one, run the mutations again (two survived the gentler wave).
+- A drill's round is the clock's, so a harness step that presses "the first switch" or
+  `nth=0` presses one this round may have disabled, and waits for ever in one run of three.
+  Choose the control from the state (a view the condition changes), and run it four times.
+  One planted fault a build when a fault can stop a wait: the crash hides every check after.
