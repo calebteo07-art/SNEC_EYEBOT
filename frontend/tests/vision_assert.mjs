@@ -1493,6 +1493,8 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
    while it asks, and the screen promises nothing it did not write. A kept miss comes back as
    a second try does (phase 7): on another view than the one it was missed on, beside what it
    was mistaken for; a record with neither (the full disk's, below) is asked as ever.
+   The device holds a record a student (phase 8): three take turns on one phone, and each
+   answer leaves the other two's misses where they were.
    The clock is the page's own, moved by a number this file keeps in the page's storage. */
 {
   const SHIFT = "__harness_shift";
@@ -1661,6 +1663,51 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
   const seed4 = await begin(page);
   d = await drillNow(page);
   check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(round(OFFERED_C, seed4)[0].options) && d.name === said(byId(round(OFFERED_C, seed4)[0].id), round(OFFERED_C, seed4)[0].view), "a record under another student's mark opens nothing");
+  /* And my answer is written beside it, not over it (phase 8): the device holds a record a
+     student. Three take turns on this phone: the mark above, this student, and a second one
+     who signs in (the session's answer and the stored user are both theirs). */
+  const theirs = (await kept(page)).missed;
+  const r4 = round(OFFERED_C, seed4);
+  const day4 = await page.evaluate(() => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10));
+  await give(page, wrongOf(r4[0]));
+  const mine = { id: r4[0].id, day: day4, view: r4[0].view, chosen: wrongOf(r4[0]) };
+  const me = whoOf(student.student_id);
+  k = await kept(page);
+  check(theirs.length === 2 && JSON.stringify(k) === JSON.stringify({ who: me, missed: [mine], others: [{ who: "another", missed: theirs }] }), "my first answer on a shared phone is written beside the other student's record: their two misses are still on the device", JSON.stringify(k));
+  const second = { ...student, full_name: "Second Student", email: "second@snec.com.sg", student_id: "S002" };
+  let signedIn = second;
+  await ctx.route("**/api/auth/me", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(signedIn) }));
+  await ctx.addInitScript(() => { const u = localStorage.getItem("__harness_user"); if (u) localStorage.setItem("eyebot_user_v1", u); });
+  const signIn = async (u, shift) => {
+    signedIn = u;
+    await page.evaluate(([v, sh]) => { localStorage.setItem("__harness_user", v); localStorage.setItem("__harness_shift", String(sh)); }, [JSON.stringify({ fullName: u.full_name, email: u.email, studentId: u.student_id, role: u.role, studentRole: u.student_role, mustChangePassword: false }), shift]);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(`${T("vision-scene")}[data-painted]`);
+  };
+  /* She comes a day after my miss: were my record read as hers, it would be owed, and her round would not be her seed's. */
+  await signIn(second, 3 * 86_400_000);
+  const day5 = await page.evaluate(() => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10));
+  const seedB = await begin(page);
+  const rB = round(OFFERED_C, seedB);
+  d = await drillNow(page);
+  check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(rB[0].options) && d.name === said(byId(rB[0].id), rB[0].view), "a second student's round on that phone is opened by nobody else's misses");
+  await give(page, NOT_SURE);
+  const hers = { id: rB[0].id, day: day5, view: rB[0].view };
+  k = await kept(page);
+  check(day5 !== day4 && whoOf("S002") !== me && JSON.stringify(k) === JSON.stringify({ who: whoOf("S002"), missed: [hers], others: [{ who: me, missed: [mine] }, { who: "another", missed: theirs }] }), "her answer is the record's own, and the two before her are beside it, the latest first", JSON.stringify(k));
+  /* A day after her the first student is back: their miss is asked early, as if nobody had been here. */
+  await signIn(student, 4 * 86_400_000);
+  const seedC = await begin(page);
+  const rC = queue(OFFERED_C, seedC, [], [mine]);
+  const atC = rC.findIndex((q) => q.id === mine.id);
+  d = await drillNow(page);
+  check(atC >= 0 && atC < 4 && JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(rC[0].options) && d.name === said(byId(rC[0].id), rC[0].view), "back two days on, the first student's miss is still asked early: among the first four, in the round their record gives", String(atC));
+  for (const q of rC.slice(0, atC)) { await give(page, q.id); await pressNext(page); await page.waitForSelector(T("vision-drill-options")); }
+  await give(page, mine.id);
+  line = await keptLine(page);
+  k = await kept(page);
+  check(line?.text === "You missed this one 2 days ago. It no longer comes early in your round.", "got right, it is let go as any kept miss is, and the screen counts the days since", JSON.stringify(line));
+  check(JSON.stringify(k) === JSON.stringify({ who: me, missed: [], others: [{ who: whoOf("S002"), missed: [hers] }, { who: "another", missed: theirs }] }), "and letting it go leaves the other two students' misses as they were", JSON.stringify(k));
   await ctx.close();
 
   /* A device that can be read and not written (a full disk): the round goes on, a miss of

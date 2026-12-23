@@ -41,6 +41,12 @@
  *    changes more than one, beside the condition it was mistaken for. A record without
  *    them (one written before 2026-12-23's phase 7) is asked as it always was, and a view or
  *    an answer that cannot be used is as none.
+ * 11. A device holds a record a student (`put`): my answer is written beside the other
+ *    students' misses and not over them, so on a shared phone each finds their own again.
+ *    The student who answered last is first; `STUDENTS` with misses are held, and past that
+ *    the one who answered longest ago goes. A student with nothing kept takes no place and
+ *    pushes nobody out. A record with
+ *    one student (every one written before 2026-12-23's phase 8) is read as it was.
  *
  * Run: node --experimental-strip-types frontend/tests/vision_drill_logic.mjs */
 import assert from "node:assert";
@@ -50,7 +56,7 @@ import { OFFERED, VIEWS, effectsOf, plan } from "../src/components/vision/plan.t
 import { render } from "../src/components/vision/effects.ts";
 import { gazeOf, lightsOf } from "../src/components/vision/scene.ts";
 import { CHOICES, MIXED, NEVER_ALONE, NOT_SURE, alike, asked, kin, look, here, queue, round, said, tally } from "../src/components/vision/drill.ts";
-import { dayOf, keep, owed, readKept, since, whoOf } from "../src/components/vision/kept.ts";
+import { STUDENTS, dayOf, keep, owed, put, readKept, since, whoOf } from "../src/components/vision/kept.ts";
 
 const SRC = path.resolve(import.meta.dirname, "../src/components/vision");
 const ledger = JSON.parse(readFileSync(path.join(SRC, "sources.json"), "utf8"));
@@ -442,6 +448,80 @@ let openings = 0, elsewhere = 0, mistaken = 0;
   assert.deepEqual(readKept(JSON.stringify({ who, missed: full }), who, ids), full, "a miss is read back with its view and the answer given");
   const odd = [{ id: ids[1], day: D1, view: "window", chosen: "no-such" }, { id: ids[2], day: D1, view: 3, chosen: ids[2] }, { id: ids[3], day: D1, view: null, chosen: NOT_SURE }, { id: ids[4], day: D1, chosen: "angle-closure" }, { id: ids[5], day: D1, chosen: 7 }];
   assert.deepEqual(readKept(JSON.stringify({ who, missed: odd }), who, ids), odd.map((m) => ({ id: m.id, day: m.day })), "a view that is no view, and an answer that is no asked condition, is the condition itself or is 'not sure', are not read: the miss is");
+
+  /* Rule 11: a record a student. Two students on one phone, each answering in turn. */
+  {
+    const A = whoOf("S1234567"), B = whoOf("S7654321");
+    const mA = [{ id: ids[4], day: D1, view: "night", chosen: ids[5] }, { id: ids[7], day: D1, view: "label" }];
+    const mB = [{ id: ids[2], day: D2, view: "board", chosen: ids[8] }];
+    const alone = put(null, A, mA, ids);
+    assert.equal(alone, JSON.stringify({ who: A, missed: mA }), "one student's record is the record it was: a mark and the misses, nothing else");
+    assert.equal(alone, `{"who":"${A}","missed":[{"id":"${ids[4]}","day":"2026-12-23","view":"night","chosen":"${ids[5]}"},{"id":"${ids[7]}","day":"2026-12-23","view":"label"}]}`, "spelled out");
+    for (const raw of ["", "{", "null", "7", "[]", JSON.stringify({ who: B }), JSON.stringify({ who: B, missed: "x" }), JSON.stringify({ missed: mB }), JSON.stringify({ who: 7, missed: mB }), JSON.stringify({ who: "Not A Mark!", missed: mB }), JSON.stringify({ who: B.toUpperCase() + "A", missed: mB }), JSON.stringify({ who: B, missed: [] })]) {
+      assert.equal(put(raw, A, mA, ids), alone, `over what holds nobody's misses (${raw}) the record is mine alone`);
+    }
+    const two = put(alone, B, mB, ids);
+    assert.deepEqual(readKept(two, B, ids), mB, "the second student's misses are theirs");
+    assert.deepEqual(readKept(two, A, ids), mA, "and the first student's are still on the device, as they were kept");
+    assert.equal(two, JSON.stringify({ who: B, missed: mB, others: [{ who: A, missed: mA }] }), "the one who answered is the record's own; the other is beside it");
+    /* The first student comes back, gets one right a day on, and the other's are untouched. */
+    const back = put(two, A, mA.slice(1), ids);
+    assert.equal(back, JSON.stringify({ who: A, missed: mA.slice(1), others: [{ who: B, missed: mB }] }), "back again, the first student is the record's own once, and not also beside it");
+    assert.deepEqual([readKept(back, A, ids), readKept(back, B, ids)], [mA.slice(1), mB], "each reads their own");
+    /* A record from before this (one student, no others) is read as it was, and kept. */
+    const old = JSON.stringify({ who: A, missed: [{ id: ids[4], day: D1 }] });
+    assert.deepEqual(readKept(old, A, ids), [{ id: ids[4], day: D1 }], "an old record is read as it was");
+    assert.deepEqual(readKept(put(old, B, mB, ids), A, ids), [{ id: ids[4], day: D1 }], "and the next student's answer does not erase it");
+    /* Nothing kept takes no place: a student whose last miss is let go is not carried. */
+    const none = put(two, A, [], ids);
+    assert.equal(none, JSON.stringify({ who: A, missed: [], others: [{ who: B, missed: mB }] }), "my own record may be empty");
+    assert.equal(put(none, B, mB, ids), JSON.stringify({ who: B, missed: mB }), "and an empty one is not kept beside another's");
+    /* The cap: the student who answered longest ago goes, and one who answers again does not. */
+    assert.equal(STUDENTS, 8, "eight students a device");
+    const marks = Array.from({ length: STUDENTS + 2 }, (_, i) => whoOf(`S000000${i}`));
+    assert.equal(new Set(marks).size, marks.length);
+    const one = (i) => [{ id: ids[i], day: D1, view: "board" }];
+    let raw = null;
+    for (let i = 0; i < STUDENTS; i += 1) raw = put(raw, marks[i], one(i), ids);
+    for (let i = 0; i < STUDENTS; i += 1) assert.deepEqual(readKept(raw, marks[i], ids), one(i), `${STUDENTS} students: the ${i + 1}th is held`);
+    assert.deepEqual(JSON.parse(raw).others.map((o) => o.who), marks.slice(0, STUDENTS - 1).reverse(), "the others are in the order they last answered, the latest first");
+    /* A ninth with nothing kept (a first answer got right) pushes nobody out. */
+    const full = put(raw, marks[STUDENTS + 1], [], ids);
+    for (let i = 0; i < STUDENTS; i += 1) assert.deepEqual(readKept(full, marks[i], ids), one(i), `a ninth student with nothing kept: the ${i + 1}th is still held`);
+    assert.deepEqual(JSON.parse(full).others.map((o) => o.who), marks.slice(0, STUDENTS).reverse(), "all eight are beside the empty record, in their order");
+    assert.equal(put(full, marks[STUDENTS - 1], one(7), ids), raw, "and when one of the eight answers next, the device is as if the ninth had never been");
+    raw = put(raw, marks[0], one(0), ids); // the first answers again: no longer the longest ago
+    raw = put(raw, marks[STUDENTS], one(8), ids); // a ninth student
+    assert.equal(JSON.parse(raw).others.length, STUDENTS - 1, `never more than ${STUDENTS} students`);
+    assert.deepEqual(readKept(raw, marks[1], ids), [], "past the cap the one who answered longest ago is gone");
+    assert.deepEqual(readKept(raw, marks[0], ids), one(0), "and not the one who came back since");
+    for (const i of [2, 3, 4, 5, 6, 7]) assert.deepEqual(readKept(raw, marks[i], ids), one(i), `the ${i + 1}th is still held`);
+    assert.deepEqual(readKept(raw, marks[STUDENTS], ids), one(8), "with the ninth");
+    assert.deepEqual(readKept(raw, marks[STUDENTS + 1], ids), [], "a student never here has nothing kept");
+    /* What is carried is only what could be read: a mark and misses of the conditions asked. */
+    const dirtyRec = JSON.stringify({ who: B, missed: mB, others: [
+      null, "x", { who: 7, missed: mA }, { who: "Not A Mark!", missed: mA }, { who: "abcdefgh", missed: mA }, { who: "", missed: mA }, { who: marks[2] }, { who: marks[3], missed: "x" },
+      { who: marks[4], missed: [{ id: "no-such", day: D1 }] },
+      { who: A, missed: [{ id: ids[4], day: D1, view: "window", name: "x" }, { id: "angle-closure", day: D1 }], name: "x" },
+      { who: A, missed: mB }, { who: B, missed: mA },
+      { who: A.toUpperCase() + "A", missed: mA }, { who: marks[6], missed: [], others: [{ who: marks[7], missed: mA }] },
+    ], name: "x" });
+    assert.deepEqual(readKept(dirtyRec, marks[7], ids), [], "a record inside a record beside mine is not read");
+    assert.deepEqual(readKept(dirtyRec, A, ids), [{ id: ids[4], day: D1 }], "beside another's record mine is read as any record is, and the first with my mark is mine");
+    assert.deepEqual(readKept(dirtyRec, B, ids), mB, "the record's own comes before one beside it with the same mark");
+    assert.equal(put(dirtyRec, marks[5], one(5), ids), JSON.stringify({ who: marks[5], missed: one(5), others: [{ who: B, missed: mB }, { who: A, missed: [{ id: ids[4], day: D1 }] }] }), "what is no record, holds no miss or repeats a mark is not carried; what is carried is the mark and the misses as read");
+    assert.equal(put(JSON.stringify({ who: B, missed: mB, others: "x" }), A, mA, ids), JSON.stringify({ who: A, missed: mA, others: [{ who: B, missed: mB }] }), "others that are no list are none");
+    /* A device filled by hand is cut to the cap too. */
+    const many = JSON.stringify({ who: marks[0], missed: one(0), others: marks.slice(1).map((w, i) => ({ who: w, missed: one((i + 1) % 10) })) });
+    assert.deepEqual(JSON.parse(put(many, B, mB, ids)).others.map((o) => o.who), marks.slice(0, STUDENTS - 1), "more than the cap on the device is cut to it: the first seven stay");
+    /* And is read no further than a device can hold: a student past the ninth record is not read. */
+    assert.deepEqual([readKept(many, marks[STUDENTS], ids), readKept(many, marks[STUDENTS + 1], ids)], [one(8), []], "the ninth record is read and the tenth is not");
+    const flood = JSON.stringify({ who: A, missed: mA, others: Array.from({ length: 60_000 }, (_, i) => ({ who: i.toString(36), missed: one(i % 10) })) });
+    const t0 = performance.now();
+    assert.deepEqual(readKept(flood, A, ids), mA);
+    assert.equal(JSON.parse(put(flood, B, mB, ids)).others.length, STUDENTS - 1);
+    assert.ok(performance.now() - t0 < 2_000, `60,000 records planted on the device are read and cut in ${Math.round(performance.now() - t0)} ms, not in seconds`);
+  }
 
   /* Rule 10, spelled out. Advanced glaucoma changes all three views; missed at night as
      glaucoma, it opens a day on on the board or the label, beside glaucoma. */

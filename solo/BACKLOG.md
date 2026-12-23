@@ -193,11 +193,38 @@ journal. Epics ship one phase per run, and every phase works on its own.
    answer given are kept with the id and the day (`kept.ts`); a day on, `round` opens it on
    another view, beside what it was mistaken for. A record without them is asked as it
    was. The lock has a "Built (phase 7)" section.
-   - Next, phase 8: one record a student, not one a device (phase 4's leftover below). A
-     small map by mark, capped, so on a shared phone the next student's first answer does
-     not erase the last student's misses. An old record (one `who`) is read as it is now.
-     Check: a logic test where two students' misses both survive each other's answers,
-     failing first; the harness's "another student's record" step finds it still there.
+   Phase 8 (2026-12-23): a record a student, not one a device. An answer is written beside
+   the other students' misses (`put` in `kept.ts`, `others` in the record), eight students'
+   misses a device, the one who answered longest ago going first; a record from before is
+   read as it was. The lock has a "Built (phase 8)" section.
+   - Next, phase 9: a second try says which miss it means. "You missed this one before."
+     has had two meanings since phase 4 (earlier in this round, or an earlier day): say
+     "earlier in this round", and let a lone miss of the tenth patient wait for the next day
+     now that something is kept (phase 3c's first limit, phase 4's last).
+     Check: the logic test's `queue` with only the tenth missed returns no second try,
+     failing first; the harness reads the new sentence on a second try.
+   - What phase 8 left, from its review:
+     - Nothing ages out: a record stays until eight later students with misses push it
+       out. Each miss has its day, so dropping another student's record whose newest miss
+       is older than some number of days needs no new field. Decide the number.
+     - Someone holding the device can read eight students' misses, the order they last
+       practised in and roughly when; the mark is 32 bits and, if ids have a fixed form,
+       can be worked back to an id with no list.
+     - Signing out leaves the record. A student cannot take their misses off a device they
+       will not use again; a "forget this device" control would need concepts.
+     - A tab on the old build, or a build rolled back, writes the one-student record: the
+       others go, and so do the earlier misses of a student who was beside the record.
+     - The ninth student with a miss pushes out the one who answered longest ago, however
+       many misses waited, and nothing tells either. The cap of eight is my choice, unmeasured.
+     - A student beside the record who opens a round and leaves without answering keeps
+       their old place in the order.
+     - Harness: the score's "Kept on this device: N" is not read with other students'
+       records present, and the cap is the logic test's alone. Where the first student's
+       miss is in the round is asked of `queue`; the page is tied to it by the options and
+       by "2 days ago".
+     - The harness's second student has an address at the institution's domain, as 23
+       older fixtures do. A made-up domain across `frontend/tests` would be cleaner.
+     - Two ids with one mark (one pair in 2^32) share a record, as they always did.
    - What phase 7 left, from its review:
      - The answer once given is always among the four, in silence: among the first four
        patients, one listing it as a wrong option is the kept miss 53 times in 100 (28 with
@@ -253,12 +280,12 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - "A deck's name is the server's" was added after a planted fault slipped past the
        check before it, and was not itself seen failing.
    - What phase 4 left, from its reviews:
-     - One record a device: on a shared phone the next student's first answer erases the
-       last student's. A record per mark (a small map, capped) would keep both.
+     - Done in phase 8: one record a device.
      - The mark is a 32-bit hash of the id: it can be matched against a list of ids.
      - A second try's "You missed this one before." now has two possible meanings. Say
        "earlier in this round" (it changes a held string in the harness: the design did).
-     - "N days ago" and "before" are held by the logic test and never seen in the harness.
+     - "before" is held by the logic test and never seen in the harness ("2 days ago" is,
+       since phase 8).
      - Nothing in the harness asserts that no request is made while a round is played (the
        reviewer watched: none but GETs).
      - At 320x568 the sentence under "Right." is a scroll away, as the answer's row is.

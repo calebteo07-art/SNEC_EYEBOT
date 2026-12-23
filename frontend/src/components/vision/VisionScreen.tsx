@@ -28,7 +28,8 @@
  * another day on it is asked early in the round, in no fixed place, on another view than the
  * one it was missed on and beside what it was mistaken for. Nothing says so while it
  * asks: the question is the one any patient gets. A right answer then says when it was missed and that it is let go, and
- * the score says how many are kept, only when they were in fact written.
+ * the score says how many are kept, only when they were in fact written. The device holds a
+ * record a student: my answer is written beside another student's misses, never over them.
  *
  * A miss leads to its deck (cards.ts): under the score's misses, the decks of mine their
  * sentences are quoted from, each a link to the flashcards stage. The link starts nothing
@@ -44,7 +45,7 @@ import { useAuth } from "@/screens/AuthContext";
 import { useFlashcardTopics } from "@/hooks/useFlashcards";
 import { doors, hrefOf, without } from "./cards.ts";
 import { NOT_SURE, asked, here, queue, said, tally, type Question } from "./drill.ts";
-import { KEPT_KEY, dayOf, keep, owed, readKept, since, whoOf, type Miss } from "./kept.ts";
+import { KEPT_KEY, dayOf, keep, owed, put, readKept, since, whoOf, type Miss } from "./kept.ts";
 import { MOVING, OFFERED, VIEWS, plan, type LedgerCondition, type Switch, type View } from "./plan.ts";
 import { H, W, drawScene, gazeOf, lightsOf, type Faces } from "./scene.ts";
 import ledger from "./sources.json";
@@ -311,9 +312,10 @@ export function VisionScreen() {
        another tab's round may have written since this one began. */
     if (who) {
       const q = d.questions[d.at];
-      const held = readKept(store.get(KEPT_KEY), who, ASKED);
+      const raw = store.get(KEPT_KEY);
+      const held = readKept(raw, who, ASKED);
       const missed = keep(held, [q], [id], d.day);
-      const ok = store.set(KEPT_KEY, JSON.stringify({ who, missed }));
+      const ok = store.set(KEPT_KEY, put(raw, who, missed, ASKED));
       setWrote(ok ? { at: d.at, missed, letGo: !q.back && id === q.id ? held.find((m) => m.id === q.id && m.day !== d.day) : undefined } : null);
     }
   };

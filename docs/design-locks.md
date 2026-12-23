@@ -2340,7 +2340,7 @@ known limit, "nothing of a round is kept", and amends two of phase 3's lines, na
   remembers. Each answer is added to what the device holds when it is given, so two tabs
   do not write over each other. Nothing else is kept (phase 7: the view and the answer given are), and nothing leaves the device. The
   record carries a mark made from the student's id that does not hold it; another student's
-  record on a shared phone opens nothing for me, and is written over by my own first answer.
+  record on a shared phone opens nothing for me, and is written over by my own first answer (phase 8: it is kept beside mine).
 - *What it does.* From another day on, every kept miss opens the round: the oldest first,
   then the others in the seed's order (phase 6: asked early, in no fixed place). They are among the ten, under the same rules as any
   question, and nothing on the screen says so while it asks: the count is "Patient 1 of
@@ -2496,6 +2496,55 @@ lines, marked there. Nothing new is drawn and no word changes, so there were no 
     nothing kept" is true of the asking, not of the device.
   - The answer kept is one condition. Taken for two different conditions on two days,
     only the later stands beside it.
+
+**Built 2026-12-23 (phase 8): a record a student, not one a device.** Held by
+`vision_drill_logic.mjs` rule 11 (`put` and `readKept` in `kept.ts`) and `vision_assert.mjs`
+section 8 (three students taking turns on one phone). It closes the first limit phase 4's
+reviews left, and amends one of phase 4's lines, marked there. Nothing new is drawn and no
+word changes, so there were no concepts.
+- *What it was.* The device held one record. On a shared phone the next student's first
+  answer, right or wrong, wrote their record over the last student's: the misses a student
+  was promised "to ask early" were gone the next time they practised.
+- *What is kept now.* My record as it was (my mark and my misses), and beside it, under
+  `others`, each other student's mark and misses as they were read. An answer writes mine
+  and carries theirs as read (see "what is carried"). With nobody else on the device the
+  record is exactly the one phases 4 and 7 wrote.
+- *Whose is whose.* The mark phase 4 made: the same for one student every time, and not
+  their id. I read the first record with my mark, the record's own before one beside it.
+- *How many.* Eight students' misses a device, the one who answered last first. When a
+  ninth student misses, the one who answered longest ago goes. A phone passed round a study
+  group or a family is a handful of students; a cap keeps a clinic's shared tablet from
+  growing a record for everyone who ever tried one round. A student with nothing kept takes
+  no place: not beside the record, and not as its own (the reviewer's must-fix: an answer
+  got right by a ninth student pushed a waiting student out). No more than nine records
+  are read, so a device filled by hand costs no time.
+- *What is carried is what can be read.* A mark of the shape `whoOf` makes, and misses of
+  the conditions the drill asks, each an id, a day, a view and an answer. Anything else on
+  the device is dropped at the next answer, by any student, as it always was for my own
+  record: a build that asked fewer conditions would cut every student's record so.
+- *An old record* (one student, no `others`) is read as it was. The next student's answer
+  moves it beside theirs.
+- *Nothing on screen changes.* "Kept on this device: 2 to ask early" counts my misses, as
+  before. Nothing says another student's are there.
+- *Known limits*, each in the backlog:
+  - Someone holding the device can read up to eight students' misses, each under a mark
+    (phases 4 and 7's limit, eight times wider), and now the order they last practised in
+    and, by the days, roughly when. The mark is 32 bits: if ids have a fixed form it can
+    be worked back to an id with no list at all.
+  - Nothing ages out. Before this the next student's answer wiped a record; now it stays
+    until eight later students with misses push it out, which on a phone lent once is
+    never. Each miss has its day, so a cut-off needs no new field.
+  - A student beside the record who opens a round and leaves without answering keeps
+    their old place in the order: it is the order answered, not the order seen.
+  - Signing out leaves the record where it is. That is the point on a shared phone, and it
+    means a student cannot take their misses off a device they will not use again.
+  - A tab still running the build from before this writes the one-student record, and
+    drops the others; a student beside the record who answers there loses their own
+    earlier misses too. It lasts as long as the old tab does, and a build rolled back
+    does it for everyone.
+  - The ninth student pushes out the one who answered longest ago, however many misses
+    that student had waiting, and nothing tells either of them.
+  - The cap is a number I chose. Nothing measured says eight.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
