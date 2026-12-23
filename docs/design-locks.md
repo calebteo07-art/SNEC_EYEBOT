@@ -2118,9 +2118,9 @@ stands: the drill is this screen with the name, the plate and the switches hidde
 - *The door* is a third control beside the views and the healthy eye: "Test me", and inside
   the drill "Leave the drill". It is in the row the healthy eye already wraps to on a
   phone, so it costs no height. Leaving mid-round is the explore screen on the condition
-  that was being asked; nothing is kept.
+  that was being asked; nothing is kept (phase 4: the misses are).
 - *A round is ten patients*: every offered condition but one, once, in an order a seed
-  gives. Each opens on a view the condition changes (never a clear one), the views and the
+  gives (phase 4: the kept misses first). Each opens on a view the condition changes (never a clear one), the views and the
   healthy eye still work, and one line under the question says "Try all three views before
   you answer." The question is "Which of these does the picture show?": "What does this
   patient have?" could not be answered "After dilating drops". Presbyopia is clear far away and short sight is clear up close: looking
@@ -2155,7 +2155,8 @@ stands: the drill is this screen with the name, the plate and the switches hidde
 - *The score*: "8 of 10 right.", then "Another round", then each miss as two labelled
   names, "It was" and "You said" (a sentence could not hold "After dilating drops"). The
   picture is the healthy corridor and the healthy eye is held on: no patient's picture is
-  shown without its name. No Lumens, no streak, nothing kept: a round is practice.
+  shown without its name. No Lumens, no streak, nothing kept (phase 4: the misses are): a
+  round is practice.
 - *Known limits*, each in the backlog:
   - A wrong answer shows the answer's sentence and not the sentence of what I chose, and
     there is no way to see my answer's picture in the same view. The switches do not come
@@ -2320,6 +2321,60 @@ the view's eye is looking at.
     there were three.
   - The tunnel on the label keeps every word, so it can read as a card on grey, not as a
     field that has closed.
+
+**Built 2026-12-23 (phase 4): the drill remembers.** Held by `vision_drill_logic.mjs`
+section 9 (`kept.ts`, and `round` and `queue` with an opening) and `vision_assert.mjs`
+section 8 (the screen, with the page's clock moved a day on). It closes phase 3c's last
+known limit, "nothing of a round is kept", and amends two of phase 3's lines, named below.
+- *Chosen from three concepts* mocked on the real screen (the hint says "You missed this one
+  yesterday." while it asks, as a second try's does; nothing while it asks, a sentence with
+  the verdict, and a line on each miss of the score; the door says "Test me: 2 from
+  yesterday" and the count "From yesterday 1 of 2"), ranked by an independent reviewer.
+  Saying nothing while it asks won: with one or two conditions kept, "you missed this one"
+  picks the answer out of the four names, and a right answer that lets a miss go has to be
+  one I can trust. The count of its own broke "Patient 3 of 10" for patients who are among
+  the ten, and read like "Second try 1 of 3", which is outside them. Taken from the losers:
+  one sentence on the score in place of a line on every miss, and "Kept on this device".
+- *What is kept.* A first asking missed, wrong or "Not sure", is kept on the device as the
+  condition's id and the Singapore day, as soon as it is told: a round left half way
+  remembers. Each answer is added to what the device holds when it is given, so two tabs
+  do not write over each other. Nothing else is kept, and nothing leaves the device. The
+  record carries a mark made from the student's id that does not hold it; another student's
+  record on a shared phone opens nothing for me, and is written over by my own first answer.
+- *What it does.* From another day on, every kept miss opens the round: the oldest first,
+  then the others in the seed's order. They are among the ten, under the same rules as any
+  question, and nothing on the screen says so while it asks: the count is "Patient 1 of
+  10" and the hint is "Try all three views."
+- *How a miss is let go.* A first asking got right on another day. Then, under "Right.",
+  one sentence in the text's ink, read with the verdict, and only once it is off the device:
+  "You missed this one yesterday. It no longer opens your round." ("3 days ago" for an older one, "before" when the device's
+  clock makes the day one that has not come.) A second try settles nothing, and nor does a
+  right answer on the day of the miss: the night between is the practice. Missed again, it
+  is kept with the new day, and the verdict adds nothing (the two rows have the room).
+- *How long.* Until it is got right. A miss does not stop being one because a week went by,
+  and the record can hold ten ids at most.
+- *The score* gains one sentence under its heading, read with it: "Kept on this device: 2 to
+  ask first, the next day you practise." The number is what is on the device, not this
+  round's misses, and the sentence is there only when the write was read back: a private
+  window promises nothing.
+- *Amended in phase 3's section:* "nothing is kept" on leaving and on the score is now
+  "the misses are kept"; "a round is every offered condition, in an order a seed gives"
+  is the kept misses first and the rest in the seed's order.
+- *Known limits*, each in the backlog:
+  - Place is a cue: a student who read "2 to ask first" yesterday knows the first two
+    patients today are those two. Mixing them among the opening few would blunt it.
+  - A kept miss opens on any view the condition changes and beside any three, not on
+    another view than the one missed or beside what it was mistaken for: only the id and
+    the day are kept.
+  - At 320 by 568 the sentence under "Right." is a scroll away, as the answer's row is.
+  - A second try's "You missed this one before." means earlier in this round; nothing
+    says so now that a miss can also be an earlier day's.
+  - The record is the device's: a student with two devices has two memories, and
+    clearing the browser's storage clears it. Nothing reaches the memory engine.
+  - Signing out does not clear it. On a shared phone the next student's first answer, right
+    or wrong, erases the whole of the last student's record: one record a device.
+  - The mark is a short hash of the id. It does not hold the id, and someone with the device
+    and a list of ids could still find whose it is, beside which conditions they missed.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over

@@ -104,11 +104,14 @@ const changedBy = (c: LedgerCondition) => VIEWS.filter((v) => look(c, v.id) !== 
 
 /** A round: every asked condition once, in the seed's order. Each opens on a view the
  *  condition changes, and is offered beside three conditions that are not alike to it: two
- *  of its kin where it has them, and one of any sort. */
-export function round(conditions: LedgerCondition[], seed: number): Question[] {
+ *  of its kin where it has them, and one of any sort. The conditions in `first` (kept.ts's
+ *  owed misses) come before the others, in the order given. */
+export function round(conditions: LedgerCondition[], seed: number, first: readonly string[] = []): Question[] {
   const pool = asked(conditions);
   const roll = dice(seed);
-  return shuffled(pool, roll).map((c) => {
+  const order = shuffled(pool, roll);
+  const opening = [...new Set(first)].map((id) => pool.find((c) => c.id === id)).filter((c): c is LedgerCondition => c !== undefined);
+  return [...opening, ...order.filter((c) => !opening.includes(c))].map((c) => {
     const changed = changedBy(c);
     const view = changed[Math.floor(roll() * changed.length)];
     return { id: c.id, view, options: optionsFor(c, pool, roll) };
@@ -120,9 +123,9 @@ export function round(conditions: LedgerCondition[], seed: number): Question[] {
  *  than one, and stands beside the condition it was mistaken for (nothing, after "not sure").
  *  It is made from the seed, its place and what was said, so a later answer changes nothing
  *  already asked; a return missed again is not asked a third time. */
-export function queue(conditions: LedgerCondition[], seed: number, answers: readonly string[]): Question[] {
+export function queue(conditions: LedgerCondition[], seed: number, answers: readonly string[], opening: readonly string[] = []): Question[] {
   const pool = asked(conditions);
-  const first = round(conditions, seed);
+  const first = round(conditions, seed, opening);
   const out = [...first];
   answers.slice(0, first.length).forEach((chosen, i) => {
     const q = first[i];

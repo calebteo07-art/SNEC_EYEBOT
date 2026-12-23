@@ -30,6 +30,11 @@
  *    was asked never changes with a later answer. "Not sure" (`NOT_SURE`) is an answer to
  *    any question and never an option: it is a miss with nothing said, and it comes back
  *    too. The score is the first asking's; a miss keeps whether its second asking was right.
+ * 9. The drill remembers (kept.ts): a first asking missed is kept on the device with its day,
+ *    and from another day on it opens the round, oldest first, under the same rules as any
+ *    question, until a first asking on another day gets it right. A second try settles
+ *    nothing, and nor does a right answer on the day of the miss. What is kept is one
+ *    student's: anything unreadable, or another student's, is nothing kept.
  *
  * Run: node --experimental-strip-types frontend/tests/vision_drill_logic.mjs */
 import assert from "node:assert";
@@ -39,6 +44,7 @@ import { OFFERED, VIEWS, effectsOf, plan } from "../src/components/vision/plan.t
 import { render } from "../src/components/vision/effects.ts";
 import { gazeOf, lightsOf } from "../src/components/vision/scene.ts";
 import { CHOICES, NEVER_ALONE, NOT_SURE, alike, asked, kin, look, here, queue, round, said, tally } from "../src/components/vision/drill.ts";
+import { dayOf, keep, owed, readKept, since, whoOf } from "../src/components/vision/kept.ts";
 
 const SRC = path.resolve(import.meta.dirname, "../src/components/vision");
 const ledger = JSON.parse(readFileSync(path.join(SRC, "sources.json"), "utf8"));
@@ -279,4 +285,100 @@ let returns = 0;
   assert.throws(() => queue(offered, 3, ["not-an-option"]), /not an option/, "and the round refuses it too");
 }
 
-console.log(`PASS: vision drill logic (${pairs} pairs of pictures, ${SEEDS} rounds, ${ids.length} patients, ${told} contrasts, ${returns} returns)`);
+/* ── 9 · the drill remembers ── */
+let openings = 0;
+{
+  const D1 = "2026-12-23", D2 = "2026-12-24", D3 = "2026-12-25";
+  const wrongAt = (q) => q.options.find((o) => o !== q.id);
+  const fair = (q, tag) => {
+    const c = byId[q.id];
+    assert.equal(new Set(q.options).size, CHOICES, `${tag}: four different options`);
+    assert.ok(q.options.includes(q.id) && q.options.every((o) => o === q.id || (ids.includes(o) && !alike(c, byId[o]))), `${tag}: the answer beside three that are not alike to it`);
+    assert.ok(look(c, q.view) !== "", `${tag}: it opens on a view the condition changes`);
+  };
+  /* The day is Singapore's: a miss at 23:59 and a round at 00:01 are a day apart. */
+  assert.equal(dayOf(Date.parse("2026-12-23T15:59:00Z")), D1, "15:59 UTC is still the 23rd in Singapore");
+  assert.equal(dayOf(Date.parse("2026-12-23T16:00:00Z")), D2, "and 16:00 UTC is the 24th");
+
+  for (let s = 0; s < SEEDS; s += 1) {
+    const plain = round(offered, s);
+    assert.deepEqual(round(offered, s, []), plain, `seed ${s}: with nothing owed the round is the round it always was`);
+    /* Day one: two misses, one wrong and one not sure, and a right answer between them. */
+    const a = s % 10, b = (a + 1 + (s % 9)) % 10;
+    const said1 = plain.map((q, i) => (i === a ? wrongAt(q) : i === b ? NOT_SURE : q.id));
+    const kept1 = keep([], plain, said1, D1);
+    assert.deepEqual(kept1.map((m) => m.id).sort(), [plain[a].id, plain[b].id].sort(), `seed ${s}: both misses are kept, and nothing else`);
+    assert.ok(kept1.every((m) => m.day === D1), `seed ${s}: with the day they were missed on`);
+    assert.deepEqual(owed(kept1, D1), [], `seed ${s}: nothing is owed on the day of the miss`);
+    /* A second try answered right settles nothing. */
+    const q1 = queue(offered, s, said1);
+    assert.deepEqual(keep([], q1, [...said1, q1[10].id, q1[11].id], D1), kept1, `seed ${s}: a second try got right is still a miss kept`);
+    assert.deepEqual(keep([], q1, [...said1, NOT_SURE, q1[11].id], D1), kept1, `seed ${s}: and a second try missed is no new miss: the order missed stands`);
+    /* Day two: yesterday's misses open the round, in the order missed. */
+    const due = owed(kept1, D2);
+    assert.deepEqual(due, [a, b].sort((x, y) => x - y).map((i) => plain[i].id), `seed ${s}: the next day both are owed, in the order missed`);
+    const seed2 = s + 1000;
+    const today = round(offered, seed2, due);
+    assert.deepEqual(today.slice(0, 2).map((q) => q.id), due, `seed ${s}: yesterday's misses open today's round`);
+    assert.deepEqual(today.map((q) => q.id).sort(), [...ids].sort(), `seed ${s}: and the round is still every condition once`);
+    assert.deepEqual(today.slice(2).map((q) => q.id), round(offered, seed2).map((q) => q.id).filter((id) => !due.includes(id)), `seed ${s}: the others follow in the seed's order`);
+    today.forEach((q, i) => fair(q, `seed ${s}, day two, question ${i + 1}`));
+    assert.deepEqual(round(offered, seed2, due), today, `seed ${s}: the same seed and the same misses are the same round`);
+    assert.deepEqual(queue(offered, seed2, [], due), today, `seed ${s}: and the round's queue opens the same way`);
+    openings += 1;
+    /* The first is got right and the second missed again. */
+    const said2 = [today[0].id, wrongAt(today[1])];
+    const mid = keep(kept1, today, said2.slice(0, 1), D2);
+    assert.deepEqual(mid.map((m) => m.id), [due[1]], `seed ${s}: got right on another day, a miss is no longer kept`);
+    const kept2 = keep(kept1, today, said2, D2);
+    assert.deepEqual(kept2, [{ id: due[1], day: D2 }], `seed ${s}: missed again, it is kept with the new day`);
+    assert.deepEqual(keep(kept1, today, said2, D2), keep(kept1, today, said2, D2), `seed ${s}: keeping twice is keeping once`);
+    assert.deepEqual(kept1.map((m) => m.day), [D1, D1], `seed ${s}: and what was kept before is not written over in place`);
+    const back2 = queue(offered, seed2, said2, due);
+    assert.deepEqual(back2.slice(0, 10), today, `seed ${s}: what was asked does not change with an answer, opened or not`);
+    assert.ok(back2.length === 11 && back2[10].back && back2[10].id === due[1], `seed ${s}: a miss on day two still comes back as a second try`);
+    /* A second round the same day: nothing opens it, and getting it right there settles nothing. */
+    assert.deepEqual(owed(kept2, D2), [], `seed ${s}: a second round the same day is opened by nothing`);
+    const again = round(offered, s + 2000, owed(kept2, D2));
+    assert.deepEqual(keep(kept2, again, again.map((q) => q.id), D2), kept2, `seed ${s}: right on the day of the miss is not yet remembered`);
+    /* Day three: it is owed again, alone. */
+    assert.deepEqual(owed(kept2, D3), [due[1]], `seed ${s}: the day after, it opens the round again`);
+    assert.deepEqual(keep(kept2, round(offered, s, [due[1]]), [due[1]], D3), [], `seed ${s}: and got right then, nothing is kept`);
+  }
+  /* Oldest first, whatever order they were kept in. */
+  const mixed = [{ id: ids[3], day: D2 }, { id: ids[5], day: D1 }, { id: ids[1], day: D2 }];
+  assert.deepEqual(owed(mixed, D3), [ids[5], ids[3], ids[1]], "the oldest miss comes first, and misses of one day stay in the order kept");
+  assert.deepEqual(owed(mixed, D2), [ids[5]], "a miss of today waits for another day");
+  assert.deepEqual(owed([{ id: ids[0], day: D3 }], D1), [ids[0]], "a clock set back does not hide a miss: any other day is another day");
+  /* What cannot be asked cannot open a round. */
+  const r5 = round(offered, 5, ["angle-closure", "no-such", ids[2], ids[2]]);
+  assert.deepEqual(r5.map((q) => q.id).sort(), [...ids].sort(), "an id the drill does not ask, an unknown one and a repeat open nothing");
+  assert.equal(r5[0].id, ids[2], "and the one it does ask still comes first");
+  /* All ten owed: the round is the ten, in the order owed. */
+  const all = [...ids].reverse();
+  assert.deepEqual(round(offered, 9, all).map((q) => q.id), all, "ten owed are the round, in the order owed");
+
+  /* What is kept, read back. */
+  const who = whoOf("S1234567");
+  assert.equal(whoOf("S1234567"), who, "a student's mark is the same every time");
+  assert.notEqual(whoOf("S1234568"), who, "another student's is another");
+  assert.ok(!who.includes("1234567") && !/S1234567/i.test(who), "and it does not carry the student's id");
+  const missed = [{ id: ids[4], day: D1 }, { id: ids[7], day: D2 }];
+  assert.deepEqual(readKept(JSON.stringify({ who, missed }), who, ids), missed, "what was kept is read back as it was");
+  for (const raw of [null, "", "{", "null", "7", "[]", JSON.stringify({ who }), JSON.stringify({ who, missed: "x" }), JSON.stringify({ missed })]) {
+    assert.deepEqual(readKept(raw, who, ids), [], `unreadable (${raw}) is nothing kept`);
+  }
+  assert.deepEqual(readKept(JSON.stringify({ who: whoOf("S7654321"), missed }), who, ids), [], "another student's misses are not mine");
+  const dirty = [{ id: "angle-closure", day: D1 }, { id: "no-such", day: D1 }, { id: ids[4], day: "yesterday" }, { id: ids[4], day: "2026-13-45" }, { id: ids[4], day: "2026-02-30" }, { id: 4, day: D1 }, null, "x", { id: ids[6] }, { id: ids[7], day: D1 }, { id: ids[7], day: D2 }, { id: ids[2], day: D2, view: "board" }];
+  assert.deepEqual(readKept(JSON.stringify({ who, missed: dirty }), who, ids), [{ id: ids[7], day: D1 }, { id: ids[2], day: D2 }], "an id not asked, a day that is no day, and a second entry for one id are dropped; nothing but the id and the day is read");
+
+  /* How long ago, in the screen's words. */
+  assert.equal(since(D1, D2), "yesterday");
+  assert.equal(since(D1, D3), "2 days ago");
+  assert.equal(since("2026-11-30", "2026-12-25"), "25 days ago");
+  assert.equal(since("2026-02-28", "2026-03-01"), "yesterday", "across a month's end");
+  assert.equal(since(D3, D1), "before", "a day that has not come is only before");
+  assert.equal(since(D1, D1), "before", "and today is not a day ago");
+}
+
+console.log(`PASS: vision drill logic (${pairs} pairs of pictures, ${SEEDS} rounds, ${ids.length} patients, ${told} contrasts, ${returns} returns, ${openings} openings)`);

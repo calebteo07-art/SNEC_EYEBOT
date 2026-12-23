@@ -61,6 +61,7 @@ import { admin, student, seededContext } from "./_mocks.mjs";
 import { plan } from "../src/components/vision/plan.ts";
 import { gazeOf } from "../src/components/vision/scene.ts";
 import { NOT_SURE, alike, here, queue, round, said } from "../src/components/vision/drill.ts";
+import { KEPT_KEY, dayOf, whoOf } from "../src/components/vision/kept.ts";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const ledger = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../src/components/vision/sources.json"), "utf8"));
@@ -1473,6 +1474,163 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
     check(m.cut.length === 0 && m.fade, `${s.tag}, ${name}: no label is cut short, and the box's fade follows what is in it`, m.cut.join("; "));
   }
   await ctx.close();
+}
+
+/* ── 8 · the drill remembers ── */
+/* A first asking missed is kept on the device and opens the round from another day on, until
+   a first asking on another day gets it right (kept.ts; vision_drill_logic.mjs section 9
+   holds the rules). Here: the screen keeps what it says it keeps, a day on the round opens
+   with it, nothing says so while it asks, and the screen promises nothing it did not write.
+   The clock is the page's own, moved by a number this file keeps in the page's storage. */
+{
+  const SHIFT = "__harness_shift";
+  const pin = (ctx) => ctx.addInitScript((k) => { const real = Date.now.bind(Date); Date.now = () => real() + Number(localStorage.getItem(k) ?? 0); }, SHIFT);
+  const kept = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), KEPT_KEY);
+  const begin = async (page) => { await page.click(T("vision-drill-door")); await page.waitForSelector(T("vision-drill-options")); return Number(await page.getAttribute(T("vision-drill"), "data-seed")); };
+  const leave = async (page) => { await page.click(T("vision-drill-door")); await page.waitForSelector(T("vision-conditions")); };
+  const give = async (page, id) => { await page.click(id === NOT_SURE ? T("vision-drill-unsure") : optionAt(page, id)); await page.waitForSelector(T("vision-drill-verdict")); };
+  const keptLine = (page) => page.evaluate(() => {
+    const el = document.querySelector('[data-testid="vision-drill-kept"]');
+    if (!el) return null;
+    const h = document.querySelector('[data-testid="vision-drill-verdict"], [data-testid="vision-drill-score"]');
+    const r = el.getBoundingClientRect(), p = document.querySelector('[data-testid="vision-panel"]').getBoundingClientRect(), nav = document.querySelector('[data-testid="game-nav"]').getBoundingClientRect();
+    return { text: el.textContent, described: h.getAttribute("aria-describedby") === el.id, ink: getComputedStyle(el).color, headInk: getComputedStyle(h).color, seen: r.top >= p.top - 0.5 && r.bottom <= Math.min(p.bottom, nav.top) - 5 };
+  });
+  const wrongOf = (q) => q.options.find((o) => o !== q.id);
+  const byId = (id) => OFFERED_C.find((c) => c.id === id);
+  /* Plays the round on screen to its score: `say(q, i)` is the answer to the i-th question. */
+  const play = async (page, seed, opening, say, from = []) => {
+    const answers = [...from];
+    for (;;) {
+      const qs = queue(OFFERED_C, seed, answers, opening);
+      if (answers.length === qs.length) break;
+      const q = qs[answers.length];
+      answers.push(say(q, answers.length));
+      await give(page, answers.at(-1));
+      await pressNext(page);
+    }
+    await page.waitForSelector(T("vision-drill-score"));
+    return answers;
+  };
+
+  const { ctx, page } = await open(390, 844, true, {}, student);
+  await pin(ctx);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector(`${T("vision-scene")}[data-painted]`);
+  const day1 = dayOf(Date.now());
+  check(await kept(page) === null, "before any round nothing is kept on the device");
+
+  /* Day one: a wrong answer, "not sure" and a right answer, and the round is left half way. */
+  const seed1 = await begin(page);
+  const r1 = round(OFFERED_C, seed1);
+  let d = await drillNow(page);
+  check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(r1[0].options), "with nothing kept the round is the round of its seed");
+  await give(page, wrongOf(r1[0]));
+  check(await keptLine(page) === null, "a miss says nothing about being kept beside its verdict");
+  let k = await kept(page);
+  check(JSON.stringify(k?.missed) === JSON.stringify([{ id: r1[0].id, day: day1 }]), "a miss is on the device as soon as it is told, with its day", JSON.stringify(k));
+  check(k?.who === whoOf(student.student_id) && !JSON.stringify(k).includes(student.student_id) && Object.keys(k).sort().join() === "missed,who", "under a mark that is this student's and does not hold their id, and nothing else", JSON.stringify(k));
+  await pressNext(page);
+  await page.waitForSelector(T("vision-drill-options"));
+  await give(page, NOT_SURE);
+  await pressNext(page);
+  await page.waitForSelector(T("vision-drill-options"));
+  await give(page, r1[2].id);
+  check(await keptLine(page) === null, "a right answer to a patient never missed says nothing more");
+  await leave(page);
+  k = await kept(page);
+  const due = [r1[0].id, r1[1].id];
+  check(JSON.stringify(k.missed) === JSON.stringify(due.map((id) => ({ id, day: day1 }))), "a round left half way keeps both its misses, and not the patient got right", JSON.stringify(k.missed));
+
+  /* The same day: another round is opened by nothing. */
+  const seedSame = await begin(page);
+  d = await drillNow(page);
+  const same = round(OFFERED_C, seedSame);
+  check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(same[0].options) && d.name === said(byId(same[0].id), same[0].view), "a second round the same day is the round of its seed: nothing opens it");
+  await leave(page);
+
+  /* A day on. */
+  await page.evaluate((k2) => localStorage.setItem(k2, String(86_400_000)), SHIFT);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector(`${T("vision-scene")}[data-painted]`);
+  const day2 = await page.evaluate(() => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10));
+  check(day2 !== day1 && day2 === dayOf(Date.now() + 86_400_000), "the page's clock is a day on", `${day1}, ${day2}`);
+  const seed2 = await begin(page);
+  const r2 = queue(OFFERED_C, seed2, [], due);
+  d = await drillNow(page);
+  check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(r2[0].options) && d.name === said(byId(due[0]), r2[0].view), "a day on, the round opens with yesterday's first miss", `${d.name}`);
+  check(d.count === "Patient 1 of 10" && d.hint === "Try all three views." && await keptLine(page) === null, "as one of the ten, with the hint any patient has: nothing while it asks says it was missed", `${d.count}, ${d.hint}`);
+  const cue = await page.evaluate(() => { const root = document.querySelector('[data-testid="vision-root"]'); return (root.innerText + root.outerHTML).match(/miss|yesterday|kept|earlier|days ago/i)?.[0] ?? null; });
+  check(cue === null, "and no word on the screen, shown or spoken, hints at it", String(cue));
+  await give(page, due[0]);
+  d = await drillNow(page);
+  let line = await keptLine(page);
+  check(d.verdict === "Right." && line?.text === "You missed this one yesterday. It no longer opens your round.", "got right, the verdict says when it was missed and that it is let go", JSON.stringify(line));
+  check(line?.described === true && line.ink === line.headInk && line.seen, "the sentence is read with the verdict, in the verdict's ink and not the answer's gold, above the tab bar", JSON.stringify(line));
+  const keyFits = await page.evaluate(() => { const kk = document.querySelector('[data-testid="vision-drill-next"]').getBoundingClientRect(), a = document.querySelector('[data-testid="vision-drill-told"]').getBoundingClientRect(), p = document.querySelector('[data-testid="vision-panel"]').getBoundingClientRect(), nav = document.querySelector('[data-testid="game-nav"]').getBoundingClientRect(); return kk.bottom <= Math.min(p.bottom, nav.top) - 5 && a.bottom <= Math.min(p.bottom, nav.top) - 5; });
+  check(keyFits, "and the key that moves on and the answer's row are still above the tab bar");
+  k = await kept(page);
+  check(JSON.stringify(k.missed) === JSON.stringify([{ id: due[1], day: day1 }]), "it is off the device, and the other still waits with its own day", JSON.stringify(k.missed));
+  /* Another tab's round writes meanwhile: moving on writes nothing over it, and the next
+     answer is added to what the device then holds. */
+  const elsewhere = { who: k.who, missed: [...k.missed, { id: r2[5].id, day: day2 }] };
+  await page.evaluate(([key, v]) => localStorage.setItem(key, v), [KEPT_KEY, JSON.stringify(elsewhere)]);
+  await pressNext(page);
+  await page.waitForSelector(T("vision-drill-options"));
+  check(JSON.stringify(await kept(page)) === JSON.stringify(elsewhere), "moving on writes nothing: what another tab kept meanwhile is still there");
+  d = await drillNow(page);
+  check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(r2[1].options) && d.count === "Patient 2 of 10", "yesterday's second miss is the second patient");
+  await give(page, wrongOf(r2[1]));
+  check(await keptLine(page) === null, "missed again, the verdict adds nothing: the two rows have the room");
+  await pressNext(page);
+  /* The rest are got right, the second try too. */
+  const said2b = await play(page, seed2, due, (q) => q.id, [due[0], wrongOf(r2[1])]);
+  d = await drillNow(page);
+  line = await keptLine(page);
+  check(said2b.length === 11 && d.score === "9 of 10 right.", "the round is the ten and one second try", `${said2b.length}, ${d.score}`);
+  check(line?.text === "Kept on this device: 2 to ask first, the next day you practise." && line.described && line.seen && line.ink === line.headInk, "the score says how many are on the device (this round's one miss and the other tab's), read with the score", JSON.stringify(line));
+  k = await kept(page);
+  check(JSON.stringify(k.missed) === JSON.stringify([{ id: r2[5].id, day: day2 }, { id: due[1], day: day2 }]), "the one missed again is kept with the new day, whatever its second try; the other tab's miss of today, got right here today, is kept too", JSON.stringify(k.missed));
+
+  /* Another round that same second day, all right: it settles nothing, and the score says what waits. */
+  await page.waitForTimeout(550);
+  await page.click(T("vision-drill-again"));
+  await page.waitForSelector(T("vision-drill-options"));
+  const seed3 = Number(await page.getAttribute(T("vision-drill"), "data-seed"));
+  await play(page, seed3, [], (q) => q.id);
+  line = await keptLine(page);
+  k = await kept(page);
+  check((await drillNow(page)).score === "10 of 10 right." && line?.text === "Kept on this device: 2 to ask first, the next day you practise." && k.missed.length === 2 && k.missed.every((m) => m.day === day2), "ten right on the day of a miss lets nothing go: the count is what is on the device, not this round's misses", JSON.stringify([line, k.missed]));
+  await leave(page);
+
+  /* Another student's record on a shared phone is not mine. */
+  await page.evaluate((key) => { const v = JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify({ ...v, who: "another" })); localStorage.setItem("__harness_shift", String(2 * 86_400_000)); }, KEPT_KEY);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector(`${T("vision-scene")}[data-painted]`);
+  const seed4 = await begin(page);
+  d = await drillNow(page);
+  check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(round(OFFERED_C, seed4)[0].options) && d.name === said(byId(round(OFFERED_C, seed4)[0].id), round(OFFERED_C, seed4)[0].view), "a record under another student's mark opens nothing");
+  await ctx.close();
+
+  /* A device that can be read and not written (a full disk): the round goes on, a miss of
+     yesterday still opens it, and the screen says neither that it is let go nor that
+     anything is kept. */
+  const blocked = await open(390, 844, true, {}, student);
+  const old = { who: whoOf(student.student_id), missed: [{ id: "wet-amd", day: dayOf(Date.now() - 86_400_000) }] };
+  await blocked.ctx.addInitScript(([key, v]) => { const set = Storage.prototype.setItem; set.call(localStorage, key, v); Storage.prototype.setItem = function (kk, vv) { if (kk === key) throw new DOMException("full", "QuotaExceededError"); return set.call(this, kk, vv); }; }, [KEPT_KEY, JSON.stringify(old)]);
+  await blocked.page.reload({ waitUntil: "domcontentloaded" });
+  await blocked.page.waitForSelector(`${T("vision-scene")}[data-painted]`);
+  const seed5 = await begin(blocked.page);
+  const first5 = queue(OFFERED_C, seed5, [], ["wet-amd"])[0];
+  let e = await drillNow(blocked.page);
+  check(first5.id === "wet-amd" && JSON.stringify(e.options.map((o) => o.id)) === JSON.stringify(first5.options), "what the device holds still opens the round");
+  await give(blocked.page, "wet-amd");
+  e = await drillNow(blocked.page);
+  check(e.verdict === "Right." && await keptLine(blocked.page) === null && JSON.stringify(await kept(blocked.page)) === JSON.stringify(old), "got right where the write fails, the verdict does not say it is let go: it is still on the device");
+  await pressNext(blocked.page);
+  await play(blocked.page, seed5, ["wet-amd"], (q, i2) => (i2 === 1 ? NOT_SURE : q.id), ["wet-amd"]);
+  check((await drillNow(blocked.page)).score === "9 of 10 right. 1 not sure." && await keptLine(blocked.page) === null && JSON.stringify(await kept(blocked.page)) === JSON.stringify(old), "and the score promises nothing it did not write");
+  await blocked.ctx.close();
 }
 
 check(errors.length === 0, "no console or page error in any of it", errors.slice(0, 3).join(" | "));

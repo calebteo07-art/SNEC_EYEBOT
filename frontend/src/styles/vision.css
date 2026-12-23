@@ -250,6 +250,12 @@
 .vs-drill__hint { font-weight: 400; }
 /* A second try says so in the text's own ink: it is news, not a tip. */
 .vs-drill__hint--back { color: var(--ct-text); font-weight: 600; }
+/* What the drill has kept, or let go: a sentence of its own under the verdict or the score. */
+.vs-drill__kept {
+  margin: 0;
+  color: var(--ct-text);
+  font: 400 var(--ct-size-14) / 1.3 var(--ct-font-text);
+}
 .vs-drill__h {
   margin: 0;
   color: var(--ct-text);

@@ -22,14 +22,21 @@
  *
  * "Not sure" is a fifth answer under the four names: a miss with nothing said, told with the
  * answer alone. Every miss among the ten is asked once more after them, as "Second try 1 of
- * 2", and the score stays the first asking's (drill.ts's `queue` and `tally`). */
+ * 2", and the score stays the first asking's (drill.ts's `queue` and `tally`).
+ *
+ * The drill remembers (kept.ts): a first asking missed is kept on this device, and from
+ * another day on it opens the round. Nothing says so while it asks: the question is the one
+ * any patient gets. A right answer then says when it was missed and that it is let go, and
+ * the score says how many are kept, only when they were in fact written. */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CheckGlyph, CrossGlyph } from "@/components/craft/glyphs.tsx";
 import { GameKey } from "@/components/game/GameKey.tsx";
 import { motionOk } from "@/components/game/motion.ts";
 import { cue } from "@/lib/feedback.ts";
 import { BLURS, STILL_AT, move, soften, still } from "./effects.ts";
-import { NOT_SURE, here, queue, said, tally, type Question } from "./drill.ts";
+import { useAuth } from "@/screens/AuthContext";
+import { NOT_SURE, asked, here, queue, said, tally, type Question } from "./drill.ts";
+import { KEPT_KEY, dayOf, keep, owed, readKept, since, whoOf, type Miss } from "./kept.ts";
 import { MOVING, OFFERED, VIEWS, plan, type LedgerCondition, type Switch, type View } from "./plan.ts";
 import { H, W, drawScene, gazeOf, lightsOf, type Faces } from "./scene.ts";
 import ledger from "./sources.json";
@@ -38,9 +45,18 @@ const CONDITIONS = OFFERED.map((id) => (ledger.conditions as LedgerCondition[]).
 const CARDS = "tools/flashcards/static_cards.py";
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const nameOf = (id: string) => CONDITIONS.find((c) => c.id === id)!.name;
+const ASKED = asked(CONDITIONS).map((c) => c.id);
 /* A round of the drill: its questions so far (a miss adds its second try as it is made), and
-   the answer given to each one answered. */
-interface Drill { seed: number; questions: Question[]; answers: string[]; at: number }
+   the answer given to each one answered. `opening` is the kept misses it began with, on `day`. */
+interface Drill { seed: number; questions: Question[]; answers: string[]; at: number; opening: string[]; day: string }
+/* The last write to the device: the question it was for, what the device then held (read
+   back), and the miss of another day the answer let go, if it did. */
+interface Wrote { at: number; missed: Miss[]; letGo?: Miss }
+/* The device's memory. A private window or a full disk keeps nothing, and `set` says so. */
+const store = {
+  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); return localStorage.getItem(k) === v; } catch { return false; } },
+};
 
 /* A radio group with roving focus: arrows move and choose, as a native one does. The chosen
    one carries a filled dot, so the choice is never colour alone. `wrap` lets a long label
@@ -130,6 +146,10 @@ export function VisionScreen() {
   const [faces, setFaces] = useState<Faces | null>(null);
   const [more, setMore] = useState(false);
   const [drill, setDrill] = useState<Drill | null>(null);
+  const { user } = useAuth();
+  const who = user ? whoOf(user.studentId) : null;
+  const [wrote, setWrote] = useState<Wrote | null>(null); // null until a write is read back
+  const taken = useRef(""); // the question whose answer has been taken: one answer, one write
   const heading = useRef<HTMLHeadingElement>(null); // the question, the verdict or the score: where focus goes when it changes
   const [calm, setCalm] = useState(true); // no loop until motion is known to be welcome
   const began = useRef<number | null>(null); // when the first moving picture was shown
@@ -233,6 +253,9 @@ export function VisionScreen() {
     return () => { el.removeEventListener("scroll", read); watch.disconnect(); };
   }, [condition, view, off, healthy, drill]);
 
+  /* A miss of another day, got right now and off the device: when it was missed. */
+  const let_go = wrote && drill && wrote.at === drill.at && !asking ? wrote.letGo : undefined;
+
   const score = drill ? tally(drill.questions, drill.answers) : null;
   const unsure = score ? score.missed.filter((m) => m.chosen === NOT_SURE).length : 0;
   const show = (q: Question) => {
@@ -243,8 +266,13 @@ export function VisionScreen() {
   };
   const begin = () => {
     const seed = Date.now() % 2147483647;
-    const questions = queue(CONDITIONS, seed, []);
-    setDrill({ seed, questions, answers: [], at: 0 });
+    const base = who ? readKept(store.get(KEPT_KEY), who, ASKED) : [];
+    const day = dayOf(Date.now());
+    const opening = owed(base, day);
+    const questions = queue(CONDITIONS, seed, [], opening);
+    setWrote(null);
+    taken.current = "";
+    setDrill({ seed, questions, answers: [], at: 0, opening, day });
     show(questions[0]);
   };
   /* Leaving is the explore screen on the condition that was asked, whichever picture was shown. */
@@ -256,13 +284,22 @@ export function VisionScreen() {
   };
   /* An answer is given once, and is told beside the patient's picture, not the healthy eye's. */
   const answer = (id: string) => {
+    const d = drill, mark = d ? `${d.seed}:${d.at}` : "";
+    if (!d || d.answers.length !== d.at || taken.current === mark) return;
+    taken.current = mark;
     toldAt.current = performance.now();
-    setDrill((d) => {
-      if (!d || d.answers.length !== d.at) return d;
-      const answers = [...d.answers, id];
-      return { ...d, answers, questions: queue(CONDITIONS, d.seed, answers) };
-    });
+    const answers = [...d.answers, id];
+    setDrill({ ...d, answers, questions: queue(CONDITIONS, d.seed, answers, d.opening) });
     setHealthy(false);
+    /* The device is read again for every answer and only this answer is applied to it:
+       another tab's round may have written since this one began. */
+    if (who) {
+      const q = d.questions[d.at];
+      const held = readKept(store.get(KEPT_KEY), who, ASKED);
+      const missed = keep(held, [q], [id], d.day);
+      const ok = store.set(KEPT_KEY, JSON.stringify({ who, missed }));
+      setWrote(ok ? { at: d.at, missed, letGo: !q.back && id === q.id ? held.find((m) => m.id === q.id && m.day !== d.day) : undefined } : null);
+    }
   };
   /* After a wrong answer: show the answer's picture or my own answer's, in the view I am on. */
   const rows = useRef<Array<HTMLButtonElement | null>>([]);
@@ -349,7 +386,10 @@ export function VisionScreen() {
               <>
                 {asking
                   ? <h2 className="vs-drill__h" tabIndex={-1} ref={heading} aria-describedby="vs-drill-hint" data-testid="vision-drill-question">Which of these does the picture show?</h2>
-                  : <h2 className="vs-drill__h" tabIndex={-1} ref={heading} data-testid="vision-drill-verdict">{given === question.id ? "Right." : given === NOT_SURE ? "Here is the answer." : "Not this one."}</h2>}
+                  : <h2 className="vs-drill__h" tabIndex={-1} ref={heading} aria-describedby={let_go ? "vs-drill-kept" : undefined} data-testid="vision-drill-verdict">{given === question.id ? "Right." : given === NOT_SURE ? "Here is the answer." : "Not this one."}</h2>}
+                {/* Said with the verdict and never with the question: told beforehand, it would
+                    pick the answer out of the four. Only once it is off the device. */}
+                {let_go ? <p className="vs-drill__kept" id="vs-drill-kept" data-testid="vision-drill-kept">You missed this one {since(let_go.day, drill.day)}. It no longer opens your round.</p> : null}
                 {/* After the question or the verdict in the page's order, so the keyboard and a
                     screen reader come to it next; drawn above them, where it is on screen
                     without scrolling. While it asks, the hint shares the count's line: the
@@ -418,7 +458,9 @@ export function VisionScreen() {
               </>
             ) : (
               <>
-                <h2 className="vs-drill__h" tabIndex={-1} ref={heading} data-testid="vision-drill-score">{score!.right} of {score!.of} right.{unsure > 0 ? ` ${unsure} not sure.` : null}</h2>
+                <h2 className="vs-drill__h" tabIndex={-1} ref={heading} aria-describedby={wrote && wrote.missed.length > 0 ? "vs-drill-kept" : undefined} data-testid="vision-drill-score">{score!.right} of {score!.of} right.{unsure > 0 ? ` ${unsure} not sure.` : null}</h2>
+                {/* Only what was in fact written: a private window promises nothing. */}
+                {wrote && wrote.missed.length > 0 ? <p className="vs-drill__kept" id="vs-drill-kept" data-testid="vision-drill-kept">Kept on this device: {wrote.missed.length} to ask first, the next day you practise.</p> : null}
                 <GameKey tone="cream" onClick={() => { if (performance.now() - movedAt.current >= 500) begin(); }} data-testid="vision-drill-again">Another round</GameKey>
                 {score!.missed.length > 0 ? (
                   <ul className="vs-missed" data-testid="vision-drill-missed">
