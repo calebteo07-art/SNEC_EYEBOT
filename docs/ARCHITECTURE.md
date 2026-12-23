@@ -87,9 +87,9 @@ python -c "from tools.api.server import app; [print(f'{m:6} {r.path}') for r in 
 
 | Method | Path | Auth |
 |--------|------|------|
-| POST | `/api/auth/login` · `/api/auth/logout` · `/api/onboard` | public / cookie |
+| POST | `/api/auth/login` · `/api/auth/logout` | public / cookie |
 | POST | `/api/auth/request-reset` · `/api/auth/reset-password` | public (rate-limited) |
-| POST | `/api/auth/change-password` · GET `/api/auth/me` | cookie |
+| POST | `/api/auth/change-password` · `/api/onboard` · GET `/api/auth/me` | cookie |
 | POST | `/api/chat` (SSE, optional image attachments) · `/api/end-session` | student |
 | GET  | `/api/cases` · `/api/cases/{id}` · `/{id}/station` · `/{id}/checklist` | student, own pool |
 | POST | `/api/cases/{id}/chat` · `/observe` · `/action` · `/submit` · `/forfeit` | student, own pool |
