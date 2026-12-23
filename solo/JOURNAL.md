@@ -2,6 +2,91 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-23: "Not sure" and the second try in the drill (thirty-second cloud run)
+
+- **Orient:** CI green at `26c4108`; the docs push after it (`2c577ba`) was still running
+  and finished green. No note from Caleb. A Wednesday, `competition` five commits ahead: no
+  sync. Fetched again after picking, before each build and before pushing: nobody was on it.
+- **Item:** backlog item 4, phase 3c: "not sure", and a miss that comes back in the round.
+- **Shipped:** `2a3d322`. No dependency.
+  - `drill.ts`: `NOT_SURE`; `queue`, the round as it stands after some answers (the ten,
+    then each miss of the ten once more, in the order missed, on another view where the
+    condition changes more than one, beside the condition it was mistaken for); a `tally`
+    whose score is the first asking's and whose misses keep how the second try went.
+  - `VisionScreen.tsx`: "Not sure" under the four names; "Here is the answer."; "Second try
+    1 of 3" with "You missed this one before. This is another view."; "7 of 10 right. 1 not
+    sure." and a third line on each miss. The hint is on the count's line.
+  - The lock has a "Built (phase 3c)" section; it names the four lines of phase 3 it amends.
+- **Concepts.** Three on the real screen, by rewriting the live page's panel in a browser
+  (`.tmp/vision-concepts/notsure-A`, `B`, `C`, on the box that made them): a fifth dashed
+  row under the names; a link on the hint's line; a key beside the count. A fresh reviewer
+  ranked the row first (an answer belongs with the answers, last in order, nearest the
+  thumb), the link second (reads as help, a small target before the names), the key last
+  (it sits where "Next patient" is drawn next). From that review: the return said in a
+  sentence beside the question; second tries counted apart, so "of 10" never grows; "Here
+  is the answer."; after all ten, oldest miss first; the first wrong name kept among the
+  second try's options; "1 not sure" in the score.
+- **Decided, and why.**
+  - *After the ten, not a few patients later.* The longest gap a round can give, a count
+    that stays honest, and a rule a test can hold. The cost is the tenth patient missed
+    alone, which comes back at once: in the lock and the backlog.
+  - *Announcing a second try narrows the answer, and that is meant.* Bringing back what I
+    was told, on a view I have not seen, is the practice.
+  - *The hint lost four words and its own line* ("Try all three views.", beside the count).
+    The reviewer said not to cut the hint; the fifth row was under the box's fade in six
+    questions of ten until I took that line. The words "Not sure" now have 16 px to spare
+    at 390 by 844 in the worst first asking. The count and the hint also come before the
+    names in the page's order now, which closes phase 3's "the count is read last".
+  - *"You missed this one before."* The second reviewer read "this patient" as a missed
+    appointment.
+  - *A second try missed is not asked a third time*: a round ends, at twenty at most.
+- **Independent review** (a second fresh subagent, given the diff, the lock and twelve
+  invariants, not my conclusions; it drove the served build and fuzzed 6,000 seeds, 30,374
+  second tries, nothing). Fixed, all found on the build:
+  - **A second tap on an answer skipped the verdict** at 320x568 (every name), 390x664 and
+    667x375: I had made each stage start the box from its top, which put "Next patient"
+    under the finger. The key takes no press in the half second after an answer.
+  - "See my score" tapped twice started a new round ("Another round" is drawn under it).
+  - A switch turned off on the answer's own picture survived leaving and the score after a
+    right answer or "Not sure" (older code, and "Not sure" was a new way in).
+  - Three lock sentences said more than the build does (44 px is the touch sizes'; the
+    count is in view at 320; the second try's own line is the phones').
+  - A check I had lost: nothing ended a round at the tenth patient with no miss. There is
+    an all-right round now.
+  Left, in the backlog: the rest.
+- **Test first:** the logic test failed first at import, so its cases were not seen
+  failing one by one: 22 mutations of `queue`, `optionsFor` and `tally` against a scratch
+  copy, 21 caught, both controls survived, run again on the final tree. The one survivor
+  seeds a second try's dice from the round's seed alone: no rule depends on it (two second
+  tries would roll alike), so I left it and say so. The harness's new checks passed on
+  their first run, so I planted nine faults in the screen over five builds: the verdict
+  after "Not sure", no half second for a switch, no "not sure" in the score, every second
+  try "Right", no "another view", a count that grows, "Another round" unguarded, and the
+  two places a switch is put back. Seven were caught by a named check and two by a wait
+  that never came true (the growing count, and "Next patient" unguarded). **My first
+  planted build did not build** (a fault cut a variable's only use) and its harness run
+  proved nothing; and one fault's crash hid two after it, which got a build of their own.
+- **Existing checks changed, each because the design did:** the options are read without
+  "Not sure"; the hint's words; a 600 ms wait before the switch pressed after the first
+  answer, and 550 ms before every press of the key that moves on (both take no press in
+  that half second); the key after the tenth patient says "Next patient" when a second try
+  waits (the all-right round holds "See my score"); the score's string and each miss's
+  line; ten first-option presses became ten "not sure", twenty questions.
+- **Looked at:** 390x844, 320x568, 667x375 and 1440x900: asking, told after "Not sure", a
+  second try, the score (`.tmp/solo-shots/2026-12-23c/`), before the review's fixes; they
+  changed no pixel of a still state.
+- **Not run here:** the other browser harnesses, apart from the craft gate and the
+  route-styles harness. The change is the vision screen's own files; CI runs them all.
+- **Counts:** pytest 3,053 passed (unchanged: no Python). Typecheck clean. Logic harnesses
+  64 of 64; the drill's holds 1,200 second tries over 400 seeds. Source lint and the slop
+  detector clean. The vision harness 674 checks (was 580), twice whole after the last
+  edit; the craft gate and the route-styles harness passed. `/vision`'s first load is
+  810.1 kB of script raw (254.6 gzipped, unchanged to the decimal) and 101.9 kB of styles
+  (21.1; was 101.7 and 21.0). At 390x844 the box needs 274 to 278 px of its 274 on a first
+  asking, and "Not sure" ends 4 to 48 px above the fold.
+- **CI:** `2a3d322` green on the first attempt (run 51259606706): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 3d, a loss centred on what the view is of.
 ## 2026-12-23: the contrast after a wrong answer in the drill (thirty-first cloud run)
 
 - **Orient:** CI green at `e7631a9`. No note from Caleb. A Wednesday, `competition` five

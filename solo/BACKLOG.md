@@ -168,12 +168,31 @@ journal. Epics ship one phase per run, and every phase works on its own.
    switch whose picture is shown, each saying what it draws in this view; the plate holds
    both conditions' sentences; the switches are back after every answer. `here` in
    `drill.ts`. The lock has a "Built (phase 3b)" section.
-   - Next, phase 3c: "not sure", and a miss that comes back before the round ends. A guess
-     can score today, and a mix-up is shown once and never asked again. Concepts first
-     (where "not sure" sits beside four names; how a returning patient is announced).
-     Check: a logic test where a missed condition is asked again later in the round, on
-     another view, failing first; the harness finds "Not sure" scoring as a miss that
-     shows the answer with no "Your answer" row.
+   Phase 3c (2026-12-23): "Not sure" is a fifth answer under the four names, a miss with
+   nothing said; every miss of the ten is asked once more after them ("Second try 1 of 3",
+   on another view where the condition changes more than one, beside the condition it was
+   mistaken for); the score is the first asking's. `queue`, `NOT_SURE` and `tally` in
+   `drill.ts`. The lock has a "Built (phase 3c)" section.
+   - Next, phase 3d: the centre of a loss follows what the view is of (the third part's
+     first item below: dry AMD's patch sits under the queue board's number). It changes
+     what the drill's hardest pictures show.
+     Check: a logic test with the point off the middle, failing first; the harness's
+     red-pixel count under dry AMD near none.
+   - What phase 3c left, from its reviews:
+     - The tenth patient missed, with no other miss, comes back at once. A second try could
+       wait for a round of its own ("these two again tomorrow") once anything is kept.
+     - A guess is still right one time in four. "Not sure" makes not guessing free; nothing
+       makes a guess cost. Counting "sure" answers apart would need a second press.
+     - With two names of three lines among a second try's options at 390 by 844, "Not sure"
+       is a short scroll away (the second try's sentence takes a line the hint does not).
+     - At 320x568 a second try's two-line sentence pushes the question across the fold.
+     - "Second try: Missed again" is also what "Not sure" twice reads as.
+     - `queue` checks only the ten's answers; `tally` checks all. The screen cannot send a
+       wrong one.
+     - No harness step taps at a person's speed (two touches 180 ms apart): the checks
+       press as soon as the target is drawn, which is the earliest a tap can land. The
+       reviewer's scratch script did both.
+     - The half second is one number in four places in `VisionScreen.tsx`.
    - What phase 3b left, from its reviews:
      - Once the box is scrolled past the rows and the line, nothing in view names the
        picture but the plate's headings. A caption by the views would cost the fold at

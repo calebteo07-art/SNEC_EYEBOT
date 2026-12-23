@@ -175,3 +175,8 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   `nth=0` presses one this round may have disabled, and waits for ever in one run of three.
   Choose the control from the state (a view the condition changes), and run it four times.
   One planted fault a build when a fault can stop a wait: the crash hides every check after.
+- A planted fault must still build: cutting the one use of a variable fails the lint, the
+  old server answers, and the harness "catches" nothing (2026-12-23). Break the value, keep
+  the name, and read the serve's exit before the harness's. Anything that moves the box (a
+  scroll to its top) puts the next key under the last press: ask what is drawn where the
+  finger was, at 320 px too.
