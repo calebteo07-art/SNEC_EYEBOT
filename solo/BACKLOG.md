@@ -185,10 +185,32 @@ journal. Epics ship one phase per run, and every phase works on its own.
    card is in (`deck`, held by the pytest); under the score's misses the decks of mine are
    links to `/flashcards?topic=`, which starts and writes nothing (`cards.ts`). The lock has
    a "Built (phase 5)" section.
-   - Next, phase 6: place is a cue (the first of phase 4's leftovers below). Mix the kept
-     misses among the opening four or five, so "2 to ask first" yesterday does not name
-     today's first two patients. The score's sentence changes with it ("to ask early").
-     Check: a logic test over seeds where a kept miss is not always first, failing first.
+   Phase 6 (2026-12-23, `2d65ab9`): a kept miss is asked early, not first. The kept and
+   three patients never missed (`MIXED` in `drill.ts`) are the round's opening, each kept
+   miss in a place the seed gives; the score says "to ask early". The lock has a "Built
+   (phase 6)" section.
+   - Next, phase 7: a kept miss comes back as a second try does (the second of phase 4's
+     leftovers below). Keep the view and the answer with the id and the day, so a day on it
+     opens on another view than the one missed, beside what it was mistaken for. The
+     record's shape changes: a record without them is read as it is now.
+     Check: a logic test where a kept miss with a view opens on another, failing first; an
+     old record still read.
+   - What phase 6 left, from its review:
+     - Place is blunted, not gone: with one kept, a patient among the first four is it one
+       time in four, where any patient would be one in ten.
+     - "Early" is not counted out: the score does not say "among the first five", and with
+       seven or more kept it means anywhere in the ten.
+     - A round left early may not reach a kept miss (one kept, left after three patients:
+       one time in four).
+     - The logic test's band for one kept is 15% to 35% a place over 400 seeds: a bias that
+       moves the fourth place to the first three rounds in ten passes it. More seeds would
+       let it narrow.
+     - `round(offered, s, [])` is compared with `round(offered, s)`, the new code on both
+       sides; seed 7's two literals are the only anchor to the round as it was.
+     - The harness holds the screen to `queue` for where a kept patient is; the rule (among
+       the first five) is the logic test's, and the harness's own "at < 5" reads the module.
+     - Looked at 390x844 only. At 320x568 the longer sentence under "Right." is a scroll
+       away, as it was.
    - What phase 5 left, from its reviews:
      - The shelf is under the misses: a scroll away at 390x844 with three misses, and at
        320x568 with one. A line above the fold that says it is there (an in-page link to
@@ -212,9 +234,6 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - "A deck's name is the server's" was added after a planted fault slipped past the
        check before it, and was not itself seen failing.
    - What phase 4 left, from its reviews:
-     - Place is a cue: "2 to ask first" yesterday tells me the first two patients today.
-       Mix the kept among the opening four or five.
-       Check: a logic test over seeds where a kept miss is not always first, failing first.
      - Only the id and the day are kept, so a kept miss does not come back on another view
        than the one missed, or beside what it was mistaken for (a second try does both).
        Keeping the view and the answer changes the record's shape: read old records as now.

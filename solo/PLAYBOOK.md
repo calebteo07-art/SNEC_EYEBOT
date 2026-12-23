@@ -146,9 +146,11 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - A mutation script rewrites the files it mutates and writes the originals back at the end.
   Never edit those files while it runs (my edit would be undone), and never start the full
   pytest beside it. A mutant that a correct ledger hides is a rule with no test of its own.
-- A colour token read by script comes back as the minifier wrote it: `#ffffff` is `#fff`
-  in the build. Parse both, and have the harness read one pixel of a known colour. A clamped
-  array rounds what it is given: never add a half first.
+- A colour token read by script comes back as the minifier wrote it (`#ffffff` is `#fff`).
+- To see a harness fail on the old build, stash `src/` for the build only and pop it before
+  the harness runs: the harness imports `src/`, and with the old module it agrees with the
+  old screen. And a bound with a cap (`min(10, n + 3)`) can fail only below the cap: on
+  2026-12-23 my loop ran n = 6, 7, 8, 10 and three of the four could not fail.
 - A content ledger: let the reviewer read the quotes against the files. Mine passed every
   mechanical check and six citations still said less than I had drawn from them.
 - Start any browser gate (the craft gate too) after the review's fixes, never beside the

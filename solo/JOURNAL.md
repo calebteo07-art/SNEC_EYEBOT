@@ -2,6 +2,70 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-23: a kept miss is asked early, not first (thirty-sixth cloud run)
+
+- **Orient:** CI green at `d266208`; the docs push after it (`9642b6f`) was still running
+  and finished green. No note from Caleb. A Wednesday, `competition` ten commits ahead: no
+  sync. Fetched again after picking, before each build and before pushing: nobody was on it.
+- **Item:** backlog item 4, phase 6: place is a cue.
+- **Shipped:** `2d65ab9`. No dependency.
+  - `drill.ts`: `round` mixes the misses owed with three patients never missed (`MIXED`)
+    at the start of the round, each owed miss in a place the seed gives. The others keep
+    the seed's order around them. With nothing owed no place is drawn.
+  - `VisionScreen.tsx`: the score says "to ask early"; a miss let go "no longer comes early
+    in your round".
+  - The lock has a "Built (phase 6)" section; three of phase 4's lines point to it.
+- **No concepts:** nothing new is drawn. Two sentences change a word each.
+- **Decided, and why.**
+  - *Three others, whatever the number kept.* One kept is among the first four, two among
+    the first five: the backlog's "four or five". A wider opening blunts the cue more and
+    puts a kept miss where a round left half way never asks it.
+  - *The oldest is not first.* Every round asks all ten, so the order owed only ever chose
+    a place, and a fixed order among the kept is a cue of its own.
+  - *The others keep the seed's order,* so one rule says what a round is: take the kept
+    out and it is the seed's round.
+  - *"Comes early",* for the sentence that said "opens": the score's word, said again.
+  - *Blunted, and said so.* The reviewer caught my comment and the lock's heading saying
+    place says nothing. It says less: one in four where it would be one in ten.
+- **Independent review** (a fresh subagent, given the diff and eight invariants, not my
+  conclusions; it compared the new `round` and `queue` with the old file's over 12,000
+  seeds with nothing owed, checked 120,000 rounds with one to ten owed, and measured the
+  places: one owed 2,991, 3,000, 3,023 and 2,986 of 12,000 in the four places; two owed in
+  all 20 pairs, the older first 50.3% of the time, the first two patients 9.9%). No
+  must-fix. Three should-fixes, all fixed:
+  - **"Says nothing of whether it was missed"** in `drill.ts`, the lock's heading and two
+    test comments, against the lock's own known limit. Now "says less".
+  - **"More than three would put a kept miss past the middle"** is true of one or two
+    kept; with three it can already be the sixth patient. The lock says so.
+  - **The bound for many owed could fail only at six:** my loop ran 6, 7, 8 and 10, and
+    the cap makes the last three vacuous. It runs 3 to 10 now, and the reviewer's mutant
+    (3 to 5 owed placed anywhere) is caught.
+  Left, in the backlog: the rest.
+- **Test first:** I exported `MIXED` alone first, so the logic test failed on its cases
+  and not at import: "one miss owed takes each of the first four places" read 400, 0, 0, 0.
+  Then 13 mutations of `round`, run again in full after the review's fixes: 11 caught, both
+  controls survived. Two would have passed without a literal I added on the way: seed 7's
+  round with nothing owed, taken from the old file (a place drawn with nothing owed changes
+  only the questions' views and options, and the old test compared the new code with
+  itself). The harness's section 8 no longer presses "the first patient": it finds each
+  kept patient in the round. Against the old build, with the new module, it failed at its
+  first check of the round and then on a wait that could not end.
+- **Looked at:** 390x844 only: the let-go verdict and the score
+  (`.tmp/solo-shots/2026-12-23f/`). Both sentences take two lines; the key and the answer's
+  row are above the tab bar.
+- **Not run here:** the other browser harnesses, apart from the craft gate and the
+  route-styles harness. The change is the vision screen's own files; CI runs them all.
+- **Counts:** pytest 3,055 passed (unchanged: no Python). Typecheck clean. Logic harnesses
+  65 of 65. Source lint and the slop detector clean. The vision harness 741 of 741 (was
+  737), four runs of four and a fifth from a scratch copy that took the pictures, the round
+  being the clock's. The craft gate and the route-styles
+  harness passed. `/vision`'s first load is 810.1 kB of script raw (254.6 gzipped) and
+  102.7 kB of styles (21.1): all unchanged.
+- **CI:** `2d65ab9` green on the first attempt (run 51344781575): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 7, a kept miss comes back as a second try does: on another view,
+  beside what it was mistaken for.
+
 ## 2026-12-23: a missed condition leads to its deck (thirty-fifth cloud run)
 
 - **Orient:** CI green at `146c780`. No note from Caleb. A Wednesday, `competition` five
