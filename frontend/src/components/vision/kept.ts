@@ -1,19 +1,27 @@
 /* What the drill remembers between rounds (docs/design-locks.md, "Through their eyes", phase 4).
  *
  * A first asking missed is kept on this device with the day it was missed. From another day
- * on it is owed: it is asked early in the round (drill.ts's `round` takes the owed ids and
+ * on it is owed: it is asked early in the round (drill.ts's `round` takes the owed misses and
  * mixes them among the first few patients), until a first asking on another day gets it
  * right. A second try settles nothing, and nor does a right answer on the day of the miss:
  * the night between is the practice.
  *
- * Nothing here leaves the device, and nothing is kept but a condition's id and a day. The
+ * The view it was missed on and the answer given are kept with it (phase 7), so that a day
+ * on it comes back as a second try does: on another view, beside what it was mistaken for.
+ * A record written before that has neither, and is asked as it always was.
+ *
+ * Nothing here leaves the device, and nothing is kept but a condition's id, a day, a view's
+ * id and the id of the condition answered. The
  * record carries a mark of whose it is, made from the student's id and not holding it, so on
  * a shared phone another student's misses are never mine. Every rule is held by
- * tests/vision_drill_logic.mjs, section 9. */
+ * tests/vision_drill_logic.mjs, section 9 (rules 9 and 10). */
 import { NOT_SURE, type Question } from "./drill.ts";
+import { VIEWS, type View } from "./plan.ts";
 
 export const KEPT_KEY = "eyebot_vision_missed";
-export interface Miss { id: string; day: string }
+/** A miss kept: `view` is the view it was asked on, `chosen` the condition answered ("not
+ *  sure" said nothing, and keeps none). */
+export interface Miss { id: string; day: string; view?: View; chosen?: string }
 
 const DAY = 86_400_000;
 /** The Singapore calendar day of a moment, "YYYY-MM-DD". */
@@ -37,19 +45,23 @@ export function readKept(raw: string | null, who: string, ids: readonly string[]
   const out: Miss[] = [];
   for (const m of rec.missed as Array<Partial<Miss> | null>) {
     if (!m || typeof m !== "object" || typeof m.id !== "string" || !ids.includes(m.id) || !isDay(m.day)) continue;
-    if (!out.some((o) => o.id === m.id)) out.push({ id: m.id, day: m.day });
+    if (out.some((o) => o.id === m.id)) continue;
+    const view = VIEWS.find((v) => v.id === m.view)?.id;
+    const chosen = typeof m.chosen === "string" && m.chosen !== m.id && ids.includes(m.chosen) ? m.chosen : undefined;
+    out.push({ id: m.id, day: m.day, ...(view ? { view } : {}), ...(chosen ? { chosen } : {}) });
   }
   return out;
 }
 
-/** The conditions owed today: every miss of another day, the oldest first. (The round asks
+/** The misses owed today: every miss of another day, the oldest first. (The round asks
  *  them early, each in a place its seed gives: this order is not the order asked.) */
-export function owed(missed: readonly Miss[], today: string): string[] {
-  return missed.filter((m) => m.day !== today).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).map((m) => m.id);
+export function owed(missed: readonly Miss[], today: string): Miss[] {
+  return missed.filter((m) => m.day !== today).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
 
 /** What is kept after some answers of a round begun with `missed` kept: a first asking missed
- *  is kept with today's day, and one got right lets go of a miss of another day. */
+ *  is kept with today's day, the view it was asked on and the answer given, and one got right
+ *  lets go of a miss of another day. */
 export function keep(missed: readonly Miss[], questions: readonly Question[], answers: readonly string[], today: string): Miss[] {
   let out = [...missed];
   answers.forEach((chosen, i) => {
@@ -59,7 +71,7 @@ export function keep(missed: readonly Miss[], questions: readonly Question[], an
     if (chosen === q.id) { if (was && was.day !== today) out = out.filter((m) => m !== was); }
     else if (chosen === NOT_SURE || q.options.includes(chosen)) {
       if (was) out = out.filter((m) => m !== was);
-      out.push({ id: q.id, day: today });
+      out.push({ id: q.id, day: today, view: q.view, ...(chosen === NOT_SURE ? {} : { chosen }) });
     }
   });
   return out;

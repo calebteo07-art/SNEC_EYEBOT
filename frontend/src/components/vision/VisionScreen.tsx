@@ -25,7 +25,8 @@
  * 2", and the score stays the first asking's (drill.ts's `queue` and `tally`).
  *
  * The drill remembers (kept.ts): a first asking missed is kept on this device, and from
- * another day on it is asked early in the round, in no fixed place. Nothing says so while it
+ * another day on it is asked early in the round, in no fixed place, on another view than the
+ * one it was missed on and beside what it was mistaken for. Nothing says so while it
  * asks: the question is the one any patient gets. A right answer then says when it was missed and that it is let go, and
  * the score says how many are kept, only when they were in fact written.
  *
@@ -55,8 +56,8 @@ const nameOf = (id: string) => CONDITIONS.find((c) => c.id === id)!.name;
 const ASKED = asked(CONDITIONS).map((c) => c.id);
 const listed = (words: string[]) => (words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`);
 /* A round of the drill: its questions so far (a miss adds its second try as it is made), and
-   the answer given to each one answered. `opening` is the kept misses it began with, on `day`. */
-interface Drill { seed: number; questions: Question[]; answers: string[]; at: number; opening: string[]; day: string }
+   the answer given to each one answered. `opening` is the misses of another day it began with, on `day`. */
+interface Drill { seed: number; questions: Question[]; answers: string[]; at: number; opening: Miss[]; day: string }
 /* The last write to the device: the question it was for, what the device then held (read
    back), and the miss of another day the answer let go, if it did. */
 interface Wrote { at: number; missed: Miss[]; letGo?: Miss }

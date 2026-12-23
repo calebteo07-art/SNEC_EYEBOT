@@ -189,12 +189,31 @@ journal. Epics ship one phase per run, and every phase works on its own.
    three patients never missed (`MIXED` in `drill.ts`) are the round's opening, each kept
    miss in a place the seed gives; the score says "to ask early". The lock has a "Built
    (phase 6)" section.
-   - Next, phase 7: a kept miss comes back as a second try does (the second of phase 4's
-     leftovers below). Keep the view and the answer with the id and the day, so a day on it
-     opens on another view than the one missed, beside what it was mistaken for. The
-     record's shape changes: a record without them is read as it is now.
-     Check: a logic test where a kept miss with a view opens on another, failing first; an
-     old record still read.
+   Phase 7 (2026-12-23): a kept miss comes back as a second try does. The view and the
+   answer given are kept with the id and the day (`kept.ts`); a day on, `round` opens it on
+   another view, beside what it was mistaken for. A record without them is asked as it
+   was. The lock has a "Built (phase 7)" section.
+   - Next, phase 8: one record a student, not one a device (phase 4's leftover below). A
+     small map by mark, capped, so on a shared phone the next student's first answer does
+     not erase the last student's misses. An old record (one `who`) is read as it is now.
+     Check: a logic test where two students' misses both survive each other's answers,
+     failing first; the harness's "another student's record" step finds it still there.
+   - What phase 7 left, from its review:
+     - The answer once given is always among the four, in silence: among the first four
+       patients, one listing it as a wrong option is the kept miss 53 times in 100 (28 with
+       the id alone, 25 by place). Offering it only some of the time would blunt it and
+       lose some of the telling apart. Decide with the numbers.
+     - One view is kept. The third day may open on the first day's view again, and a day on
+       may open on the view the second try was on (short sight, two views: always). Keeping
+       every view missed on would close both.
+     - A miss said again as "Not sure" drops the answer kept before.
+     - Someone holding the device can read what was answered and on which view.
+     - `readKept` keeps a view the condition leaves clear and an answer alike to it; `round`
+       uses neither. Dropping them on reading needs `alike` in `kept.ts`.
+     - A kept view or answer changes the other nine patients' views and options for the
+       same seed (the places stay). Anything that replays a round must pass the same records.
+     - The harness asks from a record with a view and an answer only a day on; the third
+       day (a record rewritten on day two) is the logic test's.
    - What phase 6 left, from its review:
      - Place is blunted, not gone: with one kept, a patient among the first four is it one
        time in four, where any patient would be one in ten.
@@ -234,9 +253,6 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - "A deck's name is the server's" was added after a planted fault slipped past the
        check before it, and was not itself seen failing.
    - What phase 4 left, from its reviews:
-     - Only the id and the day are kept, so a kept miss does not come back on another view
-       than the one missed, or beside what it was mistaken for (a second try does both).
-       Keeping the view and the answer changes the record's shape: read old records as now.
      - One record a device: on a shared phone the next student's first answer erases the
        last student's. A record per mark (a small map, capped) would keep both.
      - The mark is a 32-bit hash of the id: it can be matched against a list of ids.

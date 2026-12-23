@@ -104,25 +104,37 @@ function optionsFor(c: LedgerCondition, pool: LedgerCondition[], roll: () => num
 }
 const changedBy = (c: LedgerCondition) => VIEWS.filter((v) => look(c, v.id) !== "").map((v) => v.id);
 
+/** A miss owed from another day: the condition, and where kept, the view it was missed on and
+ *  the condition it was mistaken for. An id alone is a miss with neither. */
+export type Early = string | { id: string; view?: View; chosen?: string };
+
 /** A round: every asked condition once, in the seed's order. Each opens on a view the
  *  condition changes, and is offered beside three conditions that are not alike to it: two
  *  of its kin where it has them, and one of any sort. The conditions in `early` (kept.ts's
  *  owed misses) are asked early: among the first few patients, they and `MIXED` others, each
  *  in a place the seed gives, so that where a patient comes says less of whether it was
  *  missed (less, not nothing: the lock's phase 6). The others keep the seed's order around
- *  them. */
-export function round(conditions: LedgerCondition[], seed: number, early: readonly string[] = []): Question[] {
+ *  them. An owed miss comes back as a second try does (phase 7): on another view than the
+ *  one it was missed on, where the condition changes more than one, and beside the condition
+ *  it was mistaken for, where that may still stand beside it. */
+export function round(conditions: LedgerCondition[], seed: number, early: readonly Early[] = []): Question[] {
   const pool = asked(conditions);
   const roll = dice(seed);
   const order = shuffled(pool, roll);
-  const owed = [...new Set(early)].map((id) => pool.find((c) => c.id === id)).filter((c): c is LedgerCondition => c !== undefined);
+  const misses = early.map((e) => (e && typeof e === "object" ? e : { id: e as string }));
+  const owed = [...new Set(misses.map((m) => m.id))].map((id) => pool.find((c) => c.id === id)).filter((c): c is LedgerCondition => c !== undefined);
   const others = order.filter((c) => !owed.includes(c));
   /* With nothing owed no place is drawn, and the round is the seed's own. */
   const places = owed.length > 0 ? shuffled(pool.slice(0, owed.length + MIXED).map((_, i) => i), roll).slice(0, owed.length) : [];
   return pool.map((_, i) => (places.includes(i) ? owed[places.indexOf(i)] : others.shift()!)).map((c) => {
-    const changed = changedBy(c);
-    const view = changed[Math.floor(roll() * changed.length)];
-    return { id: c.id, view, options: optionsFor(c, pool, roll) };
+    /* The first record of a condition is the one asked from, as it is the one read. */
+    const was = misses.find((m) => m.id === c.id);
+    const changed = changedBy(c), elsewhere = changed.filter((v) => v !== was?.view);
+    const views = elsewhere.length > 0 ? elsewhere : changed;
+    const view = views[Math.floor(roll() * views.length)];
+    /* (A condition is alike to itself, so the answer is never kept beside itself.) */
+    const keep = pool.filter((o) => o.id === was?.chosen && !alike(c, o));
+    return { id: c.id, view, options: optionsFor(c, pool, roll, keep) };
   });
 }
 
@@ -131,7 +143,7 @@ export function round(conditions: LedgerCondition[], seed: number, early: readon
  *  than one, and stands beside the condition it was mistaken for (nothing, after "not sure").
  *  It is made from the seed, its place and what was said, so a later answer changes nothing
  *  already asked; a return missed again is not asked a third time. */
-export function queue(conditions: LedgerCondition[], seed: number, answers: readonly string[], opening: readonly string[] = []): Question[] {
+export function queue(conditions: LedgerCondition[], seed: number, answers: readonly string[], opening: readonly Early[] = []): Question[] {
   const pool = asked(conditions);
   const first = round(conditions, seed, opening);
   const out = [...first];

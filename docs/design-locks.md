@@ -2338,7 +2338,7 @@ known limit, "nothing of a round is kept", and amends two of phase 3's lines, na
 - *What is kept.* A first asking missed, wrong or "Not sure", is kept on the device as the
   condition's id and the Singapore day, as soon as it is told: a round left half way
   remembers. Each answer is added to what the device holds when it is given, so two tabs
-  do not write over each other. Nothing else is kept, and nothing leaves the device. The
+  do not write over each other. Nothing else is kept (phase 7: the view and the answer given are), and nothing leaves the device. The
   record carries a mark made from the student's id that does not hold it; another student's
   record on a shared phone opens nothing for me, and is written over by my own first answer.
 - *What it does.* From another day on, every kept miss opens the round: the oldest first,
@@ -2366,7 +2366,7 @@ known limit, "nothing of a round is kept", and amends two of phase 3's lines, na
     (Done in phase 6, below.)
   - A kept miss opens on any view the condition changes and beside any three, not on
     another view than the one missed or beside what it was mistaken for: only the id and
-    the day are kept.
+    the day are kept. (Done in phase 7, below.)
   - At 320 by 568 the sentence under "Right." is a scroll away, as the answer's row is.
   - A second try's "You missed this one before." means earlier in this round; nothing
     says so now that a miss can also be an earlier day's.
@@ -2455,6 +2455,47 @@ concepts: two sentences change a word each.
     most of the round.
   - "Early" is not counted out for the student: the score does not say "among the first
     five".
+
+**Built 2026-12-23 (phase 7): a kept miss comes back as a second try does.** Held by
+`vision_drill_logic.mjs` rule 10 (`round` asked from records, over 400 seeds, and what
+`kept.ts` reads and writes) and `vision_assert.mjs` section 8 (the record on the device,
+and the screen a day on). It closes phase 4's second known limit and amends one of its
+lines, marked there. Nothing new is drawn and no word changes, so there were no concepts.
+- *What is kept.* With the condition's id and the day: the id of the view the first asking
+  was on, and the id of the condition answered. "Not sure" said nothing, and keeps no
+  answer. Missed again on another day, the record is that day's: its view and its answer.
+- *What it does.* A day on, a kept miss opens on another view than the one it was missed
+  on, where the condition changes more than one (presbyopia changes the label alone, and
+  opens there again), and the condition it was mistaken for is one of the three beside it.
+  That is the rule a second try has had since phase 3c: getting it right then is knowing
+  the condition, not the picture it was last seen in, and it is told apart from the one it
+  was taken for. Where it comes in the round is phase 6's and does not change.
+- *An old record.* One written before this has an id and a day. It is read as it was, and
+  asked as it was: on any view the condition changes, beside any three. Nothing is
+  rewritten until it is answered.
+- *What cannot be used is as nothing kept.* A view the screen does not have or the
+  condition leaves clear, and an answer that is the condition itself, is never asked, or
+  is alike to it (it could not have been an option): the miss is still asked, without it.
+- *Still nothing while it asks.* Four names and a view, as any patient has. The answer
+  once given is among them every time it was said, and that is a cue to a student who
+  remembers saying it. A second try gives the same cue and says it is one; this one is
+  silent, and it adds to phase 6's place. Measured over 6,000 rounds with one miss kept:
+  among the first four patients, one that lists the answer once given as a wrong option is
+  the kept miss 53 times in 100 (28 with only the id kept; place alone is 25).
+- *Known limits*, each in the backlog:
+  - One view is kept, the last first asking's. Missed on the board, then a day on at
+    night, the third day may open on the board again (short sight changes two views, and
+    always does).
+  - The second try of the day of the miss is not kept: a day on may open on the view the
+    second try was on (short sight always does).
+  - The cue above: the answer once given is always among the four.
+  - A miss said again as "Not sure" keeps no answer: the one from before is dropped.
+  - Someone holding the device can now read what was answered and on which view, beside
+    which conditions were missed (phase 4's limit on the mark, wider).
+  - What cannot be used is still read and kept until the next answer to that patient: "as
+    nothing kept" is true of the asking, not of the device.
+  - The answer kept is one condition. Taken for two different conditions on two days,
+    only the later stands beside it.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
