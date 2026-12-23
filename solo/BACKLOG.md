@@ -173,11 +173,38 @@ journal. Epics ship one phase per run, and every phase works on its own.
    on another view where the condition changes more than one, beside the condition it was
    mistaken for); the score is the first asking's. `queue`, `NOT_SURE` and `tally` in
    `drill.ts`. The lock has a "Built (phase 3c)" section.
-   - Next, phase 3d: the centre of a loss follows what the view is of (the third part's
-     first item below: dry AMD's patch sits under the queue board's number). It changes
-     what the drill's hardest pictures show.
-     Check: a logic test with the point off the middle, failing first; the harness's
-     red-pixel count under dry AMD near none.
+   Phase 3d (2026-12-23): the tunnel, the centre's loss and the distortion are centred on
+   the point each view's eye looks at (`gazeOf` in `scene.ts`: the board's number, the
+   label's middle line), not on the frame's middle. Dry AMD takes all of the board's number
+   (it took 91%); the tunnel leaves it whole. The lock has a "Built (phase 3d)" section.
+   - Next, phase 4: the drill remembers. A condition missed today is asked first tomorrow,
+     kept on the device (nothing of a round is kept now; bump `PERSIST_SCHEMA_VERSION` if
+     the kept state changes shape). It starts with concepts and a lock: what the screen
+     says when it brings one back, and how long a miss is kept.
+     Check: a logic test where yesterday's miss opens today's round, failing first; a
+     harness step with the clock pinned a day on.
+   - What phase 3d left, from its reviews:
+     - Nothing says the patch moves with the eye: a student could take the board for
+       covered. No sentence in the ledger says it, so the frame cannot yet. Look in the
+       knowledge base for one that does ("central scotoma", "eccentric viewing").
+     - Dry AMD's board is a grey block in the board's outline: by day it can read as a
+       picture that did not load, at night as a screen switched off under a lit lamp.
+     - On the label "1 drop" goes without a trace and the ends of the lines beside it can
+       still be read ("Ri…ye", "4 tim… a day"): it reads as a whole instruction with the
+       amount missing. The 84% is a mean.
+     - The tunnel on the label keeps every word and the bottle fades into a grey close to
+       its own: a card on grey, not a field that has closed. Its grey differs by view
+       (190 by day, 228 on the label, 25 at night), which can be read as meaning something.
+     - Wet AMD's board reads as a waving flag and "1 drop" as italics; the ceiling panels
+       wave too.
+     - The night view's point has no pixel check of its own: it rests on
+       `gazeOf("board") === gazeOf("night")` and the one board drawn for both.
+     - The harness holds `gazeOf` to the ink's box within 2 px, reading the source's
+       function beside the served picture: a build older than the source would pass.
+     - `seen` following the eye is used by no offered condition (none has a tunnel with
+       floaters); the logic test alone holds it.
+     - The distortion clamps its samples at the frame when the point is within its reach
+       of an edge. Neither point is.
    - What phase 3c left, from its reviews:
      - The tenth patient missed, with no other miss, comes back at once. A second try could
        wait for a round of its own ("these two again tomorrow") once anything is kept.
@@ -256,18 +283,11 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The plate shows one sentence per effect, so "the lines have become wavy in the
        centre", which says more to a student than "distortion", is cited and never shown.
        A second sentence on a plate is a change to the lock.
-     - The wave is centred on the middle of the picture, as the losses are (below).
      - The harness's new checks passed on their first run and were not seen failing; the
        four timings of the distortion are two off and two on.
      - The bank's "New distortion and a fresh scotoma can signal active (wet) AMD" is no
        longer cited: nothing draws a scotoma for wet AMD. Decide whether it should.
    - What the third part left, from its review:
-     - A loss is centred on the picture's middle, not on what the view is of. Dry AMD's
-       patch sits below the queue board and half of the number stays; on the label "4
-       times a day" stays. Give each view the point it looks at (`scene.ts` knows where
-       the board and the label are) and centre the tunnel and the centre's loss there.
-       Check: a logic test with the point off the middle, failing first; the harness's
-       red-pixel count under dry AMD near none.
      - The bank's field cards give glaucoma an arcuate scotoma (and the knowledge base
        "Arcuate/Bjerrum scotoma → glaucoma"). The picture draws the plate's sentence only.
        Decide whether a second sentence and a second picture belong, or a line on the plate.

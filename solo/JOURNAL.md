@@ -2,6 +2,82 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-23: the centre is where the eye looks (thirty-third cloud run)
+
+- **Orient:** CI green at `2a3d322`; the docs push after it (`4c0d050`) was still running
+  and finished green. No note from Caleb. A Wednesday, `competition` five commits ahead:
+  no sync. Fetched again after picking, before each build and before pushing: nobody was
+  on it.
+- **Item:** backlog item 4, phase 3d: the centre of a loss follows what the view is of.
+- **Shipped:** `4ba5f43`. No dependency.
+  - `scene.ts`: `gazeOf(view)`, the point the view's eye is on: the middle of the board's
+    number (480, 255) by day and at night, the middle of "1 drop" (480, 374) on the label.
+  - `effects.ts`: `still` and `render` take that point (the frame's middle when none is
+    given, byte for byte as before). The tunnel, the centre's loss and the distortion are
+    the same shapes moved there whole. The loss table is as long as the furthest corner
+    is away. "Lost first", the curtain, the floaters and the flashes do not follow it.
+  - `VisionScreen.tsx`: one line, the point handed to `still`.
+  - The lock has a "Built (phase 3d)" section, and the two known limits it closes say so.
+- **Concepts.** Three, as nine pictures each from the served corridor's own bytes
+  (`.tmp/vision-concepts/gaze/`, on the box that made them): the frame's middle (as
+  built); the number and the label's middle line; the number and the dose line. A fresh
+  reviewer ranked the middle line first (it takes what the patient is reading and sits
+  evenly on the label), the dose line second (the patch slides off the label's foot, the
+  tunnel cuts "EYE DROPS" to a ghost, and no source picks that line), the frame last
+  ("teaches that central loss spares what you look at, dishonest by accident").
+- **Decided, and why.**
+  - *The distortion follows the point too.* Its sentence says "in the centre", the same
+    centre; the fourth part's known limit is closed with the third's.
+  - *Glaucoma's "lost first" stays on the frame.* The lock holds it to all four edges
+    alike, and moving it 65 px up would lose the floor before the ceiling for no sentence.
+  - *No size or strength changed.* The reviewer said the number gone whole asserts a
+    strength no source gives. It is the old patch, moved: the lock's standing line says
+    every size is an illustration. What it now reads as is in the backlog.
+  - *Nothing on screen says the patch moves with the eye.* No ledger sentence says it. In
+    the lock as a known limit and in the backlog, with where to look for one.
+- **Independent review** (a second fresh subagent, given the diff and ten invariants, not
+  my conclusions; it ran 532 old-against-new comparisons at seven sizes, every kind, all
+  identical with no point given, and read the served pictures against the source's
+  arithmetic, byte for byte). One must-fix, fixed: **nothing held `gazeOf` to the ink.**
+  The harness compared its own copy of the two points with the picture; the function could
+  have moved 30 px and passed. The harness now imports `gazeOf`, within 2 px of the ink's
+  box. Taken from the should-fixes: the label's point was 2.5 px high (372, now 374; the
+  board's 254, now 255); the lock said the tunnel keeps all three lines (it takes 0.4% of
+  the longest); a check that passed with the tunnel anywhere is gone. Left, in the
+  backlog: the rest.
+- **Test first:** the logic test failed first at import, then, with `gazeOf` alone
+  written, at "tunnel: looking elsewhere is another picture". Its other cases were not
+  seen failing one by one: 19 mutations of `effects.ts` and `scene.ts` against a scratch
+  copy, 19 caught, both controls survived, run again on the final tree.
+- **The harness's new checks, and two that proved nothing.** A build with the eye on the
+  frame's middle (the old picture) was caught by four checks and passed two I had written
+  for it: "the number is under the loss" counted pixels still red, and a pixel a tenth
+  left is not red. So the old check that said "most of the number is under the loss" had
+  been true while the number could be read. The new measure is the share each ink pixel
+  has moved to the grey; the same planted build is then caught by seven named checks. A
+  third check of mine expected the tunnel to leave the dose line whole to the pixel (it
+  takes 0.4%), and a fourth compared the point with the ink's centre of mass, which for
+  "1 drop" is 4 px right of the words' middle: both were my expectation, not the picture,
+  and both are written to the picture now. A 4 px drift planted in `gazeOf` fails both
+  binding checks.
+- **Looked at:** 390x844 and 1440x900, dry AMD on the board and the label, the tunnel on
+  the label, wet AMD on the board (`.tmp/solo-shots/2026-12-23c/`), before the review's
+  2 px; and the reviewer's own sheets at both sizes.
+- **Not run here:** the other browser harnesses, apart from the craft gate and the
+  route-styles harness. The change is the vision screen's own files; CI runs them all.
+- **Counts:** pytest 3,053 passed (unchanged: no Python and no ledger change). Typecheck
+  clean. Logic harnesses 64 of 64. Source lint and the slop detector clean. The vision
+  harness 682 of 682, the craft gate and the route-styles harness passed. `/vision`'s
+  first load is 810.1 kB of script raw (254.6 gzipped, unchanged to the decimal).
+  Measured on the picture: dry AMD takes 100.0% of the board's number (90.6% before) and
+  94%, 100% and 84% of the label's three lines (98%, 96% and 49% before); the tunnel takes
+  none of the number and 0.4% of the dose line (8.0% before). `still` at full size is as
+  fast as it was (the reviewer's medians, old and new: 21.6 and 20.9 ms).
+- **CI:** `4ba5f43` green on the first attempt (run 51276946484): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 4, the drill remembers: a condition missed today is asked first
+  tomorrow, kept on the device. It starts with concepts.
+
 ## 2026-12-23: "Not sure" and the second try in the drill (thirty-second cloud run)
 
 - **Orient:** CI green at `26c4108`; the docs push after it (`2c577ba`) was still running

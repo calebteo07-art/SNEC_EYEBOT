@@ -145,9 +145,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   A mutant that does not parse is caught for nothing: every mutant must still import.
 - Tests that fail at collection were not seen failing one by one: say so, and let the
   mutations carry it. A scratch script needs `PYTHONPATH=<clone>`.
-- To prove a build needs no network, `rm -rf frontend/.next` first and build with
-  `HTTPS_PROXY=http://127.0.0.1:9`: a warm `.next` passed the old tree with the network cut.
-  `next/font` takes literals only (no helper, no variable in its arguments).
 - A mutation script rewrites the files it mutates and writes the originals back at the end.
   Never edit those files while it runs (my edit would be undone), and never start the full
   pytest beside it. A mutant that a correct ledger hides is a rule with no test of its own.
@@ -180,3 +177,7 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   the name, and read the serve's exit before the harness's. Anything that moves the box (a
   scroll to its top) puts the next key under the last press: ask what is drawn where the
   finger was, at 320 px too.
+- A count of pixels over a threshold cannot tell half gone from gone: on 2026-12-23 "the
+  number is under the loss" had passed while the number could be read. Measure the share
+  (how far each ink pixel has moved to the grey). A harness constant copied from the code
+  holds nothing: import the function. And a word's middle is its box's, not its ink's.
