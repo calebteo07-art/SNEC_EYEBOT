@@ -2,6 +2,76 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-23: a kept miss comes back on another view (thirty-seventh cloud run)
+
+- **Orient:** CI green at `2d65ab9`; the docs push after it (`a732c35`) was still running
+  when I began. No note from Caleb. A Wednesday, `competition` ten commits ahead: no sync.
+  Fetched again after picking, before the review, after it and before pushing: nobody was
+  on it.
+- **Item:** backlog item 4, phase 7: a kept miss comes back as a second try does.
+- **Shipped:** `cbbf1ad`. No dependency.
+  - `kept.ts`: a miss is kept with the view its first asking was on and the condition
+    answered ("Not sure" keeps no answer). `readKept` reads each only where it is one;
+    `owed` gives the misses, not their ids.
+  - `drill.ts`: `round` and `queue` take the misses. An owed one opens on another view
+    than the one kept, where the condition changes more than one, with the condition it
+    was mistaken for among the four.
+  - `VisionScreen.tsx`: the round's state holds the misses. No word and no rule of the
+    screen changes.
+  - The lock has a "Built (phase 7)" section; one of phase 4's lines points to it.
+- **No concepts:** nothing new is drawn and no sentence changes.
+- **Decided, and why.**
+  - *The second try's rule, a day later.* Another view asks whether I know the condition
+    or the picture I last saw it in; the answer once given beside it makes me tell the two
+    apart. It was already the rule inside a round.
+  - *An old record is asked as it was, and not rewritten.* A record with an id and a day
+    gives the very round it gave before: one of seed 7's is spelled out from the old file.
+  - *What cannot be used is as none,* and the miss is still asked: a view the condition
+    leaves clear, an answer alike to it (it could never have been an option) or never asked.
+  - *One view and one answer are kept,* the last first asking's. Every view missed on would
+    make the third day better and the record a list; it is in the backlog.
+  - *The cue is written down, with its number.* The answer once given is always among the
+    four, in silence. The reviewer measured it and the lock says it; I did not blunt it in
+    this phase, because offering it only sometimes also loses some of the telling apart.
+- **Independent review** (a fresh subagent, given the diff and ten invariants, not my
+  conclusions; it compared `round` and `queue` with the old file 52,091 times with nothing
+  kept beside the ids, none differing; 10,011 kept misses over 4,000 seeds, none on the
+  view missed; 8,052 kept answers, all among the options; 3,000 junk records, none thrown,
+  none unfair; 21 mutants of its own, 20 caught). Three must-fixes, all fixed:
+  - **The lock said its limits were in the backlog** and the backlog was not in the change.
+    It is now, in the same commit.
+  - **The harness's heading said the other tab's record is asked from.** It never is: it is
+    today's. The heading names the full disk's alone.
+  - **"A view the condition leaves clear is as no view" was tested on presbyopia,** which
+    has one view, so anything passes. Short sight with the label is the case that can
+    fail, over 400 seeds, on both its views.
+  Should-fixes, fixed: a `null` among the misses threw where it used to open nothing; the
+  second try from records is now held to another view and to an unchanged round; one round
+  with an id owed is a literal from the old file; two stale comments; the lock's "may" says
+  where it is "always" (short sight) and the cue's sentence carries the numbers.
+  Left, in the backlog: the rest.
+- **The cue, measured** (the reviewer's 6,000 rounds, one miss kept): among the first four
+  patients, one that lists the answer once given as a wrong option is the kept miss 53.2%
+  of the time; with the id alone 27.6%; by place alone 25%.
+- **Test first:** the logic test failed on its first new case ("each with the view it was
+  missed on") with the modules untouched. The harness failed on the old build with the new
+  modules: eight checks, then a wait that could not end. Then 23 mutations of `round`,
+  `keep`, `readKept` and `owed`, on a scratch copy: 21 caught, both controls survived. One
+  survivor on the first run was no missing test: `o !== c` beside `!alike(c, o)`, and a
+  condition is alike to itself. I cut the clause.
+- **Looked at:** nothing. No pixel and no word differs; the harness reads the view and the
+  four names from the screen.
+- **Not run here:** the other browser harnesses, apart from the craft gate and the
+  route-styles harness. The change is the vision screen's own files; CI runs them all.
+- **Counts:** pytest 3,055 passed (unchanged: no Python). Typecheck clean. Logic harnesses
+  65 of 65. Source lint and the slop detector clean. The vision harness 745 of 745 (was
+  741), four runs of four, the round being the clock's. The craft gate and the
+  route-styles harness passed. `/vision`'s first load is 810.1 kB of script raw (254.6
+  gzipped) and 102.7 kB of styles (21.1): all unchanged.
+- **CI:** `cbbf1ad` green on the first attempt (run 51379330455): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 8, one record a student and not one a device.
+
 ## 2026-12-23: a kept miss is asked early, not first (thirty-sixth cloud run)
 
 - **Orient:** CI green at `d266208`; the docs push after it (`9642b6f`) was still running

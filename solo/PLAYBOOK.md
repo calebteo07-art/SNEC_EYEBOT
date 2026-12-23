@@ -143,6 +143,11 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - A mutation script's patterns go stale when the code moves. Count "no match" as a failure,
   and keep one mutation that must survive, to show the script can tell the difference.
   A mutant that does not parse is caught for nothing: every mutant must still import.
+- A rule with "where it can" is tested where it can: on 2026-12-23 "a view the condition
+  leaves clear is as no view" ran on presbyopia, which has one view, and any code passed.
+  Find the case in the data where the rule has a choice (short sight, two views) first. A
+  claim that something "is in the backlog" is true only if the backlog is in the commit.
+  And a pattern found twice in a file is a "no match" too: anchor it to the line before.
 - A mutation script rewrites the files it mutates and writes the originals back at the end.
   Never edit those files while it runs (my edit would be undone), and never start the full
   pytest beside it. A mutant that a correct ledger hides is a rule with no test of its own.
