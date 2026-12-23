@@ -5,11 +5,14 @@ with. The guards trusted that role alone, so a demoted admin could still promote
 and a removed trainer could still read every student's name and email, until it expired.
 The supervisors table (plus SUPER_ADMIN_EMAIL) is the authority now, read per request.
 """
+import importlib
+import pkgutil
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
 
+from tools.api import routers
 from tools.api.server import app
 from tools.shared.jwt_utils import (
     _current_staff_role as real_lookup,   # taken before conftest's per-test stub goes in
@@ -41,11 +44,18 @@ def account():
 
 
 def _guarded(guard) -> list[tuple[str, str]]:
-    """Every (method, path) whose dependencies include `guard`, asked of the app itself."""
+    """Every (method, path) whose dependencies include `guard`, from every router module.
+
+    Not from app.routes: newer FastAPI lists an included router there as one opaque entry, so
+    the scan was complete on 0.136 and empty on 0.168.
+    """
+    modules = [importlib.import_module(f"{routers.__name__}.{m.name}")
+               for m in pkgutil.iter_modules(routers.__path__)]
     return sorted(
         (method, route.path.replace("{", "").replace("}", ""))
-        for route in app.routes
-        if any(d.call is guard for d in getattr(getattr(route, "dependant", None), "dependencies", []))
+        for module in modules
+        for route in module.router.routes
+        if any(d.call is guard for d in route.dependant.dependencies)
         for method in route.methods
     )
 
