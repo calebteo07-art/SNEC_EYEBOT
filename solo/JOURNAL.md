@@ -2,6 +2,87 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-23: the drill remembers a miss overnight (thirty-fourth cloud run)
+
+- **Orient:** CI green at `4ba5f43`; the docs push after it (`99de806`) was still running
+  and finished green. No note from Caleb. A Wednesday, `competition` five commits
+  ahead: no sync. Fetched again after picking, before each build and before pushing:
+  nobody was on it.
+- **Item:** backlog item 4, phase 4: the drill remembers.
+- **Shipped:** `4a207f3`. No dependency.
+  - `kept.ts` (new): what the device keeps. `readKept`, `owed`, `keep`, `since`, `dayOf`,
+    `whoOf`. A first asking missed is an id and a Singapore day; from another day on it is
+    owed; a first asking got right on another day lets it go.
+  - `drill.ts`: `round` and `queue` take the conditions that open the round. With none,
+    the round is the round it was (the reviewer compared 150 seeds with the old file).
+  - `VisionScreen.tsx`: a round begins from what the device holds; each answer is added to
+    a fresh read of the device; a sentence under "Right." when a miss is let go, and one
+    under the score for what is kept.
+  - The lock has a "Built (phase 4)" section; three of phase 3's lines point to it.
+- **Concepts.** Three, mocked on the served screen at 390 by 844
+  (`.tmp/vision-concepts/kept/`, on the box that made them): the hint says "You missed
+  this one yesterday." while it asks; nothing while it asks, a sentence with the verdict
+  and a line on each miss of the score; the door says "Test me: 2 from yesterday" and the
+  count "From yesterday 1 of 2". A fresh reviewer ranked the silent one first: with one or
+  two kept, saying so picks the answer out of the four names, and the right answer that
+  lets a miss go has to be one I can trust. Taken from the losers: one sentence on the
+  score, and the words "Kept on this device".
+- **Decided, and why.**
+  - *A miss is owed from another day, not from the next round.* The second try is the
+    same day's practice; the night between is this one's. A right answer on the day of
+    the miss settles nothing, for the same reason.
+  - *Kept until got right, with no expiry.* A miss does not stop being one after a week,
+    and the record holds ten ids at most.
+  - *"Yesterday" and "3 days ago", against the reviewer's "an earlier day".* The record has
+    the day of the last miss, so the exact word is true, and it is the plainer one. A day
+    the clock says has not come is "before".
+  - *One record a device, under a mark, kept through sign-out.* The session is a browser
+    session, so clearing on sign-out would forget most nights. The cost is in the lock: on
+    a shared phone the next student's first answer erases the last student's record.
+  - *The mark is a short hash of the student's id.* It keeps the id out of the device's
+    storage after sign-out. It is not a secret, and the lock says so.
+  - *The day is Singapore's,* as the League's is, whatever the device's zone.
+  - *The kept misses are first, in a known place.* That is a cue to a student who read the
+    count yesterday. In the lock and the backlog.
+- **Independent review** (a second fresh subagent, given the diff and ten invariants, not my
+  conclusions; it drove the served build, fuzzed `keep` against a model of its own over six
+  days, and compared the new `round` with the old file's). No must-fix. Two should-fixes,
+  both reproduced on the build and both fixed:
+  - **The write was the whole record from the round's start, made again on "Next
+    patient".** Two tabs wrote over each other: a miss told in one was erased by the other
+    moving on. Each answer is now added to what the device holds at that moment, in the
+    press's own handler, once a question.
+  - **"It no longer opens your round." was shown when the write had failed** (a full disk
+    that can still be read): the miss was still on the device. The sentence is now shown
+    only when the write was read back, as the score's is.
+  Taken from the notes: phase 3's three lines that said "nothing is kept" point to phase
+  4; the shared-phone loss and the weak mark are known limits in words. Left, in the
+  backlog: the rest.
+- **Test first:** the logic test failed first at import, so its cases were not seen failing
+  one by one: 23 mutations of `kept.ts` and `drill.ts` against a scratch copy, 21 caught on
+  the first run, both controls survived. The two survivors were thin tests (a second try
+  missed again could have re-ordered the record; "2026-02-30" passed as a day): one
+  assertion each, and both are caught now. I did not run all 23 again after those two
+  edits, only the two and a control. The harness section failed first on the old build (no
+  record on the device). Its checks for the review's two fixes passed on their first run,
+  so I planted both faults in one build (the write un-gated; "Next patient" writing the
+  round's record over the device): six named checks failed, 22 of 28.
+- **Looked at:** 390x844, 320x568 and 1440x900: asking a kept miss, the let-go verdict, the
+  score with nine kept (`.tmp/solo-shots/2026-12-23d/`), before the review's fixes; they
+  changed no pixel of those states.
+- **Not run here:** the other browser harnesses, apart from the craft gate and the
+  route-styles harness. The change is the vision screen's own files; CI runs them all.
+- **Counts:** pytest 3,053 passed (unchanged: no Python). Typecheck clean. Logic harnesses
+  64 of 64; the drill's holds 400 openings over 400 seeds. Source lint and the slop detector
+  clean. The vision harness 709 of 709 (was 682), the craft gate and the route-styles
+  harness passed. `/vision`'s first load is 810.1 kB of script raw (254.6 gzipped,
+  unchanged: the screen's own chunk comes after it and is 37.4 kB raw) and 102.0 kB of
+  styles (21.1; was 101.9).
+- **CI:** `4a207f3` green on the first attempt (run 51297234904): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 5, a missed condition reaches the cards: a door from the score to the
+  cards its sentences were cut from. It starts with concepts.
+
 ## 2026-12-23: the centre is where the eye looks (thirty-third cloud run)
 
 - **Orient:** CI green at `2a3d322`; the docs push after it (`4c0d050`) was still running

@@ -143,8 +143,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - A mutation script's patterns go stale when the code moves. Count "no match" as a failure,
   and keep one mutation that must survive, to show the script can tell the difference.
   A mutant that does not parse is caught for nothing: every mutant must still import.
-- Tests that fail at collection were not seen failing one by one: say so, and let the
-  mutations carry it. A scratch script needs `PYTHONPATH=<clone>`.
 - A mutation script rewrites the files it mutates and writes the originals back at the end.
   Never edit those files while it runs (my edit would be undone), and never start the full
   pytest beside it. A mutant that a correct ledger hides is a rule with no test of its own.
@@ -181,3 +179,7 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   number is under the loss" had passed while the number could be read. Measure the share
   (how far each ink pixel has moved to the grey). A harness constant copied from the code
   holds nothing: import the function. And a word's middle is its box's, not its ink's.
+- Anything written to the device is written by the press that caused it, from a fresh read,
+  and never from a snapshot in an effect: on 2026-12-23 an effect keyed on the round wrote
+  the round's first reading back on every "Next", over another tab. And a sentence that
+  says a thing was saved or removed waits for the write to be read back.

@@ -177,12 +177,37 @@ journal. Epics ship one phase per run, and every phase works on its own.
    the point each view's eye looks at (`gazeOf` in `scene.ts`: the board's number, the
    label's middle line), not on the frame's middle. Dry AMD takes all of the board's number
    (it took 91%); the tunnel leaves it whole. The lock has a "Built (phase 3d)" section.
-   - Next, phase 4: the drill remembers. A condition missed today is asked first tomorrow,
-     kept on the device (nothing of a round is kept now; bump `PERSIST_SCHEMA_VERSION` if
-     the kept state changes shape). It starts with concepts and a lock: what the screen
-     says when it brings one back, and how long a miss is kept.
-     Check: a logic test where yesterday's miss opens today's round, failing first; a
-     harness step with the clock pinned a day on.
+   Phase 4 (2026-12-23): the drill remembers. A first asking missed is kept on the device
+   with its day (`kept.ts`); from another day on it opens the round, oldest first, and is
+   let go by a first asking got right on another day. Nothing says so while it asks; a
+   right answer and the score do. The lock has a "Built (phase 4)" section.
+   - Next, phase 5: a missed condition reaches the cards. The memory engine has decks by
+     topic and the ledger cites `tools/flashcards/static_cards.py`: after a round, offer
+     the cards a missed condition's sentences were cut from ("3 cards on glaucoma"), as a
+     door to the stage and not a write to anyone's schedule. It starts with concepts and a
+     lock (where the door is, and what it says when no card is cited).
+     Check: a logic test that maps every asked condition to its cited cards from the
+     ledger, failing first; a harness step from the score to the deck.
+   - What phase 4 left, from its reviews:
+     - Place is a cue: "2 to ask first" yesterday tells me the first two patients today.
+       Mix the kept among the opening four or five.
+       Check: a logic test over seeds where a kept miss is not always first, failing first.
+     - Only the id and the day are kept, so a kept miss does not come back on another view
+       than the one missed, or beside what it was mistaken for (a second try does both).
+       Keeping the view and the answer changes the record's shape: read old records as now.
+     - One record a device: on a shared phone the next student's first answer erases the
+       last student's. A record per mark (a small map, capped) would keep both.
+     - The mark is a 32-bit hash of the id: it can be matched against a list of ids.
+     - A second try's "You missed this one before." now has two possible meanings. Say
+       "earlier in this round" (it changes a held string in the harness: the design did).
+     - "N days ago" and "before" are held by the logic test and never seen in the harness.
+     - Nothing in the harness asserts that no request is made while a round is played (the
+       reviewer watched: none but GETs).
+     - At 320x568 the sentence under "Right." is a scroll away, as the answer's row is.
+     - If the signed-in student changes while a round is open, the round's answers are
+       written under the new mark. The screen would have to stay mounted across a sign-in.
+     - The tenth patient missed alone still comes back at once (phase 3c's first limit):
+       now that something is kept, a lone last miss could wait for tomorrow instead.
    - What phase 3d left, from its reviews:
      - Nothing says the patch moves with the eye: a student could take the board for
        covered. No sentence in the ledger says it, so the frame cannot yet. Look in the
