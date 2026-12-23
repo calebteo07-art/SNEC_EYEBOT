@@ -74,8 +74,9 @@ async def _league_standing(student_id: str, profile: dict) -> dict | None:
     a None the HUD simply omits — a student's quests do not depend on knowing their rank.
     """
     try:
-        profiles = await db.get_active_leaderboard_profiles()
+        # One consent read: the names below and the helper's joins are of the same rows.
         consent = await db.get_all_consent()
+        profiles = await db.get_active_leaderboard_profiles(consent=consent)
     except Exception:
         return None
     if not profiles:

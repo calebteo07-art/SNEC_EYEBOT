@@ -818,9 +818,10 @@ async def leaderboard(background: BackgroundTasks, role: str | None = None,
     try:
         # get_active_leaderboard_profiles = active students (access revoked → dropped
         # immediately, same filter the admin roster uses) PLUS staff (trainers/admins,
-        # matched via supervisors). consent is still needed for the display-name map.
-        profiles = await db.get_active_leaderboard_profiles()
+        # matched via supervisors). consent is still needed for the display-name map, so
+        # it is read once here and handed to the helper, which joins on the same table.
         consent = await db.get_all_consent()
+        profiles = await db.get_active_leaderboard_profiles(consent=consent)
     except Exception:
         return LbResponse(entries=[], you_hidden=False, display_name=None, roles=[])
 

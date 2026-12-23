@@ -8,6 +8,7 @@ a week closes. It also must not 500 or hang the whole payload when the board is 
 from datetime import date
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tools.api.server import app
@@ -68,15 +69,43 @@ def test_a_student_already_inside_the_cut_needs_nothing():
     assert league["xp_to_promotion"] == 0
 
 
-def test_an_unavailable_board_is_null_and_never_breaks_the_payload():
+@pytest.mark.parametrize("down", ["get_all_consent", "get_active_leaderboard_profiles"])
+def test_an_unavailable_board_is_null_and_never_breaks_the_payload(down):
+    # Consent is read first now, so it is stubbed here too; each read takes its turn to fail.
+    reads = {"get_all_consent": AsyncMock(return_value=CONSENT),
+             "get_active_leaderboard_profiles": AsyncMock(return_value=BOARD)}
+    reads[down] = AsyncMock(side_effect=RuntimeError("board down"))
     with patch("tools.api.routers.home.get_profile",
                AsyncMock(return_value={"student_id": "ann", "weak_topics": []})), \
+         patch("tools.api.routers.home.db.get_all_consent", reads["get_all_consent"]), \
          patch("tools.api.routers.home.db.get_active_leaderboard_profiles",
-               AsyncMock(side_effect=RuntimeError("board down"))), \
+               reads["get_active_leaderboard_profiles"]), \
          patch("tools.api.routers.home.app_today", return_value=TODAY):
         body = client.get("/api/home", cookies=_cookies()).json()
     assert body["league"] is None
     assert len(body["quests"]) == 3      # the rest of the payload is unaffected
+
+
+def test_the_strip_reads_each_table_once():
+    # Home is opened more often than the board, and its strip needs the same two things of
+    # `student_consent`: the names, and the board helper's joins. One read serves both.
+    emails = [{**c, "email": f"{c['student_id']}@test.com"} for c in CONSENT]
+    profiles = AsyncMock(return_value=BOARD)
+    approved = AsyncMock(return_value=[{"email": c["email"]} for c in emails if c["student_id"] != "last"])
+    consent = AsyncMock(return_value=emails)
+    supervisors = AsyncMock(return_value=[])
+    a, _, _, d, e = _patched()
+    with a, d, e, \
+         patch("tools.shared.db.get_all_profiles", new=profiles), \
+         patch("tools.shared.db.get_all_approved", new=approved), \
+         patch("tools.shared.db.get_all_consent", new=consent), \
+         patch("tools.shared.db.get_all_supervisors", new=supervisors):
+        league = client.get("/api/home", cookies=_cookies()).json()["league"]
+    assert consent.await_count == 1, f"consent scanned {consent.await_count}x"
+    assert (profiles.await_count, approved.await_count, supervisors.await_count) == (1, 1, 1)
+    # "last" has lost access: ann is fourth in a pool of four, and three go up.
+    assert (league["rank"], league["pool_size"], league["promote_count"]) == (4, 4, 3)
+    assert league["xp_to_promotion"] == 200
 
 
 def test_home_never_runs_the_league_background_jobs():

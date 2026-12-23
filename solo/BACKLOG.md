@@ -480,10 +480,19 @@ journal. Epics ship one phase per run, and every phase works on its own.
      looked at properly: a vitreous haemorrhage ("sudden floaters and vision loss") and
      higher-order aberrations after refractive surgery ("glare, haloes, starbursts").
 
-5. **One consent read on `/api/leaderboard`.** `tools/api/routers/student.py` calls
-   `get_active_leaderboard_profiles()` and `get_all_consent()` separately. Hand the
-   consent rows in, the way the League result already does.
-   Check: a pytest that counts consent reads fails first, then passes. Response unchanged.
+5. **Done 2026-12-23: one consent read on `/api/leaderboard`, and on Home's league strip.**
+   Each route reads `student_consent` once and hands the rows to
+   `get_active_leaderboard_profiles(consent=)`: four table reads a request where there
+   were five. Held by `test_leaderboard_reads_each_table_once` and
+   `test_the_strip_reads_each_table_once`. What is left of it:
+   - `admin_activity` in `tools/api/routers/admin.py` reads consent and then calls the
+     helper with nothing, so the staff feed still scans the table twice. Hand it in.
+     Check: a pytest that counts the feed's consent reads, failing first.
+   - Home opens with the same four cohort reads the board makes, a few seconds apart, on
+     every visit. A short per-worker read cache of the ranked cohort (the case cache's
+     kind: idempotent, never shared state) would serve both; decide how stale a rank on
+     Home may be first.
+   - `_league_standing`'s docstring says "two full-table reads"; it is four.
 
 6. **Epic: a day in the clinic.** A practice day built from `cases/`: a queue of patients,
    triage and next-step decisions under a clock, scored against the existing checklists.

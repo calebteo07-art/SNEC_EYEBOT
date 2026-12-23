@@ -5,9 +5,11 @@ pure `rank_entries` core; these tests patch the DB layer and assert the wiring +
 viewer-visibility reporting + the prefs (hide toggle / display name) endpoint.
 """
 import os
+from contextlib import ExitStack
 from datetime import date
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tools.api.server import app
@@ -176,11 +178,55 @@ def test_leaderboard_ranks_by_weekly_xp_when_columns_present(mock_p, mock_c, moc
     assert ann["xp_total"] == 1000 and ann["level"] == 3         # lifetime rides along
 
 
-@patch("tools.shared.db.get_all_profiles", new_callable=AsyncMock, side_effect=Exception("no table"))
-def test_leaderboard_degrades_when_unavailable(mock_p):
-    r = client.get("/api/leaderboard", cookies=_cookies())
+@pytest.mark.parametrize("down", ["get_all_consent", "get_all_profiles", "get_all_approved"])
+def test_leaderboard_degrades_when_unavailable(down):
+    """Whichever of the board's reads fails, the answer is an empty board and never a 500.
+    Consent is read first now, so it is stubbed here too; each table takes its turn to be
+    the one that is down."""
+    reads = {
+        "get_all_consent": [{"student_id": "user_001", "student_name": "Ann Aa", "email": "ann@test.com"}],
+        "get_all_profiles": [{"student_id": "user_001", "xp": 300, "role": "OA"}],
+        "get_all_approved": [{"email": "ann@test.com"}],
+        "get_all_supervisors": [],
+    }
+    with ExitStack() as stack:
+        for name, rows in reads.items():
+            mock = AsyncMock(side_effect=Exception("no table")) if name == down else AsyncMock(return_value=rows)
+            stack.enter_context(patch(f"tools.shared.db.{name}", new=mock))
+        r = client.get("/api/leaderboard", cookies=_cookies())
     assert r.status_code == 200                 # never 500 before the migration lands
     assert r.json()["entries"] == []
+
+
+def test_leaderboard_reads_each_table_once():
+    """One request, one scan of each table. The route needs `student_consent` for the names
+    and the board helper needs it for its joins: the route reads it and hands it over. Both
+    uses are of that one read, so a name and the filter cannot be of two moments."""
+    profiles = AsyncMock(return_value=[
+        {"student_id": "stu_1", "xp": 300, "role": "OA"},
+        {"student_id": "trn_1", "xp": 800, "role": ""},      # trainer
+        {"student_id": "gone_1", "xp": 999, "role": "OT"},   # access removed
+    ])
+    approved = AsyncMock(return_value=[{"email": "stu@test.com"}])
+    supervisors = AsyncMock(return_value=[{"email": "trainer@test.com", "role": "trainer"}])
+    consent = AsyncMock(return_value=[
+        {"student_id": "stu_1", "student_name": "Sam Student", "email": "stu@test.com"},
+        {"student_id": "trn_1", "student_name": "Terry Trainer", "email": "trainer@test.com"},
+        {"student_id": "gone_1", "student_name": "Rick Revoked", "email": "gone@test.com"},
+    ])
+    with patch("tools.shared.db.get_all_profiles", new=profiles), \
+         patch("tools.shared.db.get_all_approved", new=approved), \
+         patch("tools.shared.db.get_all_consent", new=consent), \
+         patch("tools.shared.db.get_all_supervisors", new=supervisors):
+        r = client.get("/api/leaderboard", cookies=_cookies("stu_1"))
+    assert r.status_code == 200
+    assert consent.await_count == 1, f"consent scanned {consent.await_count}x"
+    assert (profiles.await_count, approved.await_count, supervisors.await_count) == (1, 1, 1)
+    # The answer is the one two reads gave: the filter, the staff join and the names.
+    body = r.json()
+    assert [(e["rank"], e["name"], e["xp"], e["is_you"]) for e in body["entries"]] == [
+        (1, "Terry Trainer", 800, False), (2, "Sam Student", 300, True)]
+    assert body["pool_size"] == 2 and body["roles"] == ["OA"]
 
 
 def test_prefs_requires_auth():
