@@ -37,7 +37,7 @@ container down so Render restarts it.
 1. **Next** serves the page (with CSP) and proxies API calls server-side.
 2. **`request_context`** (outermost middleware) assigns/propagates `X-Request-ID`
    and emits one structured JSON access-log line (method, path, status, latency).
-3. **`limit_request_size`** rejects oversized bodies (413) before routing.
+3. **`LimitRequestSize`** rejects oversized bodies (413), declared or counted as they arrive.
 4. **CORS** + **security headers** are applied.
 5. The **router** dependency `get_current_user` decodes the `eyebot_token`
    cookie → `current_user` (`sub`, `role`, `student_role`).

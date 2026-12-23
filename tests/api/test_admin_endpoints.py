@@ -537,6 +537,108 @@ def test_admin_csv_skips_existing_staff_email():
     mock_appr.assert_not_called()
 
 
+_CSV_PW = "PlainTemp-9x!"
+_CSV_HASH = "$2b$12$csvimportfakehashvalue"
+
+
+def _post_csv(sub: str, csv_bytes: bytes, *, approved=(), fail_emails=(), fail_write=None):
+    """Run one CSV import with every write stubbed. A unique JWT `sub` per test keeps
+    each test in its own 5/minute rate-limit bucket. Emails in `fail_emails` make the
+    welcome-email send raise; the rest go out. `fail_write=(db function, email)` makes
+    that one write raise for that one row."""
+    def _send(to, subject, html):
+        if to in fail_emails:
+            raise RuntimeError("gmail down")
+
+    def _write(name):
+        async def _run(*args, **kwargs):
+            if fail_write and fail_write[0] == name and fail_write[1] in (*args, *kwargs.values()):
+                raise RuntimeError("supabase down")
+        return _run
+
+    audit = AsyncMock(return_value=None)
+    upsert_auth = AsyncMock()
+    gen_pw = MagicMock(return_value=_CSV_PW)
+    with patch("tools.shared.db.get_all_approved", new=AsyncMock(return_value=[{"email": e} for e in approved])), \
+         patch("tools.shared.db.get_consent_by_student_id", new=AsyncMock(return_value={"email": "admin@test.com", "student_id": sub})), \
+         patch("tools.shared.db.upsert_approved", new=AsyncMock(side_effect=_write("upsert_approved"))), \
+         patch("tools.shared.db.upsert_consent", new=AsyncMock(side_effect=_write("upsert_consent"))), \
+         patch("tools.shared.db.upsert_auth", new=upsert_auth), \
+         patch("tools.shared.db.insert_audit_event", new=audit), \
+         patch("tools.api.routers.admin.generate_password", new=gen_pw), \
+         patch("tools.api.routers.admin.hash_password", return_value=_CSV_HASH), \
+         patch("tools.shared.gmail_sender.send_email", side_effect=_send):
+        r = client.post(
+            "/api/admin/upload-csv",
+            files={"file": ("roster.csv", csv_bytes, "text/csv")},
+            cookies={"eyebot_token": create_access_token(sub, "admin", "")},
+        )
+    return r, audit, upsert_auth, gen_pw
+
+
+@pytest.mark.parametrize("broken_write", ["upsert_approved", "upsert_consent"])
+def test_admin_csv_failure_midway_keeps_the_rows_already_imported(broken_write):
+    """A write that failed on row 40 answered 500 and threw away rows 2 to 39, including
+    the only copy of any password whose welcome email had failed."""
+    csv_bytes = (b"full_name,email,role\n"
+                 b"Ann Tan,ann@test.com,OA\n"
+                 b"Ben Lim,ben@test.com,OT\n"
+                 b"Cat Goh,cat@test.com,OA\n"
+                 b"Dan Koh,dan@test.com,OA\n")
+    r, audit, upsert_auth, _ = _post_csv(f"csv_midway_{broken_write}", csv_bytes,
+                                         fail_emails=["ben@test.com"],
+                                         fail_write=(broken_write, "cat@test.com"))
+    assert r.status_code == 200
+    body = r.json()
+    assert body["imported"] == 2
+    rows = {c["email"]: c for c in body["credentials"]}
+    assert set(rows) == {"ann@test.com", "ben@test.com"}
+    assert rows["ben@test.com"]["password"] == _CSV_PW
+    assert "row 4" in body["error"]
+    assert body["errors"][-1]["row"] == 4        # the list the import screen shows
+    assert "supabase down" not in r.text
+    # It stops there: with the database failing, later rows would only fail slower.
+    assert [c.args[0] for c in upsert_auth.await_args_list] == ["ann@test.com", "ben@test.com"]
+    # The accounts that were created are still on the audit trail.
+    assert audit.await_count == 1
+    assert audit.await_args.kwargs["action"] == "import_csv"
+    assert audit.await_args.kwargs["detail"] == "imported=2 skipped=1 emails_failed=1"
+    assert "@test.com" not in repr(audit.await_args)   # counts only, never the rows
+
+
+def test_admin_csv_complete_import_reports_no_error():
+    r, _, _, _ = _post_csv("csv_clean_admin", b"full_name,email,role\nAnn Tan,ann@test.com,OA\n")
+    assert r.status_code == 200
+    assert "error" not in r.json()
+
+
+def test_admin_csv_that_is_not_utf8_is_a_400_with_a_way_out():
+    """Excel's plain "CSV" is the Windows code page, so one accented name was a 500."""
+    r, audit, upsert_auth, _ = _post_csv(
+        "csv_latin_admin", "full_name,email,role\nRené Tan,rene@test.com,OA\n".encode("cp1252"))
+    assert r.status_code == 400
+    assert "CSV UTF-8" in r.json()["detail"]
+    upsert_auth.assert_not_awaited()
+    audit.assert_not_awaited()
+
+
+def test_admin_csv_row_cap_refuses_the_whole_file():
+    """Each row hashes a password and sends an email. Over the cap nothing is created,
+    so there is no half-imported class to untangle."""
+    from tools.api.routers.admin import MAX_IMPORT_ROWS
+
+    head = b"full_name,email,role\n"
+    row = b"No Role,,\n"   # invalid on purpose: counted, but never hashed or emailed
+    over, _, upsert_auth, _ = _post_csv("csv_over_admin", head + row * (MAX_IMPORT_ROWS + 1))
+    assert over.status_code == 400
+    assert str(MAX_IMPORT_ROWS) in over.json()["detail"]
+    upsert_auth.assert_not_awaited()
+
+    at, _, _, _ = _post_csv("csv_at_admin", head + row * MAX_IMPORT_ROWS)
+    assert at.status_code == 200
+    assert at.json()["skipped"] == MAX_IMPORT_ROWS
+
+
 def test_admin_approve_student_400_empty_email():
     r = client.post(
         "/api/admin/approved",

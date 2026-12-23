@@ -177,18 +177,17 @@ def test_csv_import_that_adds_nobody_is_still_recorded():
     assert audit.call_args.kwargs["detail"] == "imported=0 skipped=3 emails_failed=0"
 
 
-def test_csv_import_that_crashes_partway_still_records_what_it_did():
-    # Ann's account is made; Ben's approved-row write blows up, so the request fails.
+def test_csv_import_that_stops_partway_still_records_what_it_did():
+    # Ann's account is made; Ben's approved-row write blows up, so the import stops there.
     with _import_stubs(upsert_approved=AsyncMock(side_effect=[None, RuntimeError("db down")])), \
          patch("tools.api.routers.admin.seed_student_name", new=AsyncMock()), \
          patch("tools.api.routers.admin.hash_password", return_value="hash"), \
          patch("tools.api.routers.admin.generate_password", return_value=_PW), \
          patch("tools.shared.gmail_sender.send_email", return_value=None), \
          patch("tools.shared.db.insert_audit_event", new=AsyncMock()) as audit:
-        crash_client = TestClient(app, raise_server_exceptions=False)
-        r = crash_client.post("/api/admin/upload-csv",
-                              files={"file": ("class.csv", _CSV, "text/csv")}, cookies=_admin())
-    assert r.status_code == 500
+        r = _upload()
+    assert r.status_code == 200, r.text
+    assert "stopped at row 3" in r.json()["error"]
     audit.assert_awaited_once()
-    assert audit.call_args.kwargs["detail"] == "imported=1 skipped=0 emails_failed=0"
+    assert audit.call_args.kwargs["detail"] == "imported=1 skipped=1 emails_failed=0"
     assert _PW not in repr(audit.call_args)
