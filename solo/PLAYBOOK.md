@@ -194,3 +194,7 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   2026-12-23 a label cut in `cards.ts` passed, the harness's `doors()` having cut it too.
   Import the function for the shape, and spell one literal out for each rule it carries.
   Read the stage's own reader before designing a door: `?topic=` was already there.
+- Two rules in one paragraph are tested together, at the edge of one in the case of the
+  other: on 2026-12-23 "nothing kept takes no place" and "past eight the oldest goes" each
+  passed alone, and an empty-handed ninth student pushed a waiting one out. And a long job
+  piped into `cut` or `tail` shows nothing until it ends: write its output to a file.

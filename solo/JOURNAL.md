@@ -2,6 +2,76 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-23: a record a student, not one a device (thirty-eighth cloud run)
+
+- **Orient:** the run before mine had pushed `cbbf1ad` nineteen minutes earlier and was
+  still watching its CI; it finished green and its journal (`cb5abaf`) landed while I
+  built. No note from Caleb. A Wednesday, `competition` ten commits ahead: no sync. Fetched
+  again after picking, during the review and before pushing: nobody else was on phase 8.
+- **Item:** backlog item 4, phase 8: one record a student, not one a device.
+- **Shipped:** `2ab5d65`. No dependency.
+  - `kept.ts`: `put` writes the device's record: mine as it was, and under `others` each
+    other student's mark and misses as read, the one who answered last first. `readKept`
+    reads the first record with my mark, wherever it is. `STUDENTS` is 8.
+  - `VisionScreen.tsx`: an answer writes with `put`. Two lines of code and a comment.
+  - The lock has a "Built (phase 8)" section; one of phase 4's lines points to it.
+- **No concepts:** nothing new is drawn and no sentence changes.
+- **Decided, and why.**
+  - *One key, with `others` beside the old record,* not a map and not a key a student.
+    With one student the bytes are the ones phases 4 and 7 wrote, and an old record needs
+    no migration: it is read as it was and moves beside the next student's at their answer.
+  - *Eight students' misses, least lately answered goes first.* A phone passed round is a
+    handful of students; a shared tablet must not grow a record for everyone who tried one
+    round. The number is mine and unmeasured, and the lock says so.
+  - *Nothing kept takes no place,* beside the record or as its own.
+  - *What is carried is what can be read:* a mark of the shape `whoOf` makes, and misses of
+    the conditions asked. And no more than nine records are read.
+  - *No expiry yet.* The reviewer's best idea (drop another student's record whose newest
+    miss is older than some days) needs a number I have no ground for. It leads what the
+    phase left in the backlog.
+- **Independent review** (a fresh subagent, given the diff and eight invariants, not my
+  conclusions; it compared the old `readKept` with the new 1,600,000 times: 18,305 differ,
+  every one a record with `others` holding my mark, none without; 200,000 one-student
+  writes, no byte differing from the old; 300,011 ids, no mark outside the pattern; a model
+  of 14 students over 180,000 answers; 19 mutants of its own). Three must-fixes, all fixed:
+  - **A student with nothing kept pushed another out.** Eight students each with a miss,
+    a ninth gets their first patient right: the first student's miss was gone. In its model
+    6,983 of 180,000 answers pushed someone out with fewer than eight holding misses. An
+    empty record now takes no place of the eight.
+  - **Two sentences in the lock and the comment were false because of it** ("takes no
+    place", "past eight"), and no test held either. Rule 11 has the case now.
+  - **"Each in the backlog"** with the backlog not in the change: the same must-fix as the
+    run before mine, whose lesson landed after I had written the sentence. It is in the commit.
+  Should-fixes, fixed: reading was quadratic in a record planted by hand (100,000 marks:
+  30 s at every answer), now nine records are read and no more; "never changes them"
+  overstated the carry; five limits the lock had not listed; an upper-case mark, a record
+  inside a record and which seven survive a hand-filled device were untested. In the
+  harness the second student now signs in a day after my miss, so reading my record as
+  hers would show in her round, and the first student is back two days on: "2 days ago" is
+  read from the screen for the first time.
+  Left, in the backlog: the rest.
+- **Test first:** I exported a `put` that wrote the old record first, so the logic test
+  failed on its case and not at import: "the first student's are still on the device" read
+  nothing. The harness failed on the old build at five of its six new checks (the sixth, a
+  second student's round is nobody else's, is true of the old build too). Then 25 mutations
+  of `kept.ts` on a scratch copy, run again in full after the review's fixes: 22 caught, the
+  control survived. Two survivors are the same program: the last record with my mark (marks
+  are already one each when read), and room for nine beside an empty record (nine are never
+  read). The empty-handed ninth was not seen failing before its fix; its mutant is caught.
+- **Looked at:** nothing. No pixel and no word differs.
+- **Not run here:** the other browser harnesses, apart from the craft gate and the
+  route-styles harness. The change is the vision screen's own files; CI runs them all.
+- **Counts:** pytest 3,055 passed (unchanged: no Python). Typecheck clean. Logic harnesses
+  65 of 65. Source lint and the slop detector clean. The vision harness 751 of 751 (was
+  745), once before the review and four runs of four after its fixes. The craft gate and
+  the route-styles harness passed. `/vision`'s first load is 810.1 kB of script raw (254.6
+  gzipped) and 102.7 kB of styles (21.1): all unchanged to the decimal. The largest record
+  a device can hold is about 7 kB.
+- **CI:** `2ab5d65` green on the first attempt (run 51400437070): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 9, a second try says which miss it means, and a lone tenth miss waits
+  for the next day.
+
 ## 2026-12-23: a kept miss comes back on another view (thirty-seventh cloud run)
 
 - **Orient:** CI green at `2d65ab9`; the docs push after it (`a732c35`) was still running
