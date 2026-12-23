@@ -15,7 +15,8 @@
 export type View = "board" | "label" | "night";
 export type Kind = "blur" | "nearBlur" | "distanceBlur" | "glare" | "halo" | "fade" | "nightLoss" | "distortion" | "sideLoss" | "tunnel" | "centreLoss" | "curtain" | "floaters" | "flashes";
 
-export interface LedgerSource { file: string; quote: string }
+/** `deck` is the flashcards topic a quoted card is in; a knowledge-base line has none. */
+export interface LedgerSource { file: string; quote: string; deck?: string }
 export interface LedgerEffect { kind: string; sources: LedgerSource[] }
 export interface LedgerCondition { id: string; name: string; aliases: string[]; effects: LedgerEffect[]; unseen?: string[] }
 

@@ -27,7 +27,12 @@
  * The drill remembers (kept.ts): a first asking missed is kept on this device, and from
  * another day on it opens the round. Nothing says so while it asks: the question is the one
  * any patient gets. A right answer then says when it was missed and that it is let go, and
- * the score says how many are kept, only when they were in fact written. */
+ * the score says how many are kept, only when they were in fact written.
+ *
+ * A miss leads to its deck (cards.ts): under the score's misses, the decks of mine their
+ * sentences are quoted from, each a link to the flashcards stage. The link starts nothing
+ * there and writes nothing; a miss whose deck is another role's is said to have none. */
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CheckGlyph, CrossGlyph } from "@/components/craft/glyphs.tsx";
 import { GameKey } from "@/components/game/GameKey.tsx";
@@ -35,6 +40,8 @@ import { motionOk } from "@/components/game/motion.ts";
 import { cue } from "@/lib/feedback.ts";
 import { BLURS, STILL_AT, move, soften, still } from "./effects.ts";
 import { useAuth } from "@/screens/AuthContext";
+import { useFlashcardTopics } from "@/hooks/useFlashcards";
+import { doors, hrefOf, without } from "./cards.ts";
 import { NOT_SURE, asked, here, queue, said, tally, type Question } from "./drill.ts";
 import { KEPT_KEY, dayOf, keep, owed, readKept, since, whoOf, type Miss } from "./kept.ts";
 import { MOVING, OFFERED, VIEWS, plan, type LedgerCondition, type Switch, type View } from "./plan.ts";
@@ -46,6 +53,7 @@ const CARDS = "tools/flashcards/static_cards.py";
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const nameOf = (id: string) => CONDITIONS.find((c) => c.id === id)!.name;
 const ASKED = asked(CONDITIONS).map((c) => c.id);
+const listed = (words: string[]) => (words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`);
 /* A round of the drill: its questions so far (a miss adds its second try as it is made), and
    the answer given to each one answered. `opening` is the kept misses it began with, on `day`. */
 interface Drill { seed: number; questions: Question[]; answers: string[]; at: number; opening: string[]; day: string }
@@ -147,6 +155,9 @@ export function VisionScreen() {
   const [more, setMore] = useState(false);
   const [drill, setDrill] = useState<Drill | null>(null);
   const { user } = useAuth();
+  /* My decks, for the doors under the score. Read when the screen opens, so the score is not
+     drawn twice; if the read fails there are no doors and the score is as it was. */
+  const { data: decks } = useFlashcardTopics();
   const who = user ? whoOf(user.studentId) : null;
   const [wrote, setWrote] = useState<Wrote | null>(null); // null until a write is read back
   const taken = useRef(""); // the question whose answer has been taken: one answer, one write
@@ -258,6 +269,10 @@ export function VisionScreen() {
 
   const score = drill ? tally(drill.questions, drill.answers) : null;
   const unsure = score ? score.missed.filter((m) => m.chosen === NOT_SURE).length : 0;
+  /* The decks the misses' sentences are quoted from, and the misses with no deck of mine. */
+  const missedIds = done && decks && decks.length > 0 ? score!.missed.map((m) => m.id) : [];
+  const shelf = doors(missedIds, CONDITIONS, decks ?? []);
+  const shelfless = without(missedIds, CONDITIONS, decks ?? []);
   const show = (q: Question) => {
     setCondition(CONDITIONS.find((c) => c.id === q.id)!);
     setView(q.view);
@@ -466,6 +481,26 @@ export function VisionScreen() {
                   <ul className="vs-missed" data-testid="vision-drill-missed">
                     {score!.missed.map((m) => <li key={m.id}><span>It was</span> <b>{nameOf(m.id)}</b> <span>You said</span> <b>{m.chosen === NOT_SURE ? "Not sure" : nameOf(m.chosen)}</b> <span>Second try</span> <b>{m.again ? "Right" : "Missed again"}</b></li>)}
                   </ul>
+                ) : null}
+                {/* After the misses, so a late read of the decks moves nothing already read. */}
+                {shelf.length + shelfless.length > 0 ? (
+                  <div className="vs-decks" data-testid="vision-drill-decks">
+                    {shelf.length > 0 ? (
+                      <>
+                        <h3 className="vs-decks__h">Your notes on these are from</h3>
+                        <ul>
+                          {shelf.map((d) => (
+                            <li key={d.key}>
+                              <Link href={hrefOf(d.key)} className="vs-deck" aria-label={`${d.label}, flashcard deck`} aria-describedby={`vs-deck-${d.key}`} data-value={d.key} onClick={() => cue("tap")}>{d.label}</Link>
+                              <span id={`vs-deck-${d.key}`}>You missed {listed(d.names)}.</span>
+                            </li>
+                          ))}
+                        </ul>
+                        <p data-testid="vision-drill-decks-note">Opens the deck in Flashcards. You start it yourself, and the cards it deals may not hold these sentences.</p>
+                      </>
+                    ) : null}
+                    {shelfless.length > 0 ? <p data-testid="vision-drill-nodeck">The sentences on {listed(shelfless)} are not from any deck of yours.</p> : null}
+                  </div>
                 ) : null}
               </>
             )}

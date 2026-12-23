@@ -14,7 +14,11 @@ and this file is what holds it to the sources:
   the condition cannot be cited for something it does not say;
 - what a condition's sentences name and no picture can show (pain, nausea, a sensitivity to
   light) is listed as `unseen`, so the screen can say it is left out. Each is words of one of
-  the condition's own cited sentences, and none is a word for an effect.
+  the condition's own cited sentences, and none is a word for an effect;
+- a sentence quoted from a card says which deck the card is in (`deck`, a topic's key), so
+  the drill's score can lead a student who missed a condition to the deck its sentences are
+  from. It is the one topic whose card holds the quote and names the condition. A line of
+  the knowledge base is in no deck.
 
 It cannot judge the picture. It can only make sure no effect is drawn without a sentence a
 student can be shown beside it.
@@ -79,6 +83,34 @@ def _kb_passages():
 PASSAGES = {CARDS: list(_card_passages()), KB: list(_kb_passages())}
 
 
+def decks_holding(quote: str, aliases: list[str]) -> set[str]:
+    """The topics with a card that holds the quote and names the condition."""
+    found = set()
+    for topics in FLASHCARDS.values():
+        for topic, levels in topics.items():
+            for cards in levels.values():
+                for card in cards:
+                    quotable = [card["stem"], card["explanation"]]
+                    context = " ".join(quotable + [card["options"][i] for i in card["correct"]])
+                    if any(quote in t for t in quotable) and any(a.lower() in context.lower() for a in aliases):
+                        found.add(topic)
+    return found
+
+
+def deck_fault(src: dict, aliases: list[str]) -> str | None:
+    """Why this citation's deck does not stand, or None when it does."""
+    if src["file"] != CARDS:
+        return "only a card is in a deck" if "deck" in src else None
+    if "deck" not in src:
+        return "a card's sentence does not say which deck the card is in"
+    homes = decks_holding(src["quote"], aliases)
+    if len(homes) > 1:
+        return f"the quote is in {sorted(homes)}: one deck cannot be named for it"
+    if homes != {src["deck"]}:
+        return f"the card holding the quote is in {sorted(homes)}, not in {src['deck']!r}"
+    return None
+
+
 def find_passage(file: str, quote: str, aliases: list[str]) -> str | None:
     """Why this citation does not stand, or None when it does."""
     if file not in PASSAGES:
@@ -126,7 +158,7 @@ def test_the_ledger_is_well_formed():
             assert e["kind"] in EFFECT_WORDS, f"{c['id']}: unknown effect {e['kind']!r}"
             assert e["sources"], f"{c['id']}/{e['kind']} cites nothing"
             for s in e["sources"]:
-                assert set(s) == {"file", "quote"}, f"{c['id']}/{e['kind']}"
+                assert set(s) - {"deck"} == {"file", "quote"}, f"{c['id']}/{e['kind']}"
 
 
 def unseen_fault(cond: dict, words: str) -> str | None:
@@ -171,6 +203,8 @@ def test_a_citation_quotes_the_repo(cond, effect, src):
     )
     why = find_passage(src["file"], quote, cond["aliases"])
     assert why is None, why
+    why = deck_fault(src, cond["aliases"])
+    assert why is None, why
 
 
 # ── the checker itself, on passages I know ──────────────────────────────────
@@ -189,6 +223,26 @@ def test_a_wrong_option_does_not_name_the_condition():
     stem = "Colours appearing faded or yellowed and poor night vision in an older adult suggest:"
     assert find_passage(CARDS, stem, ["cataract"]) is None, "a correct option names the condition"
     assert "names none" in find_passage(CARDS, stem, ["glaucoma"])
+
+
+def test_a_deck_is_the_one_the_card_is_in():
+    quote = "Faded colours and poor night vision are typical cataract symptoms."
+    card = {"file": CARDS, "quote": quote}
+    assert deck_fault({**card, "deck": "disorders_lens_cataract"}, ["cataract"]) is None
+    assert "not in 'glaucoma'" in deck_fault({**card, "deck": "glaucoma"}, ["cataract"])
+    assert "does not say which deck" in deck_fault(card, ["cataract"])
+    # the deck is the card's that names the condition, as the citation's passage is
+    assert "not in" in deck_fault({**card, "deck": "disorders_lens_cataract"}, ["glaucoma"])
+    line = {"file": KB, "quote": "blurred near vision and photosensitivity after dilation"}
+    assert deck_fault(line, ["dilation"]) is None
+    assert "only a card" in deck_fault({**line, "deck": "pupil_dilation"}, ["dilation"])
+
+
+def test_every_condition_the_drill_can_miss_has_a_deck():
+    # The score's door needs one: a condition with only knowledge-base lines would have none.
+    for cond in load()["conditions"]:
+        decks = {s["deck"] for e in cond["effects"] for s in e["sources"] if "deck" in s}
+        assert decks, f"{cond['id']} cites no card: its miss would lead nowhere"
 
 
 def test_an_invented_sentence_and_an_outside_file_are_refused():

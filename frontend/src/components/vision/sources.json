@@ -13,7 +13,8 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes."
+              "quote": "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes.",
+              "deck": "disorders_lens_cataract"
             }
           ]
         },
@@ -22,11 +23,13 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes."
+              "quote": "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes.",
+              "deck": "disorders_lens_cataract"
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Gradual painless blur with night-time glare in an older adult is typical of cataract."
+              "quote": "Gradual painless blur with night-time glare in an older adult is typical of cataract.",
+              "deck": "disorders_lens_cataract"
             }
           ]
         },
@@ -35,7 +38,8 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes."
+              "quote": "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes.",
+              "deck": "disorders_lens_cataract"
             }
           ]
         },
@@ -44,11 +48,13 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Faded colours and poor night vision are typical cataract symptoms."
+              "quote": "Faded colours and poor night vision are typical cataract symptoms.",
+              "deck": "disorders_lens_cataract"
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Colours appearing faded or yellowed and poor night vision in an older adult suggest:"
+              "quote": "Colours appearing faded or yellowed and poor night vision in an older adult suggest:",
+              "deck": "disorders_lens_cataract"
             }
           ]
         },
@@ -57,11 +63,13 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes."
+              "quote": "Cataract causes gradual blur, poor night vision, faded colours, glare and haloes.",
+              "deck": "disorders_lens_cataract"
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Faded colours and poor night vision are typical cataract symptoms."
+              "quote": "Faded colours and poor night vision are typical cataract symptoms.",
+              "deck": "disorders_lens_cataract"
             }
           ]
         }
@@ -79,7 +87,8 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Peripheral vision is lost first; central/reading vision is spared until late, so it often goes unnoticed."
+              "quote": "Peripheral vision is lost first; central/reading vision is spared until late, so it often goes unnoticed.",
+              "deck": "glaucoma"
             }
           ]
         }
@@ -100,7 +109,8 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Constricting isopters (tunnel vision) occur in retinitis pigmentosa and advanced glaucoma and should be flagged."
+              "quote": "Constricting isopters (tunnel vision) occur in retinitis pigmentosa and advanced glaucoma and should be flagged.",
+              "deck": "gvf"
             }
           ]
         }
@@ -118,7 +128,8 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Dry AMD progresses slowly with gradual central vision loss"
+              "quote": "Dry AMD progresses slowly with gradual central vision loss",
+              "deck": "disorders_uvea_retina"
             }
           ]
         }
@@ -136,15 +147,18 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "wet AMD tends to cause sudden distortion."
+              "quote": "wet AMD tends to cause sudden distortion.",
+              "deck": "disorders_uvea_retina"
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "A patient using an Amsler grid notices the lines have become wavy in the centre."
+              "quote": "A patient using an Amsler grid notices the lines have become wavy in the centre.",
+              "deck": "disorders_uvea_retina"
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "New central distortion on the Amsler grid suggests active macular disease (e.g. wet AMD) needing review."
+              "quote": "New central distortion on the Amsler grid suggests active macular disease (e.g. wet AMD) needing review.",
+              "deck": "disorders_uvea_retina"
             }
           ]
         }
@@ -162,11 +176,13 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment."
+              "quote": "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment.",
+              "deck": "ocular_emergencies"
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Flashes of light, a shower of new floaters, and a 'curtain' over the vision suggest:"
+              "quote": "Flashes of light, a shower of new floaters, and a 'curtain' over the vision suggest:",
+              "deck": "ocular_emergencies"
             }
           ]
         },
@@ -175,11 +191,13 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment."
+              "quote": "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment.",
+              "deck": "ocular_emergencies"
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Flashes of light, a shower of new floaters, and a 'curtain' over the vision suggest:"
+              "quote": "Flashes of light, a shower of new floaters, and a 'curtain' over the vision suggest:",
+              "deck": "ocular_emergencies"
             }
           ]
         },
@@ -188,15 +206,18 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "A painless progressing curtain with peripheral loss suggests retinal detachment needing urgent referral."
+              "quote": "A painless progressing curtain with peripheral loss suggests retinal detachment needing urgent referral.",
+              "deck": "disorders_uvea_retina"
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment."
+              "quote": "Flashes, floaters and a progressing shadow/curtain are classic warning signs of retinal detachment.",
+              "deck": "ocular_emergencies"
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "A patient over 50 with sudden painless loss of side vision and a 'curtain' coming across should be:"
+              "quote": "A patient over 50 with sudden painless loss of side vision and a 'curtain' coming across should be:",
+              "deck": "disorders_uvea_retina"
             }
           ]
         }
@@ -228,7 +249,8 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Dilated pupils let in more light, causing glare/photophobia; sunglasses ease the discomfort outdoors."
+              "quote": "Dilated pupils let in more light, causing glare/photophobia; sunglasses ease the discomfort outdoors.",
+              "deck": "pupil_dilation"
             }
           ]
         }
@@ -251,7 +273,8 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "A patient reports a painful red eye with haloes around lights, nausea and blurred vision."
+              "quote": "A patient reports a painful red eye with haloes around lights, nausea and blurred vision.",
+              "deck": "ocular_emergencies"
             }
           ]
         },
@@ -260,7 +283,8 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "A patient reports a painful red eye with haloes around lights, nausea and blurred vision."
+              "quote": "A patient reports a painful red eye with haloes around lights, nausea and blurred vision.",
+              "deck": "ocular_emergencies"
             }
           ]
         }
@@ -282,11 +306,13 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Uncorrected myopia blurs distance vision but the eye is otherwise healthy, so the pinhole produces a marked improvement."
+              "quote": "Uncorrected myopia blurs distance vision but the eye is otherwise healthy, so the pinhole produces a marked improvement.",
+              "deck": "pinhole"
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "myopia (short sight) blurs DISTANCE vision"
+              "quote": "myopia (short sight) blurs DISTANCE vision",
+              "deck": "near_vision"
             }
           ]
         }
@@ -307,11 +333,13 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "presbyopia commonly leaves distance perfect while near reading suffers."
+              "quote": "presbyopia commonly leaves distance perfect while near reading suffers.",
+              "deck": "near_vision"
             },
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Good distance vision with poor near vision is the typical pattern of presbyopia."
+              "quote": "Good distance vision with poor near vision is the typical pattern of presbyopia.",
+              "deck": "near_vision"
             }
           ]
         }
@@ -329,7 +357,8 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Retinitis pigmentosa causes early night blindness and constricting peripheral fields (tunnel vision)."
+              "quote": "Retinitis pigmentosa causes early night blindness and constricting peripheral fields (tunnel vision).",
+              "deck": "disorders_uvea_retina"
             }
           ]
         },
@@ -338,7 +367,8 @@
           "sources": [
             {
               "file": "tools/flashcards/static_cards.py",
-              "quote": "Retinitis pigmentosa causes early night blindness and constricting peripheral fields (tunnel vision)."
+              "quote": "Retinitis pigmentosa causes early night blindness and constricting peripheral fields (tunnel vision).",
+              "deck": "disorders_uvea_retina"
             }
           ]
         }

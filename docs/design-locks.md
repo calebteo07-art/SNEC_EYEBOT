@@ -2376,6 +2376,54 @@ known limit, "nothing of a round is kept", and amends two of phase 3's lines, na
   - The mark is a short hash of the id. It does not hold the id, and someone with the device
     and a list of ids could still find whose it is, beside which conditions they missed.
 
+**Built 2026-12-23 (phase 5): a miss leads to its deck.** Held by `vision_cards_logic.mjs`
+(`cards.ts`), `tests/content/test_vision_sources.py` (each cited card's `deck` in the ledger)
+and `vision_assert.mjs` section 9 (the score, and the link followed to the stage).
+- *Chosen from three concepts* mocked on the real screen (a fourth line on each miss, "Its
+  cards: Glaucoma deck"; one shelf under the misses, a deck once with the misses it is for;
+  a link in the plate's caption at the moment a wrong answer is told), ranked by an
+  independent reviewer. The shelf won: it shows a deck once, so two conditions I mixed up
+  are seen to sit in one deck; it has room for a line that says what the link does; and a
+  screen reader meets one link a deck. A line on each miss repeated a deck and promised
+  "its cards". The caption's link was below the fold and asked me to leave at patient 8 of
+  10. Taken from the losers: the shelf is in the order missed, as the list above it is.
+- *The ledger says where a card is.* A source quoted from the card bank carries `deck`, the
+  key of the flashcards topic the card is in; a knowledge-base line carries none. The
+  pytest holds each to the one topic whose card holds the quote and names the condition.
+- *What a door is.* A deck of mine (one the server lists for my role) that a missed
+  condition's sentences are quoted from. One link a deck, in the order missed; a condition
+  with cards in two decks is under both. The link is the deck's name, underlined, 44 px
+  tall; for a screen reader "Glaucoma, flashcard deck", described by the line under it,
+  "You missed Glaucoma."
+- *What it does.* It is a link to `/flashcards?topic=<key>`. The stage makes that deck
+  tonight's, "By request", with the curtains shut. Nothing starts, and nothing is written to
+  a schedule or anywhere else.
+- *What it says, and does not.* Over the list, "Your notes on these are from" (the plate's
+  heading is "Your notes say"). Under it, once: "Opens the deck in Flashcards. You start it
+  yourself, and the cards it deals may not hold these sentences." A topic is a ladder of
+  decks and Start plays one rung of it, so no number of cards and no "the cards on
+  glaucoma" is promised.
+- *A miss with no deck of mine* (advanced glaucoma's sentence is from a technician's deck)
+  is named in one sentence after the list: "The sentences on Advanced glaucoma are not from
+  any deck of yours." It is true of one condition or several, with one deck or two. With
+  no door at all, that sentence stands alone, with no heading.
+- *When there is nothing to show.* Ten right; no decks listed; the read of my decks failed
+  or has not come: the score is as it was, and nothing is said. The door is an extra, not
+  a promise. My decks are read when the screen opens, and the shelf is after the misses, so
+  a late read moves nothing already read.
+- *Not beside a verdict.* No deck is offered while a round is in play.
+- *Known limits*, each in the backlog:
+  - The shelf is under the misses, a scroll away at 390 by 844 with three misses and at
+    320 by 568 with one. Nothing above the fold says it is there but the box's fade.
+  - Back from the stage opens the explore screen, not the score left behind: the round is
+    gone (its misses are kept, phase 4).
+  - The link opens the topic, not the card: the rung played may hold none of the sentences.
+  - The plate's "From your flashcards" is said to every student, and for a deck that is
+    not mine it is not quite true. It could name the deck where it is mine.
+  - The order is the order missed, not the deck that holds most misses first.
+  - A name was written for a list: "You missed After dilating drops." has a capital in
+    the middle of a sentence.
+
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
 five rounds of questions and three rounds of looks:

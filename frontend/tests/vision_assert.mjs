@@ -53,6 +53,14 @@
  *     asking's, and each miss says how its second try went. A switch pressed as soon as an
  *     answer is drawn takes no press. A round of ten "not sure" is twenty questions.
  *
+ *   - a miss leads to its deck: under the score's misses, the decks of mine their sentences
+ *     are quoted from, as cards.ts gives them for the round's misses and the decks the
+ *     server lists: one link a deck, named as a flashcard deck, described by the misses it
+ *     is for, in the body's ink and a thumb tall. A miss with no deck of mine is said to have
+ *     none; ten right, no decks, or a failed read of them, and the score is as it was. The
+ *     link opens the flashcards stage with that deck as tonight's, "By request", and starts
+ *     nothing. A round asks the server for nothing but reads.
+ *
  * Run: node frontend/tests/vision_assert.mjs http://127.0.0.1:3177 */
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
@@ -60,7 +68,8 @@ import path from "node:path";
 import { admin, student, seededContext } from "./_mocks.mjs";
 import { plan } from "../src/components/vision/plan.ts";
 import { gazeOf } from "../src/components/vision/scene.ts";
-import { NOT_SURE, alike, here, queue, round, said } from "../src/components/vision/drill.ts";
+import { NOT_SURE, alike, here, queue, round, said, tally } from "../src/components/vision/drill.ts";
+import { doors, hrefOf, without } from "../src/components/vision/cards.ts";
 import { KEPT_KEY, dayOf, whoOf } from "../src/components/vision/kept.ts";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
@@ -1631,6 +1640,157 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
   await play(blocked.page, seed5, ["wet-amd"], (q, i2) => (i2 === 1 ? NOT_SURE : q.id), ["wet-amd"]);
   check((await drillNow(blocked.page)).score === "9 of 10 right. 1 not sure." && await keptLine(blocked.page) === null && JSON.stringify(await kept(blocked.page)) === JSON.stringify(old), "and the score promises nothing it did not write");
   await blocked.ctx.close();
+}
+
+/* ── 9 · a miss leads to its deck ── */
+/* cards.ts makes the doors (vision_cards_logic.mjs holds its rules). Here: the score shows
+   them as it says, for the decks the server lists, and the link is the stage's own address. */
+{
+  const begin = async (page) => { await page.click(T("vision-drill-door")); await page.waitForSelector(T("vision-drill-options")); return Number(await page.getAttribute(T("vision-drill"), "data-seed")); };
+  const give = async (page, id) => { await page.click(id === NOT_SURE ? T("vision-drill-unsure") : optionAt(page, id)); await page.waitForSelector(T("vision-drill-verdict")); };
+  /* Plays a round to its score, missing the conditions in `miss` at their first asking, and
+     gives back the misses in the score's order. */
+  const play = async (page, miss) => {
+    const seed = await begin(page);
+    const answers = [];
+    let early = 0;
+    for (;;) {
+      const qs = queue(OFFERED_C, seed, answers);
+      if (answers.length === qs.length) break;
+      const q = qs[answers.length];
+      answers.push(!q.back && miss.includes(q.id) ? (answers.length % 2 ? NOT_SURE : q.options.find((o) => o !== q.id)) : q.id);
+      if (await page.$(T("vision-drill-decks")) !== null) early += 1;
+      await give(page, answers.at(-1));
+      if (await page.$(T("vision-drill-decks")) !== null) early += 1;
+      await pressNext(page);
+    }
+    await page.waitForSelector(T("vision-drill-score"));
+    check(early === 0, "no deck is offered beside a question or a verdict: the round is not left half way", `${early} sightings`);
+    return tally(queue(OFFERED_C, seed, answers), answers).missed.map((m) => m.id);
+  };
+  /* The shelf as it is on screen. */
+  const shelf = (page) => page.evaluate(() => {
+    const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+    const el = q("vision-drill-decks");
+    if (!el) return null;
+    const ink = (e) => getComputedStyle(e).color;
+    const head = q("vision-drill-score"), list = q("vision-drill-missed");
+    return {
+      after: !!list && !!(list.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING),
+      heading: el.querySelector("h3")?.textContent ?? null,
+      doors: [...el.querySelectorAll("a")].map((a) => {
+        const says = document.getElementById(a.getAttribute("aria-describedby"));
+        return { key: a.dataset.value, href: a.getAttribute("href"), text: a.textContent, name: a.getAttribute("aria-label"), says: says?.textContent ?? null, inItem: a.closest("li") !== null && a.closest("li") === says?.closest("li"),
+          tall: a.getBoundingClientRect().height, underlined: getComputedStyle(a).textDecorationLine.includes("underline"), saysInk: says ? ink(says) : null };
+      }),
+      note: q("vision-drill-decks-note")?.textContent ?? null, noteInk: q("vision-drill-decks-note") ? ink(q("vision-drill-decks-note")) : null,
+      none: q("vision-drill-nodeck")?.textContent ?? null, noneInk: q("vision-drill-nodeck") ? ink(q("vision-drill-nodeck")) : null,
+      headInk: ink(head),
+    };
+  });
+  const NOTE = "Opens the deck in Flashcards. You start it yourself, and the cards it deals may not hold these sentences.";
+  const listed = (w) => (w.length === 1 ? w[0] : `${w.slice(0, -1).join(", ")} and ${w.at(-1)}`);
+  const withDecks = async (sets, status = 200) => {
+    const o = await open(390, 844, true, {}, student);
+    if (sets !== undefined) {
+      await o.ctx.route("**/api/flashcards/topics", (r) => r.fulfill({ status, contentType: "application/json", body: JSON.stringify({ sets }) }));
+      await o.page.reload({ waitUntil: "domcontentloaded" });
+      await o.page.waitForSelector(`${T("vision-scene")}[data-painted]`);
+    }
+    return o;
+  };
+  const deck = (topic_key, label) => ({ set_key: topic_key, topic_key, label, difficulty: "mixed", total: 50, decks_completed: 0, deck_count: 5 });
+
+  /* The harness's own student: Triage and Glaucoma are the decks. Glaucoma missed has a door;
+     dry AMD's deck is not listed, so it has none and is said to. */
+  {
+    const MINE = [{ topic_key: "triage", label: "Triage" }, { topic_key: "glaucoma", label: "Glaucoma" }];
+    const { ctx, page } = await withDecks();
+    const writes = [], dealt = [];
+    page.on("request", (r) => { if (r.method() !== "GET") writes.push(`${r.method()} ${new URL(r.url()).pathname}`); if (r.url().includes("/api/flashcards/generate")) dealt.push(r.url()); });
+    /* Opened again with the listener on, so a write made on opening the screen is heard too. */
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(`${T("vision-scene")}[data-painted]`);
+    const missed = await play(page, ["glaucoma", "dry-amd"]);
+    const want = doors(missed, OFFERED_C, MINE), none = without(missed, OFFERED_C, MINE);
+    let s = await shelf(page);
+    check(missed.length === 2 && want.length === 1 && want[0].key === "glaucoma" && none.length === 1, "the round missed glaucoma and dry AMD, and one of the two has a deck of mine", JSON.stringify([missed, want, none]));
+    check(s !== null && s.after && s.heading === "Your notes on these are from", "the decks are under the score's misses, with a heading", JSON.stringify(s));
+    check(s?.doors.length === 1 && s.doors[0].key === "glaucoma" && s.doors[0].href === hrefOf("glaucoma") && s.doors[0].text === "Glaucoma", "the deck is one link, to the stage's own address", JSON.stringify(s?.doors));
+    check(s?.doors[0]?.name === "Glaucoma, flashcard deck" && s.doors[0].says === `You missed ${nameOf("glaucoma")}.` && s.doors[0].inItem, "the link is named as a flashcard deck and described by the miss it is for", JSON.stringify(s?.doors));
+    check(s?.doors[0]?.tall >= 44 && s.doors[0].underlined, "the link is a thumb tall and underlined: not colour alone", JSON.stringify(s?.doors));
+    check(s?.note === NOTE, "one line says what the link does, and promises no card", s?.note);
+    check(s?.none === `The sentences on ${nameOf("dry-amd")} are not from any deck of yours.`, "a miss with no deck of mine is said to have none", s?.none);
+    check(s && [s.noteInk, s.noneInk, s.doors[0]?.saysInk].every((c) => c === s.headInk), "every word of it is in the body's ink", JSON.stringify(s && [s.headInk, s.noteInk, s.noneInk, s.doors[0]?.saysInk]));
+    check(writes.length === 0, "a round asks the server for nothing but reads", writes.join(", "));
+    /* The link can be reached: scrolled to, it is inside the words' box and above the tab bar. */
+    const link = page.locator(`${T("vision-drill-decks")} a`);
+    await link.scrollIntoViewIfNeeded();
+    const seen = await link.evaluate((a) => { const r = a.getBoundingClientRect(), p = document.querySelector('[data-testid="vision-panel"]').getBoundingClientRect(), nav = document.querySelector('[data-testid="game-nav"]').getBoundingClientRect(); return r.top >= p.top - 0.5 && r.bottom <= Math.min(p.bottom, nav.top) - 5; });
+    check(seen, "scrolled to, the link is inside the words' box and above the tab bar");
+    /* By the keyboard: Tab from "Another round" comes to the link, with a ring, and Enter follows it. */
+    await page.focus(T("vision-drill-again"));
+    await page.keyboard.press("Tab");
+    const ring = await page.evaluate(() => { const a = document.activeElement, st = getComputedStyle(a); return { link: a.matches('[data-testid="vision-drill-decks"] a'), shown: a.matches(":focus-visible"), style: st.outlineStyle, width: parseFloat(st.outlineWidth) }; });
+    check(ring.link && ring.shown && ring.style !== "none" && ring.width >= 2, "Tab from the key comes to the link, and the link shows a focus ring", JSON.stringify(ring));
+    await page.keyboard.press("Enter");
+    await page.waitForURL((u) => u.pathname === "/flashcards", { timeout: 30_000 });
+    await page.waitForSelector(T("flash-tonight"));
+    await page.waitForFunction(() => document.querySelector('[data-testid="flash-tonight"]').dataset.key === "glaucoma", null, { timeout: 10_000 }).catch(() => {});
+    const there = await page.evaluate(() => ({ search: location.search, key: document.querySelector('[data-testid="flash-tonight"]').dataset.key, why: document.querySelector('[data-testid="flash-tonight-why"]').textContent.trim(), name: document.querySelector('[data-testid="flash-tonight-name"]').textContent, view: document.querySelector('[data-testid="flash-stage"]').dataset.view }));
+    check(there.search === "?topic=glaucoma" && there.key === "glaucoma" && there.why === "By request" && there.name === "Glaucoma", "Enter on the link opens the stage with that deck as tonight's, by request", JSON.stringify(there));
+    check(there.view === "rack" && dealt.length === 0 && writes.length === 0, "and starts nothing: the curtains are shut and no deck is dealt", JSON.stringify([there.view, dealt, writes]));
+    await ctx.close();
+  }
+
+  /* A student whose decks hold several of the misses: one link a deck, in the order missed,
+     a condition with cards in two decks under both. */
+  {
+    const sets = [deck("near_vision", "Near Vision"), deck("ocular_emergencies", "Ocular Emergencies"), deck("disorders_uvea_retina", "Retina (as the server names it)"), deck("pinhole", "Pinhole Testing")];
+    const { ctx, page } = await withDecks(sets);
+    const missed = await play(page, ["dry-amd", "wet-amd", "retinal-detachment", "myopia"]);
+    const want = doors(missed, OFFERED_C, sets);
+    const s = await shelf(page);
+    check(missed.length === 4 && want.length === 4 && want.some((d) => d.names.length >= 3), "four misses over four decks, one deck holding three of them", JSON.stringify(want));
+    check(JSON.stringify(s?.doors.map((d) => [d.key, d.href, d.text, d.name, d.says])) === JSON.stringify(want.map((d) => [d.key, hrefOf(d.key), d.label, `${d.label}, flashcard deck`, `You missed ${listed(d.names)}.`])), "the links are cards.ts's doors for the round's misses and the server's decks, in its order and its words", JSON.stringify(s?.doors));
+    check(s?.none === null && s.note === NOTE, "every miss has a deck: nothing is said to have none");
+    /* Spelled out, not asked of cards.ts: this file reads the source, the page the build. */
+    check(s?.doors.some((d) => d.key === "disorders_uvea_retina" && d.text === "Retina (as the server names it)" && d.name === "Retina (as the server names it), flashcard deck"), "a deck's name is the server's, whatever it is", JSON.stringify(s?.doors.map((d) => d.text)));
+    /* By a press: the link goes to its own deck. */
+    await page.click(`${T("vision-drill-decks")} a[data-value="${want[1].key}"]`);
+    await page.waitForURL((u) => u.pathname === "/flashcards", { timeout: 30_000 });
+    await page.waitForFunction((k) => document.querySelector('[data-testid="flash-tonight"]')?.dataset.key === k, want[1].key, { timeout: 10_000 }).catch(() => {});
+    const there = await page.evaluate(() => ({ search: location.search, key: document.querySelector('[data-testid="flash-tonight"]')?.dataset.key, why: document.querySelector('[data-testid="flash-tonight-why"]')?.textContent.trim() }));
+    check(there.search === `?topic=${want[1].key}` && there.key === want[1].key && there.why === "By request", "a press on the second link opens the second deck", JSON.stringify(there));
+    await ctx.close();
+  }
+
+  /* Ten right: nothing was missed and no deck is offered. */
+  {
+    const { ctx, page } = await withDecks();
+    const missed = await play(page, []);
+    check(missed.length === 0 && await shelf(page) === null && (await drillNow(page)).score === "10 of 10 right.", "ten right: no deck is offered");
+    await ctx.close();
+  }
+  /* No decks, and a read of them that failed: the score is as it was, with nothing said. */
+  for (const [what, sets, status] of [["no decks listed", [], 200], ["the read of my decks failed", [], 500]]) {
+    const before = errors.length;
+    const { ctx, page } = await withDecks(sets, status);
+    const missed = await play(page, ["glaucoma"]);
+    /* The browser logs the 500 this step asked for; any other error stays. */
+    if (status === 500) for (let i = errors.length - 1; i >= before; i -= 1) if (/status of 500/.test(errors[i])) errors.splice(i, 1);
+    const d = await drillNow(page);
+    check(missed.length === 1 && await shelf(page) === null && d.score.startsWith("9 of 10 right.") && await page.$(T("vision-drill-missed")) !== null, `${what}: the score and its misses are there, and no deck and no word about one`, JSON.stringify(d.score));
+    await ctx.close();
+  }
+  /* Every miss without a deck of mine: the one sentence, and no heading over nothing. */
+  {
+    const { ctx, page } = await withDecks([deck("triage", "Triage")]);
+    const missed = await play(page, ["glaucoma", "cataract"]);
+    const s = await shelf(page);
+    check(s !== null && s.heading === null && s.doors.length === 0 && s.note === null && s.none === `The sentences on ${listed(missed.map(nameOf))} are not from any deck of yours.`, "two misses and no deck of mine for either: one sentence, no heading and no link", JSON.stringify(s));
+    await ctx.close();
+  }
 }
 
 check(errors.length === 0, "no console or page error in any of it", errors.slice(0, 3).join(" | "));
