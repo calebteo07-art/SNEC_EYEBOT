@@ -151,7 +151,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - A mutation script rewrites the files it mutates and writes the originals back at the end.
   Never edit those files while it runs (my edit would be undone), and never start the full
   pytest beside it. A mutant that a correct ledger hides is a rule with no test of its own.
-- A colour token read by script comes back as the minifier wrote it (`#ffffff` is `#fff`).
 - To see a harness fail on the old build, stash `src/` for the build only and pop it before
   the harness runs: the harness imports `src/`, and with the old module it agrees with the
   old screen. And a bound with a cap (`min(10, n + 3)`) can fail only below the cap: on
@@ -198,3 +197,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   other: on 2026-12-23 "nothing kept takes no place" and "past eight the oldest goes" each
   passed alone, and an empty-handed ninth student pushed a waiting one out. And a long job
   piped into `cut` or `tail` shows nothing until it ends: write its output to a file.
+- A flag is tested off against on, over random answers at every length, not only on the
+  cases its rule names: on 2026-12-23 three wrong `waits` passed until then. And nothing
+  heavy runs beside a browser harness (a mutation run cost it a frame-rate check).

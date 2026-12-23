@@ -2,6 +2,80 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-23: a second try says which miss, and the last miss alone waits (thirty-ninth cloud run)
+
+- **Orient:** CI green at `2ab5d65`; the docs push after it (`54730fe`) was running when I
+  began and finished green. No note from Caleb. A Wednesday, `competition` ten commits
+  ahead: no sync. Fetched again after picking, before the review, before the last harness
+  runs and before pushing: nobody else was on it.
+- **Item:** backlog item 4, phase 9: a second try says which miss it means, and a lone
+  miss of the tenth patient waits for the next day.
+- **Shipped:** `a338888`. No dependency.
+  - `drill.ts`: `queue` takes `waits`. With it, the last patient missed and no other is
+    not asked again. One line.
+  - `VisionScreen.tsx`: an answer writes to the device first, and the round is made from
+    whether the tenth answer's write was read back. The second try's line is "You missed
+    this one earlier in this round." A miss with no second try reads "Second try: Waits
+    for the next day you practise" in the score.
+  - The lock has a "Built (phase 9)" section; two of phase 3c's lines point to it.
+- **No concepts:** one sentence changes and one row gains a value. I looked at both at
+  390x844 and measured them at 320x568 and 1440x900: the longer line is two lines on both
+  phones, as the old one was, so nothing under it moves.
+- **Decided, and why.**
+  - *Only where the miss is kept.* The backlog said "now that something is kept". Where
+    the write fails or is not read back, no next day would ask the miss, so there it
+    comes back at once as it always did. The round decides from the tenth answer's own
+    write, once.
+  - *Only the last, and only alone.* That is the one case with no question between a miss
+    and its second try. The ninth missed alone has one patient between and stays.
+  - *The row's words.* I wrote "The next day you practise", the kept line's own words. The
+    reviewer read it as an instruction, or as a second try that had happened: "Waits for
+    the next day you practise".
+  - *The drill rests here.* Nine phases in, what is left of it is small or needs concepts.
+    The next run takes item 5.
+- **Independent review** (a fresh subagent, given the diff and ten invariants, not my
+  conclusions; it compared the old `queue` with the new 50,032 times: 462 differ, every
+  one the kept last miss alone; 69,304 answers through the screen's own rule with the
+  write holding always, never and at random, nothing already asked ever changing; 3,200
+  next-day rounds, all asking the miss early; six scenarios on the served build; 11 mutants
+  of its own). No fault in the code. Fixed:
+  - **Three of its mutants passed my test.** The tenth's second try dropped when two or
+    more others were missed; "the last answered" in place of "the last patient"; `waits`
+    changing a second try before ten are answered. Section 10 had only the cases the rule
+    names. It now plays random answers (three miss rates, with and without an owed miss,
+    second tries answered) and holds kept and not kept to the same round at every length
+    but for the one patient: 37,083 comparisons. All three are caught.
+  - **"Never follows its own answer"** in the lock's heading and rule 12 was false where
+    nothing is kept. Both say where.
+  - **"Signed out"** is not a state the screen can be opened in. The lock says a session
+    that ended mid-round.
+  - The harness had only a device that throws. It has one that takes the write and holds
+    nothing, and that holds again while the second try is answered; the row's fit is read
+    at 320 px too.
+  Left, in the backlog: the rest, with the reviewer's three limits (a record cleared after
+  the tenth answer, a private window, a round across midnight).
+- **Test first:** the logic test failed on "the last patient missed alone, and kept, is
+  not asked again" with the modules untouched. The harness failed on the old build at five
+  checks (three second tries' lines, the blocked device's line, the key under the verdict)
+  and then at a wait that could not end. 12 mutations of the rule on a scratch copy, run
+  again in full after the review's fixes: 12 caught, the control survived. One fault
+  planted in a build of its own (the round waits whether or not the write held): the
+  harness caught it at "there is a patient more". Not seen failing: the step where storage
+  holds again for the second try.
+- **A timing check failed once.** The first run on the new build took 424, 424 and 619 ms
+  to repaint the distortion at 4x CPU slowdown (bound 500), with nothing else running;
+  five later runs took 15 to 139 ms. No pixel code is in the change. It is in the backlog.
+- **Not run here:** the other browser harnesses, apart from the craft gate and the
+  route-styles harness. The change is the vision screen's own files; CI runs them all.
+- **Counts:** pytest 3,055 passed (unchanged: no Python). Typecheck clean. Logic harnesses
+  65 of 65. Source lint and the slop detector clean. The vision harness 775 of 775 (was
+  751), four runs of four after the review's fixes. The craft gate and the route-styles
+  harness passed. `/vision`'s first load is 810.1 kB of script raw (254.6 gzipped) and
+  102.7 kB of styles (21.1): unchanged to the decimal.
+- **CI:** `a338888` green on the first attempt (run 51433078837): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 5, one consent read on `/api/leaderboard`.
+
 ## 2026-12-23: a record a student, not one a device (thirty-eighth cloud run)
 
 - **Orient:** the run before mine had pushed `cbbf1ad` nineteen minutes earlier and was
