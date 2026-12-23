@@ -142,6 +142,20 @@ def _staff_role_matches_the_token():
         yield
 
 
+@pytest.fixture(autouse=True)
+def _everyone_may_use_the_ai():
+    """By default the caller is on the approved list.
+
+    require_ai_access reads the database on every paid route, which most tests of those
+    routes are not about. The lookup runs for real in tests/api/test_ai_access.py.
+    """
+    async def _yes(_current_user):
+        return True
+
+    with patch("tools.shared.jwt_utils._may_use_ai", new=_yes):
+        yield
+
+
 def _reset_shared_api_state() -> None:
     """Clear the process-global mutable singletons shared across API tests."""
     from tools.api.shared import _case_cache, limiter

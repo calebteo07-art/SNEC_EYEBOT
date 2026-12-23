@@ -32,8 +32,13 @@ Three top-level roles live in the JWT (`current_user["role"]`): **`student`**,
 **current** role from the database on every request (`supervisors`, plus
 `SUPER_ADMIN_EMAIL`), so a demotion or removal takes effect at once instead of when the
 token expires. If that read fails, the request is refused (503). Student tokens are
-answered from the JWT alone, so a student taken off the approved list keeps access until
-their token expires:
+answered from the JWT alone, so a student taken off the approved list can still open the
+app until their token expires. They cannot spend money: every route that can reach a paid
+model awaits **`require_ai_access`**, which asks the database whether the account is on the
+approved list or on the staff, and answers 403 if it is neither. That check limits cost and
+guards no data, so a read that fails or takes over 3 seconds lets the request through and
+logs a warning. `tests/api/test_ai_access.py` finds the paid routes by reading the code and
+fails if a new one is not listed and tested there. The staff guards:
 
 - **`require_staff`** (`{admin, trainer}`) — cohort/per-student **analytics**
   (`/api/supervisor/*` and the `/api/admin/*` read endpoints). Mostly reads, but
