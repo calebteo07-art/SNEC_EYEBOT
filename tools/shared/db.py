@@ -844,6 +844,23 @@ async def get_approved(email: str) -> dict | None:
     return result.data[0] if result.data else None
 
 
+async def get_approved_by_student_id(student_id: str) -> dict | None:
+    """Return the approved_students row linked to student_id, or None.
+
+    Login writes the link best-effort, so None does not mean "not approved": check by
+    email before treating it that way.
+    """
+    client = await _get_client()
+    result = (
+        await client.table("approved_students")
+        .select("*")
+        .eq("student_id", student_id)
+        .limit(1)
+        .execute()
+    )
+    return result.data[0] if result.data else None
+
+
 async def get_all_approved() -> list[dict]:
     """Return all rows from approved_students."""
     client = await _get_client()

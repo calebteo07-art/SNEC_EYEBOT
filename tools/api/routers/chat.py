@@ -23,7 +23,7 @@ from tools.shared.audit_log import log as audit_log
 from tools.shared.gemini_client import (
     stream_ask, MOCK_MODE, MODEL, FLASH_MODEL, get_or_create_context_cache,
 )
-from tools.shared.jwt_utils import get_current_user, require_staff, CurrentUser
+from tools.shared.jwt_utils import get_current_user, require_ai_access, require_staff, CurrentUser
 from tools.supervisor.student_insight import TOPIC_SENTINEL
 
 router = APIRouter()
@@ -167,12 +167,15 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
     last_user_msg = next(
         (m["content"] for m in reversed(messages) if m["role"] == "user"), ""
     )
+    # Both reads at once: checking the approved list adds nothing to the first token.
+    ai_access = asyncio.create_task(require_ai_access(current_user))
     try:
         profile = await get_profile(student_id)
         role = profile.get("role", "")
     except Exception:
         profile = {}
         role = ""
+    await ai_access
 
     # ── Stage 1: Input filter (regex + keyword + optional LLM) ───────────────
     try:

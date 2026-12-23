@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import os
 from datetime import datetime, timedelta, timezone
 
@@ -8,6 +10,8 @@ from typing import TypedDict
 from tools.shared import db
 from tools.shared.config import super_admin_email
 
+logger = logging.getLogger("eyebot.auth")
+
 _SECRET = os.getenv("JWT_SECRET", "dev-only-secret-set-JWT_SECRET-in-env")
 import warnings as _warnings
 if _SECRET == "dev-only-secret-set-JWT_SECRET-in-env":
@@ -17,6 +21,7 @@ if _SECRET == "dev-only-secret-set-JWT_SECRET-in-env":
     )
 _ALGORITHM = "HS256"
 _EXPIRE_HOURS = int(os.getenv("JWT_EXPIRE_HOURS", "720"))
+_AI_LOOKUP_TIMEOUT_S = 3.0
 
 
 class CurrentUser(TypedDict):
@@ -118,6 +123,49 @@ async def require_admin(current_user: CurrentUser = Depends(get_current_user)) -
     if role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
     return CurrentUser(sub=current_user["sub"], role=role, student_role=current_user["student_role"])
+
+
+async def _may_use_ai(current_user: CurrentUser) -> bool:
+    """Whether the caller is staff or on the approved list right now.
+
+    A linked student costs one indexed read. The rest runs only when that misses: the
+    student_id link is written best-effort at login, so a miss alone proves nothing, and a
+    student promoted since signing in is staff with a student's token.
+    """
+    if await _current_staff_role(current_user) != "student":
+        return True
+    if await db.get_approved_by_student_id(current_user["sub"]):
+        return True
+    consent = await db.get_consent_by_student_id(current_user["sub"])
+    email = ((consent or {}).get("email") or "").strip().lower()
+    if not email:
+        return False
+    return (email == super_admin_email()
+            or bool(await db.get_approved(email))
+            or bool(await db.get_supervisor(email)))
+
+
+async def require_ai_access(current_user: CurrentUser) -> None:
+    """Refuse a paid AI call from an account that has been taken off the approved list.
+
+    Await it before the first model call of any route that can reach one, alongside a read
+    the route already makes, so the student doesn't wait for it (tests/api/test_ai_access.py
+    fails if a paid route is missing it). It limits cost and guards no data, so a lookup
+    that fails or hangs lets the request through: a database blip must not end a live
+    station. Read per request and never cached, like the staff role.
+    """
+    try:
+        allowed = await asyncio.wait_for(_may_use_ai(current_user), _AI_LOOKUP_TIMEOUT_S)
+    except Exception as exc:
+        logger.warning("ai access lookup failed, request let through student=%s: %r",
+                       current_user["sub"], exc)
+        return
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account is no longer on the approved list, so EyeBot's AI features "
+                   "are switched off for you. If this is a mistake, contact your administrator.",
+        )
 
 
 def set_auth_cookie(response: Response, token: str) -> None:
