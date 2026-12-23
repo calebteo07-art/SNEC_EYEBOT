@@ -248,6 +248,8 @@
   font: 600 var(--ct-size-14) / 1.3 var(--ct-font-text);
 }
 .vs-drill__hint { font-weight: 400; }
+/* A second try says so in the text's own ink: it is news, not a tip. */
+.vs-drill__hint--back { color: var(--ct-text); font-weight: 600; }
 .vs-drill__h {
   margin: 0;
   color: var(--ct-text);
@@ -277,6 +279,15 @@
 /* A long name takes a second and a third line, broken at its spaces: balancing the lines
    broke "age-related" at its hyphen. */
 .vs-opt .ct-label { overflow: visible; white-space: normal; }
+/* "Not sure", the fifth answer: under the four names across the row, and quieter than a
+   name (a dashed frame and no fill), so it is never taken for a condition. */
+.vs-opt--unsure {
+  grid-column: 1 / -1;
+  justify-content: center;
+  min-height: var(--ct-target);
+  border-style: dashed;
+  background: transparent;
+}
 @media (hover: hover) and (pointer: fine) {
   .vs-opt:hover { border-color: var(--ct-accent-text); }
 }
@@ -364,7 +375,7 @@ h3.vs-plate__h { color: var(--ct-text); }
   color: var(--ct-text);
   font: 400 var(--ct-size-16) / 1.4 var(--ct-font-text);
 }
-/* A miss: what it was, then what I said, each under its own two words. */
+/* A miss: what it was, what I said, and how its second try went, each under its own words. */
 .vs-missed li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--ct-space-2); align-items: baseline; }
 .vs-missed span { color: var(--ct-text-muted); font-size: var(--ct-size-14); white-space: nowrap; }
 .vs-missed b { font-weight: 700; }

@@ -24,6 +24,12 @@
  * 7. After a wrong answer each of the two names carries what it draws in the view on screen
  *    (`here`): the line's own words with the name and the place taken off. Wherever the
  *    answer is drawn, the two say different things, so the words alone tell them apart.
+ * 8. A miss comes back before the round ends (`queue`): after the ten, in the order missed,
+ *    once each. It comes back on another view where the condition changes more than one,
+ *    beside the condition it was mistaken for, under the same rules as any question. What
+ *    was asked never changes with a later answer. "Not sure" (`NOT_SURE`) is an answer to
+ *    any question and never an option: it is a miss with nothing said, and it comes back
+ *    too. The score is the first asking's; a miss keeps whether its second asking was right.
  *
  * Run: node --experimental-strip-types frontend/tests/vision_drill_logic.mjs */
 import assert from "node:assert";
@@ -32,7 +38,7 @@ import path from "node:path";
 import { OFFERED, VIEWS, effectsOf, plan } from "../src/components/vision/plan.ts";
 import { render } from "../src/components/vision/effects.ts";
 import { lightsOf } from "../src/components/vision/scene.ts";
-import { CHOICES, NEVER_ALONE, alike, asked, kin, look, here, round, said, tally } from "../src/components/vision/drill.ts";
+import { CHOICES, NEVER_ALONE, NOT_SURE, alike, asked, kin, look, here, queue, round, said, tally } from "../src/components/vision/drill.ts";
 
 const SRC = path.resolve(import.meta.dirname, "../src/components/vision");
 const ledger = JSON.parse(readFileSync(path.join(SRC, "sources.json"), "utf8"));
@@ -203,4 +209,74 @@ let told = 0;
   }
 }
 
-console.log(`PASS: vision drill logic (${pairs} pairs of pictures, ${SEEDS} rounds, ${ids.length} patients, ${told} contrasts)`);
+/* ── 8 · a miss comes back, and "not sure" ── */
+let returns = 0;
+{
+  assert.ok(!offered.some((c) => c.id === NOT_SURE), "not sure is no condition");
+  const wrongAt = (q) => q.options.find((o) => o !== q.id);
+  const moved = new Map(), placeBack = [0, 0, 0, 0];
+  for (let s = 0; s < SEEDS; s += 1) {
+    const first = round(offered, s);
+    assert.deepEqual(queue(offered, s, []), first, `seed ${s}: with nothing answered the round is the ten`);
+    assert.deepEqual(queue(offered, s, first.map((q) => q.id)), first, `seed ${s}: with nothing missed nothing comes back`);
+    assert.ok(first.every((q) => !q.options.includes(NOT_SURE) && q.back === undefined), `seed ${s}: not sure is never among the options, and no first asking is a return`);
+    /* Three misses, their places the seed's: one a wrong option, one the last wrong option, one "not sure". */
+    const at = [s % 10, (s + 3) % 10, (s + 7) % 10].sort((a, b) => a - b);
+    const chosenAt = new Map([[at[0], wrongAt(first[at[0]])], [at[1], NOT_SURE], [at[2], first[at[2]].options.filter((o) => o !== first[at[2]].id).at(-1)]]);
+    const answers = first.map((q, i) => chosenAt.get(i) ?? q.id);
+    const whole = queue(offered, s, answers);
+    assert.equal(whole.length, 13, `seed ${s}: three misses, three more patients`);
+    assert.deepEqual(whole.slice(0, 10), first, `seed ${s}: the ten are the ten, whatever was answered`);
+    assert.deepEqual(whole.slice(10).map((q) => q.id), at.map((i) => first[i].id), `seed ${s}: the misses come back after the ten, in the order they were missed`);
+    for (let k = 0; k <= answers.length; k += 1) {
+      const part = queue(offered, s, answers.slice(0, k));
+      assert.deepEqual(part, whole.slice(0, part.length), `seed ${s}: after ${k} answers, what is asked so far is what the whole round asks`);
+      assert.equal(part.length, 10 + at.filter((i) => i < k).length, `seed ${s}: a miss adds its return as soon as it is made (${k} answered)`);
+    }
+    whole.slice(10).forEach((q, n) => {
+      const c = byId[q.id], was = first[at[n]], chosen = chosenAt.get(at[n]);
+      returns += 1;
+      assert.equal(q.back, true, `seed ${s}, ${q.id}: a return says it is one`);
+      assert.equal(q.options.length, CHOICES, `seed ${s}, ${q.id} again: four options`);
+      assert.equal(new Set(q.options).size, CHOICES, `seed ${s}, ${q.id} again: four different options`);
+      assert.equal(q.options.filter((o) => o === q.id).length, 1, `seed ${s}, ${q.id} again: the answer is among them once`);
+      assert.ok(!q.options.includes(NOT_SURE), `seed ${s}, ${q.id} again: not sure is not an option`);
+      placeBack[q.options.indexOf(q.id)] += 1;
+      if (chosen !== NOT_SURE) assert.ok(q.options.includes(chosen), `seed ${s}, ${q.id} again: it stands beside ${chosen}, which it was mistaken for`);
+      const near = pool.filter((o) => o.id !== q.id && !alike(c, o) && kin(c, o)).length;
+      const got = q.options.filter((o) => o !== q.id && kin(c, byId[o])).length;
+      assert.ok(got >= Math.min(2, near), `seed ${s}, ${q.id} again: ${got} of its wrong options are kin, and ${near} could be`);
+      for (const o of q.options) {
+        if (o === q.id) continue;
+        assert.ok(ids.includes(o) && !alike(c, byId[o]), `seed ${s}: ${q.id} comes back beside ${o}, which the drill asks and which is not alike to it`);
+      }
+      const changes = views.filter((v) => look(c, v) !== "");
+      assert.ok(changes.includes(q.view), `seed ${s}, ${q.id} again: it opens on a view the condition changes (${q.view})`);
+      if (changes.length > 1) assert.notEqual(q.view, was.view, `seed ${s}, ${q.id} again: on another view than the first asking's`);
+      else assert.equal(q.view, was.view, `seed ${s}, ${q.id} again: the one view it changes`);
+      moved.set(q.id, (moved.get(q.id) ?? new Set()).add(`${was.view}>${q.view}`));
+    });
+    /* A return missed again does not come back a third time, and changes nothing asked. */
+    const twice = [...answers, wrongAt(whole[10]), NOT_SURE, whole[12].id];
+    assert.deepEqual(queue(offered, s, twice), whole, `seed ${s}: a return missed again is not asked a third time`);
+    assert.deepEqual(queue(offered, s, answers), whole, `seed ${s}: the same seed and the same answers are the same round`);
+    /* The score is the first asking's. */
+    const t = tally(whole, twice);
+    assert.deepEqual({ right: t.right, done: t.done, of: t.of }, { right: 7, done: 13, of: 10 }, `seed ${s}: seven of ten, whatever the returns were`);
+    assert.deepEqual(t.missed, at.map((i, n) => ({ id: first[i].id, chosen: chosenAt.get(i), again: n === 2 })), `seed ${s}: each miss keeps what was said and whether its second asking was right`);
+    const mid = tally(queue(offered, s, answers.slice(0, at[1] + 1)), answers.slice(0, at[1] + 1));
+    assert.deepEqual(mid.missed.at(-1), { id: first[at[1]].id, chosen: NOT_SURE }, `seed ${s}: not sure is a miss with nothing said, and a return not yet asked has no result`);
+    assert.equal(mid.right, at[1] + 1 - 2, `seed ${s}: and it scores nothing`);
+  }
+  for (const n of placeBack) assert.ok(n > returns * 0.2 && n < returns * 0.3, `a return's answer is in no fixed place (${placeBack})`);
+  for (const c of pool) {
+    const changes = views.filter((v) => look(c, v) !== "");
+    const can = changes.length === 1 ? [`${changes[0]}>${changes[0]}`] : changes.flatMap((a) => changes.filter((b) => b !== a).map((b) => `${a}>${b}`));
+    assert.deepEqual([...(moved.get(c.id) ?? [])].sort(), can.sort(), `${c.id}: it can come back on any other view it changes`);
+  }
+  const r = round(offered, 3);
+  assert.throws(() => tally(r, ["not-an-option"]), /not an option/, "an answer that is neither an option nor not sure is still an error");
+  assert.throws(() => queue(offered, 3, ["not-an-option"]), /not an option/, "and the round refuses it too");
+}
+
+console.log(`PASS: vision drill logic (${pairs} pairs of pictures, ${SEEDS} rounds, ${ids.length} patients, ${told} contrasts, ${returns} returns)`);

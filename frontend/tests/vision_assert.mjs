@@ -43,6 +43,13 @@
  *     them unmarked. A row pressed as soon as the answer is drawn changes nothing; the
  *     healthy eye is neither's; gold stays the answer's; the next patient and the explore
  *     screen (left mid-round or from the score) never inherit my answer's picture.
+ *   - "not sure" and the second try: a fifth answer under the four names, never among them,
+ *     told as "Here is the answer." with the answer alone. Every miss of the ten is asked
+ *     once more after them, as drill.ts's `queue` gives it for the screen's seed and answers:
+ *     "Second try 1 of 3", a line that says the patient was missed before, beside what I
+ *     said the first time. The count of the ten never grows, the score is the first
+ *     asking's, and each miss says how its second try went. A switch pressed as soon as an
+ *     answer is drawn takes no press. A round of ten "not sure" is twenty questions.
  *
  * Run: node frontend/tests/vision_assert.mjs http://127.0.0.1:3177 */
 import { chromium } from "playwright";
@@ -50,7 +57,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { admin, student, seededContext } from "./_mocks.mjs";
 import { plan } from "../src/components/vision/plan.ts";
-import { alike, here, round, said } from "../src/components/vision/drill.ts";
+import { NOT_SURE, alike, here, queue, round, said } from "../src/components/vision/drill.ts";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const ledger = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../src/components/vision/sources.json"), "utf8"));
@@ -910,7 +917,8 @@ const drillNow = (page) => page.evaluate(() => {
   return {
     stage: d?.dataset.stage ?? null, seed: d ? Number(d.dataset.seed) : null,
     count: txt("vision-drill-count"), question: txt("vision-drill-question"), verdict: txt("vision-drill-verdict"), score: txt("vision-drill-score"),
-    options: [...document.querySelectorAll('[data-testid="vision-drill-options"] button')].map((b) => ({ id: b.dataset.value, name: b.textContent })),
+    hint: txt("vision-drill-hint"), unsure: q("vision-drill-unsure")?.textContent ?? null, described: q("vision-drill-question")?.getAttribute("aria-describedby") === q("vision-drill-hint")?.id,
+    options: [...document.querySelectorAll('[data-testid="vision-drill-options"] button:not([data-testid="vision-drill-unsure"])')].map((b) => ({ id: b.dataset.value, name: b.textContent })),
     told: [...document.querySelectorAll('[data-testid="vision-drill"] .vs-told__row')].map((r) => [r.querySelector(".vs-told__label").textContent, r.querySelector(".vs-told__name").textContent]),
     /* After a wrong answer the two rows are a switch for whose picture is shown. */
     contrast: [...document.querySelectorAll('[data-testid="vision-drill-contrast"] [role="radio"]')].map((r) => ({ id: r.dataset.value, checked: r.getAttribute("aria-checked"), tab: r.tabIndex, here: r.querySelector(".vs-told__here").textContent, state: r.querySelector(".vs-told__state").textContent })),
@@ -966,6 +974,8 @@ async function offOne(page, id) {
   await page.waitForFunction((k) => document.querySelector(`[data-testid="vision-switch-${k}"]`)?.getAttribute("aria-pressed") === "false", kind);
   return { view: v, kind };
 }
+/* The key that moves on takes no press in the half second after an answer: wait it out, as a student reading the verdict does. */
+const pressNext = async (page) => { await page.waitForTimeout(550); await page.click(T("vision-drill-next")); };
 const optionAt = (page, id) => `${T("vision-drill-options")} [data-value="${id}"]`;
 {
   const { ctx, page } = await open(390, 844);
@@ -984,8 +994,9 @@ const optionAt = (page, id) => `${T("vision-drill-options")} [data-value="${id}"
   check(d.door === "Leave the drill", "the door is now the way out", d.door);
   check((await goldOn(page)).length === 0, "no gold while it asks");
   /* Every question of the round, as drill.ts gives it for the screen's seed. Two are answered
-     wrong: the third and the sixth. */
-  const wrong = new Set([2, 5]);
+     wrong, the third and the sixth, and the eighth "not sure". */
+  const wrong = new Set([2, 5]), unsureAt = 7;
+  let tappedSwitch = null, tappedNext = null;
   const said2 = [];
   let movedOn = false, tappedRow = null;
   const shown = []; // each wrong answer's own picture as the drill drew it, to hold against the explore screen's
@@ -1000,6 +1011,7 @@ const optionAt = (page, id) => `${T("vision-drill-options")} [data-value="${id}"
     d = await drillNow(page);
     const tag = `patient ${i + 1} (${q.id})`;
     check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(q.options) && d.options.every((o) => o.name === nameOf(o.id)), `${tag}: the four options are the round's, by name, in its order`, JSON.stringify(d.options));
+    check(d.unsure === "Not sure" && d.hint === "Try all three views." && d.described, `${tag}: under them is "Not sure", and the question carries its hint for a screen reader`, `${d.unsure}, ${d.hint}`);
     check(q.options.every((o) => o === q.id || !alike(c, cOf(o))), `${tag}: no option looks like the answer in any view`);
     check(d.view === q.view && d.healthy === "false", `${tag}: it opens on the round's view, a view the condition changes`, `${d.view}, ${d.painted}`);
     const names = [c.name, ...(c.aliases ?? [])].filter((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(d.words) || d.name.toLowerCase().includes(n.toLowerCase()));
@@ -1033,7 +1045,13 @@ const optionAt = (page, id) => `${T("vision-drill-options")} [data-value="${id}"
       check(fit.every((f) => f.h >= 44 && f.w >= 44), `${tag}: every option is at least 44px`, JSON.stringify(fit));
       check(fit.every((f) => !f.below && !f.cut), `${tag}: every option comes above the tab bar whole, by scrolling the box alone`, JSON.stringify(fit));
     }
-    const miss = wrong.has(i), chosen = miss ? q.options.find((o) => o !== q.id && o !== "retinal-detachment") : q.id; // a wrong answer whose picture stands still, so its bytes can be held
+    {
+      /* At 390 by 844 the fifth answer's words are above the fold with the box unscrolled, whatever names the question drew. */
+      const low = await page.evaluate(() => { const l = document.querySelector('[data-testid="vision-drill-unsure"] .ct-label').getBoundingClientRect(), p = document.querySelector('[data-testid="vision-panel"]'), nav = document.querySelector('[data-testid="game-nav"]').getBoundingClientRect(); return { top: p.scrollTop, room: Math.min(p.getBoundingClientRect().bottom, nav.top) - l.bottom }; });
+      check(low.top === 0 && low.room >= 5, `${tag}: "Not sure" can be read above the fold without scrolling`, JSON.stringify(low));
+    }
+    const unsure = i === unsureAt;
+    const miss = wrong.has(i), chosen = unsure ? NOT_SURE : miss ? q.options.find((o) => o !== q.id && o !== "retinal-detachment") : q.id; // a wrong answer whose picture stands still, so its bytes can be held
     said2.push(chosen);
     if (i === 1) {
       /* By keyboard: the option takes the focus and Enter answers. */
@@ -1056,11 +1074,39 @@ const optionAt = (page, id) => `${T("vision-drill-options")} [data-value="${id}"
         await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
         return !!el;
       }, [optionAt(page, chosen), row(chosen)]);
+    } else if (i === 6) {
+      /* A second tap on an answer can land on the key that moves on, drawn at the top of the box: press it as soon as the screen has drawn it. */
+      tappedNext = await page.evaluate(async (opt) => {
+        document.querySelector(opt).click();
+        const key = () => document.querySelector('[data-testid="vision-drill-next"]');
+        for (let n = 0; n < 30 && !key(); n += 1) await new Promise((f) => requestAnimationFrame(f));
+        const el = key();
+        el?.click();
+        await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
+        return !!el;
+      }, optionAt(page, chosen));
+    } else if (unsure) {
+      /* A second tap on "Not sure" lands where the switches then are: press one as soon as the screen has drawn it. */
+      tappedSwitch = await page.evaluate(async (opt) => {
+        document.querySelector(opt).click();
+        const sw = () => document.querySelector('[data-testid="vision-switches"] button:not([aria-disabled])');
+        for (let n = 0; n < 30 && !sw(); n += 1) await new Promise((f) => requestAnimationFrame(f));
+        const el = sw();
+        el?.click();
+        await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
+        return !!el;
+      }, T("vision-drill-unsure"));
     } else await page.click(optionAt(page, chosen));
     await page.waitForSelector(T("vision-drill-verdict"));
     d = await drillNow(page);
-    check(d.stage === "told" && d.verdict === (miss ? "Not this one." : "Right."), `${tag}: the verdict is said in words`, d.verdict);
+    check(d.stage === "told" && d.verdict === (miss ? "Not this one." : unsure ? "Here is the answer." : "Right."), `${tag}: the verdict is said in words`, d.verdict);
+    if (unsure) {
+      const offs = await page.locator(`${T("vision-switches")} button[aria-pressed="false"]`).count();
+      check(tappedSwitch === true && offs === 0 && d.painted === paintedAs(q.id, d.view), `${tag}: a switch pressed straight after "Not sure", once the screen has drawn, takes no press`, `${tappedSwitch}, ${offs} off, ${d.painted}`);
+      check(d.count === "Patient 8 of 10", `${tag}: the count of the ten has not grown with three misses`, d.count);
+    }
     check(d.focus === "vision-drill-verdict", `${tag}: the verdict takes the focus`, d.focus);
+    if (i === 6) check(tappedNext === true && d.count === "Patient 7 of 10" && d.stage === "told", `${tag}: the key that moves on, pressed as soon as the answer is drawn, takes no press: the verdict is not skipped`, `${tappedNext}, ${d.count}, ${d.stage}`);
     if (i === 3) check(d.count === "Patient 4 of 10", `${tag}: two presses at once are one answer, the first, and the round has not moved on`, d.count);
     if (i === 4) check(d.healthy === "false" && d.painted === `${d.view}:${plan(c, d.view, new Set(), false).ops.join(" ")}`, `${tag}: answered under the healthy eye, the picture is the patient's again`, `${d.healthy}, ${d.painted}`);
     check(JSON.stringify(d.told) === JSON.stringify(miss ? [["The answer", c.name], ["Your answer", nameOf(chosen)]] : [["The answer", c.name]]), `${tag}: the answer is named${miss ? ", and so is what I said" : ""}`, JSON.stringify(d.told));
@@ -1075,7 +1121,9 @@ const optionAt = (page, id) => `${T("vision-drill-options")} [data-value="${id}"
     }
     if (!miss) check(d.contrast.length === 0 && d.plateName === null && d.other.name === null && d.other.quotes.length === 0, `${tag}: a right answer has no second picture and no second condition's sentences`, JSON.stringify(d.contrast));
     if (i === 0) {
-      /* A switch after the answer takes its effect out of the picture, as it does when exploring. */
+      /* A switch after the answer takes its effect out of the picture, as it does when exploring
+         (after the half second in which a switch takes no press). */
+      await page.waitForTimeout(600);
       /* On the round's own view, which the condition changes: the walk above left the last view on, and that one can be clear. */
       await page.click(`${T("vision-views")} [data-value="${q.view}"]`);
       const kind = plan(c, q.view, new Set(), false).switches.find((x) => x.here).kind;
@@ -1159,20 +1207,65 @@ const optionAt = (page, id) => `${T("vision-drill-options")} [data-value="${id}"
       }
     }
     if (movedOn) { movedOn = false; continue; }
-    check(await page.textContent(T("vision-drill-next")) === (i < 9 ? "Next patient" : "See my score"), `${tag}: the key says what comes next`);
+    check(await page.textContent(T("vision-drill-next")) === "Next patient", `${tag}: the key says what comes next${i === 9 ? ", and after the tenth that is a second try" : ""}`);
     if (i === 1) {
       /* By keyboard, from where the verdict left the focus: one Tab is the key, Enter moves on. */
+      await page.waitForTimeout(550);
       await page.keyboard.press("Tab");
       check(await page.evaluate(() => document.activeElement?.dataset.testid) === "vision-drill-next", `${tag}: Tab from the verdict is the key that moves on`, await page.evaluate(() => document.activeElement?.dataset.testid ?? document.activeElement?.tagName));
       await page.keyboard.press("Enter");
-    } else await page.click(T("vision-drill-next"));
+    } else await pressNext(page);
+  }
+  /* The three misses come back, in the order missed, as drill.ts's queue gives them for the
+     screen's seed and what was said. The first is answered right, the second wrong with the
+     same name as before, the third right. */
+  const whole = queue(OFFERED_C, firstSeed, said2);
+  check(whole.length === 13 && JSON.stringify(whole.slice(10).map((q) => q.id)) === JSON.stringify([2, 5, 7].map((i) => r[i].id)), "three misses are three second tries, in the order missed", String(whole.length));
+  for (let k = 0; k < 3; k += 1) {
+    const q = whole[10 + k], c = cOf(q.id), first = r[[2, 5, 7][k]], before = said2[[2, 5, 7][k]];
+    const tag = `second try ${k + 1} (${q.id})`;
+    await page.waitForFunction((n) => document.querySelector('[data-testid="vision-drill-count"]')?.textContent === `Second try ${n} of 3` && document.querySelector('[data-testid="vision-drill"]').dataset.stage === "asking", k + 1);
+    await page.waitForFunction((want) => document.querySelector('[data-testid="vision-scene"]').dataset.painted === want, paintedAs(q.id, q.view));
+    d = await drillNow(page);
+    check(d.count === `Second try ${k + 1} of 3` && d.focus === "vision-drill-question", `${tag}: the count says it is a second try and which, and the question takes the focus`, `${d.count}, ${d.focus}`);
+    check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(q.options) && d.unsure === "Not sure", `${tag}: its options are the queue's, with "Not sure" under them`, JSON.stringify(d.options));
+    check(before === NOT_SURE || q.options.includes(before), `${tag}: what I said the first time is among them`, before);
+    check(q.options.every((o) => o === q.id || !alike(c, cOf(o))), `${tag}: no option looks like the answer in any view`);
+    const other = q.view !== first.view;
+    check(d.hint === (other ? "You missed this one before. This is another view." : "You missed this one before.") && d.described, `${tag}: the line says it was missed before${other ? ", and that the view is another" : ""}`, String(d.hint));
+    check(d.view === q.view && other === (VIEWS.filter((v) => plan(c, v, new Set(), false).ops.length > 0).length > 1), `${tag}: it opens on the queue's view, another than the first asking's where the condition changes more than one`, `${first.view} then ${d.view}`);
+    const names = [c.name, ...(c.aliases ?? [])].filter((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(d.words) || d.name.toLowerCase().includes(n.toLowerCase()));
+    check(names.length === 0 && d.name === said(c, q.view) && !d.switches && !d.plate && d.lineHidden, `${tag}: its name is nowhere but among the options, and the plate and the switches are hidden again`, names.join(", "));
+    check((await goldOn(page)).length === 0, `${tag}: no gold while it asks`);
+    const chosen = k === 1 ? before : q.id;
+    said2.push(chosen);
+    await page.click(optionAt(page, chosen));
+    await page.waitForSelector(T("vision-drill-verdict"));
+    d = await drillNow(page);
+    check(d.verdict === (k === 1 ? "Not this one." : "Right.") && d.count === `Second try ${k + 1} of 3`, `${tag}: the verdict is said, and no fourth second try is added by a miss`, `${d.verdict}, ${d.count}`);
+    check(JSON.stringify(d.told) === JSON.stringify(k === 1 ? [["The answer", c.name], ["Your answer", nameOf(chosen)]] : [["The answer", c.name]]) && d.contrast.length === (k === 1 ? 2 : 0), `${tag}: the answer is told as any answer is${k === 1 ? ", with the two rows of a wrong one" : ""}`, JSON.stringify(d.told));
+    check(await page.textContent(T("vision-drill-next")) === (k < 2 ? "Next patient" : "See my score"), `${tag}: the key says what comes next`);
+    if (k < 2) { await pressNext(page); continue; }
+    /* "Another round" is drawn under "See my score": a second tap there, as soon as it is drawn, starts nothing. */
+    await page.waitForTimeout(550);
+    const tappedAgain = await page.evaluate(async () => {
+      document.querySelector('[data-testid="vision-drill-next"]').click();
+      const key = () => document.querySelector('[data-testid="vision-drill-again"]');
+      for (let n = 0; n < 30 && !key(); n += 1) await new Promise((f) => requestAnimationFrame(f));
+      const el = key();
+      el?.click();
+      await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
+      return !!el;
+    });
+    const still = await drillNow(page);
+    check(tappedAgain === true && still.stage === "done" && still.seed === firstSeed, `${tag}: "Another round" pressed as soon as the score is drawn takes no press: the score is not skipped`, `${tappedAgain}, ${still.stage}`);
   }
   await page.waitForSelector(T("vision-drill-score"));
   d = await drillNow(page);
-  check(d.stage === "done" && d.score === "8 of 10 right.", "the round ends on the score", d.score);
+  check(d.stage === "done" && d.score === "7 of 10 right. 1 not sure.", "the round ends on the score, which is the first asking's and counts \"not sure\" apart", d.score);
   check(d.focus === "vision-drill-score", "which takes the focus", d.focus);
-  const mixed = [2, 5].map((i) => `It was ${nameOf(r[i].id)} You said ${nameOf(said2[i])}`);
-  check(JSON.stringify(d.missed) === JSON.stringify(mixed), "and says what was mixed up with what, in the round's order", JSON.stringify(d.missed));
+  const mixed = [2, 5, 7].map((i, k) => `It was ${nameOf(r[i].id)} You said ${said2[i] === NOT_SURE ? "Not sure" : nameOf(said2[i])} Second try ${k === 1 ? "Missed again" : "Right"}`);
+  check(JSON.stringify(d.missed) === JSON.stringify(mixed), "and says what was mixed up with what, in the round's order, and how each second try went", JSON.stringify(d.missed));
   check(d.healthy === "true" && d.name.startsWith("A healthy eye.") && !d.plate, "over the healthy corridor, with no patient's plate", d.name);
   /* The healthy eye is held there: a press does not bring the last patient's picture back unnamed. */
   const heldAt = await page.getAttribute(T("vision-scene"), "data-painted");
@@ -1180,6 +1273,7 @@ const optionAt = (page, id) => `${T("vision-drill-options")} [data-value="${id}"
   await page.waitForTimeout(200);
   const after = await drillNow(page);
   check(d.held === "true" && after.healthy === "true" && after.painted === heldAt && heldAt.endsWith(":"), "and stays healthy when the healthy eye is pressed", `${after.healthy}, ${after.painted}`);
+  await page.waitForTimeout(550);
   await page.click(T("vision-drill-again"));
   await page.waitForSelector(T("vision-drill-options"));
   const again = await drillNow(page);
@@ -1212,6 +1306,39 @@ const optionAt = (page, id) => `${T("vision-drill-options")} [data-value="${id}"
   await page.waitForSelector(T("vision-conditions"));
   const offs3 = await page.locator(`${T("vision-switches")} button[aria-pressed="false"]`).count();
   check(await page.getAttribute(`${T("vision-conditions")} [aria-checked="true"]`, "data-value") === q3.id && offs3 === 0, "leaving with my answer's picture shown is the explore screen on the condition that was asked, with every switch on", `${q3.id}, ${offs3} off`);
+  /* A round with nothing missed ends at the tenth patient: the key says so, and the score has no list. */
+  await page.click(T("vision-drill-door"));
+  await page.waitForSelector(T("vision-drill-options"));
+  const clean = round(OFFERED_C, Number(await page.getAttribute(T("vision-drill"), "data-seed")));
+  for (let i = 0; i < 10; i += 1) {
+    await page.waitForFunction((n) => document.querySelector('[data-testid="vision-drill-count"]')?.textContent === `Patient ${n} of 10` && document.querySelector('[data-testid="vision-drill"]').dataset.stage === "asking", i + 1);
+    await page.click(optionAt(page, clean[i].id));
+    await page.waitForSelector(T("vision-drill-verdict"));
+    if (i === 9) check(await page.textContent(T("vision-drill-next")) === "See my score", "with nothing missed, the key after the tenth patient is the score's");
+    if (i < 9) await pressNext(page);
+  }
+  /* One of the answer's own switches off, after a right answer, then the score and the door: the explore screen has every switch on. */
+  await page.waitForTimeout(600);
+  await offOne(page, clean[9].id);
+  await pressNext(page);
+  await page.waitForSelector(T("vision-drill-score"));
+  const cleanEnd = await drillNow(page);
+  check(cleanEnd.score === "10 of 10 right." && cleanEnd.missed.length === 0, "and the score is ten of ten, with no list", cleanEnd.score);
+  await page.click(T("vision-drill-door"));
+  await page.waitForSelector(T("vision-conditions"));
+  const offsClean = await page.locator(`${T("vision-switches")} button[aria-pressed="false"]`).count();
+  check(await page.getAttribute(`${T("vision-conditions")} [aria-checked="true"]`, "data-value") === clean[9].id && offsClean === 0, "a switch turned off on the answer's own picture is back on after the score", `${offsClean} off`);
+  /* The same, left mid-round after "Not sure". */
+  await page.click(T("vision-drill-door"));
+  await page.waitForSelector(T("vision-drill-options"));
+  const q4 = round(OFFERED_C, Number(await page.getAttribute(T("vision-drill"), "data-seed")))[0];
+  await page.click(T("vision-drill-unsure"));
+  await page.waitForTimeout(600);
+  await offOne(page, q4.id);
+  await page.click(T("vision-drill-door"));
+  await page.waitForSelector(T("vision-conditions"));
+  const offs4 = await page.locator(`${T("vision-switches")} button[aria-pressed="false"]`).count();
+  check(await page.getAttribute(`${T("vision-conditions")} [aria-checked="true"]`, "data-value") === q4.id && offs4 === 0, "and after leaving mid-round from \"Not sure\"", `${offs4} off`);
   await ctx.close();
 }
 /* The drill's fold: the door, the question and the key that moves on, at the sizes that are tight. */
@@ -1249,19 +1376,32 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
   stages.push(["told wrong", await read()]);
   const whole = round(OFFERED_C, Number(await page.getAttribute(T("vision-drill"), "data-seed")));
   for (let i = 1; i < 9; i += 1) {
-    await page.click(T("vision-drill-next"));
+    await pressNext(page);
     await page.click(`${T("vision-drill-options")} [data-value="${whole[i].id}"]`);
     if (i === 1) { await page.waitForSelector(T("vision-drill-verdict")); stages.push(["told right", await read()]); }
   }
   /* The last patient answered wrong and left on my answer's picture, one of its switches off: the score, then the door. */
   const last = whole[9], lastWrong = last.options.find((o) => o !== last.id);
-  await page.click(T("vision-drill-next"));
+  await pressNext(page);
   await page.click(`${T("vision-drill-options")} [data-value="${lastWrong}"]`);
   await page.waitForTimeout(600);
   await page.click(`${T("vision-drill-contrast")} [data-value="${lastWrong}"]`);
   await page.waitForFunction((id) => document.querySelector(`[data-testid="vision-drill-contrast"] [data-value="${id}"]`)?.getAttribute("aria-checked") === "true", lastWrong);
   await offOne(page, lastWrong);
-  await page.click(T("vision-drill-next"));
+  /* Both misses come back. The first is answered right. The last patient's is missed again with
+     the same name and left on my answer's picture, one of its switches off: the score, then the door. */
+  await pressNext(page);
+  await page.waitForFunction(() => document.querySelector('[data-testid="vision-drill-count"]')?.textContent === "Second try 1 of 2" && document.querySelector('[data-testid="vision-drill"]').dataset.stage === "asking");
+  stages.push(["asking a second try", await read()]);
+  await page.click(`${T("vision-drill-options")} [data-value="${first.id}"]`);
+  await pressNext(page);
+  await page.waitForFunction(() => document.querySelector('[data-testid="vision-drill-count"]')?.textContent === "Second try 2 of 2" && document.querySelector('[data-testid="vision-drill"]').dataset.stage === "asking");
+  await page.click(`${T("vision-drill-options")} [data-value="${lastWrong}"]`);
+  await page.waitForTimeout(600);
+  await page.click(`${T("vision-drill-contrast")} [data-value="${lastWrong}"]`);
+  await page.waitForFunction((id) => document.querySelector(`[data-testid="vision-drill-contrast"] [data-value="${id}"]`)?.getAttribute("aria-checked") === "true", lastWrong);
+  await offOne(page, lastWrong);
+  await pressNext(page);
   await page.waitForSelector(T("vision-drill-score"));
   stages.push(["done", await read()]);
   await page.click(T("vision-drill-door"));
@@ -1270,10 +1410,18 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
   check(await page.getAttribute(`${T("vision-conditions")} [aria-checked="true"]`, "data-value") === last.id && offsLast === 0, `${s.tag}: leaving from the score is the explore screen on the last patient asked, with every switch on`, `${last.id}, ${offsLast} off`);
   await page.click(T("vision-drill-door"));
   await page.waitForSelector(T("vision-drill-options"));
-  await page.click(`${T("vision-drill-options")} button >> nth=0`);
-  for (let i = 1; i < 10; i += 1) { await page.click(T("vision-drill-next")); await page.click(`${T("vision-drill-options")} button >> nth=0`); }
-  await page.click(T("vision-drill-next"));
+  /* A round of ten "not sure": every patient comes back, and twenty questions end on the score. */
+  const counts = [];
+  for (let i = 0; i < 20; i += 1) {
+    counts.push(await page.textContent(T("vision-drill-count")));
+    await page.click(T("vision-drill-unsure"));
+    await pressNext(page);
+  }
   await page.waitForSelector(T("vision-drill-score"));
+  const allUnsure = await page.textContent(T("vision-drill-score")), lines = await page.locator(`${T("vision-drill-missed")} li`).allTextContents();
+  check(counts[9] === "Patient 10 of 10" && counts[10] === "Second try 1 of 10" && counts[19] === "Second try 10 of 10", `${s.tag}: ten "not sure" are ten second tries, counted apart from the ten`, `${counts[9]}, ${counts[10]}, ${counts[19]}`);
+  check(allUnsure === "0 of 10 right. 10 not sure." && lines.length === 10 && lines.every((l) => l.includes("You said Not sure") && l.endsWith("Second try Missed again")), `${s.tag}: and the score says so, each with its second try`, allUnsure);
+  stages.push(["done, ten missed twice", await read()]);
   for (const [name, m] of stages) {
     check(m.door && m.doc && (s.fine || m.doorSize >= 44), `${s.tag}, ${name}: the door is above the tab bar${s.fine ? "" : ", 44px or more"}, and the page does not scroll`, `door ${m.doorSize}px`);
     const bad = m.reach.filter((e) => !e.ok || (e.button && !s.fine && (e.h < 44 || e.w < 44)));

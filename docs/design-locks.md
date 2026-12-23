@@ -2225,6 +2225,62 @@ This closes the first of phase 3's known limits and amends three of its lines, n
     row says "Clear. Your notes name no effect here." It does not point to the view that
     would show it.
 
+**Built 2026-12-23 (phase 3c): "Not sure", and a miss that comes back.** Held by
+`vision_drill_logic.mjs` section 8 (`queue`, `NOT_SURE`, `tally`) and `vision_assert.mjs`
+section 7. This closes two of phase 3's known limits ("a guess can score" and "a miss does
+not come back") and amends four of its lines, named below.
+- *Chosen from three concepts* mocked on the real screen ("Not sure" as a fifth, quieter row
+  under the four names, a return told in the count; "Not sure" as a link on the hint's line,
+  a return told in the hint; "Not sure" as a key beside the count, a return with a chip and
+  a count of its own), ranked by an independent reviewer. The fifth row won: "Not sure" is
+  an answer, so it is with the answers, last in the reading and the keyboard's order and
+  nearest the thumb. The link read as help and was a small target before the names; the key
+  sat where "Next patient" is drawn next, so a second tap skipped the answer. Taken from
+  the losers: the return said in a sentence beside the question, and second tries counted apart from
+  the ten.
+- *"Not sure"* is under the four names across the row, 44 px on a touch screen, with a dashed frame and no
+  fill, so it is never taken for a condition. It is a miss with nothing said. The verdict
+  is "Here is the answer.", with the one row "The answer" in gold: no "Your answer" row,
+  no second picture and no second condition's sentences, as after a right answer.
+- *A miss comes back once, after the ten*, in the order missed: "Second try 1 of 3" where
+  the count was, and beside it "You missed this one before. This is another view."
+  (the second sentence only where the condition changes more than one view; otherwise the
+  second try is on the one view it changes). It stands beside the condition it was mistaken
+  for, with the others drawn again under the question's own rules; after "Not sure" all
+  three are drawn again. "Not sure" is offered again. A second try missed is told as any
+  miss is and is not asked a third time, so a round is at most twenty questions.
+- *The count of the ten never grows*: "Patient 8 of 10" stays "of 10" whatever was missed.
+  The key after the tenth says "Next patient" while a second try is waiting, and "See my
+  score" on the last question of all.
+- *The score is the first asking's*: "7 of 10 right. 1 not sure." A second try answered
+  right raises nothing. Each miss is three labelled lines: "It was", "You said" (a name, or
+  "Not sure") and "Second try" ("Right" or "Missed again").
+- *The hint shares the count's line.* "Try all three views." is at the right of "Patient 3
+  of 10", and the count and the hint come after the question and before the names in the
+  page's order (the hint is also the question's description for a screen reader). That is
+  the line the fifth answer needed: at 390 by 844 the words "Not sure" are above the fold
+  for every first asking. A second try's sentence is longer and, on a phone, takes a line
+  of its own under the count.
+- *Each question, verdict and score starts the box from its top*, so on a small phone the
+  key that moves on is drawn where an answer was. In the half second after an answer
+  neither that key, a switch nor a row takes a press, and "Another round" takes none in the
+  half second after "See my score": a second tap never skips a verdict or a score.
+- *Leaving, and the score, put every switch back on*, whichever picture was shown and
+  however the last answer was given.
+- *Announcing a second try narrows the answer* to what was missed. That is meant: bringing
+  back what the answer was, on a picture not seen before, is the practice.
+- *Amended in phase 3's section:* "a round is ten patients" is ten and then each miss once
+  more; "four options, one press" has a fifth answer that is not an option; the hint's
+  words and place; "8 of 10 right." may be followed by the count of "not sure", and a miss
+  has a third line.
+- *Known limits*, each in the backlog:
+  - The tenth patient missed, with no other miss, comes back at once.
+  - With two names of three lines among a second try's options at 390 by 844, "Not sure" is
+    a short scroll away.
+  - A guess is still right one time in four: "Not sure" makes not guessing free, it does not
+    make guessing cost.
+  - Nothing of a round is kept, and nothing reaches the memory engine.
+
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
 five rounds of questions and three rounds of looks:

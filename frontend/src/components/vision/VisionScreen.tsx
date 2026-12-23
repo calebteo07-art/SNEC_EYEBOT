@@ -18,14 +18,18 @@
  * screen reader is what is drawn, in the sentence's words, without the condition. An
  * answer brings the name, the sentences and the switches back. After a wrong answer the two
  * names, the answer's and mine, are a switch for whose picture is shown: each says what it
- * draws in this view, and the plate holds both conditions' sentences. */
+ * draws in this view, and the plate holds both conditions' sentences.
+ *
+ * "Not sure" is a fifth answer under the four names: a miss with nothing said, told with the
+ * answer alone. Every miss among the ten is asked once more after them, as "Second try 1 of
+ * 2", and the score stays the first asking's (drill.ts's `queue` and `tally`). */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CheckGlyph, CrossGlyph } from "@/components/craft/glyphs.tsx";
 import { GameKey } from "@/components/game/GameKey.tsx";
 import { motionOk } from "@/components/game/motion.ts";
 import { cue } from "@/lib/feedback.ts";
 import { BLURS, STILL_AT, move, soften, still } from "./effects.ts";
-import { here, round, said, tally, type Question } from "./drill.ts";
+import { NOT_SURE, here, queue, said, tally, type Question } from "./drill.ts";
 import { MOVING, OFFERED, VIEWS, plan, type LedgerCondition, type Switch, type View } from "./plan.ts";
 import { H, W, drawScene, lightsOf, type Faces } from "./scene.ts";
 import ledger from "./sources.json";
@@ -34,7 +38,8 @@ const CONDITIONS = OFFERED.map((id) => (ledger.conditions as LedgerCondition[]).
 const CARDS = "tools/flashcards/static_cards.py";
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const nameOf = (id: string) => CONDITIONS.find((c) => c.id === id)!.name;
-/* A round of the drill: its questions, and the option chosen for each one answered. */
+/* A round of the drill: its questions so far (a miss adds its second try as it is made), and
+   the answer given to each one answered. */
 interface Drill { seed: number; questions: Question[]; answers: string[]; at: number }
 
 /* A radio group with roving focus: arrows move and choose, as a native one does. The chosen
@@ -140,7 +145,11 @@ export function VisionScreen() {
   const done = drill !== null && question === null;
   const well = healthy || done;
   /* What I chose, once the answer is told and it was another: the second picture to compare. */
-  const mine = question && !asking && drill!.answers[drill!.at] !== question.id ? drill!.answers[drill!.at] : null;
+  const given = question && !asking ? drill!.answers[drill!.at] : null;
+  const mine = given !== null && given !== question!.id && given !== NOT_SURE ? given : null;
+  /* The ten, and where a second try stands among the second tries. */
+  const ten = drill ? drill.questions.filter((q) => !q.back).length : 0;
+  const movedView = question?.back ? drill!.questions.find((q) => q.id === question.id)!.view !== question.view : false;
   /* The condition that is not in the picture, of the answer and mine: its sentences go under. */
   const other = mine === null ? null : CONDITIONS.find((c) => c.id === (condition.id === mine ? question!.id : mine))!;
   const otherPlate = useMemo(() => (other ? sentences(plan(other, view, new Set(), false).switches) : []), [other, view]);
@@ -225,6 +234,7 @@ export function VisionScreen() {
   }, [condition, view, off, healthy, drill]);
 
   const score = drill ? tally(drill.questions, drill.answers) : null;
+  const unsure = score ? score.missed.filter((m) => m.chosen === NOT_SURE).length : 0;
   const show = (q: Question) => {
     setCondition(CONDITIONS.find((c) => c.id === q.id)!);
     setView(q.view);
@@ -233,20 +243,25 @@ export function VisionScreen() {
   };
   const begin = () => {
     const seed = Date.now() % 2147483647;
-    const questions = round(CONDITIONS, seed);
+    const questions = queue(CONDITIONS, seed, []);
     setDrill({ seed, questions, answers: [], at: 0 });
     show(questions[0]);
   };
   /* Leaving is the explore screen on the condition that was asked, whichever picture was shown. */
   const leave = () => {
     if (question && question.id !== condition.id) see(question.id, true);
+    setOff(new Set());
     setDrill(null);
     setHealthy(false);
   };
   /* An answer is given once, and is told beside the patient's picture, not the healthy eye's. */
   const answer = (id: string) => {
     toldAt.current = performance.now();
-    setDrill((d) => (d && d.answers.length === d.at ? { ...d, answers: [...d.answers, id] } : d));
+    setDrill((d) => {
+      if (!d || d.answers.length !== d.at) return d;
+      const answers = [...d.answers, id];
+      return { ...d, answers, questions: queue(CONDITIONS, d.seed, answers) };
+    });
     setHealthy(false);
   };
   /* After a wrong answer: show the answer's picture or my own answer's, in the view I am on. */
@@ -255,6 +270,7 @@ export function VisionScreen() {
      lands where the rows then are, and the answer's picture is the one shown first), and none
      once the round has moved on. The row already in the picture keeps its switches. */
   const toldAt = useRef(0);
+  const movedAt = useRef(0); // when the round last moved on: "Another round" is drawn under "See my score"
   const moved = useRef(false);
   moved.current = false;
   const see = (id: string, leaving = false) => {
@@ -268,18 +284,25 @@ export function VisionScreen() {
      shown: that is the condition the explore screen opens on when the drill is left. */
   const next = () => {
     if (!drill || !question) return;
+    /* The key is drawn at the top of the box, where an answer can have been: in the half
+       second after the answer it takes no press, or a second tap would skip the verdict. */
+    if (performance.now() - toldAt.current < 500) return;
     moved.current = true;
+    movedAt.current = performance.now();
     const at = drill.at + 1;
     setDrill({ ...drill, at });
     if (at < drill.questions.length) show(drill.questions[at]);
     else if (question.id !== condition.id) see(question.id, true);
+    else setOff(new Set());
   };
   /* A new question, a verdict and the score each take the focus, so a screen reader reads
      them and the keyboard goes on from there. Not on entering the screen. */
   const stage = drill ? `${drill.seed}:${drill.at}:${drill.answers.length}` : "";
   const was = useRef("");
   useEffect(() => {
-    if (stage && stage !== was.current) heading.current?.focus();
+    /* The box starts each of them from its top: the fifth answer can be a scroll away, and
+       the key that moves on is drawn at the top. */
+    if (stage && stage !== was.current) { panel.current?.scrollTo(0, 0); heading.current?.focus({ preventScroll: true }); }
     was.current = stage;
   }, [stage]);
 
@@ -288,8 +311,11 @@ export function VisionScreen() {
     setOff(new Set());
     setHealthy(false);
   };
-  /* Pressing a switch is asking to see the condition, so it leaves the healthy eye. */
+  /* Pressing a switch is asking to see the condition, so it leaves the healthy eye. In the
+     half second after an answer a switch takes no press: it is drawn where the lower answers
+     were, and a second tap on one would take an effect out of the picture just told. */
   const flip = (kind: string) => {
+    if (drill && performance.now() - toldAt.current < 500) return;
     setOff((was) => { const next = new Set(was); if (!next.delete(kind)) next.add(kind); return next; });
     setHealthy(false);
   };
@@ -321,31 +347,33 @@ export function VisionScreen() {
           <div className="vs-drill" data-testid="vision-drill" data-seed={drill.seed} data-stage={done ? "done" : asking ? "asking" : "told"}>
             {question ? (
               <>
+                {asking
+                  ? <h2 className="vs-drill__h" tabIndex={-1} ref={heading} aria-describedby="vs-drill-hint" data-testid="vision-drill-question">Which of these does the picture show?</h2>
+                  : <h2 className="vs-drill__h" tabIndex={-1} ref={heading} data-testid="vision-drill-verdict">{given === question.id ? "Right." : given === NOT_SURE ? "Here is the answer." : "Not this one."}</h2>}
+                {/* After the question or the verdict in the page's order, so the keyboard and a
+                    screen reader come to it next; drawn above them, where it is on screen
+                    without scrolling. While it asks, the hint shares the count's line: the
+                    fifth answer needs the line it had. */}
+                <div className="vs-drill__top">
+                  <p className="vs-drill__count" data-testid="vision-drill-count">{question.back ? `Second try ${drill.at - ten + 1} of ${drill.questions.length - ten}` : `Patient ${drill.at + 1} of ${ten}`}</p>
+                  {asking ? (question.back
+                    ? <p className="vs-drill__hint vs-drill__hint--back" id="vs-drill-hint" data-testid="vision-drill-hint">You missed this one before.{movedView ? " This is another view." : null}</p>
+                    : <p className="vs-drill__hint" id="vs-drill-hint" data-testid="vision-drill-hint">Try all three views.</p>
+                  ) : <GameKey tone="cream" onClick={next} data-testid="vision-drill-next">{drill.at + 1 < drill.questions.length ? "Next patient" : "See my score"}</GameKey>}
+                </div>
                 {asking ? (
-                  <>
-                    <h2 className="vs-drill__h" tabIndex={-1} ref={heading} data-testid="vision-drill-question">Which of these does the picture show?</h2>
-                    <p className="vs-drill__hint">Try all three views before you answer.</p>
                     <div className="vs-opts" role="group" aria-label="Answers" data-testid="vision-drill-options">
                       {question.options.map((id) => (
                         <button key={id} type="button" className="vs-opt" data-value={id} onClick={() => { cue("tap"); answer(id); }}>
                           <span className="ct-label">{nameOf(id)}</span>
                         </button>
                       ))}
+                      {/* The fifth answer, for a student who does not know: a miss with nothing said. */}
+                      <button type="button" className="vs-opt vs-opt--unsure" data-value={NOT_SURE} data-testid="vision-drill-unsure" onClick={() => { cue("tap"); answer(NOT_SURE); }}>
+                        <span className="ct-label">Not sure</span>
+                      </button>
                     </div>
-                  </>
-                ) : (
-                  <>
-                    <h2 className="vs-drill__h" tabIndex={-1} ref={heading} data-testid="vision-drill-verdict">{drill.answers[drill.at] === question.id ? "Right." : "Not this one."}</h2>
-                  </>
-                )}
-                {/* After the question or the verdict in the page's order, so the keyboard and a
-                    screen reader come to it next; drawn above them, where it is on screen
-                    without scrolling. */}
-                <div className="vs-drill__top">
-                  <p className="vs-drill__count" data-testid="vision-drill-count">Patient {drill.at + 1} of {drill.questions.length}</p>
-                  {asking ? null : <GameKey tone="cream" onClick={next} data-testid="vision-drill-next">{drill.at + 1 < drill.questions.length ? "Next patient" : "See my score"}</GameKey>}
-                </div>
-                {asking ? null : mine === null ? (
+                ) : mine === null ? (
                   <dl className="vs-told" data-testid="vision-drill-told">
                     <div className="vs-told__row vs-told__row--answer">
                       <dt className="vs-told__label"><CheckGlyph aria-hidden="true" />The answer</dt>
@@ -390,11 +418,11 @@ export function VisionScreen() {
               </>
             ) : (
               <>
-                <h2 className="vs-drill__h" tabIndex={-1} ref={heading} data-testid="vision-drill-score">{score!.right} of {score!.of} right.</h2>
-                <GameKey tone="cream" onClick={begin} data-testid="vision-drill-again">Another round</GameKey>
+                <h2 className="vs-drill__h" tabIndex={-1} ref={heading} data-testid="vision-drill-score">{score!.right} of {score!.of} right.{unsure > 0 ? ` ${unsure} not sure.` : null}</h2>
+                <GameKey tone="cream" onClick={() => { if (performance.now() - movedAt.current >= 500) begin(); }} data-testid="vision-drill-again">Another round</GameKey>
                 {score!.missed.length > 0 ? (
                   <ul className="vs-missed" data-testid="vision-drill-missed">
-                    {score!.missed.map((m) => <li key={m.id}><span>It was</span> <b>{nameOf(m.id)}</b> <span>You said</span> <b>{nameOf(m.chosen)}</b></li>)}
+                    {score!.missed.map((m) => <li key={m.id}><span>It was</span> <b>{nameOf(m.id)}</b> <span>You said</span> <b>{m.chosen === NOT_SURE ? "Not sure" : nameOf(m.chosen)}</b> <span>Second try</span> <b>{m.again ? "Right" : "Missed again"}</b></li>)}
                   </ul>
                 ) : null}
               </>

@@ -84,7 +84,23 @@ function shuffled<T>(items: readonly T[], roll: () => number): T[] {
   return out;
 }
 
-export interface Question { id: string; view: View; options: string[] }
+/** A question. `back` marks a patient asked a second time, after a miss. */
+export interface Question { id: string; view: View; options: string[]; back?: true }
+
+/** The answer "not sure": never an option, a miss with nothing said. */
+export const NOT_SURE = "not-sure";
+
+/* The options of a question about `c`: the answer, the conditions in `keep`, and others that
+   are not alike to it, to make four: two of its kin where it has them, counting the kept. */
+function optionsFor(c: LedgerCondition, pool: LedgerCondition[], roll: () => number, keep: LedgerCondition[] = []): string[] {
+  const beside = pool.filter((o) => o.id !== c.id && !alike(c, o));
+  if (beside.length < CHOICES - 1) throw new Error(`${c.id} cannot stand beside ${CHOICES - 1} others: only ${beside.length} are not alike to it`);
+  const free = beside.filter((o) => !keep.includes(o));
+  const near = shuffled(free.filter((o) => kin(c, o)), roll).slice(0, Math.max(0, Math.min(2 - keep.filter((o) => kin(c, o)).length, CHOICES - 1 - keep.length)));
+  const rest = shuffled(free.filter((o) => !near.includes(o)), roll).slice(0, CHOICES - 1 - keep.length - near.length);
+  return shuffled([c, ...keep, ...near, ...rest], roll).map((o) => o.id);
+}
+const changedBy = (c: LedgerCondition) => VIEWS.filter((v) => look(c, v.id) !== "").map((v) => v.id);
 
 /** A round: every asked condition once, in the seed's order. Each opens on a view the
  *  condition changes, and is offered beside three conditions that are not alike to it: two
@@ -93,26 +109,49 @@ export function round(conditions: LedgerCondition[], seed: number): Question[] {
   const pool = asked(conditions);
   const roll = dice(seed);
   return shuffled(pool, roll).map((c) => {
-    const beside = pool.filter((o) => o.id !== c.id && !alike(c, o));
-    if (beside.length < CHOICES - 1) throw new Error(`${c.id} cannot stand beside ${CHOICES - 1} others: only ${beside.length} are not alike to it`);
-    const changed = VIEWS.filter((v) => look(c, v.id) !== "");
-    const view = changed[Math.floor(roll() * changed.length)].id;
-    const near = shuffled(beside.filter((o) => kin(c, o)), roll).slice(0, 2);
-    const rest = shuffled(beside.filter((o) => !near.includes(o)), roll).slice(0, CHOICES - 1 - near.length);
-    const options = shuffled([c, ...near, ...rest], roll).map((o) => o.id);
-    return { id: c.id, view, options };
+    const changed = changedBy(c);
+    const view = changed[Math.floor(roll() * changed.length)];
+    return { id: c.id, view, options: optionsFor(c, pool, roll) };
   });
 }
 
-export interface Tally { right: number; done: number; of: number; missed: Array<{ id: string; chosen: string }> }
+/** The round as it stands after some answers: the ten, then every miss among them asked once
+ *  more, in the order missed. A return opens on another view where the condition changes more
+ *  than one, and stands beside the condition it was mistaken for (nothing, after "not sure").
+ *  It is made from the seed, its place and what was said, so a later answer changes nothing
+ *  already asked; a return missed again is not asked a third time. */
+export function queue(conditions: LedgerCondition[], seed: number, answers: readonly string[]): Question[] {
+  const pool = asked(conditions);
+  const first = round(conditions, seed);
+  const out = [...first];
+  answers.slice(0, first.length).forEach((chosen, i) => {
+    const q = first[i];
+    if (chosen !== NOT_SURE && !q.options.includes(chosen)) throw new Error(`"${chosen}" is not an option of question ${i + 1}`);
+    if (chosen === q.id) return;
+    const c = pool.find((o) => o.id === q.id)!;
+    const roll = dice((seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0);
+    const changed = changedBy(c), elsewhere = changed.filter((v) => v !== q.view);
+    const views = elsewhere.length > 0 ? elsewhere : changed;
+    const view = views[Math.floor(roll() * views.length)];
+    const keep = pool.filter((o) => o.id === chosen);
+    out.push({ id: c.id, view, options: optionsFor(c, pool, roll, keep), back: true });
+  });
+  return out;
+}
 
-/** The score so far: `answers[i]` is the option chosen for the round's i-th question. */
+export interface Tally { right: number; done: number; of: number; missed: Array<{ id: string; chosen: string; again?: boolean }> }
+
+/** The score so far: `answers[i]` is the answer to the round's i-th question. The score is
+ *  the first asking's: a return changes no count, and its miss keeps whether it was right. */
 export function tally(questions: Question[], answers: readonly string[]): Tally {
   const missed: Tally["missed"] = [];
+  let right = 0;
   answers.forEach((chosen, i) => {
     const q = questions[i];
-    if (!q.options.includes(chosen)) throw new Error(`"${chosen}" is not an option of question ${i + 1}`);
-    if (chosen !== q.id) missed.push({ id: q.id, chosen });
+    if (chosen !== NOT_SURE && !q.options.includes(chosen)) throw new Error(`"${chosen}" is not an option of question ${i + 1}`);
+    if (q.back) missed.find((m) => m.id === q.id)!.again = chosen === q.id;
+    else if (chosen === q.id) right += 1;
+    else missed.push({ id: q.id, chosen });
   });
-  return { right: answers.length - missed.length, done: answers.length, of: questions.length, missed };
+  return { right, done: answers.length, of: questions.filter((q) => !q.back).length, missed };
 }
