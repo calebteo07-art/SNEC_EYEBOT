@@ -625,7 +625,8 @@ class LbPrefs(BaseModel):
 
 
 @router.get("/api/leaderboard", response_model=LbResponse)
-async def leaderboard(background: BackgroundTasks, role: str | None = None,
+@limiter.limit("30/minute")
+async def leaderboard(request: Request, background: BackgroundTasks, role: str | None = None,
                       current_user: CurrentUser = Depends(get_current_user)):
     """The weekly league board: the viewer's own division, ranked by XP earned this week,
     with the promotion line (`pool_size` / `promote_count`) it is racing for. An optional
@@ -730,7 +731,8 @@ async def leaderboard(background: BackgroundTasks, role: str | None = None,
 
 
 @router.post("/api/leaderboard/prefs")
-async def leaderboard_prefs(body: LbPrefs, current_user: CurrentUser = Depends(get_current_user)):
+@limiter.limit("10/minute")
+async def leaderboard_prefs(request: Request, body: LbPrefs, current_user: CurrentUser = Depends(get_current_user)):
     """Update the caller's leaderboard preferences: hide/show themselves (D7 opt-out)
     and/or set an optional display name (blank clears it). Identity comes from the JWT,
     never the body. 503 until migration 008 adds the columns."""
