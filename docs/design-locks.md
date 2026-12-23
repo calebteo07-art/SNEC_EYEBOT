@@ -2103,6 +2103,73 @@ and by `vision_assert.mjs` sections 2b and 6.
     motion.
   - A flash over a pale wall or the label's paper is faint: white light on white.
 
+**Built 2026-12-23 (phase 3): the drill, "Which of these does the picture show?"** The brief's line
+stands: the drill is this screen with the name, the plate and the switches hidden. Held by
+`frontend/tests/vision_drill_logic.mjs` (the rules, against the pictures' own bytes) and by
+`vision_assert.mjs` section 7 (the screen).
+- *Chosen from three concepts* mocked on the real screen (a mode switch above the words
+  with a list of options; a door from the explore screen with a two-by-two grid; choose and
+  then confirm with a gold key), ranked by an independent reviewer. The door won: it is the
+  only one with all four options above the fold at 390 px. The mode switch cost a row on
+  every question and one stray press dropped the round; the confirm step was twenty presses
+  for ten patients and spent gold on an action. Taken from the losers: "The answer" and
+  "Your answer" in words, and "Patient 3 of 10" in words where the mock had ten small dots.
+- *The door* is a third control beside the views and the healthy eye: "Test me", and inside
+  the drill "Leave the drill". It is in the row the healthy eye already wraps to on a
+  phone, so it costs no height. Leaving mid-round is the explore screen on the condition
+  that was being asked; nothing is kept.
+- *A round is ten patients*: every offered condition but one, once, in an order a seed
+  gives. Each opens on a view the condition changes (never a clear one), the views and the
+  healthy eye still work, and one line under the question says "Try all three views before
+  you answer." The question is "Which of these does the picture show?": "What does this
+  patient have?" could not be answered "After dilating drops". Presbyopia is clear far away and short sight is clear up close: looking
+  further is the lesson.
+- *What is never asked.* Two conditions are **alike** when some view draws both the same
+  bytes (the three blurs are one blur). They are never in one question, whichever is the
+  answer, so in every view the answer changes, the picture there is not also a wrong
+  option's. (A view the answer leaves clear can be clear for a wrong option too: that view
+  rules nothing out, and another does.) Today that is the brief's two pairs (retinitis pigmentosa and advanced
+  glaucoma; presbyopia and the drops) and short sight with angle closure. **Acute angle
+  closure is never asked and never offered**: the brief keeps it out of a picture alone.
+- *Four options, one press.* The answer and three others: two of its kin where it has two
+  (trouble in a part of the picture, or over the whole of it), and one of any sort. The
+  reviewer's point was that dry AMD beside short sight teaches nothing and dry AMD beside
+  wet AMD does. Two to a row where two names fit side by side, one where they do not; a
+  long name takes a second and a third line and is never cut.
+- *While it asks, the name is nowhere but among the options.* The line is hidden. The
+  picture's accessible name, and a polite status, are the line with the name taken off:
+  "The queue board, far away: central vision loss." That is the sentence's own words for
+  what is drawn, so a student who cannot see the picture is asked a fair question: what a
+  patient would say. A sighted student does not see those words until the answer.
+- *The answer.* "Right." or "Not this one.", which takes the focus. Then **the answer, in
+  gold**, with a tick and the words "The answer"; under it, when it was another, "Your
+  answer" with a cross and a dashed frame. Gold is the answer's alone: nothing else the
+  screen itself draws is gold in any state (the shell's coin and portrait ring are the
+  shell's), and the key that moves on is cream. Under them the line and the plate come
+  back, so every answer, right or wrong, ends on the sentence from my notes. An answer
+  given under the healthy eye lets it go: the answer is told beside the patient's picture.
+  "Next patient" is drawn in the top row, on screen without scrolling at 390 px, and comes
+  after the verdict and the answer in the page's order, so one Tab from the verdict is the
+  key.
+- *The score*: "8 of 10 right.", then "Another round", then each miss as two labelled
+  names, "It was" and "You said" (a sentence could not hold "After dilating drops"). The
+  picture is the healthy corridor and the healthy eye is held on: no patient's picture is
+  shown without its name. No Lumens, no streak, nothing kept: a round is practice.
+- *Known limits*, each in the backlog:
+  - A wrong answer shows the answer's sentence and not the sentence of what I chose, and
+    there is no way to see my answer's picture in the same view. The switches do not come
+    back after the answer.
+  - There is no "not sure": a guess can score.
+  - A miss does not come back later in the round, and nothing reaches the memory engine.
+  - Glaucoma's picture is close to the healthy one by design, so as a picture alone it is
+    the hardest of the ten.
+  - At 320 by 568 the box under the picture is about 100 px, as it is on the explore
+    screen: the question shows and the options are a scroll away.
+  - For a screen reader, short sight's question is "The queue board, far away: blurs
+    distance vision.", a verb's words (the second part's known weakness, now a question).
+  - Acute angle closure could be asked with its unseen words beside the picture ("a painful
+    red eye, nausea"): a question of another sort, not built.
+
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
 five rounds of questions and three rounds of looks:

@@ -29,11 +29,21 @@
  *   - every other condition has no loop. What can be slow there is a repaint, so that is
  *     timed: a view's first blur, and a switch after it.
  *
+ *   - the drill: the same screen with the name, the sentences and the switches hidden. The
+ *     round on screen is drill.ts's for the seed the screen took, so the rules
+ *     vision_drill_logic.mjs holds are the screen's. While it asks, the condition's name is
+ *     nowhere but among the four options, the picture's accessible name is what is drawn in
+ *     the sentence's words, and no gold is on screen. An answer shows the name, the
+ *     student's own answer if it was another, and the plate, with gold on the answer alone;
+ *     the round ends on a score and what was mixed up with what. Keyboard, focus, the fold.
+ *
  * Run: node frontend/tests/vision_assert.mjs http://127.0.0.1:3177 */
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { admin, student, seededContext } from "./_mocks.mjs";
+import { plan } from "../src/components/vision/plan.ts";
+import { alike, round, said } from "../src/components/vision/drill.ts";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const ledger = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../src/components/vision/sources.json"), "utf8"));
@@ -542,6 +552,8 @@ async function healthyBytes(page) {
   await page.keyboard.press("Space");
   check(await pressed(page, "vision-healthy") === "false", "and off again: it is a toggle, never a hold");
   await page.keyboard.press("Tab");
+  check(await focused() === "vision-drill-door", "then the door to the drill, which is beside it");
+  await page.keyboard.press("Tab");
   check(await focused() === "vision-switch-blur", "then the first switch");
   await page.keyboard.press("Space");
   check(await pressed(page, "vision-switch-blur") === "false", "Space flips a switch");
@@ -877,6 +889,228 @@ for (const motion of ["no-preference", "reduce"]) {
   const calm = (await bytes(page)).hash;
   await page.waitForTimeout(500);
   check(calm === stillBoard && await hashNow() === calm, "and so does the system's setting, changed while the screen is open", await painted(page));
+  await ctx.close();
+}
+
+/* ── 7 · the drill ── */
+const OFFERED_C = CONDITIONS.map((id) => ledger.conditions.find((c) => c.id === id));
+const cOf = (id) => ledger.conditions.find((c) => c.id === id);
+/* What the drill has on screen, read whole. */
+const drillNow = (page) => page.evaluate(() => {
+  const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+  const d = q("vision-drill"), scene = q("vision-scene"), lineEl = q("vision-line");
+  const txt = (id) => q(id)?.textContent ?? null;
+  return {
+    stage: d?.dataset.stage ?? null, seed: d ? Number(d.dataset.seed) : null,
+    count: txt("vision-drill-count"), question: txt("vision-drill-question"), verdict: txt("vision-drill-verdict"), score: txt("vision-drill-score"),
+    options: [...document.querySelectorAll('[data-testid="vision-drill-options"] button')].map((b) => ({ id: b.dataset.value, name: b.textContent })),
+    told: [...document.querySelectorAll('[data-testid="vision-drill-told"] > div')].map((r) => [r.querySelector("dt").textContent, r.querySelector("dd").textContent]),
+    missed: [...document.querySelectorAll('[data-testid="vision-drill-missed"] li')].map((li) => li.textContent),
+    view: document.querySelector('[data-testid="vision-views"] [aria-checked="true"]').dataset.value,
+    painted: scene.dataset.painted, name: scene.getAttribute("aria-label"),
+    line: lineEl.textContent, lineHidden: lineEl.classList.contains("gm-sr"),
+    switches: !!q("vision-switches"), plate: !!q("vision-plate"), conditions: !!q("vision-conditions"),
+    quotes: [...document.querySelectorAll('[data-testid="vision-plate"] blockquote')].map((e) => e.textContent),
+    door: txt("vision-drill-door"), healthy: q("vision-healthy").getAttribute("aria-pressed"),
+    focus: document.activeElement?.dataset.testid ?? document.activeElement?.tagName,
+    /* Everything a student or a screen reader can read outside the four options: every text
+       node of the page, every attribute that is spoken, and the tab's title. */
+    words: (() => {
+      const out = [document.title];
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) if (!n.parentElement.closest('[data-testid="vision-drill-options"], script, style')) out.push(n.textContent);
+      for (const e of document.querySelectorAll("[aria-label], [title], [alt], [aria-description], [placeholder]")) for (const a of ["aria-label", "title", "alt", "aria-description", "placeholder"]) if (e.hasAttribute(a) && !e.closest('[data-testid="vision-drill-options"]')) out.push(e.getAttribute(a));
+      return out.join(" | ");
+    })(),
+    held: q("vision-healthy").getAttribute("aria-disabled"),
+  };
+});
+/* The gold of the answer: every element of the screen that carries a Lumen gold, as ink, a
+   border, a fill (a key's face is a gradient of two golds) or a shadow. */
+const goldOn = (page) => page.evaluate(() => {
+  const root = document.querySelector('[data-testid="vision-root"]');
+  const golds = ["100", "500", "600", "700"].map((step) => {
+    const probe = document.createElement("i");
+    probe.style.color = `var(--ct-lumen-${step})`;
+    root.append(probe);
+    const c = getComputedStyle(probe).color;
+    probe.remove();
+    return c;
+  });
+  const has = (v) => golds.some((g) => String(v).includes(g));
+  return [...root.querySelectorAll("*")].filter((e) => {
+    const cs = getComputedStyle(e);
+    return has(cs.color) || (has(cs.borderTopColor) && parseFloat(cs.borderTopWidth) > 0) || has(cs.backgroundColor) || has(cs.backgroundImage) || has(cs.boxShadow);
+  }).map((e) => (e.closest(".vs-told__row--answer") ? "answer" : `${e.tagName}.${e.getAttribute("class") ?? ""}`));
+});
+const optionAt = (page, id) => `${T("vision-drill-options")} [data-value="${id}"]`;
+{
+  const { ctx, page } = await open(390, 844);
+  const before = await drillNow(page);
+  check(before.door === "Test me" && before.stage === null && before.switches && before.plate && before.conditions, "the screen opens as it always has, with a door to the drill", JSON.stringify([before.door, before.stage]));
+  check((await goldOn(page)).length === 0, "and no gold on it");
+  await page.click(T("vision-drill-door"));
+  await page.waitForSelector(T("vision-drill-options"));
+  let d = await drillNow(page);
+  const r = round(OFFERED_C, d.seed);
+  const firstSeed = d.seed;
+  check(r.length === 10 && d.count === "Patient 1 of 10", "a round is ten patients, and the screen says which this is", d.count);
+  check(d.stage === "asking" && d.question === "Which of these does the picture show?", "it asks which condition the picture shows", d.question);
+  check(d.focus === "vision-drill-question", "the question takes the focus", d.focus);
+  check(!d.switches && !d.plate && !d.conditions && d.lineHidden, "the switches, the plate, the conditions and the line are hidden");
+  check(d.door === "Leave the drill", "the door is now the way out", d.door);
+  check((await goldOn(page)).length === 0, "no gold while it asks");
+  /* Every question of the round, as drill.ts gives it for the screen's seed. Two are answered
+     wrong: the third and the sixth. */
+  const wrong = new Set([2, 5]);
+  const said2 = [];
+  for (let i = 0; i < r.length; i += 1) {
+    const q = r[i], c = cOf(q.id);
+    await page.waitForFunction((n) => document.querySelector('[data-testid="vision-drill-count"]')?.textContent === `Patient ${n} of 10` && document.querySelector('[data-testid="vision-drill"]').dataset.stage === "asking", i + 1);
+    await page.waitForFunction((want) => document.querySelector('[data-testid="vision-scene"]').dataset.painted === want, `${q.view}:${plan(c, q.view, new Set(), false).ops.join(" ")}`);
+    d = await drillNow(page);
+    const tag = `patient ${i + 1} (${q.id})`;
+    check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(q.options) && d.options.every((o) => o.name === nameOf(o.id)), `${tag}: the four options are the round's, by name, in its order`, JSON.stringify(d.options));
+    check(q.options.every((o) => o === q.id || !alike(c, cOf(o))), `${tag}: no option looks like the answer in any view`);
+    check(d.view === q.view && d.healthy === "false", `${tag}: it opens on the round's view, a view the condition changes`, `${d.view}, ${d.painted}`);
+    const names = [c.name, ...(c.aliases ?? [])].filter((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(d.words) || d.name.toLowerCase().includes(n.toLowerCase()));
+    check(names.length === 0, `${tag}: its name is nowhere but among the options`, names.join(", "));
+    check(d.name === said(c, q.view) && d.line === d.name, `${tag}: the picture's accessible name is what is drawn, in the sentence's words`, d.name);
+    if (i === 0) {
+      /* The views and the healthy eye still work, and still do not give the name. */
+      for (const v of VIEWS) {
+        await page.click(`${T("vision-views")} [data-value="${v}"]`);
+        await page.waitForFunction((want) => document.querySelector('[data-testid="vision-scene"]').dataset.painted === want, `${v}:${plan(c, v, new Set(), false).ops.join(" ")}`);
+        const at = await drillNow(page);
+        check(at.name === said(c, v) && !at.name.includes(c.name), `${tag}, the ${v} view while asking: the words follow the view`, at.name);
+      }
+      await page.click(T("vision-healthy"));
+      const h = await drillNow(page);
+      check(h.name.startsWith("A healthy eye.") && h.stage === "asking", `${tag}: the healthy eye is still there to compare with`, h.name);
+      await page.click(T("vision-healthy"));
+      /* The four options: big enough, whole, and reachable above the tab bar. */
+      const fit = await page.evaluate(async () => {
+        const nav = document.querySelector('[data-testid="game-nav"]').getBoundingClientRect();
+        const out = [];
+        for (const b of document.querySelectorAll('[data-testid="vision-drill-options"] button')) {
+          b.scrollIntoView({ block: "nearest" });
+          await new Promise((f) => requestAnimationFrame(f));
+          const br = b.getBoundingClientRect(), l = b.querySelector(".ct-label");
+          out.push({ h: br.height, w: br.width, below: br.bottom > nav.top - 5, cut: l.scrollWidth > l.clientWidth || l.getBoundingClientRect().bottom > br.bottom + 0.5 });
+        }
+        document.querySelector('[data-testid="vision-panel"]').scrollTop = 0;
+        return out;
+      });
+      check(fit.every((f) => f.h >= 44 && f.w >= 44), `${tag}: every option is at least 44px`, JSON.stringify(fit));
+      check(fit.every((f) => !f.below && !f.cut), `${tag}: every option comes above the tab bar whole, by scrolling the box alone`, JSON.stringify(fit));
+    }
+    const miss = wrong.has(i), chosen = miss ? q.options.find((o) => o !== q.id) : q.id;
+    said2.push(chosen);
+    if (i === 1) {
+      /* By keyboard: the option takes the focus and Enter answers. */
+      await page.focus(optionAt(page, chosen));
+      await page.keyboard.press("Enter");
+    } else if (i === 3) {
+      /* Two presses before the screen has drawn again, the second on another option, are one answer: the first. */
+      await page.evaluate(([first, second]) => { document.querySelector(first).click(); document.querySelector(second).click(); }, [optionAt(page, chosen), optionAt(page, q.options.find((o) => o !== chosen))]);
+    } else if (i === 4) {
+      /* Answered while the healthy eye is on: the answer is told beside the patient's picture. */
+      await page.click(T("vision-healthy"));
+      await page.click(optionAt(page, chosen));
+    } else await page.click(optionAt(page, chosen));
+    await page.waitForSelector(T("vision-drill-verdict"));
+    d = await drillNow(page);
+    check(d.stage === "told" && d.verdict === (miss ? "Not this one." : "Right."), `${tag}: the verdict is said in words`, d.verdict);
+    check(d.focus === "vision-drill-verdict", `${tag}: the verdict takes the focus`, d.focus);
+    if (i === 3) check(d.count === "Patient 4 of 10", `${tag}: two presses at once are one answer, the first, and the round has not moved on`, d.count);
+    if (i === 4) check(d.healthy === "false" && d.painted === `${d.view}:${plan(c, d.view, new Set(), false).ops.join(" ")}`, `${tag}: answered under the healthy eye, the picture is the patient's again`, `${d.healthy}, ${d.painted}`);
+    check(JSON.stringify(d.told) === JSON.stringify(miss ? [["The answer", c.name], ["Your answer", nameOf(chosen)]] : [["The answer", c.name]]), `${tag}: the answer is named${miss ? ", and so is what I said" : ""}`, JSON.stringify(d.told));
+    check(d.plate && d.quotes.length > 0 && d.quotes.every((qt) => quotesOf(q.id).includes(qt)), `${tag}: the plate is back, with the ledger's sentences for the answer`, d.quotes.join(" | "));
+    check(!d.lineHidden && d.line === plan(c, d.view, new Set(), false).line && d.name === d.line, `${tag}: the line names the condition again`, d.line);
+    check(!d.switches && !d.conditions && d.options.length === 0, `${tag}: there is nothing left to answer with`);
+    if (i === 2 || i === 0) {
+      const gold = await goldOn(page);
+      check(gold.length > 0 && gold.every((where) => where === "answer"), `${tag}: gold is on the answer and nowhere else`, gold.join(", "));
+      const next = await page.evaluate(() => { const k = document.querySelector('[data-testid="vision-drill-next"]').getBoundingClientRect(), p = document.querySelector('[data-testid="vision-panel"]').getBoundingClientRect(), nav = document.querySelector('[data-testid="game-nav"]').getBoundingClientRect(); return k.top >= p.top - 0.5 && k.bottom <= Math.min(p.bottom, nav.top) - 5; });
+      check(next, `${tag}: the next patient is one press away, with no scrolling`);
+    }
+    check(await page.textContent(T("vision-drill-next")) === (i < 9 ? "Next patient" : "See my score"), `${tag}: the key says what comes next`);
+    if (i === 1 || i === 2) {
+      /* By keyboard, from where the verdict left the focus: one Tab is the key, Enter moves on. */
+      await page.keyboard.press("Tab");
+      check(await page.evaluate(() => document.activeElement?.dataset.testid) === "vision-drill-next", `${tag}: Tab from the verdict is the key that moves on`, await page.evaluate(() => document.activeElement?.dataset.testid ?? document.activeElement?.tagName));
+      await page.keyboard.press("Enter");
+    } else await page.click(T("vision-drill-next"));
+  }
+  await page.waitForSelector(T("vision-drill-score"));
+  d = await drillNow(page);
+  check(d.stage === "done" && d.score === "8 of 10 right.", "the round ends on the score", d.score);
+  check(d.focus === "vision-drill-score", "which takes the focus", d.focus);
+  const mixed = [2, 5].map((i) => `It was ${nameOf(r[i].id)} You said ${nameOf(said2[i])}`);
+  check(JSON.stringify(d.missed) === JSON.stringify(mixed), "and says what was mixed up with what, in the round's order", JSON.stringify(d.missed));
+  check(d.healthy === "true" && d.name.startsWith("A healthy eye.") && !d.plate, "over the healthy corridor, with no patient's plate", d.name);
+  /* The healthy eye is held there: a press does not bring the last patient's picture back unnamed. */
+  const heldAt = await page.getAttribute(T("vision-scene"), "data-painted");
+  await page.click(T("vision-healthy"), { force: true }); // it says it is held, and a finger can still press it
+  await page.waitForTimeout(200);
+  const after = await drillNow(page);
+  check(d.held === "true" && after.healthy === "true" && after.painted === heldAt && heldAt.endsWith(":"), "and stays healthy when the healthy eye is pressed", `${after.healthy}, ${after.painted}`);
+  await page.click(T("vision-drill-again"));
+  await page.waitForSelector(T("vision-drill-options"));
+  const again = await drillNow(page);
+  check(again.stage === "asking" && again.count === "Patient 1 of 10" && again.healthy === "false" && again.held === null, "another round starts at the first patient, with the healthy eye let go", again.count);
+  const r2 = round(OFFERED_C, again.seed);
+  check(again.seed !== firstSeed && JSON.stringify(again.options.map((o) => o.id)) === JSON.stringify(r2[0].options), "which is the round of its own seed");
+  /* Leaving mid-round is the explore screen again, on the condition that was being asked. */
+  await page.click(T("vision-drill-door"));
+  await page.waitForSelector(T("vision-conditions"));
+  const out = await drillNow(page);
+  check(out.stage === null && out.door === "Test me" && out.switches && out.plate && !out.lineHidden, "leaving the drill brings the whole screen back", JSON.stringify([out.stage, out.door]));
+  check((await goldOn(page)).length === 0, "and takes the gold with it");
+  await ctx.close();
+}
+/* The drill's fold: the door, the question and the key that moves on, at the sizes that are tight. */
+for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phone on its side 667x375", w: 667, h: 375 }, { tag: "phone less the browser's bars 390x664", w: 390, h: 664 }, { tag: "laptop 1440x900", w: 1440, h: 900, fine: true }]) {
+  const { ctx, page } = await open(s.w, s.h, !s.fine);
+  const read = () => page.evaluate(async () => {
+    const nav = document.querySelector('[data-testid="game-nav"]').getBoundingClientRect(), bar = nav.width > nav.height;
+    const fold = bar ? nav.top : window.innerHeight, panel = document.querySelector('[data-testid="vision-panel"]');
+    const door = document.querySelector('[data-testid="vision-drill-door"]').getBoundingClientRect();
+    const reach = [];
+    for (const e of document.querySelectorAll('[data-testid="vision-drill"] button, [data-testid="vision-drill"] h2')) {
+      e.scrollIntoView({ block: "nearest" });
+      await new Promise((f) => requestAnimationFrame(f));
+      const r = e.getBoundingClientRect();
+      reach.push({ what: e.dataset.testid ?? e.textContent, ok: r.bottom <= fold - 5 && r.top >= panel.getBoundingClientRect().top - 0.5 && r.right <= window.innerWidth + 0.5, h: r.height, w: r.width, button: e.tagName === "BUTTON" });
+    }
+    panel.scrollTop = 0;
+    /* The box reads where it is on its scroll event: let that land before reading the fade. */
+    await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
+    return {
+      door: door.bottom <= fold - 5 && door.top >= 0, doorSize: Math.min(door.height, door.width),
+      doc: document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth,
+      reach, cut: [...document.querySelectorAll('[data-testid="vision-root"] .ct-label')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent),
+      fade: String(panel.scrollTop + panel.clientHeight < panel.scrollHeight - 4) === panel.dataset.more,
+    };
+  });
+  const stages = [];
+  stages.push(["before", await read()]);
+  await page.click(T("vision-drill-door"));
+  await page.waitForSelector(T("vision-drill-options"));
+  stages.push(["asking", await read()]);
+  await page.click(`${T("vision-drill-options")} button >> nth=0`);
+  await page.waitForSelector(T("vision-drill-verdict"));
+  stages.push(["told", await read()]);
+  for (let i = 1; i < 10; i += 1) { await page.click(T("vision-drill-next")); await page.click(`${T("vision-drill-options")} button >> nth=3`); }
+  await page.click(T("vision-drill-next"));
+  await page.waitForSelector(T("vision-drill-score"));
+  stages.push(["done", await read()]);
+  for (const [name, m] of stages) {
+    check(m.door && m.doc && (s.fine || m.doorSize >= 44), `${s.tag}, ${name}: the door is above the tab bar${s.fine ? "" : ", 44px or more"}, and the page does not scroll`, `door ${m.doorSize}px`);
+    const bad = m.reach.filter((e) => !e.ok || (e.button && !s.fine && (e.h < 44 || e.w < 44)));
+    check(bad.length === 0, `${s.tag}, ${name}: every part of the drill comes above the tab bar by scrolling the box alone${s.fine ? "" : ", every key 44px or more"}`, JSON.stringify(bad));
+    check(m.cut.length === 0 && m.fade, `${s.tag}, ${name}: no label is cut short, and the box's fade follows what is in it`, m.cut.join("; "));
+  }
   await ctx.close();
 }
 

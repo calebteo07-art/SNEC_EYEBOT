@@ -11,12 +11,19 @@
  * Two effects move (floaters, flashes). While one of them is drawn the picture is painted
  * again every frame over its kept still half; switching both off, or the healthy eye on,
  * stops it. With reduced motion (the system's or the app's own switch) there is no loop:
- * the picture is the one still moment. */
+ * the picture is the one still moment.
+ *
+ * The drill is this screen with the name, the sentences and the switches hidden, and four
+ * names to choose from (drill.ts makes the round). While it asks, the picture's name for a
+ * screen reader is what is drawn, in the sentence's words, without the condition. An
+ * answer brings the name and the sentences back. */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { CheckGlyph } from "@/components/craft/glyphs.tsx";
+import { CheckGlyph, CrossGlyph } from "@/components/craft/glyphs.tsx";
+import { GameKey } from "@/components/game/GameKey.tsx";
 import { motionOk } from "@/components/game/motion.ts";
 import { cue } from "@/lib/feedback.ts";
 import { BLURS, STILL_AT, move, soften, still } from "./effects.ts";
+import { round, said, tally, type Question } from "./drill.ts";
 import { MOVING, OFFERED, VIEWS, plan, type LedgerCondition, type Switch, type View } from "./plan.ts";
 import { H, W, drawScene, lightsOf, type Faces } from "./scene.ts";
 import ledger from "./sources.json";
@@ -24,6 +31,9 @@ import ledger from "./sources.json";
 const CONDITIONS = OFFERED.map((id) => (ledger.conditions as LedgerCondition[]).find((c) => c.id === id)!);
 const CARDS = "tools/flashcards/static_cards.py";
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const nameOf = (id: string) => CONDITIONS.find((c) => c.id === id)!.name;
+/* A round of the drill: its questions, and the option chosen for each one answered. */
+interface Drill { seed: number; questions: Question[]; answers: string[]; at: number }
 
 /* A radio group with roving focus: arrows move and choose, as a native one does. The chosen
    one carries a filled dot, so the choice is never colour alone. `wrap` lets a long label
@@ -67,15 +77,15 @@ function Radios<T extends string>({ label, items, value, onChange, testid, wrap 
 }
 
 /* A toggle: a box that holds a tick when it is on, and aria-pressed. */
-function Toggle({ on, away, onPress, testid, children }: { on: boolean; away?: boolean; onPress: () => void; testid: string; children: string }) {
+function Toggle({ on, away, held, onPress, testid, children }: { on: boolean; away?: boolean; held?: boolean; onPress: () => void; testid: string; children: string }) {
   return (
     <button
       type="button"
       className="vs-toggle"
       aria-pressed={on}
-      aria-disabled={away || undefined}
+      aria-disabled={away || held || undefined}
       data-testid={testid}
-      onClick={() => { if (away) return; cue("tap"); onPress(); }}
+      onClick={() => { if (away || held) return; cue("tap"); onPress(); }}
     >
       <span className="vs-toggle__box" aria-hidden="true">{on ? <CheckGlyph /> : null}</span>
       <span className="ct-label">{children}</span>
@@ -112,6 +122,8 @@ export function VisionScreen() {
   const [healthy, setHealthy] = useState(false);
   const [faces, setFaces] = useState<Faces | null>(null);
   const [more, setMore] = useState(false);
+  const [drill, setDrill] = useState<Drill | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null); // the question, the verdict or the score: where focus goes when it changes
   const [calm, setCalm] = useState(true); // no loop until motion is known to be welcome
   const began = useRef<number | null>(null); // when the first moving picture was shown
   const latest = useRef(0); // the last moment painted: the picture's clock never runs back
@@ -119,7 +131,14 @@ export function VisionScreen() {
   const panel = useRef<HTMLDivElement>(null);
   const kept = useRef<Partial<Record<View, { healthy: Uint8ClampedArray; soft?: Uint8ClampedArray }>>>({});
 
-  const p = useMemo(() => plan(condition, view, off, healthy), [condition, view, off, healthy]);
+  /* The drill. Asking: the question on screen has no answer yet. Told: it has. Done: the
+     round is over and the score is shown, over the healthy corridor and no patient's. */
+  const question = drill && drill.at < drill.questions.length ? drill.questions[drill.at] : null;
+  const asking = question !== null && drill!.answers.length === drill!.at;
+  const done = drill !== null && question === null;
+  const well = healthy || done;
+
+  const p = useMemo(() => plan(condition, view, off, well), [condition, view, off, well]);
   const plate = useMemo(() => sentences(p.switches), [p.switches]);
   const ops = p.ops.join(" ");
 
@@ -196,7 +215,41 @@ export function VisionScreen() {
     const watch = new ResizeObserver(read);
     watch.observe(el);
     return () => { el.removeEventListener("scroll", read); watch.disconnect(); };
-  }, [condition, view, off, healthy]);
+  }, [condition, view, off, healthy, drill]);
+
+  const score = drill ? tally(drill.questions, drill.answers) : null;
+  const show = (q: Question) => {
+    setCondition(CONDITIONS.find((c) => c.id === q.id)!);
+    setView(q.view);
+    setOff(new Set());
+    setHealthy(false);
+  };
+  const begin = () => {
+    const seed = Date.now() % 2147483647;
+    const questions = round(CONDITIONS, seed);
+    setDrill({ seed, questions, answers: [], at: 0 });
+    show(questions[0]);
+  };
+  const leave = () => { setDrill(null); setHealthy(false); };
+  /* An answer is given once, and is told beside the patient's picture, not the healthy eye's. */
+  const answer = (id: string) => {
+    setDrill((d) => (d && d.answers.length === d.at ? { ...d, answers: [...d.answers, id] } : d));
+    setHealthy(false);
+  };
+  const next = () => {
+    if (!drill) return;
+    const at = drill.at + 1;
+    setDrill({ ...drill, at });
+    if (at < drill.questions.length) show(drill.questions[at]);
+  };
+  /* A new question, a verdict and the score each take the focus, so a screen reader reads
+     them and the keyboard goes on from there. Not on entering the screen. */
+  const stage = drill ? `${drill.seed}:${drill.at}:${drill.answers.length}` : "";
+  const was = useRef("");
+  useEffect(() => {
+    if (stage && stage !== was.current) heading.current?.focus();
+    was.current = stage;
+  }, [stage]);
 
   const pick = (id: string) => {
     setCondition(CONDITIONS.find((c) => c.id === id)!);
@@ -219,23 +272,80 @@ export function VisionScreen() {
           width={W}
           height={H}
           role="img"
-          aria-label={p.line}
+          aria-label={asking && !well ? said(condition, view) : p.line}
           data-testid="vision-scene"
           data-clear={p.clear}
         />
         <div className="vs-bar">
           <Radios label="View" items={VIEWS.map((v) => ({ id: v.id, label: v.label, name: cap(v.place) }))} value={view} onChange={setView} testid="vision-views" />
-          <Toggle on={healthy} onPress={() => setHealthy((h) => !h)} testid="vision-healthy">Healthy eye</Toggle>
+          <Toggle on={well} held={done} onPress={() => setHealthy((h) => !h)} testid="vision-healthy">Healthy eye</Toggle>
+          <button type="button" className="vs-toggle vs-door" data-testid="vision-drill-door" onClick={() => { cue("tap"); if (drill) leave(); else begin(); }}>
+            <span className="ct-label">{drill ? "Leave the drill" : "Test me"}</span>
+          </button>
         </div>
       </div>
       <div className="vs-panel" ref={panel} data-more={more} data-testid="vision-panel">
-        <p className="vs-line" role="status" data-testid="vision-line">{p.line}</p>
-        <div className="vs-switches" role="group" aria-label={`Effects: ${condition.name}`} data-testid="vision-switches">
+        {drill ? (
+          <div className="vs-drill" data-testid="vision-drill" data-seed={drill.seed} data-stage={done ? "done" : asking ? "asking" : "told"}>
+            {question ? (
+              <>
+                {asking ? (
+                  <>
+                    <h2 className="vs-drill__h" tabIndex={-1} ref={heading} data-testid="vision-drill-question">Which of these does the picture show?</h2>
+                    <p className="vs-drill__hint">Try all three views before you answer.</p>
+                    <div className="vs-opts" role="group" aria-label="Answers" data-testid="vision-drill-options">
+                      {question.options.map((id) => (
+                        <button key={id} type="button" className="vs-opt" data-value={id} onClick={() => { cue("tap"); answer(id); }}>
+                          <span className="ct-label">{nameOf(id)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="vs-drill__h" tabIndex={-1} ref={heading} data-testid="vision-drill-verdict">{drill.answers[drill.at] === question.id ? "Right." : "Not this one."}</h2>
+                    <dl className="vs-told" data-testid="vision-drill-told">
+                      <div className="vs-told__row vs-told__row--answer">
+                        <dt><CheckGlyph aria-hidden="true" />The answer</dt>
+                        <dd>{condition.name}</dd>
+                      </div>
+                      {drill.answers[drill.at] === question.id ? null : (
+                        <div className="vs-told__row vs-told__row--said">
+                          <dt><CrossGlyph aria-hidden="true" />Your answer</dt>
+                          <dd>{nameOf(drill.answers[drill.at])}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </>
+                )}
+                {/* After the verdict and the answer in the page's order, so the keyboard and a
+                    screen reader come to it next; drawn above them, where it is on screen
+                    without scrolling. */}
+                <div className="vs-drill__top">
+                  <p className="vs-drill__count" data-testid="vision-drill-count">Patient {drill.at + 1} of {drill.questions.length}</p>
+                  {asking ? null : <GameKey tone="cream" onClick={next} data-testid="vision-drill-next">{drill.at + 1 < drill.questions.length ? "Next patient" : "See my score"}</GameKey>}
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="vs-drill__h" tabIndex={-1} ref={heading} data-testid="vision-drill-score">{score!.right} of {score!.of} right.</h2>
+                <GameKey tone="cream" onClick={begin} data-testid="vision-drill-again">Another round</GameKey>
+                {score!.missed.length > 0 ? (
+                  <ul className="vs-missed" data-testid="vision-drill-missed">
+                    {score!.missed.map((m) => <li key={m.id}><span>It was</span> <b>{nameOf(m.id)}</b> <span>You said</span> <b>{nameOf(m.chosen)}</b></li>)}
+                  </ul>
+                ) : null}
+              </>
+            )}
+          </div>
+        ) : null}
+        <p className={asking || done ? "vs-line gm-sr" : "vs-line"} role="status" data-testid="vision-line">{asking && !well ? said(condition, view) : p.line}</p>
+        {drill ? null : <div className="vs-switches" role="group" aria-label={`Effects: ${condition.name}`} data-testid="vision-switches">
           {p.switches.map((s) => (
             <Toggle key={s.kind} on={s.on} away={!s.here} onPress={() => flip(s.kind)} testid={`vision-switch-${s.kind}`}>{cap(s.words)}</Toggle>
           ))}
-        </div>
-        <section className="vs-plate" aria-labelledby="vs-plate-h" data-testid="vision-plate">
+        </div>}
+        {asking || done ? null : <section className="vs-plate" aria-labelledby="vs-plate-h" data-testid="vision-plate">
           <h2 className="vs-plate__h" id="vs-plate-h">Your notes say</h2>
           {plate.map((q) => (
             <figure key={q.quote} className="vs-quote">
@@ -252,8 +362,8 @@ export function VisionScreen() {
             {/* A flash that stays could be taken for a lamp, so a still picture says that it is one. */}
             {calm && p.ops.some((op) => MOVING.includes(op)) ? <span data-testid="vision-still"> Reduced motion is on: the flashes and the floaters are shown still.</span> : null}
           </p>
-        </section>
-        <Radios label="Condition" items={CONDITIONS.map((c) => ({ id: c.id, label: c.name }))} value={condition.id} onChange={pick} testid="vision-conditions" wrap />
+        </section>}
+        {drill ? null : <Radios label="Condition" items={CONDITIONS.map((c) => ({ id: c.id, label: c.name }))} value={condition.id} onChange={pick} testid="vision-conditions" wrap />}
       </div>
     </div>
   );
