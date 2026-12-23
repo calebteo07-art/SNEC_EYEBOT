@@ -85,7 +85,10 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - The craft gate serves the real day, so a screen that draws dates can pass all week and
   fail on one weekday. Pin the clock in that screen's own harness and walk the week.
 - CI draws text 1 to 2px wider than the cloud box. A layout that fits by a pixel here
-  fails there: leave 5px or more in any fit I measure.
+  fails there: leave 5px or more in any fit I measure. And two browser contexts (a phone's,
+  a laptop's) draw canvas text to the same bytes here and not there: compare pictures only
+  within one page. Run a new timing check three times before pushing: the second run found
+  the fault.
 - Runs overlap, and two can pick the same item in the same minute. On 2026-12-21 another
   run pushed phase 3b three seconds after my first fetch and phase 3c an hour later; I built
   both a second time before I fetched again. `git fetch origin solo` after picking, before
@@ -102,8 +105,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   venv with `python3.12 -m venv <scratch>/venv` and run pytest with that venv's python.
   Start it and `npm ci` first, each in its own command.
 - Next 16 prints no sizes from `next build`: `node frontend/scripts/solo_baseline.mjs` does.
-- To check a published algorithm, `pip install` its reference package into a scratch venv
-  (never into `requirements*.txt`) and compare on thousands of random inputs.
 - A layout check that flakes may be right. Before touching its wait, record every commit with
   a `MutationObserver` in the page and read the frames: the 2026-12-21 flake was a real stale
   frame (state reset in an effect) on top of a real overflow. Reset derived state while
@@ -162,6 +163,9 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   review: twice on 2026-12-22 a must-fix needed a rebuild and the run in flight was thrown
   away. A quote lengthened to its full stop brings new words: read each of them for
   `unseen`, and a clause after a semicolon can be another condition's symptom.
+- A flag the code sets about itself (`data-moving`) proves what the code believes. Count the
+  thing itself (the paints) for "nothing runs". And light added to white cannot be seen: put
+  a drawn light where the picture is not already white, and count it in the harness.
 - Never edit a file a reviewer is reading: on 2026-12-22 I changed a strength mid-review and
   its pictures and half its findings were of the old one. And a tolerance is sized to a
   strength: after changing one, run the mutations again (two survived the gentler wave).

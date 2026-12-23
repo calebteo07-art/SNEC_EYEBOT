@@ -156,11 +156,24 @@ journal. Epics ship one phase per run, and every phase works on its own.
    grey as light as the picture. Nine conditions are offered.
    Phase 2b, fourth part (2026-12-22, `ced4f04`): wet AMD's `distortion`, an even wave across
    the middle of the picture. Ten conditions are offered.
-   - Phase 2b, the rest: retinal detachment's three that move (flashes, floaters, a
-     curtain), which bring the screen's first loop and its reduced-motion rule. Its
-     sentence says "painless": give it its `unseen`.
-     Check: `OFFERED` equals the drawable conditions (the logic test holds it); the harness
-     walks every condition.
+   Phase 2b, fifth part (2026-12-22, `160486e` and `6fc53f2`): retinal detachment's `curtain`, `floaters`
+   and `flashes`, the first picture that moves, and its reduced-motion rule. All eleven
+   conditions are offered: phase 2b is done.
+   - What the fifth part left, from its reviews:
+     - "In one eye" is said nowhere (the lock's brief asks for it in words). The stem "like
+       a curtain coming down' in one eye" is not cited; a plate shows one sentence per
+       effect. Decide with the second-sentence question below.
+     - "Not in the picture: painless and progressing." is two adjectives with no noun, and
+       "flashes, floaters and curtain" wants an article. Both are the frame's limits: the
+       same concepts as the onset question below.
+     - On the label the curtain is grey on pale grey and hard to see (the third part's
+       pale-view weakness again). At 390 px the floaters are close to dust.
+     - A flashes-only loop paints the same bytes nine frames in ten. Skip the paint when no
+       flash is lit and no floater is drawn.
+       Check: the harness's paint counter under the flashes alone, failing first.
+     - Under reduced motion the floaters are in the same places in all three views.
+     - Nothing is labelled "pause": the switches and the healthy eye stop what moves.
+     - The harness's new checks were not seen failing one by one (the flash count was).
    - What the fourth part left, from its review:
      - How to say an onset beside a still picture. "Sudden", "progresses slowly",
        "gradual" and "early" are on four plates, unmarked and unlisted. Listing one as

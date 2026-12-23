@@ -2,6 +2,92 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-22: retinal detachment, the first picture that moves (twenty-ninth cloud run)
+
+- **Orient:** CI green at `ad73327`. No note from Caleb. A Tuesday, `competition` two
+  commits ahead: no sync. Fetched again before the harness run and before pushing: nobody
+  was on it.
+- **Item:** backlog item 4, phase 2b, the last of it: retinal detachment's curtain,
+  floaters and flashes. All eleven conditions of the ledger are offered now.
+- **Shipped:** `160486e`, then `6fc53f2` (CI was red on the first). No dependency. No
+  stylesheet touched.
+  - `effects.ts` makes a picture in two halves: `still` (everything that does not move,
+    once per choice) and `move` (one moment drawn over it). `render` is both; with no time
+    given it is one still moment. What moves is scaled by how much of a pixel a loss has left.
+  - `curtain`: the lost field's grey, coming across from the left. `floaters`: thirteen
+    soft specks that dim and sway. `flashes`: a soft white light at the right edge or the
+    foot for under a third of a second, four in ten seconds.
+  - `VisionScreen.tsx` loops only while floaters or flashes are drawn, on one clock. With
+    reduced motion (the system's or the app's switch) there is no loop and the plate says
+    "Reduced motion is on: the flashes and the floaters are shown still."
+  - The ledger cites the stems that give the shower, the light and the side; `unseen` is
+    "painless" and "progressing". The lock has a "Built (phase 2b, fifth part)" section.
+- **Concepts.** Six rows of the three views on the real corridor
+  (`.tmp/vision-concepts/rd-1` to `6`, on the box that made them): the curtain from above,
+  from the side, as a dark shadow, as an arch; a shower of specks or five larger ones; a
+  glow or an arc for the flash. A fresh reviewer, not told which was built, ranked the side
+  first and the one I had built (from above) second: its edge fell on the ceiling's line
+  and read as a grey ceiling. Also from that review: flashes half the size and only where
+  the curtain is not, lighter floaters, a line on the plate for the still picture, and
+  "needing urgent referral" out of `unseen` (it is what to do, not what is seen).
+- **Decided, and why.**
+  - *The side is the card's.* The plate's sentence explains a card whose stem says "loss of
+    side vision and a 'curtain' coming across". Another stem says "coming down". I took the
+    card on the plate. Left, and how far, are mine.
+  - *The curtain is still.* "Progressing" gives no speed, so it is said as not in the
+    picture, beside "painless". The fourth part ruled a word about time makes no line of
+    its own; beside another word the line reads, and the lock says so.
+  - *What moves is drawn last, scaled by what the loss left.* Drawing it before the loss
+    made the curtain's grey flicker with every flash, and cost a loss per frame.
+  - *No flash at the top.* My first schedule had one on the white ceiling; the harness
+    counted three flashes where four were due. Light on white cannot be seen.
+  - *The still moment has a flash in it*, so the switch shows under reduced motion, and
+    the plate says the picture is still.
+- **Independent review** (a second fresh subagent, given the diff, the lock, the pictures
+  and ten invariants, not my conclusions). No must-fix. It compared the old and new
+  `render` over 1,124 combinations of the old kinds (byte for byte the same) and the
+  flash schedule at very large and negative times (shortest wait 1.8 s, longest flash
+  283 ms). Taken from its should-fixes: "no loop" is now proved by counting real paints,
+  not by the screen's own flag, with an upper bound against two loops; the still note is
+  shown only when something that moves is drawn; a harness check that could not fail for
+  floaters says what it does prove; a comment about eyes is now about the drawing; a
+  check that a switch pressed seven times a second brings no extra flash; each of the
+  three is its own part of the label and night pictures. Left, in the backlog: a
+  flashes-only loop repaints identical frames; the label's curtain is hard to see.
+- **Test first:** the pytest failed first on the curtain's plate. `vision_logic.mjs`
+  failed at import, so its new cases were not seen failing one by one and the mutations
+  carry them: 45 against a scratch copy (the curtain's side, edge, grey and reach; a
+  floater that adds light, tints, has an edge, ignores the loss, stands still, darts or
+  leaves; a flash that is long, tinted, whole-picture, hard-edged, under the curtain, in
+  the middle, to a beat, twice in a second or never ending; a frame that keeps the last
+  one or writes to the kept half; the default time; the order; the label; the offer; two
+  bad ledgers), 43 caught, none unmatched, two controls survived. The harness's new checks
+  passed on their first run and were not seen failing, apart from the flash count, which
+  caught the ceiling flash; the paint counter read 58 a second on the moving picture, so
+  its zeros mean something.
+- **Looked at:** 390x844, 320x568, 667x375 and 1440x900, all three views, still
+  (`.tmp/solo-shots/2026-12-22f/`), before the review's fixes; they changed no pixel.
+- **Not run here:** the other 24 browser harnesses. The change is the vision screen's own
+  files; CI runs them all.
+- **Red, then fixed.** CI failed `160486e` on two of my new checks, 317 of 319: they held
+  the phone context's still picture to one kept from the laptop context, byte for byte,
+  which was true on this box and not on CI's. The moving section now takes its own still
+  picture, in its own page. Running it again here caught a real fault the first run had
+  missed: a press repaints at the time of the press, the next frame's time is when the
+  frame began, so the picture stepped back a few milliseconds and a rising flash flickered
+  (one flash counted twice, 40 ms apart). The clock now never runs back. Two runs after
+  the fix, 320 of 320 each.
+- **Counts:** pytest 3,053 passed (three more citations, one more test). Typecheck clean.
+  Logic harnesses 63 of 63 (384 plans, was 336; fourteen effects). Source scan clean (34
+  sources). The vision harness 320 checks (was 265), the craft gate passed. The curtain
+  changes 28.8% of the board's pixels, the floaters 1.9%, a flash at its brightest 2.8%.
+  At 4x CPU slowdown the moving picture is painted 58 times a second (the lock asks 24).
+- **CI:** `160486e` red (run 51194007372: pytest and the audit green, the vision harness
+  317 of 319, every other harness passed). `6fc53f2` green on the first attempt (run 51201650023): pytest,
+  typecheck and build with every browser harness, supply-chain audit. I held this entry
+  until it finished.
+- Next: item 4 phase 3, the recognition drill ("name what this patient sees"). It starts
+  with concepts and its own lock section.
 ## 2026-12-22: wet AMD's distortion on the vision screen (twenty-eighth cloud run)
 
 - **Orient:** CI green at `985f50f`. No note from Caleb. A Tuesday, `competition` two
