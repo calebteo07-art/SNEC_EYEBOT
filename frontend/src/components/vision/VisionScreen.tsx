@@ -65,7 +65,9 @@ interface Drill { seed: number; questions: Question[]; answers: string[]; at: nu
 /* The last write to the device: the question it was for, what the device then held (read
    back), and the miss of another day the answer let go, if it did. */
 interface Wrote { at: number; missed: Miss[]; letGo?: Miss }
-/* The device's memory. A private window or a full disk keeps nothing, and `set` says so. */
+/* The device's memory. Where a write cannot be read back (a full disk, storage switched
+   off) `set` says so. A private window that takes the write and forgets it on closing
+   looks like any device: nothing here can tell. */
 const store = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); return localStorage.getItem(k) === v; } catch { return false; } },
@@ -421,7 +423,7 @@ export function VisionScreen() {
                 <div className="vs-drill__top">
                   <p className="vs-drill__count" data-testid="vision-drill-count">{question.back ? `Second try ${drill.at - ten + 1} of ${drill.questions.length - ten}` : `Patient ${drill.at + 1} of ${ten}`}</p>
                   {asking ? (question.back
-                    ? <p className="vs-drill__hint vs-drill__hint--back" id="vs-drill-hint" data-testid="vision-drill-hint">You missed this one earlier in this round.{movedView ? " This is another view." : null}</p>
+                    ? <p className="vs-drill__hint vs-drill__hint--back" id="vs-drill-hint" data-testid="vision-drill-hint">Missed earlier this round.{movedView ? " This is another view." : null}</p>
                     : <p className="vs-drill__hint" id="vs-drill-hint" data-testid="vision-drill-hint">Try all three views.</p>
                   ) : <GameKey tone="cream" onClick={next} data-testid="vision-drill-next">{drill.at + 1 < drill.questions.length ? "Next patient" : "See my score"}</GameKey>}
                 </div>
@@ -483,7 +485,7 @@ export function VisionScreen() {
             ) : (
               <>
                 <h2 className="vs-drill__h" tabIndex={-1} ref={heading} aria-describedby={wrote && wrote.missed.length > 0 ? "vs-drill-kept" : undefined} data-testid="vision-drill-score">{score!.right} of {score!.of} right.{unsure > 0 ? ` ${unsure} not sure.` : null}</h2>
-                {/* Only what was in fact written: a private window promises nothing. */}
+                {/* Only what was in fact written and read back: a device that took no write promises nothing. */}
                 {wrote && wrote.missed.length > 0 ? <p className="vs-drill__kept" id="vs-drill-kept" data-testid="vision-drill-kept">Kept on this device: {wrote.missed.length} to ask early, the next day you practise.</p> : null}
                 <GameKey tone="cream" onClick={() => { if (performance.now() - movedAt.current >= 500) begin(); }} data-testid="vision-drill-again">Another round</GameKey>
                 {score!.missed.length > 0 ? (

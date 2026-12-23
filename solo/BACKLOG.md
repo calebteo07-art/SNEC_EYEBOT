@@ -197,7 +197,8 @@ journal. Epics ship one phase per run, and every phase works on its own.
    the other students' misses (`put` in `kept.ts`, `others` in the record), eight students'
    misses a device, the one who answered longest ago going first; a record from before is
    read as it was. The lock has a "Built (phase 8)" section.
-   Phase 9 (2026-12-23): a second try says "You missed this one earlier in this round.",
+   Phase 9 (2026-12-23): a second try says "Missed earlier this round." (one line at 390
+   px; it was first "You missed this one earlier in this round.", two lines there),
    and the last patient missed alone has no second try where the device holds the miss: it
    waits for the next day, and its row in the score says so (`waits` in `drill.ts`'s
    `queue`). Where nothing is kept it comes back at once, as before. The lock has a "Built
@@ -212,16 +213,20 @@ journal. Epics ship one phase per run, and every phase works on its own.
        this device: 1" and "Waits for the next day you practise": both are what was
        written, not the device read again.
      - A private window takes the write and forgets it on closing: the miss waits for a day
-       that window never sees. The comments in `VisionScreen.tsx` that say a private window
-       keeps nothing are from phase 4 and are wrong for current browsers.
+       that window never sees. (The two comments in `VisionScreen.tsx` that said a private
+       window keeps nothing are corrected.) Whether a page can tell such a window at all
+       (a storage estimate, a persistence probe) is not looked into.
      - The round's day is the day it began. A tenth patient missed after midnight is kept as
        yesterday's, so "Another round" asks it early at once.
      - "The next day you practise" means on this device.
      - A session that ends mid-round (`who` is null) writes nothing, so the last miss comes
        back at once: read from the code, and no test covers it (a signed-out visit cannot
        open the screen at all).
-     - The harness's step where storage holds again for the second try was not seen failing
-       (a build that decides the wait again at every answer would be the fault to plant).
+     - Done 2026-12-23: the harness's step where storage holds again for the second try
+       was seen failing, on a build that decides the wait again at every answer.
+     - The second try's line is one line at 390 px and two at 320, where the question is
+       then across the fold (phase 3c's limit, unchanged). A second try with two options
+       of three lines still has "Not sure" a short scroll away at 390 by 844.
      - In the cloud a repaint of the distortion at 4x CPU slowdown took 424, 424 and 619 ms
        in one run of six (bound 500) and 32 to 68 ms in the others, with nothing else
        running. If CI ever shows it, record the frames before touching the bound.

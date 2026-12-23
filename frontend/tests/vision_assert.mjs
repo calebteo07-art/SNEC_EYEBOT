@@ -1286,7 +1286,17 @@ const optionAt = (page, id) => `${T("vision-drill-options")} [data-value="${id}"
     check(before === NOT_SURE || q.options.includes(before), `${tag}: what I said the first time is among them`, before);
     check(q.options.every((o) => o === q.id || !alike(c, cOf(o))), `${tag}: no option looks like the answer in any view`);
     const other = q.view !== first.view;
-    check(d.hint === (other ? "You missed this one earlier in this round. This is another view." : "You missed this one earlier in this round.") && d.described, `${tag}: the line says it was missed earlier in this round${other ? ", and that the view is another" : ""}`, String(d.hint));
+    check(d.hint === (other ? "Missed earlier this round. This is another view." : "Missed earlier this round.") && d.described, `${tag}: the line says it was missed earlier in this round${other ? ", and that the view is another" : ""}`, String(d.hint));
+    /* On a phone the line is one line under the count, at its longest too: a second line
+       is a line the fifth answer loses. 5 px narrower than the row, CI's text being a little
+       wider (the short form shares the count's row, flush right: its width is what is read). */
+    const fit = await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="vision-drill-hint"]'), range = document.createRange();
+      range.selectNodeContents(el);
+      const rects = [...range.getClientRects()], box = el.parentElement.getBoundingClientRect();
+      return { lines: new Set(rects.map((x) => Math.round(x.top))).size, spare: Math.round(box.width - (Math.max(...rects.map((x) => x.right)) - Math.min(...rects.map((x) => x.left)))), wide: window.innerWidth };
+    });
+    check(fit.wide === 390 && fit.lines === 1 && fit.spare >= 5, `${tag}: the line is one line at 390 px, 5 px or more narrower than its row`, JSON.stringify(fit));
     check(d.view === q.view && other === (VIEWS.filter((v) => plan(c, v, new Set(), false).ops.length > 0).length > 1), `${tag}: it opens on the queue's view, another than the first asking's where the condition changes more than one`, `${first.view} then ${d.view}`);
     const names = [c.name, ...(c.aliases ?? [])].filter((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(d.words) || d.name.toLowerCase().includes(n.toLowerCase()));
     check(names.length === 0 && d.name === said(c, q.view) && !d.switches && !d.plate && d.lineHidden, `${tag}: its name is nowhere but among the options, and the plate and the switches are hidden again`, names.join(", "));
@@ -1748,7 +1758,7 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
   await pressNext(blocked.page);
   await blocked.page.waitForFunction(() => document.querySelector('[data-testid="vision-drill"]').dataset.stage === "asking");
   e = await drillNow(blocked.page);
-  check(e.count === "Second try 1 of 1" && /^You missed this one earlier in this round\.( This is another view\.)?$/.test(e.hint ?? "") && e.described, "it comes back at once, and the line says the miss was earlier in this round", `${e.count}, ${e.hint}`);
+  check(e.count === "Second try 1 of 1" && /^Missed earlier this round\.( This is another view\.)?$/.test(e.hint ?? "") && e.described, "it comes back at once, and the line says the miss was earlier in this round", `${e.count}, ${e.hint}`);
   await give(blocked.page, r6[9].id);
   await pressNext(blocked.page);
   await blocked.page.waitForSelector(T("vision-drill-score"));

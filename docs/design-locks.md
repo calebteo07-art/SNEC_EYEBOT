@@ -2246,7 +2246,7 @@ not come back") and amends four of its lines, named below.
   no second picture and no second condition's sentences, as after a right answer.
 - *A miss comes back once, after the ten*, in the order missed: "Second try 1 of 3" where
   the count was, and beside it "You missed this one before. This is another view."
-  (phase 9: "You missed this one earlier in this round. This is another view.")
+  (phase 9: "Missed earlier this round. This is another view.")
   (the second sentence only where the condition changes more than one view; otherwise the
   second try is on the one view it changes). It stands beside the condition it was mistaken
   for, with the others drawn again under the question's own rules; after "Not sure" all
@@ -2555,9 +2555,16 @@ and `vision_assert.mjs` section 8 (the last patient missed alone, on a device th
 and on one that cannot). It closes phase 3c's first limit and one of phase 4's, and amends
 two of phase 3c's lines, marked there. One sentence changes and one row gains a value;
 nothing new is drawn, so there were no concepts.
-- *The sentence.* A second try's line is "You missed this one earlier in this round."
-  (then "This is another view." where it is). Since phase 4 "before" could also be read as
-  an earlier day, and a miss of an earlier day is never announced while it asks.
+- *The sentence.* A second try's line is "Missed earlier this round." (then "This is
+  another view." where it is). Since phase 4 "before" could also be read as an earlier
+  day, and a miss of an earlier day is never announced while it asks.
+  - *Changed later the same day (the line's fit).* It was first built as "You missed this
+    one earlier in this round." At 390 by 844 that is two lines with the other view said,
+    and with one row of three-line names the lower edge of "Not sure" was 17 px under the
+    fold (measured on a served build). The shorter line says the same and is one line
+    there, 51 px narrower than its row: it gives the answers their 18 px back, and the
+    harness holds it to one line and 5 px or more narrower than the row. At 320 px it is
+    still two lines. This is the criterion phase 3c set: the fifth answer keeps the line it needs.
 - *What it was.* The tenth patient missed, with no other miss, came back as the very next
   question: the answer and its picture had just been on screen, so the second try asked
   what the last ten seconds showed, and its "Right" stood in the score beside the miss.
