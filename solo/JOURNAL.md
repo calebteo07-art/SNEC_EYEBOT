@@ -2,6 +2,63 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-23: a second try's line is one line on a phone (fortieth cloud run)
+
+- **Orient:** CI green at `54730fe`. No note from Caleb. A Wednesday, `competition` ten
+  commits ahead: no sync.
+- **What went wrong first.** I picked item 4 phase 9 and fetched after picking, at 20:35.
+  The thirty-ninth run pushed the same phase (`a338888`) at 20:39. I did not fetch again
+  before my builds, and built all of it: the rule in `queue`, the screen, the harness, a
+  review, a planted fault. I found out at 21:34, when I fetched for the sizes. By the
+  playbook I dropped my design whole and took what phase 9's own review had left open.
+  About an hour of the run was the duplicate.
+- **Item:** three of phase 9's leftovers, each of which my dropped work had an answer for.
+- **Shipped:** `78ae6c0`. No dependency.
+  - `VisionScreen.tsx`: the second try's line is "Missed earlier this round." (then "This
+    is another view." where it is). Two comments that said a private window keeps nothing
+    now say what `set` can tell and what it cannot.
+  - `vision_assert.mjs`: every second try in section 7 is held to one line at 390 px, 5 px
+    or more narrower than its row.
+  - The lock's phase 9 section has the change under "The sentence", with its measure.
+- **No concepts:** one sentence is shorter. I looked at it at 390x844 and 320x568.
+- **Decided, and why.**
+  - *The shorter line.* The run before mine wrote that the longer line was two lines "as
+    the old one was". I measured the longer one on a served build: two lines at 390 with
+    the other view said, the lower edge of "Not sure" 17 px under the fold with one row of
+    three-line names. Phase 3c gave the hint the count's line so that the fifth answer
+    would keep its own. "Missed earlier this round. This is another view." is one line
+    there, 51 px narrower than its row. It loses "You" and "this one"; under "Second try 1
+    of 2" neither is missed.
+  - *Not fused.* Nothing of my `queue`, my row's words ("Another day") or my harness
+    scenarios went in. Theirs are on the branch and green; mine were a second design.
+  - *The private window stays a limit.* I corrected the comments. Whether a page can tell
+    such a window is not looked into, and the backlog says so.
+- **Seen failing.** A build of their screen with the old line and one planted fault (the
+  wait decided again at every answer, `ok || d.waits`): the harness failed at the three
+  second tries' lines, at two fits (`lines: 2`), at the blocked device's line, and then at
+  their step "the device holds again while the second try is answered", which the
+  thirty-ninth run had not seen fail. It is caught by a wait that cannot end: the screen
+  throws when the second try is answered.
+- **My own check was wrong once.** The fit first read the room to the row's right edge.
+  The short form sits beside the count, flush right, so it read 0 and failed in one run of
+  two (the round is the clock's: the first run drew no one-view condition among its
+  misses). It reads the text's width against the row's now.
+- **From my dropped review** (a fresh subagent on my design; 25,959 states against the old
+  `queue`, 750 rounds through a model of the screen's `answer`): no fault in the rule. What
+  carries over is in the backlog: the private window, the round across midnight, and that
+  no harness step plays a round with the session ended.
+- **Not run here:** the other browser harnesses, apart from the craft gate and the
+  route-styles harness. The change is the vision screen's own files; CI runs them all.
+- **Counts:** pytest 3,055 passed (unchanged: no Python). Typecheck clean. Logic harnesses
+  65 of 65. Source lint and the slop detector clean. The vision harness 778 of 778 (was
+  775), three runs of three with the corrected measure. The craft gate and the
+  route-styles harness passed. `/vision`'s first load is 810.1 kB of script raw (254.6
+  gzipped) and 102.7 kB of styles (21.1): unchanged to the decimal.
+- **CI:** `78ae6c0` green on the first attempt (run 51452735945): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 5, one consent read on `/api/leaderboard`, unless the run that began at 21:34
+  has shipped it; then item 6, the clinic day's engine.
+
 ## 2026-12-23: a second try says which miss, and the last miss alone waits (thirty-ninth cloud run)
 
 - **Orient:** CI green at `2ab5d65`; the docs push after it (`54730fe`) was running when I

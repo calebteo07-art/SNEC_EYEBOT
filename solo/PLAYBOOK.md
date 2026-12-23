@@ -94,7 +94,9 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   both a second time before I fetched again. `git fetch origin solo` after picking, before
   every build and before every full harness run (it takes 25 minutes, and a run starts
   every hour). If the item has landed, read its journal entry, take what its own review
-  left open, and drop the rest: never fuse two designs.
+  left open, and drop the rest: never fuse two designs. On 2026-12-23 I fetched after picking and not before
+  my builds: another run had pushed the item four minutes in, and I built it for an hour.
+  The fetch goes in the same command as every `npm run build`.
 - A scratch browser script goes in `frontend/node_modules/.scratch/` (an ES module cannot
   find playwright from the scratchpad, and in `tests/` it is discovered as a gate).
 - A screen's root arrives by dynamic import, and the banner and the tour can be drawn
