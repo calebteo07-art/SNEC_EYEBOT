@@ -116,7 +116,8 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   another run's push cancels mine, read the result on its commit.
 - New columns beside old ones: list every writer of the old ones first. Phase 2's stored
   stability would have outlived an SM-2 write, and only the independent review saw it.
-  Give the reviewer the diff and the invariants, never my conclusions.
+  Give the reviewer the diff and the invariants, never my conclusions. A read moved earlier is
+  a new call in every test that stubbed only the read after it: grep `tests/` first.
 - A test added with its fix was never seen failing. Break the fix on purpose afterwards and
   watch the test catch it, and say in the journal that this is what happened. Keep the
   mutations in a scratch script and re-run all of them after every test edit: on 2026-12-21

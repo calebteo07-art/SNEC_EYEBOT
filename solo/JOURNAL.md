@@ -2,6 +2,44 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-23: the board and Home's strip read consent once (forty-first cloud run)
+
+- **Orient:** the fortieth run had pushed `78ae6c0` ten minutes before I began and was
+  watching its CI; it finished green, and its journal (`9b6db86`) landed within a
+  minute of my push. No note from Caleb. A Wednesday, `competition` ten commits ahead: no sync.
+  Fetched again after picking, after committing and before pushing: nobody else was on
+  item 5. I held the push until its CI had finished, so as not to cancel it.
+- **Item:** backlog item 5, one consent read on `/api/leaderboard`.
+- **Shipped:** `56f8db1`. No dependency, no frontend.
+  - `student.py` and `home.py`: each route reads `student_consent` once and hands the rows
+    to `get_active_leaderboard_profiles(consent=)`, the parameter the Monday result
+    already uses. Two lines each.
+- **Decided, and why.**
+  - *Home too.* The item named the board. Home's league strip had the same two lines and
+    is opened more often, so the same change and the same test went there.
+  - *The staff feed waits.* `admin_activity` has the same double read. It is staff-only
+    and wants a count test of its own: it leads what the item left in the backlog.
+  - *Two older tests changed, and how.* Consent is read first now. The two tests of a
+    board that is down stubbed only the read that failed, so under the new order each
+    would have reached for the real client and failed the suite's guard. Each now stubs
+    consent and takes every read in turn as the one that is down (three cases on the
+    board, two on Home), with the assertions they had. Both pass on the old code as well.
+  - *No review by a subagent.* Four lines of code, a parameter that already had its own
+    test, and mutations below. I read the old and new order of reads against each other.
+- **Test first:** both count tests failed on the untouched routes with "consent scanned
+  2x". Then seven mutations on the fix, files written back after each: a second read on
+  each route, nothing handed in on each route, names taken from a second read on each
+  route: six caught. The control (a copy of the rows handed in) survived, and every mutant
+  imported.
+- **Numbers:** table reads a request on `/api/leaderboard` and on Home's strip: 4 (were 5;
+  consent 1, was 2). pytest 3,060 passed (was 3,055), twice. No frontend gate ran here:
+  no file under `frontend/` is in the change.
+- **CI:** my own run on `56f8db1` (51459440187) was cancelled by the fortieth run's journal
+  push. The run on `9b6db86` (51459456323), which holds my commit and that journal, was
+  green on the first attempt: pytest, typecheck and build with every browser harness,
+  supply-chain audit. I held this entry until it finished.
+- Next: item 6, a day in the clinic, phase 1 (the simulation engine in plain TypeScript).
+
 ## 2026-12-23: a second try's line is one line on a phone (fortieth cloud run)
 
 - **Orient:** CI green at `54730fe`. No note from Caleb. A Wednesday, `competition` ten
