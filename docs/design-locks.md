@@ -2882,6 +2882,105 @@ The mocks and the review added these:
 - New art.
 - The shell's HUD plate on other screens (this lock gives the HUD a plate only here).
 
+## 404, error and empty states, "After hours" — PROPOSED 2026-12-23
+Not approved yet: nothing here is built, and nothing gets built until I say yes. I formed it over
+four rounds of questions; the mock went through one fresh adversarial review (6/10), and every
+blocker and should-fix it raised is fixed in the mock or settled below.
+
+World map line (`docs/competition/roadmap.md`, row E): "Iris lost in the corridors". The clinic
+after closing: one dark corridor, one lamp, and a door for every place in the app.
+
+**Why it is unlike every other screen.** It is the app's only corridor, its only one-point
+perspective, and the only place lit by its own doors. Home is a warm wood lobby, the Tutor a
+classroom, Cards a crimson stage, the waiting room pale seafoam, the consult navy panels, the League
+plum space, check-in a sunny platform and the staff room cork.
+
+The supporting files: `.tmp/corridors/` holds `inventory.md` (every state today, with its copy),
+`big-idea.md`, `brief.md`, `critique.md`, the mock (`mock/lost.html`) and the before and after sheets
+(`old-vs-new-laptop.png`, `old-vs-new-phone.png`).
+
+**Job.** When something is missing or broken, a student knows within three seconds what happened,
+whether their work is safe, and the one thing to press. Today a wrong link silently lands on Home,
+a crash prints the raw error on a blank page, and ten smaller failures each look different.
+
+**The one rule.** The door tells the truth:
+- *no room*: the link is wrong;
+- *a dark door*: it did not load;
+- *a lit door with a sign on it*: it loaded, and there is nothing in it yet;
+- *every light out*: the screen itself crashed.
+
+**What I answered.** The corridor is After hours; the tone is Arcade (dark plate, red ribbon, stroked
+title, gold key); a failed load turns its own door dark; a crash is a power cut with the HUD still
+up; an empty state is a lit door with a sign; motion is lively; Iris walks when lost and waves when
+found; the 404's doors can be tapped as well as its keys; the staff room gets a calm paper version.
+
+**The pieces.**
+1. *The corridor* (whole screen): the 404 and the crash. Five doors in their places' colours, each
+   with its tab's own art in the window, one lamp, Iris in the pool.
+2. *The door card*: a screen whose main read failed or came back empty (waiting room, League,
+   consult). One door of the corridor, and Iris under the lamp.
+3. *The slip*: one part of a screen failed and Iris already stands there (Home's quests, check-in,
+   the deck wall, the streak sheet). The dark door and the words only: one Iris a screen.
+4. *The signal pill* (offline): it takes the streak pill's place in the HUD row, so it can stay up
+   for minutes and never covers a control.
+5. *The staff note*: a white note taped at one corner of the cork, in plain words, with a blue key.
+   No corridor, no arcade title, no Iris.
+
+**Iris.** The walking pose raises a thumb, and a thumbs-up beside POWER CUT! is wrong. So a lost Iris
+carries a torch, drawn in code over that hand; the raster is untouched. Every scene is drawn in code
+from the art already in the app: no new image and no paid call.
+
+**Behaviour.**
+- *404, signed in:* gold CONTINUE HOME, then Cards, Patients, Tutor and League. The doors are the
+  same five links for a pointer, hidden from the keyboard and screen readers so nothing is read
+  twice. Pointing at a key or a door swings that door open. It stands outside the shell, so it has
+  no HUD or tab bar: the keys are the way back. *Signed out:* only Home's door is lit, and the one
+  key is SIGN IN. An unknown `/admin/…` link gets the staff note.
+- *Crash:* the boundary sits inside the shell, so the HUD and tabs keep working. The screen never
+  shows the error's own message; it shows a short code, and the console logs the same code with the
+  full error. RELOAD reloads the page, which also clears a stale chunk after a deploy.
+- *Failed load:* the sentence comes from `apiErrorMessage()`: what failed, then "Reload the page to
+  try again."
+- *Unknown is never zero:* while the pool has failed, the waiting room's LED board reads dashes for
+  waiting and seen, not 0.
+
+**States covered.** (The streak sheet and the root crash reuse a piece and are not mocked.) 404 signed in and out; student crash; staff 404 and crash; root crash; waiting
+room failed and empty; League failed and empty; consult failed and patient not found; quests,
+check-in, decks and streak sheet failed; offline on, off, and outside the shell; reduced motion.
+
+**Acceptance criteria.**
+1. No unknown link redirects in silence. The 404 names the problem in one sentence and offers one
+   gold key, signed in or out.
+2. No error's own message ever reaches the screen, for students or staff.
+3. Every failed state says what failed and offers a reload; every empty state never says "failed".
+   A failed read is never drawn as empty, or as a zero.
+4. At most one gold key a view. Where the screen already has one (Home's PLAY, Cards' START), RELOAD
+   is blue.
+5. Iris never gives a thumbs-up in a failure, and there is never a second Iris on a screen.
+6. The 404's three end doors show whole, with their signs, at 1440x900, 390x844, 740x360 and
+   667x375, and all five doors hit-test to themselves. A door that cannot show whole is left out.
+7. The primary key is in view without scrolling at those four sizes. One exception: on an upright
+   phone the deck wall's slip sits under Tonight's deck, whose START is in view.
+8. The four scenes run at 24 fps or better with the processor slowed 4x. Nothing flashes more than
+   three times a second. With reduced motion nothing loops, drops or swings.
+9. The League's card keeps every surface past 270 degrees, as the League's lock asks.
+10. Code-drawn art only, and text in the craft scale at 12 px or more, meeting WCAG AA.
+
+**Amends, by name.**
+- *Waiting room:* on a failed or empty pool the clinic signs, eye chart, search and call-in counter
+  leave, because there is nobody to pick; the LED board and the consult-room door stay (on a sideways
+  phone the card has the room to itself). On a phone the counter used to cover the card.
+- *Flashcards:* when the deck list fails, the lone Review mix poster leaves the wall; Tonight's deck
+  beside it is already that deck. "The review mix still plays" stays.
+- *The League:* the error plate and the empty plate become its door card, in the League's own violet.
+- *Check-in:* when the question fails, Iris says "The gates are dark. Try a reload." instead of
+  asking which gate.
+- *The game shell:* the streak pill gives way to the signal pill while offline.
+
+**Unchanged.** The Tutor's failed reply on the board; the waiting room's own "no match" notes for a
+search or a lens; the staff room's empty lists; the Eyecon Studio; the OSCE submit error, which is
+deliberately not a reload. No backend change.
+
 ## Virtual Patients / OSCE Station — LOCKED 2026-06-25
 Living Eye selection plate (photoreal cross-section + fundus inset, calibrated pins).
 Station: light two-pane CaseSession (checklist ‖ consult, independent scroll), strict
