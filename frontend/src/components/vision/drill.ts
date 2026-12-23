@@ -57,6 +57,14 @@ export function said(c: LedgerCondition, view: View): string {
   return plan(c, view, NONE, false).line.slice(c.name.length + 2);
 }
 
+/** What a condition draws in a view, as a sentence of its own: the line with the name and the
+ *  place taken off. After a wrong answer the two names each carry theirs, side by side. */
+export function here(c: LedgerCondition, view: View): string {
+  const place = VIEWS.find((v) => v.id === view)!.place;
+  const words = said(c, view).slice(place.length + 2);
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /* A small seeded generator (mulberry32), so a round can be made again from its seed. */
 function dice(seed: number) {
   let a = seed >>> 0;

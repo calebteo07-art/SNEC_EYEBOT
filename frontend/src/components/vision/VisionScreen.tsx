@@ -16,14 +16,16 @@
  * The drill is this screen with the name, the sentences and the switches hidden, and four
  * names to choose from (drill.ts makes the round). While it asks, the picture's name for a
  * screen reader is what is drawn, in the sentence's words, without the condition. An
- * answer brings the name and the sentences back. */
+ * answer brings the name, the sentences and the switches back. After a wrong answer the two
+ * names, the answer's and mine, are a switch for whose picture is shown: each says what it
+ * draws in this view, and the plate holds both conditions' sentences. */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CheckGlyph, CrossGlyph } from "@/components/craft/glyphs.tsx";
 import { GameKey } from "@/components/game/GameKey.tsx";
 import { motionOk } from "@/components/game/motion.ts";
 import { cue } from "@/lib/feedback.ts";
 import { BLURS, STILL_AT, move, soften, still } from "./effects.ts";
-import { round, said, tally, type Question } from "./drill.ts";
+import { here, round, said, tally, type Question } from "./drill.ts";
 import { MOVING, OFFERED, VIEWS, plan, type LedgerCondition, type Switch, type View } from "./plan.ts";
 import { H, W, drawScene, lightsOf, type Faces } from "./scene.ts";
 import ledger from "./sources.json";
@@ -137,6 +139,11 @@ export function VisionScreen() {
   const asking = question !== null && drill!.answers.length === drill!.at;
   const done = drill !== null && question === null;
   const well = healthy || done;
+  /* What I chose, once the answer is told and it was another: the second picture to compare. */
+  const mine = question && !asking && drill!.answers[drill!.at] !== question.id ? drill!.answers[drill!.at] : null;
+  /* The condition that is not in the picture, of the answer and mine: its sentences go under. */
+  const other = mine === null ? null : CONDITIONS.find((c) => c.id === (condition.id === mine ? question!.id : mine))!;
+  const otherPlate = useMemo(() => (other ? sentences(plan(other, view, new Set(), false).switches) : []), [other, view]);
 
   const p = useMemo(() => plan(condition, view, off, well), [condition, view, off, well]);
   const plate = useMemo(() => sentences(p.switches), [p.switches]);
@@ -230,17 +237,42 @@ export function VisionScreen() {
     setDrill({ seed, questions, answers: [], at: 0 });
     show(questions[0]);
   };
-  const leave = () => { setDrill(null); setHealthy(false); };
+  /* Leaving is the explore screen on the condition that was asked, whichever picture was shown. */
+  const leave = () => {
+    if (question && question.id !== condition.id) see(question.id, true);
+    setDrill(null);
+    setHealthy(false);
+  };
   /* An answer is given once, and is told beside the patient's picture, not the healthy eye's. */
   const answer = (id: string) => {
+    toldAt.current = performance.now();
     setDrill((d) => (d && d.answers.length === d.at ? { ...d, answers: [...d.answers, id] } : d));
     setHealthy(false);
   };
+  /* After a wrong answer: show the answer's picture or my own answer's, in the view I am on. */
+  const rows = useRef<Array<HTMLButtonElement | null>>([]);
+  /* A row takes no press in the half second after the answer (a second tap on an option
+     lands where the rows then are, and the answer's picture is the one shown first), and none
+     once the round has moved on. The row already in the picture keeps its switches. */
+  const toldAt = useRef(0);
+  const moved = useRef(false);
+  moved.current = false;
+  const see = (id: string, leaving = false) => {
+    if (!leaving && (moved.current || performance.now() - toldAt.current < 500)) return;
+    if (!leaving && !well && condition.id === id) return;
+    setCondition(CONDITIONS.find((c) => c.id === id)!);
+    setOff(new Set());
+    setHealthy(false);
+  };
+  /* The round ends on the last patient asked, with every switch on, whichever picture was
+     shown: that is the condition the explore screen opens on when the drill is left. */
   const next = () => {
-    if (!drill) return;
+    if (!drill || !question) return;
+    moved.current = true;
     const at = drill.at + 1;
     setDrill({ ...drill, at });
     if (at < drill.questions.length) show(drill.questions[at]);
+    else if (question.id !== condition.id) see(question.id, true);
   };
   /* A new question, a verdict and the score each take the focus, so a screen reader reads
      them and the keyboard goes on from there. Not on entering the screen. */
@@ -304,27 +336,57 @@ export function VisionScreen() {
                 ) : (
                   <>
                     <h2 className="vs-drill__h" tabIndex={-1} ref={heading} data-testid="vision-drill-verdict">{drill.answers[drill.at] === question.id ? "Right." : "Not this one."}</h2>
-                    <dl className="vs-told" data-testid="vision-drill-told">
-                      <div className="vs-told__row vs-told__row--answer">
-                        <dt><CheckGlyph aria-hidden="true" />The answer</dt>
-                        <dd>{condition.name}</dd>
-                      </div>
-                      {drill.answers[drill.at] === question.id ? null : (
-                        <div className="vs-told__row vs-told__row--said">
-                          <dt><CrossGlyph aria-hidden="true" />Your answer</dt>
-                          <dd>{nameOf(drill.answers[drill.at])}</dd>
-                        </div>
-                      )}
-                    </dl>
                   </>
                 )}
-                {/* After the verdict and the answer in the page's order, so the keyboard and a
+                {/* After the question or the verdict in the page's order, so the keyboard and a
                     screen reader come to it next; drawn above them, where it is on screen
                     without scrolling. */}
                 <div className="vs-drill__top">
                   <p className="vs-drill__count" data-testid="vision-drill-count">Patient {drill.at + 1} of {drill.questions.length}</p>
                   {asking ? null : <GameKey tone="cream" onClick={next} data-testid="vision-drill-next">{drill.at + 1 < drill.questions.length ? "Next patient" : "See my score"}</GameKey>}
                 </div>
+                {asking ? null : mine === null ? (
+                  <dl className="vs-told" data-testid="vision-drill-told">
+                    <div className="vs-told__row vs-told__row--answer">
+                      <dt className="vs-told__label"><CheckGlyph aria-hidden="true" />The answer</dt>
+                      <dd className="vs-told__name">{nameOf(question.id)}</dd>
+                    </div>
+                  </dl>
+                ) : (
+                  /* A wrong answer: the two names are a switch for whose picture is shown. Each
+                     says what it draws in this view, so the difference is on screen at once;
+                     under the healthy eye neither is in the picture. */
+                  <div className="vs-told" role="radiogroup" aria-label="Picture shown" data-testid="vision-drill-contrast">
+                    {[question.id, mine].map((id, i) => {
+                      const on = !well && condition.id === id;
+                      return (
+                        <button
+                          key={id}
+                          ref={(el) => { rows.current[i] = el; }}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          tabIndex={on || (well && i === 0) ? 0 : -1}
+                          className={i === 0 ? "vs-told__row vs-told__row--answer" : "vs-told__row vs-told__row--said"}
+                          data-value={id}
+                          onClick={() => { cue("tap"); see(id); }}
+                          onKeyDown={(e) => {
+                            const to = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"].includes(e.key) ? 1 - i : e.key === "Home" ? 0 : e.key === "End" ? 1 : -1;
+                            if (to < 0) return;
+                            e.preventDefault();
+                            see(to === 0 ? question.id : mine);
+                            rows.current[to]?.focus();
+                          }}
+                        >
+                          <span className="vs-told__label">{i === 0 ? <CheckGlyph aria-hidden="true" /> : <CrossGlyph aria-hidden="true" />}{i === 0 ? "The answer" : "Your answer"}</span>
+                          <span className="vs-told__name">{nameOf(id)}</span>
+                          <span className="vs-told__here">{here(CONDITIONS.find((c) => c.id === id)!, view)}</span>
+                          <span className="vs-told__state"><span className="vs-radio__dot" aria-hidden="true" />{on ? "In the picture now" : "Show this picture"}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </>
             ) : (
               <>
@@ -340,13 +402,14 @@ export function VisionScreen() {
           </div>
         ) : null}
         <p className={asking || done ? "vs-line gm-sr" : "vs-line"} role="status" data-testid="vision-line">{asking && !well ? said(condition, view) : p.line}</p>
-        {drill ? null : <div className="vs-switches" role="group" aria-label={`Effects: ${condition.name}`} data-testid="vision-switches">
+        {asking || done ? null : <div className="vs-switches" role="group" aria-label={`Effects: ${condition.name}`} data-testid="vision-switches">
           {p.switches.map((s) => (
             <Toggle key={s.kind} on={s.on} away={!s.here} onPress={() => flip(s.kind)} testid={`vision-switch-${s.kind}`}>{cap(s.words)}</Toggle>
           ))}
         </div>}
         {asking || done ? null : <section className="vs-plate" aria-labelledby="vs-plate-h" data-testid="vision-plate">
           <h2 className="vs-plate__h" id="vs-plate-h">Your notes say</h2>
+          {other ? <h3 className="vs-plate__h" data-testid="vision-plate-name">{condition.name}</h3> : null}
           {plate.map((q) => (
             <figure key={q.quote} className="vs-quote">
               <blockquote>
@@ -357,6 +420,19 @@ export function VisionScreen() {
           ))}
           {/* What the sentences name and the picture leaves out: not marked, a mark is a switch. */}
           {p.left ? <p className="vs-plate__left" data-testid="vision-left">{p.left}</p> : null}
+          {/* The other of the two I mixed up, by name. Its words are not marked: a mark is a
+              switch, and the switches on screen are the picture's. */}
+          {other ? (
+            <div className="vs-plate__other" data-testid="vision-plate-other">
+              <h3 className="vs-plate__h" data-testid="vision-plate-other-name">{other.name}</h3>
+              {otherPlate.map((q) => (
+                <figure key={q.quote} className="vs-quote">
+                  <blockquote>{q.quote}</blockquote>
+                  <figcaption>{q.from}</figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : null}
           <p className="vs-plate__note">
             How each effect looks here, and how strong, is an illustration: your notes name it and do not describe it.
             {/* A flash that stays could be taken for a lamp, so a still picture says that it is one. */}

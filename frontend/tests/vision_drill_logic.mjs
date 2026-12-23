@@ -21,6 +21,9 @@
  * 5. What the drill says of a picture for a student who cannot see it is the screen's own
  *    line with the name taken off: the sentence's words and no other.
  * 6. The score counts what was answered, and a miss keeps what was chosen.
+ * 7. After a wrong answer each of the two names carries what it draws in the view on screen
+ *    (`here`): the line's own words with the name and the place taken off. Wherever the
+ *    answer is drawn, the two say different things, so the words alone tell them apart.
  *
  * Run: node --experimental-strip-types frontend/tests/vision_drill_logic.mjs */
 import assert from "node:assert";
@@ -29,7 +32,7 @@ import path from "node:path";
 import { OFFERED, VIEWS, effectsOf, plan } from "../src/components/vision/plan.ts";
 import { render } from "../src/components/vision/effects.ts";
 import { lightsOf } from "../src/components/vision/scene.ts";
-import { CHOICES, NEVER_ALONE, alike, asked, kin, look, round, said, tally } from "../src/components/vision/drill.ts";
+import { CHOICES, NEVER_ALONE, alike, asked, kin, look, here, round, said, tally } from "../src/components/vision/drill.ts";
 
 const SRC = path.resolve(import.meta.dirname, "../src/components/vision");
 const ledger = JSON.parse(readFileSync(path.join(SRC, "sources.json"), "utf8"));
@@ -178,4 +181,26 @@ for (const c of pool) {
   assert.throws(() => tally(r, ["not-an-option"]), /not an option/, "an answer that was never offered is an error, not a miss");
 }
 
-console.log(`PASS: vision drill logic (${pairs} pairs of pictures, ${SEEDS} rounds, ${ids.length} patients)`);
+/* ── 7 · what each of two confused conditions draws here ── */
+let told = 0;
+{
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  for (const c of offered) for (const v of VIEWS) {
+    const words = here(c, v.id), line = plan(c, v.id, new Set(), false);
+    assert.equal(`${c.name}. ${cap(v.place)}: ${words.charAt(0).toLowerCase()}${words.slice(1)}`, line.line, `${c.id}, ${v.id}: it is the line with the name and the place taken off`);
+    assert.match(words, /^[A-Z].*\.$/, `${c.id}, ${v.id}: a sentence of its own, with a capital and a full stop`);
+    for (const n of [c.name, ...(c.aliases ?? []), v.place]) assert.ok(!words.toLowerCase().includes(n.toLowerCase()), `${c.id}, ${v.id}: "${n}" is not in it`);
+    if (look(c, v.id) === "") assert.equal(words, "Clear. Your notes name no effect here.", `${c.id}, ${v.id}: a view it leaves clear says so`);
+    else for (const s of line.switches.filter((x) => x.here)) assert.ok(words.toLowerCase().includes(s.words.toLowerCase()), `${c.id}, ${v.id}: it names ${s.kind} in the sentence's words`);
+  }
+  for (const a of pool) for (const o of pool) {
+    if (a === o || alike(a, o)) continue;
+    for (const v of views) {
+      if (look(a, v) === "") continue;
+      assert.notEqual(here(a, v), here(o, v), `${a.id} beside ${o.id}, ${v}: where the answer is drawn the two say different things`);
+      told += 1;
+    }
+  }
+}
+
+console.log(`PASS: vision drill logic (${pairs} pairs of pictures, ${SEEDS} rounds, ${ids.length} patients, ${told} contrasts)`);

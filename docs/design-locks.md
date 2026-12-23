@@ -2170,6 +2170,61 @@ stands: the drill is this screen with the name, the plate and the switches hidde
   - Acute angle closure could be asked with its unseen words beside the picture ("a painful
     red eye, nausea"): a question of another sort, not built.
 
+**Built 2026-12-23 (phase 3b): the contrast after a wrong answer.** Held by
+`vision_drill_logic.mjs` section 7 (the words) and `vision_assert.mjs` section 7 (the screen).
+This closes the first of phase 3's known limits and amends three of its lines, named below.
+- *Chosen from three concepts* mocked on the real screen (the two rows as a switch for
+  whose picture is shown; a separate key, "See … here", with both conditions' sentences
+  always on the plate; two cards, each with its sentence and its own key), ranked by an
+  independent reviewer. The two rows won: the picture changes in place under a thumb that
+  has not moved, it costs no row of its own, and the words beside a picture stay that
+  picture's. The separate key was a third thing apart from the names, and
+  nothing said which of two plates was on screen; the cards put my own answer under the
+  fold and had no switches. Taken from the losers: both conditions' sentences on the plate,
+  each under its name; what each condition draws in this view, on its row, so the two can
+  be read against each other at once; the words "In the picture now".
+- *After a wrong answer "The answer" and "Your answer" are a radio group*, "Picture shown".
+  Each row has its label with the tick or the cross, the condition's name, what it draws in
+  the view on screen (the line with the name and the place taken off: "Central vision
+  loss." against "Distortion.", or "Clear. Your notes name no effect here."), and "In the
+  picture now" or "Show this picture" with a dot that fills. A press, or an arrow key,
+  shows that row's picture in the same view. The answer's picture is the one shown first:
+  a row takes no press in the half second after the answer, since the rows are drawn where
+  the lower options were and a second tap on an option would land on "Your answer".
+  The picture is the condition's own, the same bytes the explore screen draws.
+- *Everything under the rows follows the picture*: the line, the picture's accessible name,
+  the switches and the marked sentences are the shown condition's. Then, under a rule, the
+  other condition by name with its own sentences, unmarked: a mark is a switch, and the
+  switches on screen are the picture's. The line about illustrations is said once.
+- *Gold stays the answer's alone*, shown or not. The row in the picture is told by a
+  filled ground, a ring in the accent, the filled dot and the words; never by gold.
+- *The healthy eye is neither's.* Under it both rows read "Show this picture" and neither
+  is checked; a row pressed there lets the healthy eye go. Another view keeps whose picture
+  it is. The next patient starts on its own picture, and leaving the drill, mid-round or
+  from the score, is the explore screen on the condition that was last asked, with every
+  switch on, whichever was shown.
+- *The switches come back after every answer*, right or wrong (phase 3 hid them until the
+  round was left). They are the shown condition's and start all on.
+- *The keyboard's order* is the verdict, then "Next patient", then the rows: phase 3's "one
+  Tab from the verdict is the key" stands. A right answer has one row, not a control, and
+  no second condition anywhere.
+- *Amended in phase 3's section:* "the switches hidden" now ends at the answer; "the
+  answer, in gold … under it … Your answer" are the two rows of the switch; "comes after
+  the verdict and the answer in the page's order" is now after the verdict and before the
+  rows.
+- *On the smallest phone* (portrait, 600 px tall or less) a row leaves out what it draws
+  here: the box under the picture is about 100 px, and a row has to fit it whole to be
+  pressed. The line and the plate under the rows still say it.
+- *Known limits*, each in the backlog:
+  - Once the box is scrolled past the rows and the line, nothing in view names the picture
+    but the plate's headings. The explore screen is the same; here two pictures are in
+    play, so it matters more. A caption in the row with the views would cost the fold.
+  - What a row says it draws is the whole condition in this view, whatever the switches
+    under it are set to: the line is the one that follows the switches.
+  - A view my answer leaves clear shows the healthy picture under "Your answer", and the
+    row says "Clear. Your notes name no effect here." It does not point to the view that
+    would show it.
+
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
 five rounds of questions and three rounds of looks:
