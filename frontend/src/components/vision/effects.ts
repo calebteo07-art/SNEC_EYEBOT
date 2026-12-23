@@ -6,7 +6,7 @@
  * is drawn the plainest way: a blur is an even blur, a faded colour is less colour at the
  * same lightness, light is added round a lamp with a soft fall and no rays or tint, a part
  * of the field that is lost is an even grey with a soft edge, the same on every side, and a
- * distortion is an even wave across the middle that fades to nothing at its rim.
+ * distortion is an even wave round the point the eye looks at that fades to nothing at its rim.
  *
  * Two effects move. A picture is therefore made in two halves: `still` is everything that
  * does not move, made once and kept, and `move` draws the floaters and the flash of one
@@ -17,16 +17,20 @@ import { MOVING, ORDER, type Kind } from "./plan.ts";
 /** A lamp in the picture: its centre and its size for the effects (scene.ts gives about a
  *  third of a panel's half-width), in the picture's own pixels. */
 export interface Light { x: number; y: number; r: number }
+/** A point of the picture, in its own pixels. */
+export interface Point { x: number; y: number }
 
 const BLUR_RADIUS = 6;      // pixels of a 960-wide picture, three box passes
 const FADE = 0.6;           // how far each colour moves to its own grey
 const NIGHT_GAMMA = 1.7;    // dim parts fall away, a lit lamp stays lit
 const GLARE = { reach: 8, gain: 150 };            // a veil: strongest on the lamp, gone 8 lamp sizes out
 const HALO = { radius: 3.5, width: 0.9, gain: 90 }; // a ring: 3.5 lamp sizes out
-/* A field loss, measured from the middle of the picture (0) to a corner (1): whole up to
-   `clear`, gone from `gone`, a smooth fall between. "Lost first" is the picture's edge and
-   no more, and it follows the frame, so all four edges go alike and no side is picked; the
-   tunnel leaves a round middle; the centre's loss is the tunnel turned inside out. */
+/* A field loss, in shares of the way from the middle of the picture to a corner: whole up
+   to `clear`, gone from `gone`, a smooth fall between. "Lost first" is the picture's edge and
+   no more, and it follows the frame, so all four edges go alike and no side is picked. The
+   other two are measured from the point the eye is looking at (scene.ts gives each view
+   one; "central" is about the eye, not the frame): the tunnel leaves a round patch there,
+   and the centre's loss is the tunnel turned inside out. */
 interface Field { clear: number; gone: number; frame?: boolean }
 const FIELD: Record<"sideLoss" | "tunnel" | "centreLoss", Field> = {
   sideLoss: { clear: 0.6, gone: 0.95, frame: true },
@@ -35,8 +39,8 @@ const FIELD: Record<"sideLoss" | "tunnel" | "centreLoss", Field> = {
 };
 
 /* Distortion, in shares of the distance from the middle of the picture to a corner: it
-   reaches `reach` from the middle, moves a pixel by `swing` at most, and one wave is `wave`
-   long. The sentences give "wavy" and "in the centre"; the three numbers are mine. */
+   reaches `reach` from the point the eye is looking at, moves a pixel by `swing` at most,
+   and one wave is `wave` long. The sentences give "wavy" and "in the centre"; the three numbers are mine. */
 const WARP = { reach: 0.36, swing: 0.0095, wave: 0.17 };
 
 /* The curtain, in shares of the picture's width from its left edge: gone up to `gone`,
@@ -182,22 +186,24 @@ function greyOf(px: Uint8ClampedArray): number {
 /* Where the eye sees nothing the picture gives way to one grey, as light as the picture is
    on the whole: by day a pale one, at night a dark one, never a colour. The grey is read
    from the picture as it is when the loss is drawn, so a dimmed night gives its own. How
-   much of a pixel goes is a table by its distance from the middle: in pixels, a circle, or
-   with `frame` in the picture's own proportions, so the edges are equally far. `seen`, when
-   something moves, keeps how much of each pixel is left. */
-function fieldLoss(px: Uint8ClampedArray, w: number, h: number, { clear, gone, frame }: Field, seen: Float32Array | null) {
+   much of a pixel goes is a table by its distance: in pixels from `gaze`, a circle, or with
+   `frame` from the middle of the picture in its own proportions, so the edges are equally
+   far. The table is as long as the furthest corner is away. `seen`, when something moves,
+   keeps how much of each pixel is left. */
+function fieldLoss(px: Uint8ClampedArray, w: number, h: number, { clear, gone, frame }: Field, seen: Float32Array | null, gaze: Point) {
   const grey = greyOf(px);
   const tall = frame ? w / h : 1;
   const corner = Math.sqrt(w * w + h * h * tall * tall) / 2;
-  const lost = new Float32Array(Math.ceil(corner) + 2);
+  const cx = frame ? w / 2 : gaze.x, cy = frame ? h / 2 : gaze.y;
+  const lost = new Float32Array(Math.ceil(Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy) * tall)) + 2);
   for (let d = 0; d < lost.length; d += 1) {
     const t = Math.min(1, Math.max(0, (d / corner - clear) / (gone - clear)));
     lost[d] = t * t * (3 - 2 * t);
   }
   for (let y = 0; y < h; y += 1) {
-    const dy = (y + 0.5 - h / 2) * tall;
+    const dy = (y + 0.5 - cy) * tall;
     for (let x = 0; x < w; x += 1) {
-      const dx = x + 0.5 - w / 2;
+      const dx = x + 0.5 - cx;
       const k = lost[Math.round(Math.sqrt(dx * dx + dy * dy))];
       if (k === 0) continue;
       const i = (y * w + x) * 4;
@@ -273,22 +279,22 @@ function flashes(px: Uint8ClampedArray, w: number, h: number, t: number, seen: F
   }
 }
 
-/* Each pixel in the middle is taken from a little to one side: left or right by a wave that
+/* Each pixel round the point the eye looks at is taken from a little to one side: left or right by a wave that
    runs down the picture, up or down by the same wave running across it, so a line either way
-   is wavy and none is broken. The swing is largest near the middle and falls smoothly to
+   is wavy and none is broken. The swing is largest near the point and falls smoothly to
    nothing at the rim, with no edge. Nothing is added and nothing is greyed: every pixel is
    a mix of the four it lands between. */
-function distortion(px: Uint8ClampedArray, w: number, h: number) {
+function distortion(px: Uint8ClampedArray, w: number, h: number, _lights: Light[], _seen: Float32Array | null, gaze: Point) {
   const src = new Uint8ClampedArray(px);
   const corner = Math.sqrt(w * w + h * h) / 2;
   const reach = WARP.reach * corner, swing = WARP.swing * corner, turn = (2 * Math.PI) / (WARP.wave * corner);
   const waveX = new Float32Array(w), waveY = new Float32Array(h);
-  for (let x = 0; x < w; x += 1) waveX[x] = Math.sin(turn * (x + 0.5 - w / 2));
-  for (let y = 0; y < h; y += 1) waveY[y] = Math.sin(turn * (y + 0.5 - h / 2));
-  for (let y = Math.max(0, Math.floor(h / 2 - reach)); y < Math.min(h, Math.ceil(h / 2 + reach)); y += 1) {
-    const dy = y + 0.5 - h / 2;
-    for (let x = Math.max(0, Math.floor(w / 2 - reach)); x < Math.min(w, Math.ceil(w / 2 + reach)); x += 1) {
-      const dx = x + 0.5 - w / 2;
+  for (let x = 0; x < w; x += 1) waveX[x] = Math.sin(turn * (x + 0.5 - gaze.x));
+  for (let y = 0; y < h; y += 1) waveY[y] = Math.sin(turn * (y + 0.5 - gaze.y));
+  for (let y = Math.max(0, Math.floor(gaze.y - reach)); y < Math.min(h, Math.ceil(gaze.y + reach)); y += 1) {
+    const dy = y + 0.5 - gaze.y;
+    for (let x = Math.max(0, Math.floor(gaze.x - reach)); x < Math.min(w, Math.ceil(gaze.x + reach)); x += 1) {
+      const dx = x + 0.5 - gaze.x;
       const out = (dx * dx + dy * dy) / (reach * reach);
       if (out >= 1) continue;
       const by = swing * (1 - out) * (1 - out);
@@ -307,11 +313,11 @@ function distortion(px: Uint8ClampedArray, w: number, h: number) {
 /** The kinds that are the blur, and need `soften`. */
 export const BLURS: readonly string[] = ["blur", "nearBlur", "distanceBlur"];
 /* What is done to the still picture, by kind. The blur is `soften`, and what moves is `move`. */
-const DRAW: Record<Exclude<Kind, "blur" | "nearBlur" | "distanceBlur" | "floaters" | "flashes">, (px: Uint8ClampedArray, w: number, h: number, lights: Light[], seen: Float32Array | null) => void> = {
+const DRAW: Record<Exclude<Kind, "blur" | "nearBlur" | "distanceBlur" | "floaters" | "flashes">, (px: Uint8ClampedArray, w: number, h: number, lights: Light[], seen: Float32Array | null, gaze: Point) => void> = {
   nightLoss, fade, glare, halo, distortion, curtain,
-  sideLoss: (px, w, h, _lights, seen) => fieldLoss(px, w, h, FIELD.sideLoss, seen),
-  tunnel: (px, w, h, _lights, seen) => fieldLoss(px, w, h, FIELD.tunnel, seen),
-  centreLoss: (px, w, h, _lights, seen) => fieldLoss(px, w, h, FIELD.centreLoss, seen),
+  sideLoss: (px, w, h, _lights, seen, gaze) => fieldLoss(px, w, h, FIELD.sideLoss, seen, gaze),
+  tunnel: (px, w, h, _lights, seen, gaze) => fieldLoss(px, w, h, FIELD.tunnel, seen, gaze),
+  centreLoss: (px, w, h, _lights, seen, gaze) => fieldLoss(px, w, h, FIELD.centreLoss, seen, gaze),
 };
 const LOSSES: readonly string[] = ["sideLoss", "tunnel", "centreLoss", "curtain"];
 const stills = (kind: string): kind is keyof typeof DRAW => Object.hasOwn(DRAW, kind);
@@ -323,12 +329,13 @@ export interface Still { px: Uint8ClampedArray; seen: Float32Array | null }
 /** Everything that does not move, as a new picture: the healthy one with the still
  *  operations applied in plan.ts's order, whatever order is passed. With no operation it is
  *  the healthy picture byte for byte. `soft` is `soften(healthy)` if the caller has kept it;
- *  it is used only when a blur is on. */
-export function still(healthy: Uint8ClampedArray, w: number, h: number, ops: readonly string[], lights: Light[], soft?: Uint8ClampedArray): Still {
+ *  it is used only when a blur is on. `gaze` is the point the eye is looking at, the middle
+ *  of the picture if none is given. */
+export function still(healthy: Uint8ClampedArray, w: number, h: number, ops: readonly string[], lights: Light[], soft?: Uint8ClampedArray, gaze: Point = { x: w / 2, y: h / 2 }): Still {
   for (const op of ops) if (!BLURS.includes(op) && !MOVING.includes(op as Kind) && !stills(op)) throw new Error(`no way to draw "${op}"`);
   const px = ops.some((op) => BLURS.includes(op)) ? new Uint8ClampedArray(soft ?? soften(healthy, w, h)) : new Uint8ClampedArray(healthy);
   const seen = ops.some((op) => MOVING.includes(op as Kind)) && ops.some((op) => LOSSES.includes(op)) ? new Float32Array(w * h).fill(1) : null;
-  for (const kind of ORDER) if (stills(kind) && ops.includes(kind)) DRAW[kind](px, w, h, lights, seen);
+  for (const kind of ORDER) if (stills(kind) && ops.includes(kind)) DRAW[kind](px, w, h, lights, seen, gaze);
   return { px, seen };
 }
 
@@ -342,8 +349,8 @@ export function move(out: Uint8ClampedArray, kept: Still, w: number, h: number, 
 
 /** The whole picture at one moment, as a new picture. With no time given it is the still
  *  moment, the same every time. */
-export function render(healthy: Uint8ClampedArray, w: number, h: number, ops: readonly string[], lights: Light[], soft?: Uint8ClampedArray, t = STILL_AT): Uint8ClampedArray {
-  const kept = still(healthy, w, h, ops, lights, soft);
+export function render(healthy: Uint8ClampedArray, w: number, h: number, ops: readonly string[], lights: Light[], soft?: Uint8ClampedArray, t = STILL_AT, gaze?: Point): Uint8ClampedArray {
+  const kept = still(healthy, w, h, ops, lights, soft, gaze);
   if (!ops.some((op) => MOVING.includes(op as Kind))) return kept.px;
   const out = new Uint8ClampedArray(kept.px.length);
   move(out, kept, w, h, ops, t);

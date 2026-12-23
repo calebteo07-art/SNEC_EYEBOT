@@ -9,7 +9,9 @@
  *     is grey where the eye sees nothing and the healthy bytes where it sees: glaucoma's
  *     "lost first" changes a small part of the picture, the tunnel most of it, dry AMD the
  *     middle (criterion 4). Wet AMD's distortion moves the middle and greys nothing: the
- *     board's number is still there, and outside the middle the bytes are the healthy ones;
+ *     board's number is still there, and outside the middle the bytes are the healthy ones.
+ *     The middle is where the eye looks (the board's number, the label's middle line), not
+ *     the frame's: dry AMD takes all of the number and the tunnel none of it;
  *   - the words: the line is the picture's accessible name and a status, every marked word
  *     is a switch's label, every sentence on the plate is the ledger's for the condition
  *     shown, the plate says the strength is an illustration, and what a sentence names that
@@ -57,6 +59,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { admin, student, seededContext } from "./_mocks.mjs";
 import { plan } from "../src/components/vision/plan.ts";
+import { gazeOf } from "../src/components/vision/scene.ts";
 import { NOT_SURE, alike, here, queue, round, said } from "../src/components/vision/drill.ts";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
@@ -309,6 +312,19 @@ async function healthyBytes(page) {
     await keep("healthy");
     await press(page, "vision-healthy");
     check(await oneGrey("healthy") === null, "the healthy corridor's corners are not one grey: the checks below can fail");
+    /* Where the eye looks, as scene.ts gives it: held below to the middle of the ink as drawn
+       (`middleOf` is the middle of the box the ink fills: words are centred by their box, and
+       "1 drop" has more ink on its right). */
+    const GAZE = { board: [gazeOf("board").x, gazeOf("board").y], label: [gazeOf("label").x, gazeOf("label").y] };
+    const middleOf = (name, x0, y0, x1, y1, ink) => page.evaluate(([n, a, c, e, f, kind]) => { const d = window.__kept[n]; let x0 = 960, x1 = -1, y0 = 640, y1 = -1, k = 0; for (let y = c; y < f; y += 1) for (let x = a; x < e; x += 1) { const i = (y * 960 + x) * 4; const hit = kind === "red" ? d[i] > 200 && d[i + 1] < 110 && d[i + 2] < 110 : d[i] < 90 && d[i + 1] < 90 && d[i + 2] < 110; if (hit) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); k += 1; } } return { x: (x0 + x1 + 1) / 2, y: (y0 + y1 + 1) / 2, n: k }; }, [name, x0, y0, x1, y1, ink]);
+    /* How much of some ink a loss has taken: over the pixels that are that ink in the healthy
+       picture, the mean share each has moved to the loss's grey (0 untouched, 1 gone). A
+       count of pixels still red or still dark cannot tell half gone from gone. */
+    const lostOf = (name, of, grey, x0, y0, x1, y1, ink) => page.evaluate(([n, o, g, a, c, e, f, kind]) => { const d = window.__kept[n], h = window.__kept[o]; let s = 0, k = 0; for (let y = c; y < f; y += 1) for (let x = a; x < e; x += 1) { const i = (y * 960 + x) * 4; const hit = kind === "red" ? h[i] > 200 && h[i + 1] < 110 && h[i + 2] < 110 : h[i] < 90 && h[i + 1] < 90 && h[i + 2] < 110; if (hit) { s += (d[i + 1] - h[i + 1]) / (g - h[i + 1]); k += 1; } } return s / k; }, [name, of, grey, x0, y0, x1, y1, ink]);
+    {
+      const m = await middleOf("healthy", 400, 232, 560, 276, "red");
+      check(Math.abs(m.x - GAZE.board[0]) <= 2 && Math.abs(m.y - GAZE.board[1]) <= 2, "the point the eye looks at far away is the middle of the board's number", `the red's box is centred on ${m.x.toFixed(1)},${m.y.toFixed(1)} against ${GAZE.board}`);
+    }
 
     await condition(page, "glaucoma");
     await keep("glaucoma");
@@ -336,7 +352,7 @@ async function healthyBytes(page) {
     check(await line(page) === "Advanced glaucoma. The queue board, far away: tunnel vision.", "the line is its own sentence's words", await line(page));
     const tunnelGrey = await oneGrey("tunnel");
     check(tunnelGrey !== null && tunnelGrey > 60 && tunnelGrey < 250, "what is lost is one even grey, as light as the day's corridor: not black, not a colour", String(tunnelGrey));
-    check((await px("tunnel", 480, 320)).join() === (await px("healthy", 480, 320)).join() && await ledOf("tunnel") > 0.6 * await ledOf("healthy"), "the middle keeps its own bytes, and most of the board's number is still there", `${await ledOf("tunnel")} of ${await ledOf("healthy")} red pixels`);
+    check((await px("tunnel", 480, 320)).join() === (await px("healthy", 480, 320)).join() && await ledOf("tunnel") === await ledOf("healthy") && await lostOf("tunnel", "healthy", tunnelGrey, 400, 232, 560, 276, "red") === 0, "the middle keeps its own bytes, and the board's number, which the eye is looking at, is whole", `${await ledOf("tunnel")} of ${await ledOf("healthy")} red pixels`);
     {
       const pl = await plateOf();
       check(pl.quotes.join("|") === "Constricting isopters (tunnel vision) occur in retinitis pigmentosa and advanced glaucoma and should be flagged." && pl.marks.join() === "tunnel vision" && await left() === "", "its plate is the sentence that says tunnel vision, never glaucoma's \"lost first\"", `${pl.quotes.join(" | ")} / ${pl.marks}`);
@@ -372,17 +388,45 @@ async function healthyBytes(page) {
     const middle = await changed("centre", "healthy");
     check(await painted(page) === "board:centreLoss" && middle > 0.03 && middle < 0.3, "dry AMD loses the middle of the picture and leaves the rest", `${await painted(page)}, ${pct(middle)} of the pixels`);
     console.log(`INFO: dry AMD changes ${pct(middle)} of the board's pixels`);
-    const gone = await px("centre", 480, 320);
-    check(gone.every((v) => v === tunnelGrey), "the middle is the same even grey the tunnel's edge is", `${gone} against ${tunnelGrey}`);
-    check((await Promise.all(CORNERS.map(async ([x, y]) => (await px("centre", x, y)).join() === (await px("healthy", x, y)).join()))).every(Boolean) && await ledOf("centre") < 0.34 * await ledOf("healthy"), "the corners keep their own bytes, and most of the board's number is under the loss", `${await ledOf("centre")} of ${await ledOf("healthy")} red pixels`);
+    const gone = await px("centre", ...GAZE.board);
+    check(gone.every((v) => v === tunnelGrey), "what the eye looks at is the same even grey the tunnel's edge is", `${gone} against ${tunnelGrey}`);
+    check((await px("centre", 480, 480)).join() === (await px("healthy", 480, 480)).join(), "and the floor under the board, nearer the middle of the frame than its edge, keeps its own bytes");
+    check((await Promise.all(CORNERS.map(async ([x, y]) => (await px("centre", x, y)).join() === (await px("healthy", x, y)).join()))).every(Boolean) && await ledOf("centre") < 0.02 * await ledOf("healthy"), "the corners keep their own bytes, and most of the board's number is under the loss", `${await ledOf("centre")} of ${await ledOf("healthy")} red pixels`);
+    {
+      const numberLost = await lostOf("centre", "healthy", tunnelGrey, 400, 232, 560, 276, "red");
+      check(numberLost > 0.99, "all of it: the number is what the eye is looking at, and none of its red is left", numberLost.toFixed(4));
+      console.log(`INFO: dry AMD takes ${(numberLost * 100).toFixed(1)}% of the board's number`);
+    }
     {
       const pl = await plateOf();
       check(pl.quotes.join("|") === "Dry AMD progresses slowly with gradual central vision loss" && pl.marks.join() === "central vision loss" && await left() === "", "its plate is the half of the sentence that is about dry AMD: wet AMD's distortion is never beside this picture", `${pl.quotes.join(" | ")} / ${pl.marks}`);
     }
     await view(page, "label");
     check(await painted(page) === "label:centreLoss" && (await bytes(page)).hash !== healthy.label, "up close the middle of the label is lost too: a field loss is drawn in every view", await painted(page));
+    await keep("labelCentre");
     await press(page, "vision-switch-centreLoss");
     check((await bytes(page)).hash === healthy.label, "and with its switch off the label is the healthy picture, byte for byte");
+    await keep("labelHealthy");
+    await press(page, "vision-switch-centreLoss");
+    {
+      /* The label's three lines, each in its own band of rows; the eye is on the middle one. */
+      const LINES = { first: [308, 346], middle: [354, 392], dose: [400, 440] };
+      const m = await middleOf("labelHealthy", 330, LINES.middle[0], 630, LINES.middle[1], "ink");
+      check(m.n > 300 && Math.abs(m.x - GAZE.label[0]) <= 2 && Math.abs(m.y - GAZE.label[1]) <= 2, "the point the eye looks at up close is the middle of the label's middle line", `${m.n} dark pixels in a box centred on ${m.x.toFixed(1)},${m.y.toFixed(1)} against ${GAZE.label}`);
+      await condition(page, "advanced-glaucoma");
+      await keep("labelTunnel");
+      const labelGrey = await oneGrey("labelTunnel");
+      check(await painted(page) === "label:tunnel" && labelGrey !== null && labelGrey > tunnelGrey, "the tunnel up close: what is lost is one grey, the pale label view's own", `${await painted(page)}, ${labelGrey}`);
+      const lines = async (name) => Promise.all(Object.values(LINES).map(([y0, y1]) => lostOf(name, "labelHealthy", labelGrey, 330, y0, 630, y1, "ink")));
+      const dry = await lines("labelCentre"), tun = await lines("labelTunnel");
+      const says = (l) => l.map((v) => v.toFixed(3)).join(", ");
+      check(dry[1] > 0.99, "dry AMD up close: the line the eye is on is gone", says(dry));
+      check(dry[0] > 0.75 && dry[0] < 0.99 && dry[2] > 0.75 && dry[2] < 0.99, "and the lines above and below it are going, neither whole nor gone", says(dry));
+      check(tun[1] === 0 && tun[0] === 0 && tun[2] < 0.02, "the tunnel up close is round the line the eye is on: that line and the one above are whole, and the longest line loses only its ends", says(tun));
+      console.log(`INFO: of the label's three lines dry AMD takes ${says(dry)} and the tunnel ${says(tun)}`);
+      await condition(page, "dry-amd");
+    }
+    await press(page, "vision-switch-centreLoss");
 
     /* ── Wet AMD: the middle of the picture is bent, and nothing of it is gone. ── */
     await condition(page, "wet-amd");
@@ -395,9 +439,9 @@ async function healthyBytes(page) {
     check(await painted(page) === "board:distortion" && bent > 0.01 && bent < 0.3, "wet AMD changes the middle of the picture and leaves the rest", `${await painted(page)}, ${pct(bent)} of the pixels`);
     console.log(`INFO: wet AMD changes ${pct(bent)} of the board's pixels`);
     check(await line(page) === "Wet age-related macular degeneration. The queue board, far away: distortion.", "the line is its own sentence's word", await line(page));
-    /* How far from the middle the furthest changed pixel is, as a share of the way to a corner. */
-    const rim = await page.evaluate(() => { const p = window.__kept.wet, q = window.__kept.healthy; let far = 0; for (let y = 0; y < 640; y += 1) for (let x = 0; x < 960; x += 1) { const i = (y * 960 + x) * 4; if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2]) far = Math.max(far, Math.hypot(x + 0.5 - 480, y + 0.5 - 320) / Math.hypot(480, 320)); } return far; });
-    check(rim > 0.15 && rim < 0.4, "every pixel it changes is in the middle: outside it the bytes are the healthy picture's", rim.toFixed(3));
+    /* How far from the point the eye looks at the furthest changed pixel is, as a share of the way from the middle to a corner. */
+    const rim = await page.evaluate(([gx, gy]) => { const p = window.__kept.wet, q = window.__kept.healthy; let far = 0; for (let y = 0; y < 640; y += 1) for (let x = 0; x < 960; x += 1) { const i = (y * 960 + x) * 4; if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2]) far = Math.max(far, Math.hypot(x + 0.5 - gx, y + 0.5 - gy) / Math.hypot(480, 320)); } return far; }, GAZE.board);
+    check(rim > 0.15 && rim < 0.4, "every pixel it changes is round the point the eye looks at: further out the bytes are the healthy picture's", rim.toFixed(3));
     check(await ledOf("wet") > 0.8 * await ledOf("healthy") && await changed("wet", "healthy", 60) > 0.002, "the board's number is bent and still there: nothing is greyed, where dry AMD's loss covers most of it", `${await ledOf("wet")} of ${await ledOf("healthy")} red pixels`);
     check(await changed("wet", "centre") > 0.03, "and it is not dry AMD's picture");
     {

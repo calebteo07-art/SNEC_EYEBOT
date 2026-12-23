@@ -7,7 +7,7 @@
  * on every device and a pixel check means something. A view is the whole scene: no word in it is cut
  * by the frame, since a cut word reads as field loss. The words in the picture are props (a
  * ticket number, a label with no drug on it), never a claim. */
-import type { Light } from "./effects.ts";
+import type { Light, Point } from "./effects.ts";
 import type { View } from "./plan.ts";
 
 export const W = 960;
@@ -48,6 +48,15 @@ const panelLight = ([d1, d2]: [number, number]): Light => {
 export function lightsOf(view: View): Light[] {
   if (view === "label") return [];
   return (view === "night" ? PANELS.slice(1) : PANELS).map(panelLight);
+}
+
+/** Where the eye in the picture is looking, in the picture's own pixels: the board's number
+ *  far away and at night, the middle line of the label's three up close. A condition of the
+ *  centre of vision is drawn round this point, and the tunnel is what is left round it. Each
+ *  is the middle of the words as `corridor` and `label` draw them below
+ *  (tests/vision_assert.mjs reads the ink and holds this function to it). */
+export function gazeOf(view: View): Point {
+  return view === "label" ? { x: VX, y: 374 } : { x: VX, y: 255 };
 }
 
 function poly(ctx: CanvasRenderingContext2D, points: Array<[number, number]>, fill: string) {

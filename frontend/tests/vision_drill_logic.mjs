@@ -37,7 +37,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { OFFERED, VIEWS, effectsOf, plan } from "../src/components/vision/plan.ts";
 import { render } from "../src/components/vision/effects.ts";
-import { lightsOf } from "../src/components/vision/scene.ts";
+import { gazeOf, lightsOf } from "../src/components/vision/scene.ts";
 import { CHOICES, NEVER_ALONE, NOT_SURE, alike, asked, kin, look, here, queue, round, said, tally } from "../src/components/vision/drill.ts";
 
 const SRC = path.resolve(import.meta.dirname, "../src/components/vision");
@@ -57,7 +57,7 @@ const rough = new Uint8ClampedArray(W * H * 4).map((_, i) => (i % 4 === 3 ? 255 
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const drawn = {};
 const healthyOf = (view) => (drawn[`:${view}`] ??= render(rough, W, H, [], lightsOf(view)));
-const picture = (c, view) => (drawn[`${c.id}:${view}`] ??= render(rough, W, H, plan(c, view, new Set(), false).ops, lightsOf(view)));
+const picture = (c, view) => (drawn[`${c.id}:${view}`] ??= render(rough, W, H, plan(c, view, new Set(), false).ops, lightsOf(view), undefined, undefined, gazeOf(view)));
 
 assert.equal(look(byId.presbyopia, "label"), look(byId["dilated-pupil"], "label"), "presbyopia's near blur and the drops' are one look");
 assert.equal(look(byId.myopia, "board"), "blur", "a blur is a blur whatever the ledger calls it");

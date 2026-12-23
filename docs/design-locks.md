@@ -1981,7 +1981,8 @@ retinitis pigmentosa and dry AMD. Nine conditions are offered. Three new kinds, 
   noticed does not see, so the words say it too.
 - *Known limits*, each in the backlog:
   - The loss is centred on the middle of the picture, not on what the view is of: dry AMD's
-    patch sits a little below the queue board, and half of the number stays.
+    patch sits a little below the queue board, and half of the number stays. (Closed
+    2026-12-23, phase 3d below.)
   - The card bank's field cards give glaucoma an arcuate scotoma. The picture draws the
     plate's sentence, "peripheral vision is lost first", and nothing of the arc.
   - Words a plate shows that are neither a mark nor unseen: glaucoma's "central/reading
@@ -2029,7 +2030,7 @@ with. Held by `vision_logic.mjs` section 4c and by `vision_assert.mjs`.
   "gradual" and retinitis pigmentosa's "early" already do. How to say an onset beside a
   still picture is in the backlog.
 - *Known limits*, each in the backlog: the wave is centred on the middle of the picture,
-  like the losses, not on what the view is of; "the lines have become wavy in the centre"
+  like the losses, not on what the view is of (closed 2026-12-23, phase 3d below); "the lines have become wavy in the centre"
   would tell a student more than "distortion" does, and the plate cannot show it; the
   bank's "a fresh scotoma" card is no longer cited, since nothing here draws a scotoma for
   wet AMD.
@@ -2280,6 +2281,45 @@ not come back") and amends four of its lines, named below.
   - A guess is still right one time in four: "Not sure" makes not guessing free, it does not
     make guessing cost.
   - Nothing of a round is kept, and nothing reaches the memory engine.
+
+**Built 2026-12-23 (phase 3d): the centre is where the eye looks.** Held by
+`tests/vision_logic.mjs` (rule 8) and `tests/vision_assert.mjs`. It closes the first known
+limit of the third part and of the fourth part above, and amends their "middle of the
+picture": for the tunnel, the centre's loss and the distortion, the middle is now the point
+the view's eye is looking at.
+- *Each view has one point* (`gazeOf` in `scene.ts`): the middle of the board's number, by
+  day and at night, and the middle of "1 drop", the middle line of the label's three. The
+  sources say "central vision", and central is about the eye, not the frame: a patch under
+  the board with half the number still readable said that a loss of the centre spares what
+  the patient is looking at.
+- *Three concepts*, as nine pictures each from the real corridor: the frame's middle (as
+  built), the number and the label's middle line, the number and the dose line. A fresh
+  reviewer ranked the middle line first: it takes what the patient is trying to read, and
+  it sits evenly on the label. The dose line slid the patch off the label's foot, cut the
+  tunnel's "EYE DROPS" to a ghost, and picked a line no source picks.
+- *The shapes are the same, moved whole.* No size, strength or grey changed. Dry AMD on the
+  board now takes all of the number (it took 91% of it, measured as the share each red
+  pixel had moved to the grey, and the rest could still be read); on the label the middle
+  line is gone (it was 96% gone) and the two beside it are 94% and 84% gone, where the dose
+  line was half left. The tunnel keeps the number whole and the label's three lines, all
+  but the ends of the longest (it took 8% of the dose line). Wet AMD's wave is round the same point.
+- *Glaucoma's "lost first" stays the frame's edge*, the same on all four sides. The curtain,
+  the floaters and the flashes do not follow the point either: no sentence puts them at
+  the centre.
+- *One still moment.* The picture is the eye on one point. It does not say that the loss
+  goes where the eye goes: a known limit below.
+- *The drill's pictures change with it*: dry AMD, wet AMD, advanced glaucoma and retinitis
+  pigmentosa are the same questions over the new pictures.
+- *Known limits*, each in the backlog:
+  - Nothing says the patch moves with the eye. A student could take the board for covered,
+    not the centre of the patient's sight for lost. No source sentence in the ledger says
+    it, so the frame cannot say it yet.
+  - With the number gone whole, dry AMD's board is a grey block in the board's outline: by
+    day it can read as a picture that did not load, at night as a screen switched off.
+  - On the label the middle line goes without a trace: two lines are left, and nothing says
+    there were three.
+  - The tunnel on the label keeps every word, so it can read as a card on grey, not as a
+    field that has closed.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over

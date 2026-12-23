@@ -32,6 +32,10 @@
  *    more than one in any second, and most of the time there is none. What moves is drawn last and only as far
  *    as the field is left, and with no time given the picture is one still moment.
  *
+ * 8. The centre of a picture is where its eye is looking (scene.ts gives each view the point),
+ *    not the middle of the frame: the tunnel, the centre's loss and the distortion are the
+ *    same shapes moved there whole. Glaucoma's "lost first" stays the frame's edge.
+ *
  * It cannot see the corridor: tests/vision_assert.mjs reads the canvas in a browser.
  *
  * Run: node --experimental-strip-types frontend/tests/vision_logic.mjs */
@@ -42,6 +46,7 @@ import {
   DRAWN_IN, MOVING, OFFERED, ORDER, PHRASES, VIEWS, drawable, effectsOf, plan, unseenOf,
 } from "../src/components/vision/plan.ts";
 import { STILL_AT, move, render, soften, still } from "../src/components/vision/effects.ts";
+import { gazeOf } from "../src/components/vision/scene.ts";
 
 const SRC = path.resolve(import.meta.dirname, "../src/components/vision");
 const ledger = JSON.parse(readFileSync(path.join(SRC, "sources.json"), "utf8"));
@@ -871,6 +876,79 @@ assert.deepEqual(render(base, W, H, ["glare", "nightLoss"], LAMP), render(base, 
   /* And the order matters: dimming after the lamps' light is another picture, so the check above can fail. */
   const lit = render(base, W, H, ["glare"], LAMP);
   assert.ok(differs(render(lit, W, H, ["nightLoss"], LAMP), render(base, W, H, ["nightLoss", "glare"], LAMP)));
+}
+
+/* ── 4f · where the eye looks ──
+   "Central" is about the eye, not the frame: the tunnel, the centre's loss and the
+   distortion are centred on the point the view's eye is looking at. Each is the same shape
+   as at the middle of the picture, moved there whole. */
+{
+  const CENTRED = ["tunnel", "centreLoss", "distortion"];
+  const mid = { x: W / 2, y: H / 2 };
+  const dx = -20, dy = -14;
+  const gaze = { x: mid.x + dx, y: mid.y + dy };
+  for (const kind of [...CENTRED, "sideLoss", "curtain", "fade"]) assert.deepEqual(render(base, W, H, [kind], LAMP, undefined, undefined, mid), render(base, W, H, [kind], LAMP), `${kind}: with no point given the eye looks at the middle of the picture`);
+  for (const kind of CENTRED) assert.ok(differs(render(base, W, H, [kind], LAMP, undefined, undefined, gaze), render(base, W, H, [kind], LAMP)), `${kind}: looking elsewhere is another picture`);
+  for (const kind of ["sideLoss", "curtain", "fade", "glare", "nightLoss"]) assert.deepEqual(render(base, W, H, [kind], LAMP, undefined, undefined, gaze), render(base, W, H, [kind], LAMP), `${kind}: is the same picture wherever the eye looks`);
+
+  /* The losses, read back from two flat tones as in 4b. */
+  const two = new Uint8ClampedArray(W * H * 4).map((_, i) => (i % 4 === 3 || i >= W * (H / 2) * 4 ? 255 : 0));
+  const lostBy = (kind, point) => { const out = render(two, W, H, [kind], [], undefined, undefined, point); return (x, y) => Math.abs(out[(y * W + x) * 4] - two[(y * W + x) * 4]) / 127.5; };
+  for (const kind of ["tunnel", "centreLoss"]) {
+    const here = lostBy(kind, gaze), there = lostBy(kind, mid);
+    let compared = 0;
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+      const fx = x - dx, fy = y - dy;
+      if (fx >= W || fy >= H) continue;
+      compared += 1;
+      assert.ok(Math.abs(here(x, y) - there(fx, fy)) < 0.02, `${kind}: the loss at ${x},${y} is the loss ${-dx} across and ${-dy} down from it when the eye looks at the middle (${here(x, y).toFixed(2)} and ${there(fx, fy).toFixed(2)})`);
+    }
+    assert.ok(compared > 0.5 * W * H);
+  }
+  const tunnel = lostBy("tunnel", gaze), centre = lostBy("centreLoss", gaze);
+  assert.equal(tunnel(gaze.x, gaze.y), 0, "tunnel: what the eye looks at is the healthy picture");
+  assert.ok(tunnel(mid.x, mid.y) > 0.99, "tunnel: and the middle of the frame, far from it, is gone");
+  /* The corner furthest from the point is further than any corner is from the middle. */
+  assert.ok(tunnel(W - 1, H - 1) > 0.99 && tunnel(W - 1, 0) > 0.99 && tunnel(0, H - 1) > 0.99, "tunnel: every far corner is gone, the one across the whole picture too");
+  assert.ok(centre(gaze.x, gaze.y) > 0.99, "centreLoss: what the eye looks at is gone");
+  assert.equal(centre(mid.x, mid.y), 0, "centreLoss: and the middle of the frame is the healthy picture");
+  assert.equal(centre(W - 1, H - 1), 0, "centreLoss: the far corner is untouched");
+  /* A point at the very corner of the picture: the far corner is a whole diagonal away. */
+  const edge = lostBy("tunnel", { x: 0, y: 0 });
+  assert.ok(edge(0, 0) === 0 && edge(W - 1, H - 1) > 0.99 && edge(W / 2, H / 2) > 0.99, "tunnel: looking at a corner, that corner is clear and the rest is gone");
+
+  /* What moves is drawn only as far as the field is left, and the field left follows the eye. */
+  const kept = still(base, W, H, ["tunnel", "floaters"], [], undefined, gaze);
+  assert.ok(kept.seen[gaze.y * W + gaze.x] === 1 && kept.seen[mid.y * W + mid.x] < 0.01, "what is left of the field is round the point the eye looks at");
+
+  /* The distortion, read back from the picture that says where each pixel was taken from. */
+  {
+    const w = 240, h = 160, sx = -50, sy = -30;
+    const map = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) map.set([x, y, 90, 255], (y * w + x) * 4);
+    const movedBy = (point) => { const out = render(map, w, h, ["distortion"], [], undefined, undefined, point); return (x, y) => [out[(y * w + x) * 4] - x, out[(y * w + x) * 4 + 1] - y]; };
+    const here = movedBy({ x: w / 2 + sx, y: h / 2 + sy }), there = movedBy({ x: w / 2, y: h / 2 });
+    let bent = 0;
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+      const fx = x - sx, fy = y - sy;
+      const from = fx < w && fy < h ? there(fx, fy) : [0, 0];
+      assert.deepEqual(here(x, y), from, `distortion: ${x},${y} is bent as the pixel ${-sx} across and ${-sy} down from it is when the eye looks at the middle`);
+      if (here(x, y).some((v) => v !== 0)) bent += 1;
+    }
+    assert.ok(bent > 0.02 * w * h, "distortion: and something is bent");
+    assert.ok(here(w / 2 + sx + 6, h / 2 + sy + 9).some((v) => v !== 0) && there(w / 2 + sx + 6, h / 2 + sy + 9).every((v) => v === 0), "distortion: the wave is round the point, and the middle's wave does not reach it");
+  }
+
+  /* The points themselves. Both corridor views look at the one board; every view's point is
+     on the picture's upright middle line, where the scene centres its words, so a loss still
+     has no side; and the tunnel's clear middle is whole inside the frame. */
+  assert.deepEqual(gazeOf("board"), gazeOf("night"), "by day and at night the eye is on the same board");
+  for (const v of views) {
+    const g = gazeOf(v);
+    assert.ok(g.x === 480 && Number.isInteger(g.y), `${v}: the eye looks at a whole pixel on the middle line (${g.x},${g.y})`);
+    assert.ok(g.y - 0.17 * Math.hypot(960, 640) / 2 > 0 && g.y + 0.17 * Math.hypot(960, 640) / 2 < 640, `${v}: the tunnel's clear middle is inside the frame`);
+  }
+  assert.ok(gazeOf("board").y < 300 && gazeOf("label").y > 340, "the board hangs above the middle of its picture and the label's words are below the middle of theirs: neither point is the frame's middle");
 }
 
 console.log(`PASS: vision logic (${plans} plans, ${ORDER.length} effects)`);

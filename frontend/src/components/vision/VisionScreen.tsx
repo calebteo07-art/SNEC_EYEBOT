@@ -31,7 +31,7 @@ import { cue } from "@/lib/feedback.ts";
 import { BLURS, STILL_AT, move, soften, still } from "./effects.ts";
 import { NOT_SURE, here, queue, said, tally, type Question } from "./drill.ts";
 import { MOVING, OFFERED, VIEWS, plan, type LedgerCondition, type Switch, type View } from "./plan.ts";
-import { H, W, drawScene, lightsOf, type Faces } from "./scene.ts";
+import { H, W, drawScene, gazeOf, lightsOf, type Faces } from "./scene.ts";
 import ledger from "./sources.json";
 
 const CONDITIONS = OFFERED.map((id) => (ledger.conditions as LedgerCondition[]).find((c) => c.id === id)!);
@@ -200,7 +200,7 @@ export function VisionScreen() {
     }
     const list = ops ? ops.split(" ") : [];
     if (!pic.soft && list.some((op) => BLURS.includes(op))) pic.soft = soften(pic.healthy, W, H);
-    const rest = still(pic.healthy, W, H, list, lightsOf(view), pic.soft);
+    const rest = still(pic.healthy, W, H, list, lightsOf(view), pic.soft, gazeOf(view));
     const image = ctx.createImageData(W, H);
     const loop = !calm && list.some((op) => (MOVING as string[]).includes(op));
     /* A frame's time is when the frame began, a press's is now, which is later: the next
