@@ -183,3 +183,7 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   and never from a snapshot in an effect: on 2026-12-23 an effect keyed on the round wrote
   the round's first reading back on every "Next", over another tab. And a sentence that
   says a thing was saved or removed waits for the write to be read back.
+- A harness that asks the source what to expect is wrong together with the source: on
+  2026-12-23 a label cut in `cards.ts` passed, the harness's `doors()` having cut it too.
+  Import the function for the shape, and spell one literal out for each rule it carries.
+  Read the stage's own reader before designing a door: `?topic=` was already there.

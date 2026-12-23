@@ -181,13 +181,36 @@ journal. Epics ship one phase per run, and every phase works on its own.
    with its day (`kept.ts`); from another day on it opens the round, oldest first, and is
    let go by a first asking got right on another day. Nothing says so while it asks; a
    right answer and the score do. The lock has a "Built (phase 4)" section.
-   - Next, phase 5: a missed condition reaches the cards. The memory engine has decks by
-     topic and the ledger cites `tools/flashcards/static_cards.py`: after a round, offer
-     the cards a missed condition's sentences were cut from ("3 cards on glaucoma"), as a
-     door to the stage and not a write to anyone's schedule. It starts with concepts and a
-     lock (where the door is, and what it says when no card is cited).
-     Check: a logic test that maps every asked condition to its cited cards from the
-     ledger, failing first; a harness step from the score to the deck.
+   Phase 5 (2026-12-23): a miss leads to its deck. The ledger says which deck each cited
+   card is in (`deck`, held by the pytest); under the score's misses the decks of mine are
+   links to `/flashcards?topic=`, which starts and writes nothing (`cards.ts`). The lock has
+   a "Built (phase 5)" section.
+   - Next, phase 6: place is a cue (the first of phase 4's leftovers below). Mix the kept
+     misses among the opening four or five, so "2 to ask first" yesterday does not name
+     today's first two patients. The score's sentence changes with it ("to ask early").
+     Check: a logic test over seeds where a kept miss is not always first, failing first.
+   - What phase 5 left, from its reviews:
+     - The shelf is under the misses: a scroll away at 390x844 with three misses, and at
+       320x568 with one. A line above the fold that says it is there (an in-page link to
+       the heading), or the shelf above the list from three misses on. Concepts.
+     - Back from the stage opens the explore screen, not the score: the round is gone.
+       Keeping the round's seed and answers for the tab's life would bring it back.
+     - The plate's "From your flashcards" could name the deck where it is mine ("From your
+       flashcards: Glaucoma deck", plain words, at the verdict), so the score's link is a
+       name already met. For a deck that is not mine the caption is not quite true now.
+     - "You missed After dilating drops.": a name written for a list, mid-sentence. The
+       ledger would need a second form of each name, or the line a colon.
+     - The link opens the topic, not the card. A rung that holds the cited card could be
+       asked for (`level=`), but only a cleared ladder may choose its rung today.
+     - The order is the order missed; the reviewer would put the deck with most misses first.
+     - The harness's section 9 runs at 390x844 only, has no slow read of the decks and no
+       double tap on "See my score" beside a link (the reviewer ran all three by hand, at
+       four sizes: nothing moved, nothing under the tap). "No deck beside a question or a
+       verdict" cannot fail as the screen is built (the shelf is inside the score's branch).
+     - `/vision` now reads `/api/flashcards/topics` on every open (cached ten minutes, two
+       retries on a failure). If it shows, read it when the round ends.
+     - "A deck's name is the server's" was added after a planted fault slipped past the
+       check before it, and was not itself seen failing.
    - What phase 4 left, from its reviews:
      - Place is a cue: "2 to ask first" yesterday tells me the first two patients today.
        Mix the kept among the opening four or five.

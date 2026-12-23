@@ -2,6 +2,80 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-23: a missed condition leads to its deck (thirty-fifth cloud run)
+
+- **Orient:** CI green at `146c780`. No note from Caleb. A Wednesday, `competition` five
+  commits ahead: no sync. Fetched again after picking, before each build and before
+  pushing: nobody was on it.
+- **Item:** backlog item 4, phase 5: a missed condition reaches the cards.
+- **Shipped:** `d266208`. No dependency.
+  - `sources.json`: each source quoted from the card bank carries `deck`, the flashcards
+    topic the card is in. `tests/content/test_vision_sources.py` holds each to the one topic
+    whose card holds the quote and names the condition; a knowledge-base line has none.
+  - `cards.ts` (new): `decksOf`, `doors`, `without`, `hrefOf`. A door is a deck of mine;
+    one a deck, in the order missed.
+  - `VisionScreen.tsx` and `vision.css`: under the score's misses, "Your notes on these are
+    from", each deck a link with the misses it is for, one line on what the link does, and
+    one sentence for the misses with no deck of mine.
+  - The lock has a "Built (phase 5)" section.
+- **Concepts.** Three, mocked on the served score at 390x844, 320x568 and 1440x900
+  (`.tmp/vision-concepts/door/`, on the box that made them): a fourth line on each miss;
+  one shelf under the misses; a link in the plate's caption at the verdict. A fresh
+  reviewer ranked the shelf first (a deck once, so a mixed-up pair is seen to share one;
+  room to say what the link does), the line on each miss second (a deck repeated, and "its
+  cards" is a promise), the caption last (below the fold, and it asks me to leave at
+  patient 8 of 10).
+- **Decided, and why.**
+  - *The door is a link the stage already reads.* `/flashcards?topic=` was there: the deck
+    becomes tonight's, "By request". Nothing new on the stage, nothing written anywhere.
+  - *No number of cards.* The backlog's own example said "3 cards on glaucoma". A topic is a
+    ladder and Start plays one rung, so the cited card may not be dealt. The words say so.
+  - *A deck that is not mine is no door, and is said.* Advanced glaucoma's sentence is from
+    a technician's deck. Silence would look like a miss with no notes.
+  - *A failed read says nothing.* The door is an extra; an error under a score is noise.
+  - *The order missed,* against the reviewer's "most misses first": it is the order of the
+    list above it.
+  - *"Your notes on these are from",* against the reviewer's "Where these sentences come
+    from": the score shows no sentence, and the plate's heading is "Your notes say".
+- **Independent review** (a second fresh subagent, given the diff and ten invariants, not
+  my conclusions; it swapped every cited deck for every other topic, 1,320 times, all
+  refused; held the decks' read until after the score at four sizes, nothing moved; double
+  tapped "See my score" at seven sizes, nothing under the tap). No must-fix. Fixed:
+  - **"X and Y are quoted from a deck that is not among yours" was untrue** when the two
+    were from two decks, and my harness asserted exactly that. Now "The sentences on X and
+    Y are not from any deck of yours.", true of one or several.
+  - **"its next ten cards"** named a number the lock says is never promised. Now "the cards
+    it deals".
+  - Harness: the listener for writes is on before the screen opens; Tab from the key comes
+    to the link and the ring is read; a deck's name is an odd one the server gives.
+  Left, in the backlog: the rest.
+- **Test first:** the pytest failed first (31 of 44, every card's citation and the new
+  rule). The logic test failed first at import, so its cases were not seen failing one by
+  one: 14 mutations of `cards.ts`, 12 caught on the first run and the control survived. The
+  survivor (`without` asking for every deck where it means any) was a missing case, added,
+  and all 14 run again. The harness section failed first on the old build (seven checks,
+  then a wait that could not end).
+- **A planted build, and a check that proved nothing.** Two faults in one build: the link's
+  ring off, and the deck's label cut. The ring was caught. The label was not: the harness
+  asked `cards.ts` what to expect, and it reads the source I had planted the fault in, so
+  both sides were wrong together. A literal check is there now. I did not build the fault
+  a second time to see it fail. And "no deck beside a question or a verdict" cannot fail as
+  the screen is built: the shelf is inside the score's branch.
+- **Looked at:** 390x844, 320x568 and 1440x900: three misses over two decks, a miss with no
+  deck of mine, the link focused, the stage after the link
+  (`.tmp/solo-shots/2026-12-23e/`), before the review's two sentences changed.
+- **Not run here:** the other browser harnesses, apart from the craft gate and the
+  route-styles harness. The change is the vision screen's own files; CI runs them all.
+- **Counts:** pytest 3,055 passed (was 3,053). Typecheck clean. Logic harnesses 65 of 65
+  (was 64). Source lint and the slop detector clean. The vision harness 737 of 737 (was
+  709), the craft gate and the route-styles harness passed. `/vision`'s first load is
+  810.1 kB of script raw (254.6 gzipped, unchanged) and 102.7 kB of styles (21.1; was
+  102.0). Eight decks hold the eleven conditions' cited cards; an assistant has seven of
+  them, a technician five.
+- **CI:** `d266208` green on the first attempt (run 51320949811): pytest, typecheck and
+  build with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 4 phase 6, place is a cue: mix the kept misses among the opening few.
+
 ## 2026-12-23: the drill remembers a miss overnight (thirty-fourth cloud run)
 
 - **Orient:** CI green at `4ba5f43`; the docs push after it (`99de806`) was still running
