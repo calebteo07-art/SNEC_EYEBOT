@@ -78,35 +78,39 @@ def test_get_current_user_valid_cookie():
     assert result["role"] == "student"
 
 
-def test_require_staff_with_student_token_raises_403():
+@pytest.mark.asyncio
+async def test_require_staff_with_student_token_raises_403():
     from tools.shared.jwt_utils import create_access_token, decode_token, require_staff
     token = create_access_token("student-id", "student", "OA")
     user = decode_token(token)
     with pytest.raises(HTTPException) as exc_info:
-        require_staff(current_user=user)
+        await require_staff(current_user=user)
     assert exc_info.value.status_code == 403
 
 
-def test_require_admin_with_trainer_token_raises_403():
+@pytest.mark.asyncio
+async def test_require_admin_with_trainer_token_raises_403():
     from tools.shared.jwt_utils import create_access_token, decode_token, require_admin
     token = create_access_token("trainer-id", "trainer", "")
     user = decode_token(token)
     with pytest.raises(HTTPException) as exc_info:
-        require_admin(current_user=user)
+        await require_admin(current_user=user)
     assert exc_info.value.status_code == 403
 
 
-def test_require_staff_passes_for_admin_role():
+@pytest.mark.asyncio
+async def test_require_staff_passes_for_admin_role():
     from tools.shared.jwt_utils import create_access_token, decode_token, require_staff
     token = create_access_token("admin-id", "admin", "")
     user = decode_token(token)
-    result = require_staff(current_user=user)
+    result = await require_staff(current_user=user)
     assert result["role"] == "admin"
 
 
-def test_require_staff_passes_for_trainer_role():
+@pytest.mark.asyncio
+async def test_require_staff_passes_for_trainer_role():
     from tools.shared.jwt_utils import create_access_token, decode_token, require_staff
     token = create_access_token("trainer-id", "trainer", "")
     user = decode_token(token)
-    result = require_staff(current_user=user)
+    result = await require_staff(current_user=user)
     assert result["role"] == "trainer"

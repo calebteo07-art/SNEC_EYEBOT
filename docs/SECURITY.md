@@ -28,7 +28,12 @@ configuration, and how to report issues.
 
 Three top-level roles live in the JWT (`current_user["role"]`): **`student`**,
 **`trainer`**, and **`admin`**. Two dependency guards in
-`tools/shared/jwt_utils.py` gate privileged routes:
+`tools/shared/jwt_utils.py` gate privileged routes. For a staff token they read the
+**current** role from the database on every request (`supervisors`, plus
+`SUPER_ADMIN_EMAIL`), so a demotion or removal takes effect at once instead of when the
+token expires. If that read fails, the request is refused (503). Student tokens are
+answered from the JWT alone, so a student taken off the approved list keeps access until
+their token expires:
 
 - **`require_staff`** (`{admin, trainer}`) — cohort/per-student **analytics**
   (`/api/supervisor/*` and the `/api/admin/*` read endpoints). Mostly reads, but

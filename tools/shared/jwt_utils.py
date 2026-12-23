@@ -5,6 +5,9 @@ from fastapi import Cookie, Depends, HTTPException, Response, status
 from jose import JWTError, jwt
 from typing import TypedDict
 
+from tools.shared import db
+from tools.shared.config import super_admin_email
+
 _SECRET = os.getenv("JWT_SECRET", "dev-only-secret-set-JWT_SECRET-in-env")
 import warnings as _warnings
 if _SECRET == "dev-only-secret-set-JWT_SECRET-in-env":
@@ -66,22 +69,55 @@ def get_current_user(eyebot_token: str | None = Cookie(None)) -> CurrentUser:
     return decode_token(eyebot_token)
 
 
-def require_staff(current_user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
-    """FastAPI dependency: requires staff (trainer or admin) role.
+async def _current_staff_role(current_user: CurrentUser) -> str:
+    """The caller's role as the database holds it now: "admin", "trainer", or "student".
+
+    The token keeps the role it was issued with for JWT_EXPIRE_HOURS, so on its own it
+    outlives a demotion by weeks. Same rules as login: SUPER_ADMIN_EMAIL is an admin with
+    no supervisors row, and any row that isn't 'admin' is a trainer. Read per request and
+    never cached, because a per-worker cache would keep a removed account alive in it.
+
+    A token issued to a student is answered without a read, so students pay nothing here.
+    """
+    if current_user["role"] not in ("admin", "trainer"):
+        return "student"
+    try:
+        consent = await db.get_consent_by_student_id(current_user["sub"])
+        email = ((consent or {}).get("email") or "").strip().lower()
+        if not email:
+            return "student"
+        if email == super_admin_email():
+            return "admin"
+        row = await db.get_supervisor(email)
+    except Exception:
+        # Fail closed: an unverifiable role is not a role.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Could not check your access. Please try again.",
+        )
+    if not row:
+        return "student"
+    return "admin" if (row.get("role") or "").strip().lower() == "admin" else "trainer"
+
+
+async def require_staff(current_user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+    """FastAPI dependency: requires staff (trainer or admin) role, checked in the database.
 
     Gates every /api/supervisor/* route and the read-only /api/admin/* analytics
     endpoints. Provisioning stays admin-only via require_admin.
     """
-    if current_user["role"] not in ("admin", "trainer"):
+    role = await _current_staff_role(current_user)
+    if role == "student":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Staff access required")
-    return current_user
+    return CurrentUser(sub=current_user["sub"], role=role, student_role=current_user["student_role"])
 
 
-def require_admin(current_user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
-    """FastAPI dependency: requires admin role."""
-    if current_user["role"] != "admin":
+async def require_admin(current_user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+    """FastAPI dependency: requires admin role, checked in the database."""
+    role = await _current_staff_role(current_user)
+    if role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
-    return current_user
+    return CurrentUser(sub=current_user["sub"], role=role, student_role=current_user["student_role"])
 
 
 def set_auth_cookie(response: Response, token: str) -> None:
