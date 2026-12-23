@@ -19,6 +19,8 @@ import { OFFERED, VIEWS, plan, type LedgerCondition, type View } from "./plan.ts
 export const NEVER_ALONE: readonly string[] = ["angle-closure"];
 /** The options a question has, the answer among them. */
 export const CHOICES = 4;
+/** The patients never missed that the owed misses are mixed with at the start of a round. */
+export const MIXED = 3;
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -104,14 +106,20 @@ const changedBy = (c: LedgerCondition) => VIEWS.filter((v) => look(c, v.id) !== 
 
 /** A round: every asked condition once, in the seed's order. Each opens on a view the
  *  condition changes, and is offered beside three conditions that are not alike to it: two
- *  of its kin where it has them, and one of any sort. The conditions in `first` (kept.ts's
- *  owed misses) come before the others, in the order given. */
-export function round(conditions: LedgerCondition[], seed: number, first: readonly string[] = []): Question[] {
+ *  of its kin where it has them, and one of any sort. The conditions in `early` (kept.ts's
+ *  owed misses) are asked early: among the first few patients, they and `MIXED` others, each
+ *  in a place the seed gives, so that where a patient comes says less of whether it was
+ *  missed (less, not nothing: the lock's phase 6). The others keep the seed's order around
+ *  them. */
+export function round(conditions: LedgerCondition[], seed: number, early: readonly string[] = []): Question[] {
   const pool = asked(conditions);
   const roll = dice(seed);
   const order = shuffled(pool, roll);
-  const opening = [...new Set(first)].map((id) => pool.find((c) => c.id === id)).filter((c): c is LedgerCondition => c !== undefined);
-  return [...opening, ...order.filter((c) => !opening.includes(c))].map((c) => {
+  const owed = [...new Set(early)].map((id) => pool.find((c) => c.id === id)).filter((c): c is LedgerCondition => c !== undefined);
+  const others = order.filter((c) => !owed.includes(c));
+  /* With nothing owed no place is drawn, and the round is the seed's own. */
+  const places = owed.length > 0 ? shuffled(pool.slice(0, owed.length + MIXED).map((_, i) => i), roll).slice(0, owed.length) : [];
+  return pool.map((_, i) => (places.includes(i) ? owed[places.indexOf(i)] : others.shift()!)).map((c) => {
     const changed = changedBy(c);
     const view = changed[Math.floor(roll() * changed.length)];
     return { id: c.id, view, options: optionsFor(c, pool, roll) };

@@ -1,9 +1,10 @@
 /* What the drill remembers between rounds (docs/design-locks.md, "Through their eyes", phase 4).
  *
  * A first asking missed is kept on this device with the day it was missed. From another day
- * on it is owed: it opens the round (drill.ts's `round` takes the owed ids), until a first
- * asking on another day gets it right. A second try settles nothing, and nor does a right
- * answer on the day of the miss: the night between is the practice.
+ * on it is owed: it is asked early in the round (drill.ts's `round` takes the owed ids and
+ * mixes them among the first few patients), until a first asking on another day gets it
+ * right. A second try settles nothing, and nor does a right answer on the day of the miss:
+ * the night between is the practice.
  *
  * Nothing here leaves the device, and nothing is kept but a condition's id and a day. The
  * record carries a mark of whose it is, made from the student's id and not holding it, so on
@@ -41,7 +42,8 @@ export function readKept(raw: string | null, who: string, ids: readonly string[]
   return out;
 }
 
-/** The conditions that open a round today: every miss of another day, the oldest first. */
+/** The conditions owed today: every miss of another day, the oldest first. (The round asks
+ *  them early, each in a place its seed gives: this order is not the order asked.) */
 export function owed(missed: readonly Miss[], today: string): string[] {
   return missed.filter((m) => m.day !== today).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).map((m) => m.id);
 }

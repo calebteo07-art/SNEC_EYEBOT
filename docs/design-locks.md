@@ -2342,19 +2342,19 @@ known limit, "nothing of a round is kept", and amends two of phase 3's lines, na
   record carries a mark made from the student's id that does not hold it; another student's
   record on a shared phone opens nothing for me, and is written over by my own first answer.
 - *What it does.* From another day on, every kept miss opens the round: the oldest first,
-  then the others in the seed's order. They are among the ten, under the same rules as any
+  then the others in the seed's order (phase 6: asked early, in no fixed place). They are among the ten, under the same rules as any
   question, and nothing on the screen says so while it asks: the count is "Patient 1 of
   10" and the hint is "Try all three views."
 - *How a miss is let go.* A first asking got right on another day. Then, under "Right.",
   one sentence in the text's ink, read with the verdict, and only once it is off the device:
-  "You missed this one yesterday. It no longer opens your round." ("3 days ago" for an older one, "before" when the device's
+  "You missed this one yesterday. It no longer opens your round." (phase 6: "It no longer comes early in your round.") ("3 days ago" for an older one, "before" when the device's
   clock makes the day one that has not come.) A second try settles nothing, and nor does a
   right answer on the day of the miss: the night between is the practice. Missed again, it
   is kept with the new day, and the verdict adds nothing (the two rows have the room).
 - *How long.* Until it is got right. A miss does not stop being one because a week went by,
   and the record can hold ten ids at most.
 - *The score* gains one sentence under its heading, read with it: "Kept on this device: 2 to
-  ask first, the next day you practise." The number is what is on the device, not this
+  ask first, the next day you practise." (phase 6: "to ask early".) The number is what is on the device, not this
   round's misses, and the sentence is there only when the write was read back: a private
   window promises nothing.
 - *Amended in phase 3's section:* "nothing is kept" on leaving and on the score is now
@@ -2363,6 +2363,7 @@ known limit, "nothing of a round is kept", and amends two of phase 3's lines, na
 - *Known limits*, each in the backlog:
   - Place is a cue: a student who read "2 to ask first" yesterday knows the first two
     patients today are those two. Mixing them among the opening few would blunt it.
+    (Done in phase 6, below.)
   - A kept miss opens on any view the condition changes and beside any three, not on
     another view than the one missed or beside what it was mistaken for: only the id and
     the day are kept.
@@ -2423,6 +2424,37 @@ and `vision_assert.mjs` section 9 (the score, and the link followed to the stage
   - The order is the order missed, not the deck that holds most misses first.
   - A name was written for a list: "You missed After dilating drops." has a capital in
     the middle of a sentence.
+
+**Built 2026-12-23 (phase 6): place is less of a cue.** Held by `vision_drill_logic.mjs` section 9
+(`round` with misses owed, over 400 seeds) and `vision_assert.mjs` section 8 (the screen a
+day on, each kept patient found where the round has it). It closes phase 4's first known
+limit and amends three of its lines, marked there. Nothing new is drawn, so there were no
+concepts: two sentences change a word each.
+- *What it does.* From another day on, the kept misses are asked early, not first: they and
+  three patients never missed (`MIXED` in `drill.ts`) are the round's opening, and each
+  kept miss takes a place in it that the seed gives. One kept miss is among the first four
+  patients, two among the first five, seven or more anywhere in the ten. The patients never
+  missed keep the seed's order around them, and with nothing kept the round is the round
+  of its seed, as it always was.
+- *Why three.* A student who read the count yesterday knows how many, and the names. With
+  one kept, each of the first four patients is that one a time in four; with two, each of
+  the first five is one of them two times in five. More than three would blunt it further
+  and, with one or two kept, put a kept miss past the middle of the round, where a round
+  left half way never asks it (with three kept it can already be the sixth patient). Early
+  is the point of keeping; first was the cue.
+- *The oldest is not first.* The order the misses were made in is not the order asked: the
+  older of two is before the newer about half the time.
+- *The words.* The score: "Kept on this device: 2 to ask early, the next day you practise."
+  Under "Right.": "You missed this one yesterday. It no longer comes early in your round."
+  Nothing while it asks, as before.
+- *Known limits*, each in the backlog:
+  - It is blunted, not gone: with one kept, a patient among the first four is it one time
+    in four, where any patient would be one in ten.
+  - A round left early may not have reached a kept miss: with one kept, a round left after
+    three patients has missed it one time in four. With five or more kept the opening is
+    most of the round.
+  - "Early" is not counted out for the student: the score does not say "among the first
+    five".
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over

@@ -31,8 +31,9 @@
  *    any question and never an option: it is a miss with nothing said, and it comes back
  *    too. The score is the first asking's; a miss keeps whether its second asking was right.
  * 9. The drill remembers (kept.ts): a first asking missed is kept on the device with its day,
- *    and from another day on it opens the round, oldest first, under the same rules as any
- *    question, until a first asking on another day gets it right. A second try settles
+ *    and from another day on it is asked early: among the first few patients (the owed and
+ *    `MIXED` others), in a place the seed gives and not always first, under the same rules
+ *    as any question, until a first asking on another day gets it right. A second try settles
  *    nothing, and nor does a right answer on the day of the miss. What is kept is one
  *    student's: anything unreadable, or another student's, is nothing kept.
  *
@@ -43,7 +44,7 @@ import path from "node:path";
 import { OFFERED, VIEWS, effectsOf, plan } from "../src/components/vision/plan.ts";
 import { render } from "../src/components/vision/effects.ts";
 import { gazeOf, lightsOf } from "../src/components/vision/scene.ts";
-import { CHOICES, NEVER_ALONE, NOT_SURE, alike, asked, kin, look, here, queue, round, said, tally } from "../src/components/vision/drill.ts";
+import { CHOICES, MIXED, NEVER_ALONE, NOT_SURE, alike, asked, kin, look, here, queue, round, said, tally } from "../src/components/vision/drill.ts";
 import { dayOf, keep, owed, readKept, since, whoOf } from "../src/components/vision/kept.ts";
 
 const SRC = path.resolve(import.meta.dirname, "../src/components/vision");
@@ -288,6 +289,7 @@ let returns = 0;
 /* ── 9 · the drill remembers ── */
 let openings = 0;
 {
+  const pairPlaces = new Map(), lonePlaces = [0, 0, 0, 0];
   const D1 = "2026-12-23", D2 = "2026-12-24", D3 = "2026-12-25";
   const wrongAt = (q) => q.options.find((o) => o !== q.id);
   const fair = (q, tag) => {
@@ -314,21 +316,23 @@ let openings = 0;
     const q1 = queue(offered, s, said1);
     assert.deepEqual(keep([], q1, [...said1, q1[10].id, q1[11].id], D1), kept1, `seed ${s}: a second try got right is still a miss kept`);
     assert.deepEqual(keep([], q1, [...said1, NOT_SURE, q1[11].id], D1), kept1, `seed ${s}: and a second try missed is no new miss: the order missed stands`);
-    /* Day two: yesterday's misses open the round, in the order missed. */
+    /* Day two: yesterday's misses are among the opening five, in places the seed gives. */
     const due = owed(kept1, D2);
     assert.deepEqual(due, [a, b].sort((x, y) => x - y).map((i) => plain[i].id), `seed ${s}: the next day both are owed, in the order missed`);
     const seed2 = s + 1000;
     const today = round(offered, seed2, due);
-    assert.deepEqual(today.slice(0, 2).map((q) => q.id), due, `seed ${s}: yesterday's misses open today's round`);
+    const at = due.map((id) => today.findIndex((q) => q.id === id));
+    assert.ok(at.every((i) => i >= 0 && i < 5), `seed ${s}: yesterday's two misses are among today's first five (${at})`);
+    pairPlaces.set(at.join(), (pairPlaces.get(at.join()) ?? 0) + 1);
     assert.deepEqual(today.map((q) => q.id).sort(), [...ids].sort(), `seed ${s}: and the round is still every condition once`);
-    assert.deepEqual(today.slice(2).map((q) => q.id), round(offered, seed2).map((q) => q.id).filter((id) => !due.includes(id)), `seed ${s}: the others follow in the seed's order`);
+    assert.deepEqual(today.map((q) => q.id).filter((id) => !due.includes(id)), round(offered, seed2).map((q) => q.id).filter((id) => !due.includes(id)), `seed ${s}: the others are in the seed's order, around them`);
     today.forEach((q, i) => fair(q, `seed ${s}, day two, question ${i + 1}`));
     assert.deepEqual(round(offered, seed2, due), today, `seed ${s}: the same seed and the same misses are the same round`);
     assert.deepEqual(queue(offered, seed2, [], due), today, `seed ${s}: and the round's queue opens the same way`);
     openings += 1;
-    /* The first is got right and the second missed again. */
-    const said2 = [today[0].id, wrongAt(today[1])];
-    const mid = keep(kept1, today, said2.slice(0, 1), D2);
+    /* The older is got right and the newer missed again, wherever each is asked. */
+    const said2 = today.slice(0, Math.max(...at) + 1).map((q) => (q.id === due[1] ? wrongAt(q) : q.id));
+    const mid = keep(kept1, today, said2.slice(0, at[0] + 1), D2);
     assert.deepEqual(mid.map((m) => m.id), [due[1]], `seed ${s}: got right on another day, a miss is no longer kept`);
     const kept2 = keep(kept1, today, said2, D2);
     assert.deepEqual(kept2, [{ id: due[1], day: D2 }], `seed ${s}: missed again, it is kept with the new day`);
@@ -341,22 +345,52 @@ let openings = 0;
     assert.deepEqual(owed(kept2, D2), [], `seed ${s}: a second round the same day is opened by nothing`);
     const again = round(offered, s + 2000, owed(kept2, D2));
     assert.deepEqual(keep(kept2, again, again.map((q) => q.id), D2), kept2, `seed ${s}: right on the day of the miss is not yet remembered`);
-    /* Day three: it is owed again, alone. */
-    assert.deepEqual(owed(kept2, D3), [due[1]], `seed ${s}: the day after, it opens the round again`);
-    assert.deepEqual(keep(kept2, round(offered, s, [due[1]]), [due[1]], D3), [], `seed ${s}: and got right then, nothing is kept`);
+    /* Day three: it is owed again, alone, among the first four. */
+    assert.deepEqual(owed(kept2, D3), [due[1]], `seed ${s}: the day after, it is owed again`);
+    const day3 = round(offered, s, [due[1]]);
+    const at3 = day3.findIndex((q) => q.id === due[1]);
+    assert.ok(at3 >= 0 && at3 < 4, `seed ${s}: one miss owed is among the first four (${at3})`);
+    lonePlaces[at3] += 1;
+    assert.deepEqual(keep(kept2, day3, day3.slice(0, at3 + 1).map((q) => q.id), D3), [], `seed ${s}: and got right then, nothing is kept`);
+    assert.deepEqual(keep(kept2, day3, day3.slice(0, at3).map((q) => q.id), D3), kept2, `seed ${s}: and until it is asked, the patients before it let nothing go`);
   }
+  /* Place is less of a cue. One miss owed is as often first as fourth; two are in every pair of the
+     first five places, the older before the newer about half the time, and seldom the first
+     two patients (they were always, before 2026-12-23's phase 6). */
+  assert.equal(MIXED, 3, "three patients never missed are mixed with the owed");
+  assert.ok(lonePlaces.every((n) => n >= SEEDS * 0.15 && n <= SEEDS * 0.35), `one miss owed takes each of the first four places about one round in four (${lonePlaces})`);
+  assert.equal(pairPlaces.size, 20, `two misses owed take every pair of the first five places (${pairPlaces.size} of 20)`);
+  const olderFirst = [...pairPlaces].filter(([k]) => { const [x, y] = k.split(",").map(Number); return x < y; }).reduce((n, [, v]) => n + v, 0);
+  assert.ok(olderFirst >= SEEDS * 0.4 && olderFirst <= SEEDS * 0.6, `the older miss is before the newer about half the time (${olderFirst} of ${SEEDS})`);
+  const firstTwo = (pairPlaces.get("0,1") ?? 0) + (pairPlaces.get("1,0") ?? 0);
+  assert.ok(firstTwo <= SEEDS * 0.2, `the two owed are the first two patients about one round in ten (${firstTwo} of ${SEEDS})`);
   /* Oldest first, whatever order they were kept in. */
   const mixed = [{ id: ids[3], day: D2 }, { id: ids[5], day: D1 }, { id: ids[1], day: D2 }];
   assert.deepEqual(owed(mixed, D3), [ids[5], ids[3], ids[1]], "the oldest miss comes first, and misses of one day stay in the order kept");
   assert.deepEqual(owed(mixed, D2), [ids[5]], "a miss of today waits for another day");
   assert.deepEqual(owed([{ id: ids[0], day: D3 }], D1), [ids[0]], "a clock set back does not hide a miss: any other day is another day");
+  /* With nothing owed the round is the seed's own: seed 7's, as it was before any round was
+     opened by a miss, spelled out. */
+  assert.deepEqual(round(offered, 7, []).map((q) => q.id), ["retinitis-pigmentosa", "advanced-glaucoma", "wet-amd", "presbyopia", "myopia", "dilated-pupil", "glaucoma", "dry-amd", "retinal-detachment", "cataract"], "seed 7 with nothing owed is the round it has always been");
+  assert.deepEqual(round(offered, 7)[1], { id: "advanced-glaucoma", view: "night", options: ["advanced-glaucoma", "glaucoma", "dry-amd", "wet-amd"] }, "and its second question is the one it has always been");
   /* What cannot be asked cannot open a round. */
   const r5 = round(offered, 5, ["angle-closure", "no-such", ids[2], ids[2]]);
   assert.deepEqual(r5.map((q) => q.id).sort(), [...ids].sort(), "an id the drill does not ask, an unknown one and a repeat open nothing");
-  assert.equal(r5[0].id, ids[2], "and the one it does ask still comes first");
-  /* All ten owed: the round is the ten, in the order owed. */
+  assert.deepEqual(r5, round(offered, 5, [ids[2]]), "and the round is the one that id alone opens");
+  /* Many owed: the round is still the ten once each, and the order owed is not the order asked. */
   const all = [...ids].reverse();
-  assert.deepEqual(round(offered, 9, all).map((q) => q.id), all, "ten owed are the round, in the order owed");
+  const firsts = new Set();
+  let asOwed = 0;
+  for (let s = 0; s < SEEDS; s += 1) {
+    for (const n of [3, 4, 5, 6, 7, 8, 9, 10]) {
+      const r = round(offered, s, all.slice(0, n)).map((q) => q.id);
+      assert.deepEqual([...r].sort(), [...ids].sort(), `seed ${s}: ${n} owed are still a round of every condition once`);
+      assert.ok(all.slice(0, n).every((id) => r.indexOf(id) < Math.min(10, n + 3)), `seed ${s}: ${n} owed are among the first ${Math.min(10, n + 3)}`);
+      if (n === 10) { firsts.add(r[0]); if (r.join() === all.join()) asOwed += 1; }
+    }
+  }
+  assert.equal(firsts.size, 10, "with all ten owed any of them can be the first patient");
+  assert.equal(asOwed, 0, "and the order owed is not the order asked");
 
   /* What is kept, read back. */
   const who = whoOf("S1234567");

@@ -1486,10 +1486,11 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
 }
 
 /* ── 8 · the drill remembers ── */
-/* A first asking missed is kept on the device and opens the round from another day on, until
-   a first asking on another day gets it right (kept.ts; vision_drill_logic.mjs section 9
-   holds the rules). Here: the screen keeps what it says it keeps, a day on the round opens
-   with it, nothing says so while it asks, and the screen promises nothing it did not write.
+/* A first asking missed is kept on the device and is asked early from another day on, among
+   the first few patients and in no fixed place, until a first asking on another day gets it
+   right (kept.ts; vision_drill_logic.mjs section 9 holds the rules). Here: the screen keeps
+   what it says it keeps, a day on the round asks it where the seed puts it, nothing says so
+   while it asks, and the screen promises nothing it did not write.
    The clock is the page's own, moved by a number this file keeps in the page's storage. */
 {
   const SHIFT = "__harness_shift";
@@ -1566,40 +1567,65 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
   check(day2 !== day1 && day2 === dayOf(Date.now() + 86_400_000), "the page's clock is a day on", `${day1}, ${day2}`);
   const seed2 = await begin(page);
   const r2 = queue(OFFERED_C, seed2, [], due);
+  /* Place is less of a cue (phase 6): the two are among the first five, wherever the seed puts them,
+     so each step below finds its patient in the round and never presses "the first". */
+  const at = due.map((id) => r2.findIndex((q) => q.id === id));
+  check(at.every((i) => i >= 0 && i < 5), "a day on, yesterday's two misses are among the round's first five patients", String(at));
+  const [one, other] = at[0] < at[1] ? due : [due[1], due[0]];
   d = await drillNow(page);
-  check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(r2[0].options) && d.name === said(byId(due[0]), r2[0].view), "a day on, the round opens with yesterday's first miss", `${d.name}`);
-  check(d.count === "Patient 1 of 10" && d.hint === "Try all three views." && await keptLine(page) === null, "as one of the ten, with the hint any patient has: nothing while it asks says it was missed", `${d.count}, ${d.hint}`);
+  check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(r2[0].options) && d.name === said(byId(r2[0].id), r2[0].view), "and the round on screen is the one its seed and those two give", `${d.name}`);
+  const said2 = [];
+  let stray = 0;
+  /* Answers every patient before `id` right, and stops with `id` asked. */
+  const upTo = async (id) => {
+    while (r2[said2.length].id !== id) {
+      said2.push(r2[said2.length].id);
+      await give(page, said2.at(-1));
+      if (await keptLine(page) !== null) stray += 1;
+      await pressNext(page);
+      await page.waitForSelector(T("vision-drill-options"));
+    }
+  };
+  await upTo(one);
+  d = await drillNow(page);
+  check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(r2[said2.length].options) && d.name === said(byId(one), r2[said2.length].view), "the first of them is asked where the round has it", `${d.name}, patient ${said2.length + 1}`);
+  check(d.count === `Patient ${said2.length + 1} of 10` && d.hint === "Try all three views." && await keptLine(page) === null, "as one of the ten, with the hint any patient has: nothing while it asks says it was missed", `${d.count}, ${d.hint}`);
   const cue = await page.evaluate(() => { const root = document.querySelector('[data-testid="vision-root"]'); return (root.innerText + root.outerHTML).match(/miss|yesterday|kept|earlier|days ago/i)?.[0] ?? null; });
   check(cue === null, "and no word on the screen, shown or spoken, hints at it", String(cue));
-  await give(page, due[0]);
+  await give(page, one);
+  said2.push(one);
   d = await drillNow(page);
   let line = await keptLine(page);
-  check(d.verdict === "Right." && line?.text === "You missed this one yesterday. It no longer opens your round.", "got right, the verdict says when it was missed and that it is let go", JSON.stringify(line));
+  check(d.verdict === "Right." && line?.text === "You missed this one yesterday. It no longer comes early in your round.", "got right, the verdict says when it was missed and that it is let go", JSON.stringify(line));
   check(line?.described === true && line.ink === line.headInk && line.seen, "the sentence is read with the verdict, in the verdict's ink and not the answer's gold, above the tab bar", JSON.stringify(line));
   const keyFits = await page.evaluate(() => { const kk = document.querySelector('[data-testid="vision-drill-next"]').getBoundingClientRect(), a = document.querySelector('[data-testid="vision-drill-told"]').getBoundingClientRect(), p = document.querySelector('[data-testid="vision-panel"]').getBoundingClientRect(), nav = document.querySelector('[data-testid="game-nav"]').getBoundingClientRect(); return kk.bottom <= Math.min(p.bottom, nav.top) - 5 && a.bottom <= Math.min(p.bottom, nav.top) - 5; });
   check(keyFits, "and the key that moves on and the answer's row are still above the tab bar");
   k = await kept(page);
-  check(JSON.stringify(k.missed) === JSON.stringify([{ id: due[1], day: day1 }]), "it is off the device, and the other still waits with its own day", JSON.stringify(k.missed));
-  /* Another tab's round writes meanwhile: moving on writes nothing over it, and the next
-     answer is added to what the device then holds. */
-  const elsewhere = { who: k.who, missed: [...k.missed, { id: r2[5].id, day: day2 }] };
+  check(JSON.stringify(k.missed) === JSON.stringify([{ id: other, day: day1 }]), "it is off the device, and the other still waits with its own day", JSON.stringify(k.missed));
+  /* Another tab's round writes meanwhile (the last patient, never one of the two: they are in
+     the first five): moving on writes nothing over it, and the next answer is added to what
+     the device then holds. */
+  const elsewhere = { who: k.who, missed: [...k.missed, { id: r2[9].id, day: day2 }] };
   await page.evaluate(([key, v]) => localStorage.setItem(key, v), [KEPT_KEY, JSON.stringify(elsewhere)]);
   await pressNext(page);
   await page.waitForSelector(T("vision-drill-options"));
   check(JSON.stringify(await kept(page)) === JSON.stringify(elsewhere), "moving on writes nothing: what another tab kept meanwhile is still there");
+  await upTo(other);
   d = await drillNow(page);
-  check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(r2[1].options) && d.count === "Patient 2 of 10", "yesterday's second miss is the second patient");
-  await give(page, wrongOf(r2[1]));
+  check(JSON.stringify(d.options.map((o) => o.id)) === JSON.stringify(r2[said2.length].options) && d.count === `Patient ${said2.length + 1} of 10` && d.hint === "Try all three views.", "yesterday's other miss is asked where the round has it, as any patient is", `${d.count}`);
+  check(stray === 0, "and no patient between them, got right, said anything of being kept", String(stray));
+  await give(page, wrongOf(r2[said2.length]));
+  said2.push(wrongOf(r2[said2.length]));
   check(await keptLine(page) === null, "missed again, the verdict adds nothing: the two rows have the room");
   await pressNext(page);
   /* The rest are got right, the second try too. */
-  const said2b = await play(page, seed2, due, (q) => q.id, [due[0], wrongOf(r2[1])]);
+  const said2b = await play(page, seed2, due, (q) => q.id, said2);
   d = await drillNow(page);
   line = await keptLine(page);
   check(said2b.length === 11 && d.score === "9 of 10 right.", "the round is the ten and one second try", `${said2b.length}, ${d.score}`);
-  check(line?.text === "Kept on this device: 2 to ask first, the next day you practise." && line.described && line.seen && line.ink === line.headInk, "the score says how many are on the device (this round's one miss and the other tab's), read with the score", JSON.stringify(line));
+  check(line?.text === "Kept on this device: 2 to ask early, the next day you practise." && line.described && line.seen && line.ink === line.headInk, "the score says how many are on the device (this round's one miss and the other tab's), read with the score", JSON.stringify(line));
   k = await kept(page);
-  check(JSON.stringify(k.missed) === JSON.stringify([{ id: r2[5].id, day: day2 }, { id: due[1], day: day2 }]), "the one missed again is kept with the new day, whatever its second try; the other tab's miss of today, got right here today, is kept too", JSON.stringify(k.missed));
+  check(JSON.stringify(k.missed) === JSON.stringify([{ id: r2[9].id, day: day2 }, { id: other, day: day2 }]), "the one missed again is kept with the new day, whatever its second try; the other tab's miss of today, got right here today, is kept too", JSON.stringify(k.missed));
 
   /* Another round that same second day, all right: it settles nothing, and the score says what waits. */
   await page.waitForTimeout(550);
@@ -1609,7 +1635,7 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
   await play(page, seed3, [], (q) => q.id);
   line = await keptLine(page);
   k = await kept(page);
-  check((await drillNow(page)).score === "10 of 10 right." && line?.text === "Kept on this device: 2 to ask first, the next day you practise." && k.missed.length === 2 && k.missed.every((m) => m.day === day2), "ten right on the day of a miss lets nothing go: the count is what is on the device, not this round's misses", JSON.stringify([line, k.missed]));
+  check((await drillNow(page)).score === "10 of 10 right." && line?.text === "Kept on this device: 2 to ask early, the next day you practise." && k.missed.length === 2 && k.missed.every((m) => m.day === day2), "ten right on the day of a miss lets nothing go: the count is what is on the device, not this round's misses", JSON.stringify([line, k.missed]));
   await leave(page);
 
   /* Another student's record on a shared phone is not mine. */
@@ -1622,7 +1648,7 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
   await ctx.close();
 
   /* A device that can be read and not written (a full disk): the round goes on, a miss of
-     yesterday still opens it, and the screen says neither that it is let go nor that
+     yesterday is still asked early, and the screen says neither that it is let go nor that
      anything is kept. */
   const blocked = await open(390, 844, true, {}, student);
   const old = { who: whoOf(student.student_id), missed: [{ id: "wet-amd", day: dayOf(Date.now() - 86_400_000) }] };
@@ -1630,14 +1656,19 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
   await blocked.page.reload({ waitUntil: "domcontentloaded" });
   await blocked.page.waitForSelector(`${T("vision-scene")}[data-painted]`);
   const seed5 = await begin(blocked.page);
-  const first5 = queue(OFFERED_C, seed5, [], ["wet-amd"])[0];
+  const r5 = queue(OFFERED_C, seed5, [], ["wet-amd"]);
+  const at5 = r5.findIndex((q) => q.id === "wet-amd");
   let e = await drillNow(blocked.page);
-  check(first5.id === "wet-amd" && JSON.stringify(e.options.map((o) => o.id)) === JSON.stringify(first5.options), "what the device holds still opens the round");
+  check(at5 >= 0 && at5 < 4 && JSON.stringify(e.options.map((o) => o.id)) === JSON.stringify(r5[0].options), "what the device holds is still asked early: among the first four", String(at5));
+  const said5 = r5.slice(0, at5).map((q) => q.id);
+  for (const id of said5) { await give(blocked.page, id); await pressNext(blocked.page); await blocked.page.waitForSelector(T("vision-drill-options")); }
+  e = await drillNow(blocked.page);
+  check(JSON.stringify(e.options.map((o) => o.id)) === JSON.stringify(r5[at5].options) && e.count === `Patient ${at5 + 1} of 10`, "where the round has it", `${e.count}`);
   await give(blocked.page, "wet-amd");
   e = await drillNow(blocked.page);
   check(e.verdict === "Right." && await keptLine(blocked.page) === null && JSON.stringify(await kept(blocked.page)) === JSON.stringify(old), "got right where the write fails, the verdict does not say it is let go: it is still on the device");
   await pressNext(blocked.page);
-  await play(blocked.page, seed5, ["wet-amd"], (q, i2) => (i2 === 1 ? NOT_SURE : q.id), ["wet-amd"]);
+  await play(blocked.page, seed5, ["wet-amd"], (q, i2) => (i2 === at5 + 1 ? NOT_SURE : q.id), [...said5, "wet-amd"]);
   check((await drillNow(blocked.page)).score === "9 of 10 right. 1 not sure." && await keptLine(blocked.page) === null && JSON.stringify(await kept(blocked.page)) === JSON.stringify(old), "and the score promises nothing it did not write");
   await blocked.ctx.close();
 }

@@ -25,8 +25,8 @@
  * 2", and the score stays the first asking's (drill.ts's `queue` and `tally`).
  *
  * The drill remembers (kept.ts): a first asking missed is kept on this device, and from
- * another day on it opens the round. Nothing says so while it asks: the question is the one
- * any patient gets. A right answer then says when it was missed and that it is let go, and
+ * another day on it is asked early in the round, in no fixed place. Nothing says so while it
+ * asks: the question is the one any patient gets. A right answer then says when it was missed and that it is let go, and
  * the score says how many are kept, only when they were in fact written.
  *
  * A miss leads to its deck (cards.ts): under the score's misses, the decks of mine their
@@ -404,7 +404,7 @@ export function VisionScreen() {
                   : <h2 className="vs-drill__h" tabIndex={-1} ref={heading} aria-describedby={let_go ? "vs-drill-kept" : undefined} data-testid="vision-drill-verdict">{given === question.id ? "Right." : given === NOT_SURE ? "Here is the answer." : "Not this one."}</h2>}
                 {/* Said with the verdict and never with the question: told beforehand, it would
                     pick the answer out of the four. Only once it is off the device. */}
-                {let_go ? <p className="vs-drill__kept" id="vs-drill-kept" data-testid="vision-drill-kept">You missed this one {since(let_go.day, drill.day)}. It no longer opens your round.</p> : null}
+                {let_go ? <p className="vs-drill__kept" id="vs-drill-kept" data-testid="vision-drill-kept">You missed this one {since(let_go.day, drill.day)}. It no longer comes early in your round.</p> : null}
                 {/* After the question or the verdict in the page's order, so the keyboard and a
                     screen reader come to it next; drawn above them, where it is on screen
                     without scrolling. While it asks, the hint shares the count's line: the
@@ -475,7 +475,7 @@ export function VisionScreen() {
               <>
                 <h2 className="vs-drill__h" tabIndex={-1} ref={heading} aria-describedby={wrote && wrote.missed.length > 0 ? "vs-drill-kept" : undefined} data-testid="vision-drill-score">{score!.right} of {score!.of} right.{unsure > 0 ? ` ${unsure} not sure.` : null}</h2>
                 {/* Only what was in fact written: a private window promises nothing. */}
-                {wrote && wrote.missed.length > 0 ? <p className="vs-drill__kept" id="vs-drill-kept" data-testid="vision-drill-kept">Kept on this device: {wrote.missed.length} to ask first, the next day you practise.</p> : null}
+                {wrote && wrote.missed.length > 0 ? <p className="vs-drill__kept" id="vs-drill-kept" data-testid="vision-drill-kept">Kept on this device: {wrote.missed.length} to ask early, the next day you practise.</p> : null}
                 <GameKey tone="cream" onClick={() => { if (performance.now() - movedAt.current >= 500) begin(); }} data-testid="vision-drill-again">Another round</GameKey>
                 {score!.missed.length > 0 ? (
                   <ul className="vs-missed" data-testid="vision-drill-missed">
