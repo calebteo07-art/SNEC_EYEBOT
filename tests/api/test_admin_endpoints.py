@@ -287,6 +287,15 @@ def test_account_ready_email_links_to_the_configured_host_not_a_baked_in_one():
     assert "onrender.com" not in html
 
 
+def test_account_ready_email_shows_typed_markup_as_text():
+    """The name and address are typed or imported, and this email is trusted because it
+    carries a password. Markup in either must arrive as text, not as a link."""
+    html = _account_ready_html('<a href="https://evil.test">Tan & Co</a>', "<b>x</b>@test.com", "TmpPass1!")
+    assert "evil.test" in html and '<a href="https://evil.test">' not in html
+    assert "&lt;a href=&quot;https://evil.test&quot;&gt;Tan &amp; Co&lt;/a&gt;" in html
+    assert "<b>x</b>" not in html
+
+
 def test_admin_approve_student_email_carries_device_guidance():
     """Guards the call site: approve must send the shared template, not its own."""
     with patch("tools.shared.db.get_approved", new=AsyncMock(return_value=None)), \

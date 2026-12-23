@@ -1,6 +1,7 @@
 """Admin endpoints."""
 import asyncio
 import csv
+import html
 import io
 import re
 import time
@@ -62,10 +63,10 @@ def _account_ready_html(full_name: str, email: str, password: str) -> str:
     stale link locks out a whole cohort the day the deployment moves.
     """
     base = app_base_url()
-    return f"""<p>Dear {full_name},</p>
+    return f"""<p>Dear {html.escape(full_name)},</p>
 <p>Welcome to EyeBot — we are delighted to have you on board.</p>
 <p>EyeBot is your personal training companion, here to help you learn at your own pace and grow in confidence in your clinical practice. Your account is now ready, and your sign-in details are below.</p>
-<p><strong>Email:</strong> {email}<br>
+<p><strong>Email:</strong> {html.escape(email)}<br>
 <strong>Temporary password:</strong> {password}</p>
 <p><strong>Before you log in:</strong> EyeBot has not been released on SNEC corporate devices yet, so please use your own personal device. It is best experienced on an iPad or laptop.</p>
 <p>Please log in at <a href="{base}">{base}</a>, where you will be prompted to choose a password of your own.</p>
