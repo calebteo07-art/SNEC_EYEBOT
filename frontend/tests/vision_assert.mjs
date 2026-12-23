@@ -1286,7 +1286,7 @@ const optionAt = (page, id) => `${T("vision-drill-options")} [data-value="${id}"
     check(before === NOT_SURE || q.options.includes(before), `${tag}: what I said the first time is among them`, before);
     check(q.options.every((o) => o === q.id || !alike(c, cOf(o))), `${tag}: no option looks like the answer in any view`);
     const other = q.view !== first.view;
-    check(d.hint === (other ? "You missed this one before. This is another view." : "You missed this one before.") && d.described, `${tag}: the line says it was missed before${other ? ", and that the view is another" : ""}`, String(d.hint));
+    check(d.hint === (other ? "You missed this one earlier in this round. This is another view." : "You missed this one earlier in this round.") && d.described, `${tag}: the line says it was missed earlier in this round${other ? ", and that the view is another" : ""}`, String(d.hint));
     check(d.view === q.view && other === (VIEWS.filter((v) => plan(c, v, new Set(), false).ops.length > 0).length > 1), `${tag}: it opens on the queue's view, another than the first asking's where the condition changes more than one`, `${first.view} then ${d.view}`);
     const names = [c.name, ...(c.aliases ?? [])].filter((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(d.words) || d.name.toLowerCase().includes(n.toLowerCase()));
     check(names.length === 0 && d.name === said(c, q.view) && !d.switches && !d.plate && d.lineHidden, `${tag}: its name is nowhere but among the options, and the plate and the switches are hidden again`, names.join(", "));
@@ -1512,11 +1512,12 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
   });
   const wrongOf = (q) => q.options.find((o) => o !== q.id);
   const byId = (id) => OFFERED_C.find((c) => c.id === id);
-  /* Plays the round on screen to its score: `say(q, i)` is the answer to the i-th question. */
-  const play = async (page, seed, opening, say, from = []) => {
+  /* Plays the round on screen to its score: `say(q, i)` is the answer to the i-th question.
+     `holds`: the device takes the writes, so the last patient missed alone waits (phase 9). */
+  const play = async (page, seed, opening, say, from = [], holds = true) => {
     const answers = [...from];
     for (;;) {
-      const qs = queue(OFFERED_C, seed, answers, opening);
+      const qs = queue(OFFERED_C, seed, answers, opening, holds);
       if (answers.length === qs.length) break;
       const q = qs[answers.length];
       answers.push(say(q, answers.length));
@@ -1731,9 +1732,99 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
   e = await drillNow(blocked.page);
   check(e.verdict === "Right." && await keptLine(blocked.page) === null && JSON.stringify(await kept(blocked.page)) === JSON.stringify(old), "got right where the write fails, the verdict does not say it is let go: it is still on the device");
   await pressNext(blocked.page);
-  await play(blocked.page, seed5, ["wet-amd"], (q, i2) => (i2 === at5 + 1 ? NOT_SURE : q.id), [...said5, "wet-amd"]);
+  await play(blocked.page, seed5, ["wet-amd"], (q, i2) => (i2 === at5 + 1 ? NOT_SURE : q.id), [...said5, "wet-amd"], false);
   check((await drillNow(blocked.page)).score === "9 of 10 right. 1 not sure." && await keptLine(blocked.page) === null && JSON.stringify(await kept(blocked.page)) === JSON.stringify(old), "and the score promises nothing it did not write");
+  /* The last patient missed alone, where nothing can be kept: no next day would ask it, so it
+     comes back at once, and the line says which miss it means. (Wet AMD is among the first
+     four, so the last patient is never it.) */
+  await blocked.page.waitForTimeout(550);
+  await blocked.page.click(T("vision-drill-again"));
+  await blocked.page.waitForSelector(T("vision-drill-options"));
+  const seed6 = Number(await blocked.page.getAttribute(T("vision-drill"), "data-seed"));
+  const r6 = round(OFFERED_C, seed6, ["wet-amd"]);
+  for (let i = 0; i < 9; i += 1) { await give(blocked.page, r6[i].id); await pressNext(blocked.page); await blocked.page.waitForSelector(T("vision-drill-options")); }
+  await give(blocked.page, wrongOf(r6[9]));
+  check(await blocked.page.textContent(T("vision-drill-next")) === "Next patient", "the last patient missed alone on a device that keeps nothing: there is a patient more");
+  await pressNext(blocked.page);
+  await blocked.page.waitForFunction(() => document.querySelector('[data-testid="vision-drill"]').dataset.stage === "asking");
+  e = await drillNow(blocked.page);
+  check(e.count === "Second try 1 of 1" && /^You missed this one earlier in this round\.( This is another view\.)?$/.test(e.hint ?? "") && e.described, "it comes back at once, and the line says the miss was earlier in this round", `${e.count}, ${e.hint}`);
+  await give(blocked.page, r6[9].id);
+  await pressNext(blocked.page);
+  await blocked.page.waitForSelector(T("vision-drill-score"));
+  e = await drillNow(blocked.page);
+  check(e.score === "9 of 10 right." && e.missed.length === 1 && e.missed[0] === `It was ${nameOf(r6[9].id)} You said ${nameOf(wrongOf(r6[9]))} Second try Right` && await keptLine(blocked.page) === null, "and the score tells its second try, and of nothing kept", JSON.stringify(e.missed));
   await blocked.ctx.close();
+
+  /* A device that takes the write and holds nothing (the write is never read back), and
+     that holds again by the time the second try is answered: the wait was decided at the
+     tenth answer, so the second try is asked, answered and scored. */
+  {
+    const q = await open(390, 844, true, {}, student);
+    await q.ctx.addInitScript((key) => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (kk, vv) { if (kk === key && !this.getItem("__harness_holds")) return undefined; return set.call(this, kk, vv); }; }, KEPT_KEY);
+    await q.page.reload({ waitUntil: "domcontentloaded" });
+    await q.page.waitForSelector(`${T("vision-scene")}[data-painted]`);
+    const seedQ = await begin(q.page);
+    const rQ = round(OFFERED_C, seedQ);
+    for (let i = 0; i < 9; i += 1) { await give(q.page, rQ[i].id); await pressNext(q.page); await q.page.waitForSelector(T("vision-drill-options")); }
+    await give(q.page, NOT_SURE);
+    check(await q.page.textContent(T("vision-drill-next")) === "Next patient" && await kept(q.page) === null, "a write that is not read back keeps nothing: the last patient missed alone has a patient more");
+    await pressNext(q.page);
+    await q.page.waitForFunction(() => document.querySelector('[data-testid="vision-drill"]').dataset.stage === "asking");
+    await q.page.evaluate(() => localStorage.setItem("__harness_holds", "1"));
+    const backQ = await drillNow(q.page);
+    await give(q.page, backQ.options.find((o) => o.id !== rQ[9].id).id);
+    check(await q.page.textContent(T("vision-drill-next")) === "See my score", "the device holds again while the second try is answered: the round still ends after it");
+    await pressNext(q.page);
+    await q.page.waitForSelector(T("vision-drill-score"));
+    const endQ = await drillNow(q.page);
+    check(backQ.count === "Second try 1 of 1" && endQ.score === "9 of 10 right. 1 not sure." && endQ.missed.length === 1 && endQ.missed[0] === `It was ${nameOf(rQ[9].id)} You said Not sure Second try Missed again` && await keptLine(q.page) === null, "and the score tells the second try as it went, with no word of waiting or of anything kept", JSON.stringify([backQ.count, endQ.score, endQ.missed]));
+    await q.ctx.close();
+  }
+
+  /* The last patient missed alone, on a device that keeps it (phase 9): a second try would
+     follow its own answer, so there is none. The miss waits for the next day, the score says
+     so, and the next day asks it. */
+  for (const [unsure, size] of [[false, [390, 844]], [true, [320, 568]]]) {
+    const w = await open(size[0], size[1], true, {}, student);
+    await pin(w.ctx);
+    await w.page.reload({ waitUntil: "domcontentloaded" });
+    await w.page.waitForSelector(`${T("vision-scene")}[data-painted]`);
+    const tag = unsure ? "the last patient 'not sure' alone" : "the last patient missed alone";
+    const seedW = await begin(w.page);
+    const rW = round(OFFERED_C, seedW);
+    for (let i = 0; i < 9; i += 1) { await give(w.page, rW[i].id); await pressNext(w.page); await w.page.waitForSelector(T("vision-drill-options")); }
+    const saidW = unsure ? NOT_SURE : wrongOf(rW[9]);
+    await give(w.page, saidW);
+    check(await w.page.textContent(T("vision-drill-next")) === "See my score", `${tag}: the key under the verdict is the score's, not a patient's`);
+    const heldW = await kept(w.page);
+    const missW = { id: rW[9].id, day: dayOf(Date.now()), view: rW[9].view, ...(unsure ? {} : { chosen: saidW }) };
+    check(JSON.stringify(heldW?.missed) === JSON.stringify([missW]), `${tag}: the miss is on the device`, JSON.stringify(heldW));
+    await pressNext(w.page);
+    await w.page.waitForSelector(T("vision-drill-score"));
+    let f = await drillNow(w.page);
+    const lineW = await keptLine(w.page);
+    check(f.stage === "done" && f.count === null && f.score === (unsure ? "9 of 10 right. 1 not sure." : "9 of 10 right."), `${tag}: the round ends at the ten, with no second try`, `${f.stage}, ${f.count}, ${f.score}`);
+    check(f.missed.length === 1 && f.missed[0] === `It was ${nameOf(rW[9].id)} You said ${unsure ? "Not sure" : nameOf(saidW)} Second try Waits for the next day you practise`, `${tag}: its row says when the second try is, and not that it was missed again`, JSON.stringify(f.missed));
+    check(lineW?.text === "Kept on this device: 1 to ask early, the next day you practise." && lineW.described, `${tag}: and the score says it is kept`, JSON.stringify(lineW));
+    const rowFits = await w.page.evaluate(() => { const li = document.querySelector('[data-testid="vision-drill-missed"] li'), p = document.querySelector('[data-testid="vision-panel"]'); return li.scrollWidth <= li.clientWidth && p.scrollWidth <= p.clientWidth && [...li.children].every((c) => c.getBoundingClientRect().right <= li.getBoundingClientRect().right + 0.5); });
+    check(rowFits, `${tag}: the longer row is inside the list at ${size[0]} px`);
+    /* A day on: it is owed, among the first four, on what was kept of it. */
+    await w.page.evaluate((k2) => localStorage.setItem(k2, String(86_400_000)), SHIFT);
+    await w.page.reload({ waitUntil: "domcontentloaded" });
+    await w.page.waitForSelector(`${T("vision-scene")}[data-painted]`);
+    const seedN = await begin(w.page);
+    const rN = queue(OFFERED_C, seedN, [], [missW], true);
+    const atN = rN.findIndex((q) => q.id === missW.id);
+    check(atN >= 0 && atN < 4, `${tag}: the next day's round has it among the first four`, String(atN));
+    for (let i = 0; i < atN; i += 1) { await give(w.page, rN[i].id); await pressNext(w.page); await w.page.waitForSelector(T("vision-drill-options")); }
+    f = await drillNow(w.page);
+    check(f.count === `Patient ${atN + 1} of 10` && f.name === said(byId(missW.id), rN[atN].view) && JSON.stringify(f.options.map((o) => o.id)) === JSON.stringify(rN[atN].options) && (unsure || f.options.some((o) => o.id === saidW)), `${tag}: and asks it there, beside what it was taken for`, `${f.count}, ${f.name}`);
+    await give(w.page, missW.id);
+    const goneW = await keptLine(w.page);
+    check(goneW?.text === "You missed this one yesterday. It no longer comes early in your round." && JSON.stringify((await kept(w.page)).missed) === "[]", `${tag}: got right then, it is let go`, JSON.stringify(goneW));
+    await w.ctx.close();
+  }
 }
 
 /* ── 9 · a miss leads to its deck ── */
@@ -1749,7 +1840,7 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
     const answers = [];
     let early = 0;
     for (;;) {
-      const qs = queue(OFFERED_C, seed, answers);
+      const qs = queue(OFFERED_C, seed, answers, [], true);
       if (answers.length === qs.length) break;
       const q = qs[answers.length];
       answers.push(!q.back && miss.includes(q.id) ? (answers.length % 2 ? NOT_SURE : q.options.find((o) => o !== q.id)) : q.id);
@@ -1760,7 +1851,7 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
     }
     await page.waitForSelector(T("vision-drill-score"));
     check(early === 0, "no deck is offered beside a question or a verdict: the round is not left half way", `${early} sightings`);
-    return tally(queue(OFFERED_C, seed, answers), answers).missed.map((m) => m.id);
+    return tally(queue(OFFERED_C, seed, answers, [], true), answers).missed.map((m) => m.id);
   };
   /* The shelf as it is on screen. */
   const shelf = (page) => page.evaluate(() => {

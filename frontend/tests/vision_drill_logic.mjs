@@ -47,6 +47,11 @@
  *    the one who answered longest ago goes. A student with nothing kept takes no place and
  *    pushes nobody out. A record with
  *    one student (every one written before 2026-12-23's phase 8) is read as it was.
+ * 12. Where its miss is kept on the device (`queue`'s `waits`), a second try never follows
+ *    its own first asking with no patient between: the last patient missed, and no other, is
+ *    not asked again in the round. The next day asks it. With nothing kept it comes back
+ *    at once, as it always did, and so does every other miss whatever is kept: after any
+ *    answers at all, kept or not is the same round but for that one patient.
  *
  * Run: node --experimental-strip-types frontend/tests/vision_drill_logic.mjs */
 import assert from "node:assert";
@@ -583,4 +588,70 @@ let openings = 0, elsewhere = 0, mistaken = 0;
   assert.equal(since(D1, D1), "before", "and today is not a day ago");
 }
 
-console.log(`PASS: vision drill logic (${pairs} pairs of pictures, ${SEEDS} rounds, ${ids.length} patients, ${told} contrasts, ${returns} returns, ${openings} openings, ${elsewhere} on another view, ${mistaken} beside the answer once given)`);
+/* ── 10 · the last patient missed alone waits for the next day ── */
+let waited = 0, compared = 0;
+{
+  const wrongAt = (q) => q.options.find((o) => o !== q.id);
+  const D1 = "2026-12-22", D2 = "2026-12-23";
+  for (let s = 0; s < SEEDS; s += 1) {
+    const first = round(offered, s), last = first.length - 1;
+    for (const chosen of [wrongAt(first[last]), NOT_SURE]) {
+      const lone = first.map((q, i) => (i === last ? chosen : q.id));
+      /* Kept: nothing more is asked, and the score has a miss with no second try. */
+      assert.deepEqual(queue(offered, s, lone, [], true), first, `seed ${s}: the last patient missed alone, and kept, is not asked again in this round`);
+      const t = tally(queue(offered, s, lone, [], true), lone);
+      assert.deepEqual(t, { right: 9, done: 10, of: 10, missed: [{ id: first[last].id, chosen }] }, `seed ${s}: nine of ten, and the miss has no second try to tell of`);
+      /* The next day asks it, on what was kept of it. */
+      const kept = keep([], first, lone, D1);
+      assert.deepEqual(kept.map((m) => m.id), [first[last].id], `seed ${s}: it is kept`);
+      assert.ok(round(offered, s + 1, owed(kept, D2)).slice(0, 1 + MIXED).some((q) => q.id === first[last].id), `seed ${s}: and the next day asks it early`);
+      /* Not kept: it comes back at once, as it did. */
+      const back = queue(offered, s, lone);
+      assert.equal(back.length, 11, `seed ${s}: with nothing kept the last patient missed alone comes back at once`);
+      assert.deepEqual([back[10].id, back[10].back], [first[last].id, true], `seed ${s}: and it is that patient`);
+      assert.deepEqual(queue(offered, s, lone, [], false), back, `seed ${s}: nothing kept is the round as it was`);
+      waited += 1;
+    }
+    /* The rule is the last patient's alone: the ninth missed alone has a patient after it. */
+    const ninth = first.map((q, i) => (i === last - 1 ? wrongAt(q) : q.id));
+    assert.deepEqual(queue(offered, s, ninth, [], true), queue(offered, s, ninth), `seed ${s}: the ninth missed alone comes back, kept or not`);
+    assert.equal(queue(offered, s, ninth, [], true).length, 11, `seed ${s}: one more patient`);
+    /* And it is a lone miss's: with any other miss the last comes back after it. */
+    for (const also of [0, s % last, last - 1]) {
+      const two = first.map((q, i) => (i === last || i === also ? wrongAt(q) : q.id));
+      const whole = queue(offered, s, two, [], true);
+      assert.deepEqual(whole, queue(offered, s, two), `seed ${s}: the last and patient ${also + 1} missed: both come back, kept or not`);
+      assert.deepEqual(whole.slice(10).map((q) => q.id), [first[also].id, first[last].id], `seed ${s}: the last one last`);
+    }
+    /* Before the last answer nothing differs, and nor does a round with nothing missed. */
+    for (let k = 0; k < first.length; k += 1) assert.deepEqual(queue(offered, s, first.slice(0, k).map((q) => q.id), [], true), first, `seed ${s}: ${k} right answers, kept or not, are the ten`);
+    assert.deepEqual(queue(offered, s, first.map((q) => q.id), [], true), first, `seed ${s}: nothing missed, nothing comes back`);
+    /* A round that opened on owed misses keeps the rule: the last patient is the last of that round. */
+    const owedId = first[s % last].id, opened = round(offered, s, [owedId]);
+    const loneO = opened.map((q, i) => (i === last ? NOT_SURE : q.id));
+    assert.deepEqual(queue(offered, s, loneO, [owedId], true), opened, `seed ${s}: and in a round that opened on a kept miss`);
+    assert.equal(queue(offered, s, loneO, [owedId]).length, 11, `seed ${s}: where, unkept, it comes back`);
+    /* Any answers at all, as far as they go: kept or not is the same round, but for the last
+       patient missed alone once all ten are answered. Second tries are answered too. */
+    let r = s + 1;
+    const dice = () => ((r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (const rate of [0.15, 0.4, 0.8]) {
+      for (const opening of [[], [owedId]]) {
+        const ten = round(offered, s, opening);
+        const say = (q) => (dice() < rate ? (dice() < 0.3 ? NOT_SURE : wrongAt(q)) : q.id);
+        const answers = ten.map(say);
+        const whole = queue(offered, s, answers, opening);
+        for (let i = 10; i < whole.length; i += 1) answers.push(say(whole[i]));
+        const missedAt = ten.map((q, i) => (answers[i] === q.id ? -1 : i)).filter((i) => i >= 0);
+        for (let k = 0; k <= answers.length; k += 1) {
+          const part = answers.slice(0, k);
+          if (k >= 10 && missedAt.length === 1 && missedAt[0] === last) { assert.deepEqual(queue(offered, s, part.slice(0, 10), opening, true), ten, `seed ${s}: the last alone`); continue; }
+          assert.deepEqual(queue(offered, s, part, opening, true), queue(offered, s, part, opening), `seed ${s}, misses at ${missedAt}, ${k} answered: kept or not, the same round`);
+          compared += 1;
+        }
+      }
+    }
+  }
+}
+
+console.log(`PASS: vision drill logic (${pairs} pairs of pictures, ${SEEDS} rounds, ${ids.length} patients, ${told} contrasts, ${returns} returns, ${openings} openings, ${elsewhere} on another view, ${mistaken} beside the answer once given, ${waited} last misses that wait, ${compared} rounds the same kept or not)`);

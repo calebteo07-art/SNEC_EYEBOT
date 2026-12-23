@@ -197,12 +197,34 @@ journal. Epics ship one phase per run, and every phase works on its own.
    the other students' misses (`put` in `kept.ts`, `others` in the record), eight students'
    misses a device, the one who answered longest ago going first; a record from before is
    read as it was. The lock has a "Built (phase 8)" section.
-   - Next, phase 9: a second try says which miss it means. "You missed this one before."
-     has had two meanings since phase 4 (earlier in this round, or an earlier day): say
-     "earlier in this round", and let a lone miss of the tenth patient wait for the next day
-     now that something is kept (phase 3c's first limit, phase 4's last).
-     Check: the logic test's `queue` with only the tenth missed returns no second try,
-     failing first; the harness reads the new sentence on a second try.
+   Phase 9 (2026-12-23): a second try says "You missed this one earlier in this round.",
+   and the last patient missed alone has no second try where the device holds the miss: it
+   waits for the next day, and its row in the score says so (`waits` in `drill.ts`'s
+   `queue`). Where nothing is kept it comes back at once, as before. The lock has a "Built
+   (phase 9)" section.
+   The drill rests here: the next run takes item 5. What the phases left is below, unranked.
+   - What phase 9 left, from its review:
+     - One question between is not much: the ninth missed alone is asked again one patient
+       later, and with the ninth and tenth missed the tenth's second try follows the
+       ninth's. I drew the line at "none between".
+     - The wait is decided at the tenth answer. A record cleared after it (another tab, the
+       browser's storage) leaves the miss asked nowhere, and the score still says "Kept on
+       this device: 1" and "Waits for the next day you practise": both are what was
+       written, not the device read again.
+     - A private window takes the write and forgets it on closing: the miss waits for a day
+       that window never sees. The comments in `VisionScreen.tsx` that say a private window
+       keeps nothing are from phase 4 and are wrong for current browsers.
+     - The round's day is the day it began. A tenth patient missed after midnight is kept as
+       yesterday's, so "Another round" asks it early at once.
+     - "The next day you practise" means on this device.
+     - A session that ends mid-round (`who` is null) writes nothing, so the last miss comes
+       back at once: read from the code, and no test covers it (a signed-out visit cannot
+       open the screen at all).
+     - The harness's step where storage holds again for the second try was not seen failing
+       (a build that decides the wait again at every answer would be the fault to plant).
+     - In the cloud a repaint of the distortion at 4x CPU slowdown took 424, 424 and 619 ms
+       in one run of six (bound 500) and 32 to 68 ms in the others, with nothing else
+       running. If CI ever shows it, record the frames before touching the bound.
    - What phase 8 left, from its review:
      - Nothing ages out: a record stays until eight later students with misses push it
        out. Each miss has its day, so dropping another student's record whose newest miss
@@ -282,8 +304,7 @@ journal. Epics ship one phase per run, and every phase works on its own.
    - What phase 4 left, from its reviews:
      - Done in phase 8: one record a device.
      - The mark is a 32-bit hash of the id: it can be matched against a list of ids.
-     - A second try's "You missed this one before." now has two possible meanings. Say
-       "earlier in this round" (it changes a held string in the harness: the design did).
+     - Done in phase 9: a second try says "earlier in this round".
      - "before" is held by the logic test and never seen in the harness ("2 days ago" is,
        since phase 8).
      - Nothing in the harness asserts that no request is made while a round is played (the
@@ -291,8 +312,7 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - At 320x568 the sentence under "Right." is a scroll away, as the answer's row is.
      - If the signed-in student changes while a round is open, the round's answers are
        written under the new mark. The screen would have to stay mounted across a sign-in.
-     - The tenth patient missed alone still comes back at once (phase 3c's first limit):
-       now that something is kept, a lone last miss could wait for tomorrow instead.
+     - Done in phase 9: the tenth patient missed alone waits for the next day.
    - What phase 3d left, from its reviews:
      - Nothing says the patch moves with the eye: a student could take the board for
        covered. No sentence in the ledger says it, so the frame cannot yet. Look in the
@@ -316,8 +336,8 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The distortion clamps its samples at the frame when the point is within its reach
        of an edge. Neither point is.
    - What phase 3c left, from its reviews:
-     - The tenth patient missed, with no other miss, comes back at once. A second try could
-       wait for a round of its own ("these two again tomorrow") once anything is kept.
+     - Done in phase 9 for the tenth patient missed alone. A round of its own ("these two
+       again tomorrow") for every miss is still open.
      - A guess is still right one time in four. "Not sure" makes not guessing free; nothing
        makes a guess cost. Counting "sure" answers apart would need a second press.
      - With two names of three lines among a second try's options at 390 by 844, "Not sure"

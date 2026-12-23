@@ -2246,6 +2246,7 @@ not come back") and amends four of its lines, named below.
   no second picture and no second condition's sentences, as after a right answer.
 - *A miss comes back once, after the ten*, in the order missed: "Second try 1 of 3" where
   the count was, and beside it "You missed this one before. This is another view."
+  (phase 9: "You missed this one earlier in this round. This is another view.")
   (the second sentence only where the condition changes more than one view; otherwise the
   second try is on the one view it changes). It stands beside the condition it was mistaken
   for, with the others drawn again under the question's own rules; after "Not sure" all
@@ -2256,7 +2257,9 @@ not come back") and amends four of its lines, named below.
   score" on the last question of all.
 - *The score is the first asking's*: "7 of 10 right. 1 not sure." A second try answered
   right raises nothing. Each miss is three labelled lines: "It was", "You said" (a name, or
-  "Not sure") and "Second try" ("Right" or "Missed again").
+  "Not sure") and "Second try" ("Right" or "Missed again"; phase 9: "Waits for the next
+  day you practise" for the last patient missed alone where the device keeps the miss,
+  which then has no second try in the round).
 - *The hint shares the count's line.* "Try all three views." is at the right of "Patient 3
   of 10", and the count and the hint come after the question and before the names in the
   page's order (the hint is also the question's description for a screen reader). That is
@@ -2369,7 +2372,7 @@ known limit, "nothing of a round is kept", and amends two of phase 3's lines, na
     the day are kept. (Done in phase 7, below.)
   - At 320 by 568 the sentence under "Right." is a scroll away, as the answer's row is.
   - A second try's "You missed this one before." means earlier in this round; nothing
-    says so now that a miss can also be an earlier day's.
+    says so now that a miss can also be an earlier day's. (Done in phase 9, below.)
   - The record is the device's: a student with two devices has two memories, and
     clearing the browser's storage clears it. Nothing reaches the memory engine.
   - Signing out does not clear it. On a shared phone the next student's first answer, right
@@ -2545,6 +2548,51 @@ word changes, so there were no concepts.
   - The ninth student pushes out the one who answered longest ago, however many misses
     that student had waiting, and nothing tells either of them.
   - The cap is a number I chose. Nothing measured says eight.
+
+**Built 2026-12-23 (phase 9): a second try says which miss it means, and where the miss is
+kept it never follows its own answer.** Held by `vision_drill_logic.mjs` rule 12 (`queue`'s `waits` in `drill.ts`)
+and `vision_assert.mjs` section 8 (the last patient missed alone, on a device that keeps it
+and on one that cannot). It closes phase 3c's first limit and one of phase 4's, and amends
+two of phase 3c's lines, marked there. One sentence changes and one row gains a value;
+nothing new is drawn, so there were no concepts.
+- *The sentence.* A second try's line is "You missed this one earlier in this round."
+  (then "This is another view." where it is). Since phase 4 "before" could also be read as
+  an earlier day, and a miss of an earlier day is never announced while it asks.
+- *What it was.* The tenth patient missed, with no other miss, came back as the very next
+  question: the answer and its picture had just been on screen, so the second try asked
+  what the last ten seconds showed, and its "Right" stood in the score beside the miss.
+- *What happens now.* When the tenth patient is the round's only miss and the device holds
+  the miss (the write was read back), the round ends at the ten. The key under the verdict
+  says "See my score". The next day's round asks it early, on another view and beside what
+  it was taken for, as phases 6 and 7 ask any kept miss.
+- *What the score says.* "9 of 10 right." and "Kept on this device: 1 to ask early, the
+  next day you practise.", as before. The miss's third line is "Second try: Waits for the
+  next day you practise", in the kept line's own words, and not "Missed again": there was
+  no second try to miss. ("Waits for", because the reviewer read the bare "The next day you
+  practise" as an instruction, or as a second try that had happened.)
+- *Only where it is kept.* Where the write fails or is not read back (a full disk, storage
+  switched off, a session that ended mid-round) no next day would ask it: there the tenth
+  patient comes back at once, as it always did. The round decides from this answer's own
+  write, read back, at the tenth answer and not again.
+- *Only the last, and only alone.* With any other miss the second tries come in the order
+  missed, so the tenth's is after another's and at least one question lies between. The
+  ninth missed alone comes back after the tenth patient. Both are as they were.
+- *Known limits*, each in the backlog:
+  - One question between is not much: the ninth patient missed alone is asked again one
+    patient later, and with two misses at nine and ten the tenth's second try follows the
+    ninth's. I drew the line at "none between", which is the case that tests nothing.
+  - The wait is decided at the tenth answer. If the record is cleared afterwards (another
+    tab, the browser's storage), the miss is asked nowhere, and the score still says
+    "Kept on this device: 1" and "Waits for the next day you practise": both are what the
+    tenth answer wrote, not the device read again.
+  - A private window takes the write and forgets it when it closes: there the miss waits
+    for a day that window never sees (phase 4's limit, which this phase leans on).
+  - The round's day is the day it began. A tenth patient missed after midnight is kept as
+    yesterday's, so "Another round" asks it early at once.
+  - "The next day you practise" is on this device: a student who practises tomorrow on
+    another device is not asked it.
+  - A round of nine right and the tenth missed now ends without the second try's small
+    repair. "Another round" on the day of the miss asks it where any patient is asked.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over

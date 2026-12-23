@@ -142,8 +142,11 @@ export function round(conditions: LedgerCondition[], seed: number, early: readon
  *  more, in the order missed. A return opens on another view where the condition changes more
  *  than one, and stands beside the condition it was mistaken for (nothing, after "not sure").
  *  It is made from the seed, its place and what was said, so a later answer changes nothing
- *  already asked; a return missed again is not asked a third time. */
-export function queue(conditions: LedgerCondition[], seed: number, answers: readonly string[], opening: readonly Early[] = []): Question[] {
+ *  already asked; a return missed again is not asked a third time.
+ *  `waits` says the last patient's miss is kept on the device (kept.ts). Then that patient,
+ *  missed with no other miss, does not come back: a second try straight after its own answer
+ *  tests nothing, and the next day asks it (phase 9). Unkept, it comes back as it did. */
+export function queue(conditions: LedgerCondition[], seed: number, answers: readonly string[], opening: readonly Early[] = [], waits = false): Question[] {
   const pool = asked(conditions);
   const first = round(conditions, seed, opening);
   const out = [...first];
@@ -151,6 +154,7 @@ export function queue(conditions: LedgerCondition[], seed: number, answers: read
     const q = first[i];
     if (chosen !== NOT_SURE && !q.options.includes(chosen)) throw new Error(`"${chosen}" is not an option of question ${i + 1}`);
     if (chosen === q.id) return;
+    if (waits && i === first.length - 1 && out.length === first.length) return;
     const c = pool.find((o) => o.id === q.id)!;
     const roll = dice((seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0);
     const changed = changedBy(c), elsewhere = changed.filter((v) => v !== q.view);

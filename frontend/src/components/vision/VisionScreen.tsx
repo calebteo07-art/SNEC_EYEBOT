@@ -22,7 +22,8 @@
  *
  * "Not sure" is a fifth answer under the four names: a miss with nothing said, told with the
  * answer alone. Every miss among the ten is asked once more after them, as "Second try 1 of
- * 2", and the score stays the first asking's (drill.ts's `queue` and `tally`).
+ * 2", and the score stays the first asking's (drill.ts's `queue` and `tally`). The last
+ * patient missed alone is not: once the device holds the miss it waits for the next day.
  *
  * The drill remembers (kept.ts): a first asking missed is kept on this device, and from
  * another day on it is asked early in the round, in no fixed place, on another view than the
@@ -58,7 +59,9 @@ const ASKED = asked(CONDITIONS).map((c) => c.id);
 const listed = (words: string[]) => (words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`);
 /* A round of the drill: its questions so far (a miss adds its second try as it is made), and
    the answer given to each one answered. `opening` is the misses of another day it began with, on `day`. */
-interface Drill { seed: number; questions: Question[]; answers: string[]; at: number; opening: Miss[]; day: string }
+/* `waits`: the last patient's miss was written to the device and read back, so it can wait
+   for the next day (drill.ts's `queue`). */
+interface Drill { seed: number; questions: Question[]; answers: string[]; at: number; opening: Miss[]; day: string; waits: boolean }
 /* The last write to the device: the question it was for, what the device then held (read
    back), and the miss of another day the answer let go, if it did. */
 interface Wrote { at: number; missed: Miss[]; letGo?: Miss }
@@ -289,7 +292,7 @@ export function VisionScreen() {
     const questions = queue(CONDITIONS, seed, [], opening);
     setWrote(null);
     taken.current = "";
-    setDrill({ seed, questions, answers: [], at: 0, opening, day });
+    setDrill({ seed, questions, answers: [], at: 0, opening, day, waits: false });
     show(questions[0]);
   };
   /* Leaving is the explore screen on the condition that was asked, whichever picture was shown. */
@@ -306,18 +309,21 @@ export function VisionScreen() {
     taken.current = mark;
     toldAt.current = performance.now();
     const answers = [...d.answers, id];
-    setDrill({ ...d, answers, questions: queue(CONDITIONS, d.seed, answers, d.opening) });
-    setHealthy(false);
+    const q = d.questions[d.at];
+    let ok = false;
     /* The device is read again for every answer and only this answer is applied to it:
        another tab's round may have written since this one began. */
     if (who) {
-      const q = d.questions[d.at];
       const raw = store.get(KEPT_KEY);
       const held = readKept(raw, who, ASKED);
       const missed = keep(held, [q], [id], d.day);
-      const ok = store.set(KEPT_KEY, put(raw, who, missed, ASKED));
+      ok = store.set(KEPT_KEY, put(raw, who, missed, ASKED));
       setWrote(ok ? { at: d.at, missed, letGo: !q.back && id === q.id ? held.find((m) => m.id === q.id && m.day !== d.day) : undefined } : null);
     }
+    /* The last of the ten, missed: it may wait for the next day only if the device now holds it. */
+    const waits = d.at === ten - 1 ? ok && id !== q.id : d.waits;
+    setDrill({ ...d, answers, waits, questions: queue(CONDITIONS, d.seed, answers, d.opening, waits) });
+    setHealthy(false);
   };
   /* After a wrong answer: show the answer's picture or my own answer's, in the view I am on. */
   const rows = useRef<Array<HTMLButtonElement | null>>([]);
@@ -415,7 +421,7 @@ export function VisionScreen() {
                 <div className="vs-drill__top">
                   <p className="vs-drill__count" data-testid="vision-drill-count">{question.back ? `Second try ${drill.at - ten + 1} of ${drill.questions.length - ten}` : `Patient ${drill.at + 1} of ${ten}`}</p>
                   {asking ? (question.back
-                    ? <p className="vs-drill__hint vs-drill__hint--back" id="vs-drill-hint" data-testid="vision-drill-hint">You missed this one before.{movedView ? " This is another view." : null}</p>
+                    ? <p className="vs-drill__hint vs-drill__hint--back" id="vs-drill-hint" data-testid="vision-drill-hint">You missed this one earlier in this round.{movedView ? " This is another view." : null}</p>
                     : <p className="vs-drill__hint" id="vs-drill-hint" data-testid="vision-drill-hint">Try all three views.</p>
                   ) : <GameKey tone="cream" onClick={next} data-testid="vision-drill-next">{drill.at + 1 < drill.questions.length ? "Next patient" : "See my score"}</GameKey>}
                 </div>
@@ -482,7 +488,7 @@ export function VisionScreen() {
                 <GameKey tone="cream" onClick={() => { if (performance.now() - movedAt.current >= 500) begin(); }} data-testid="vision-drill-again">Another round</GameKey>
                 {score!.missed.length > 0 ? (
                   <ul className="vs-missed" data-testid="vision-drill-missed">
-                    {score!.missed.map((m) => <li key={m.id}><span>It was</span> <b>{nameOf(m.id)}</b> <span>You said</span> <b>{m.chosen === NOT_SURE ? "Not sure" : nameOf(m.chosen)}</b> <span>Second try</span> <b>{m.again ? "Right" : "Missed again"}</b></li>)}
+                    {score!.missed.map((m) => <li key={m.id}><span>It was</span> <b>{nameOf(m.id)}</b> <span>You said</span> <b>{m.chosen === NOT_SURE ? "Not sure" : nameOf(m.chosen)}</b> <span>Second try</span> <b>{m.again === undefined ? "Waits for the next day you practise" : m.again ? "Right" : "Missed again"}</b></li>)}
                   </ul>
                 ) : null}
                 {/* After the misses, so a late read of the decks moves nothing already read. */}
