@@ -124,6 +124,24 @@ def _forbid_real_supabase():
     )
 
 
+@pytest.fixture(autouse=True)
+def _staff_role_matches_the_token():
+    """By default the database agrees with the role in a test's token.
+
+    require_staff / require_admin read the caller's current role on every request, from
+    the same get_consent_by_student_id many admin tests patch to describe a *student*.
+    Answering that lookup here lets those tests stay about their endpoint. The lookup
+    itself runs for real in tests/api/test_staff_role_revocation.py, on every guarded
+    route: a test about who gets in belongs there.
+    """
+    async def _from_token(current_user):
+        role = current_user["role"]
+        return role if role in ("admin", "trainer") else "student"
+
+    with patch("tools.shared.jwt_utils._current_staff_role", new=_from_token):
+        yield
+
+
 def _reset_shared_api_state() -> None:
     """Clear the process-global mutable singletons shared across API tests."""
     from tools.api.shared import _case_cache, limiter
