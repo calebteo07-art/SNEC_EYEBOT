@@ -27,11 +27,6 @@ def _normalise_staff_role(raw: str) -> str:
     return "admin" if (raw or "").strip().lower() == "admin" else "trainer"
 
 
-class OnboardRequest(BaseModel):
-    full_name: str
-    email: str
-    student_role: str = ""  # OA | OT | PSA (empty for supervisors)
-
 class OnboardResponse(BaseModel):
     student_id: str
     mock_mode: bool
@@ -290,15 +285,22 @@ async def auth_reset_password(request: Request, body: ResetPasswordRequest):
 
 
 @router.post("/api/onboard", response_model=OnboardResponse)
-async def onboard(body: OnboardRequest):
-    if not body.full_name.strip() or not body.email.strip():
-        raise HTTPException(status_code=400, detail="full_name and email are required")
+@limiter.limit("10/minute")
+async def onboard(request: Request, current_user: CurrentUser = Depends(get_current_user)):
+    """Record consent for the signed-in user and link them to their roster row.
 
-    email = body.email.strip().lower()
+    Takes no body: this used to act on whatever email it was sent, so anyone could
+    onboard (and look up) anyone. The login screen calls it right after sign-in, so
+    the cookie is always there. OA/OT/PSA comes from the roster, never the client."""
+    student_id = current_user["sub"]
+    consent_row = await db.get_consent_by_student_id(student_id)
+    email = ((consent_row or {}).get("email") or "").strip().lower()
+    if not email:
+        raise HTTPException(status_code=404, detail="Student not found.")
 
     # ── Determine role and access ──────────────────────────────────────────
     role = "student"
-    student_role = body.student_role.strip().upper() if body.student_role else ""
+    student_role = ""
 
     if email == SUPER_ADMIN_EMAIL:
         role = "admin"
@@ -322,11 +324,9 @@ async def onboard(body: OnboardRequest):
                     status_code=403,
                     detail="Access restricted. Contact your administrator to request access.",
                 )
-            # Pre-fill role from whitelist if student didn't supply one
-            if not student_role and approved_row.get("role", "").upper() in ("OA", "OT", "PSA"):
+            if (approved_row.get("role") or "").upper() in ("OA", "OT", "PSA"):
                 student_role = approved_row["role"].upper()
 
-    student_id, _ = await get_or_create_student(body.full_name.strip(), email)
     if not await has_consented(student_id):
         await record_consent(student_id)
 
