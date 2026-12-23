@@ -77,7 +77,8 @@ correct and shared across workers. Login `5/min`, reset `3/min`, AI endpoints
 - **CORS** is locked to an explicit origin in production (`ALLOWED_ORIGINS`);
   wildcard is rejected by the boot guard. Credentials are only enabled with an
   explicit origin.
-- **Request bodies** over `MAX_REQUEST_BYTES` (default 2 MB) are rejected (413)
+- **Request bodies** over `MAX_REQUEST_BYTES` (default 2 MB), whether or not they
+  declare a length, are rejected (413)
   before routing.
 
 ## Fail-closed configuration

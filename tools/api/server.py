@@ -22,7 +22,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from slowapi.errors import RateLimitExceeded
@@ -142,20 +142,39 @@ app.add_middleware(
 )
 
 
-@app.middleware("http")
-async def limit_request_size(request, call_next):
-    """Reject oversized bodies up front (before routing/rate limiting) so a
-    single large request can't blow the instance's memory budget."""
-    content_length = request.headers.get("content-length")
-    if content_length is not None:
-        try:
-            if int(content_length) > MAX_REQUEST_BYTES:
-                return JSONResponse(
-                    {"detail": "Request body too large"}, status_code=413
-                )
-        except ValueError:
-            pass
-    return await call_next(request)
+class LimitRequestSize:
+    """Reject oversized bodies so a single large request can't blow the instance's
+    memory or disk budget: up front from Content-Length, and by counting as the body
+    arrives, because a chunked request declares no length. The count can't wait for the
+    handler, since FastAPI spools a whole upload to disk before it checks sign-in."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        declared = dict(scope["headers"]).get(b"content-length", b"")
+        if declared.isdigit() and int(declared) > MAX_REQUEST_BYTES:
+            too_large = JSONResponse({"detail": "Request body too large"}, status_code=413)
+            return await too_large(scope, receive, send)
+
+        received = 0
+
+        async def counted_receive():
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > MAX_REQUEST_BYTES:
+                # FastAPI re-raises an HTTPException met while reading the body as is.
+                raise HTTPException(status_code=413, detail="Request body too large")
+            return message
+
+        await self.app(scope, counted_receive, send)
+
+
+app.add_middleware(LimitRequestSize)
 
 
 @app.middleware("http")

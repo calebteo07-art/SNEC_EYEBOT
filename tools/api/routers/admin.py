@@ -3,9 +3,11 @@ import asyncio
 import csv
 import html
 import io
+import logging
 import re
 import time
 from datetime import date, datetime, timedelta, timezone
+from itertools import islice
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel
@@ -41,6 +43,7 @@ from tools.supervisor.trend import build_points, build_window, period_for, sgt_d
 from tools.supervisor.topic_crosswalk import KNOWLEDGE_PREFIX, is_known_tag, is_knowledge_group
 
 router = APIRouter()
+logger = logging.getLogger("eyebot.admin")
 
 # ── Admin models ───────────────────────────────────────────────────────────
 
@@ -1194,6 +1197,8 @@ async def admin_token_summary(request: Request, current_user: CurrentUser = Depe
 
 _EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 _VALID_ROLES = {"OA", "OT", "PSA"}
+# Each row costs a bcrypt hash and a sent email. Well above one intake.
+MAX_IMPORT_ROWS = 200
 
 
 @router.post("/api/admin/upload-csv")
@@ -1201,9 +1206,21 @@ _VALID_ROLES = {"OA", "OT", "PSA"}
 async def admin_upload_csv(request: Request, file: UploadFile = File(...), current_user: CurrentUser = Depends(require_admin)):
     from tools.shared.gmail_sender import send_email as _send_email
 
-    content = await file.read()
-    text = content.decode("utf-8-sig")  # handles BOM from Excel
-    reader = csv.DictReader(io.StringIO(text))
+    content = await file.read()  # size-capped upstream by LimitRequestSize
+    try:
+        text = content.decode("utf-8-sig")  # handles BOM from Excel
+        rows = list(islice(csv.DictReader(io.StringIO(text)), MAX_IMPORT_ROWS + 1))
+    except (UnicodeDecodeError, csv.Error):
+        raise HTTPException(
+            status_code=400,
+            detail="Couldn't read this file. In Excel, choose Save As, pick "
+                   "'CSV UTF-8 (Comma delimited)', then import it again.",
+        )
+    if len(rows) > MAX_IMPORT_ROWS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"This file has more than {MAX_IMPORT_ROWS} rows. Split it and import each part.",
+        )
 
     existing = {r.get("email", "").strip().lower() for r in await db.get_all_approved()}
     # Staff aren't in approved_students, so without this a trainer/admin address sitting in
@@ -1213,6 +1230,7 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
     imported, skipped = 0, 0
     errors = []
     credentials = []
+    stopped = ""
 
     # Resolve admin email from JWT sub via consent sheet
     try:
@@ -1221,7 +1239,7 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
     except Exception:
         admin_email = current_user["sub"]
 
-    for i, row in enumerate(reader, start=2):
+    for i, row in enumerate(rows, start=2):
         full_name = (row.get("full_name") or "").strip()
         email = (row.get("email") or "").strip().lower()
         role = (row.get("role") or "").strip().upper()
@@ -1250,14 +1268,26 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
         plain_pw = generate_password()
         pw_hash = await asyncio.to_thread(hash_password, plain_pw)
 
-        await db.upsert_approved(
-            email,
-            full_name=full_name,
-            role=role,
-            added_by=admin_email,
-            added_at=datetime.now(timezone.utc).isoformat(),
-        )
-        await seed_student_name(email, full_name)  # name authoritative before first login
+        try:
+            await db.upsert_approved(
+                email,
+                full_name=full_name,
+                role=role,
+                added_by=admin_email,
+                added_at=datetime.now(timezone.utc).isoformat(),
+            )
+            await seed_student_name(email, full_name)  # name authoritative before first login
+        except Exception:
+            # Stop, don't raise: a 500 here threw away the rows above, and with them the
+            # only copy of any password whose welcome email failed.
+            logger.exception("csv import stopped at row %d", i)
+            stopped = (f"The import stopped at row {i} ({email}). The rows above it are done. "
+                       "Import the same file again to add the rest. If this address is then "
+                       "skipped as already approved, they can set a password with "
+                       "'Forgot password' on the login page.")
+            errors.append({"row": i, "reason": stopped})
+            skipped += 1
+            break
         try:
             await db.upsert_auth(email, pw_hash, must_change=True)
         except Exception:
@@ -1296,4 +1326,7 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
         detail=f"imported={imported} skipped={skipped}",
         ip=_client_ip(request),
     )
-    return {"imported": imported, "skipped": skipped, "errors": errors, "credentials": credentials}
+    resp = {"imported": imported, "skipped": skipped, "errors": errors, "credentials": credentials}
+    if stopped:
+        resp["error"] = stopped
+    return resp

@@ -122,6 +122,14 @@ export function AdminProvisioning() {
     try {
       const res = await fetch("/api/admin/upload-csv", { method: "POST", credentials: "include", body: form });
       const data = await res.json();
+      if (!res.ok) {
+        // Refused as a whole (wrong encoding, too many rows): say why, keep the file picked.
+        setCsvImportSummary({ imported: 0, skipped: 0 });
+        setCsvErrors([{ row: 0, reason: typeof data.detail === "string" ? data.detail : "Import failed. Please try again." }]);
+        setCsvCredentials([]);
+        setCsvUploading(false);
+        return;
+      }
       setCsvImportSummary({ imported: data.imported, skipped: data.skipped });
       setCsvErrors(data.errors ?? []);
       setCsvCredentials(data.credentials ?? []);
@@ -225,7 +233,7 @@ export function AdminProvisioning() {
               <div style={{ marginTop: 10 }}>
                 <p className="cs-note" style={{ ...ok, margin: 0 }}>Imported: {csvImportSummary.imported}</p>
                 {csvImportSummary.skipped > 0 && <p className="cs-note" style={{ margin: "4px 0 0" }}>Skipped: {csvImportSummary.skipped}</p>}
-                {csvErrors.map((er, i) => <p key={i} className="cs-note" style={{ ...err, margin: "4px 0 0" }}>Row {er.row}: {er.reason}</p>)}
+                {csvErrors.map((er, i) => <p key={i} className="cs-note" style={{ ...err, margin: "4px 0 0" }}>{er.row > 0 && `Row ${er.row}: `}{er.reason}</p>)}
               </div>
             )}
             {csvEmailed > 0 && (
