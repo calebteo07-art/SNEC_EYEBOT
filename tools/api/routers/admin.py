@@ -14,7 +14,7 @@ from tools.cases.topic_sets import SET_LABELS
 from tools.flashcards.flashcard_sets import FLASHCARD_TOPICS
 from tools.profile.get_profile import get_profile
 from tools.shared import db
-from tools.shared.config import app_base_url
+from tools.shared.config import app_base_url, super_admin_email
 from tools.gamification.streak import resolve_streak
 from tools.shared.audit_log import log as audit_log
 from tools.shared.auth import generate_password, hash_password
@@ -695,6 +695,11 @@ async def admin_cohort_analytics(request: Request, discipline: str = "all", days
 # The staff room hides those moves, but a second tab or a hand-made request can still send
 # them, so the server says no too. Both reads fail closed: a guard that can't read never
 # lets the write through.
+#
+# Two admins removing each other at once both pass the check before either write lands
+# (my call, 2026-12-23). So a write that takes admin away is checked again once it has
+# landed, and put back when no admin is left. Of all the racing writes, the last re-check
+# runs after every write has landed: it either sees an admin or restores one.
 
 async def _caller_email(current_user: CurrentUser) -> str:
     """The caller's email: the JWT sub's consent row, the identity /api/auth/me gives the
@@ -710,17 +715,52 @@ async def _caller_email(current_user: CurrentUser) -> str:
     return email
 
 
-async def _admin_emails() -> set[str]:
-    """Who holds admin in `supervisors`. With none left, nobody can grant admin from the
-    console again. Only "admin" counts, as at login (auth._normalise_staff_role)."""
+_BUILTIN = "This is the built-in admin account. Its access is set on the server, so it can't be changed here."
+
+
+def _refuse_builtin(email: str) -> None:
+    """SUPER_ADMIN_EMAIL signs in as admin whatever `supervisors` says (auth.login), so a
+    write on it would change nothing at sign-in and only mislead the register."""
+    builtin = super_admin_email()
+    if builtin and email == builtin:
+        raise HTTPException(status_code=409, detail=_BUILTIN)
+
+
+async def _staff_by_email() -> dict[str, dict]:
+    """Every `supervisors` row by lowercased email. Fails closed."""
     try:
         staff = await db.get_all_supervisors()
     except Exception:
         raise HTTPException(status_code=503, detail="Operation failed. Please try again.")
-    admins = {(s.get("email") or "").strip().lower() for s in staff
-              if (s.get("role") or "").strip().lower() == "admin"}
-    admins.discard("")  # a row with no address can't sign in, so it is nobody's admin
+    rows = {(s.get("email") or "").strip().lower(): s for s in staff}
+    rows.pop("", None)  # a row with no address can't sign in, so it is nobody's admin
+    return rows
+
+
+def _admins(rows: dict[str, dict]) -> set[str]:
+    """Who signs in as admin. With none left, nobody can grant admin from the console again.
+    Only "admin" counts, as at login (auth._normalise_staff_role), plus the built-in admin."""
+    admins = {e for e, s in rows.items() if (s.get("role") or "").strip().lower() == "admin"}
+    builtin = super_admin_email()
+    if builtin:
+        admins.add(builtin)
     return admins
+
+
+async def _undo_if_no_admin(email: str, row: dict, detail: str) -> None:
+    """Re-check after a write that took admin away from `email`; with no admin left (or no
+    way to tell), put the row back as it was and refuse."""
+    try:
+        left = _admins(await _staff_by_email())
+    except HTTPException:
+        left = None  # can't tell: undo, as the guard fails closed before the write too
+    if left:
+        return
+    await db.upsert_supervisor(email, role="admin", cohort=row.get("cohort") or "SNEC",
+                               supervisor_id=row.get("supervisor_id") or "")
+    if left is None:
+        raise HTTPException(status_code=503, detail="Operation failed. Please try again.")
+    raise HTTPException(status_code=409, detail=detail)
 
 
 @router.post("/api/admin/promote")
@@ -732,14 +772,19 @@ async def admin_promote(body: PromoteRequest, request: Request, current_user: Cu
         raise HTTPException(status_code=400, detail="new_role must be 'trainer' or 'admin'")
     if await _caller_email(current_user) == email:
         raise HTTPException(status_code=409, detail="You can't change your own role.")
+    _refuse_builtin(email)
+    last_admin = "There must be at least one admin, so this admin can't be made a trainer."
+    taking_admin = None
     if new_role == "trainer":
-        admins = await _admin_emails()
-        if email in admins and not admins - {email}:
-            raise HTTPException(
-                status_code=409,
-                detail="There must be at least one admin, so this admin can't be made a trainer.",
-            )
+        rows = await _staff_by_email()
+        admins = _admins(rows)
+        if email in admins:
+            if not admins - {email}:
+                raise HTTPException(status_code=409, detail=last_admin)
+            taking_admin = rows[email]
     await db.upsert_supervisor(email, role=new_role)
+    if taking_admin is not None:
+        await _undo_if_no_admin(email, taking_admin, last_admin)
     # Durable audit: privilege escalation is the #1 thing a compliance review checks.
     await db.insert_audit_event(
         action="promote", actor=current_user["sub"], target=email,
@@ -754,13 +799,15 @@ async def admin_demote(email: str, request: Request, current_user: CurrentUser =
     email = email.strip().lower()
     if await _caller_email(current_user) == email:
         raise HTTPException(status_code=409, detail="You can't remove your own access.")
-    admins = await _admin_emails()
+    _refuse_builtin(email)
+    last_admin = "There must be at least one admin, so this admin's access can't be removed."
+    rows = await _staff_by_email()
+    admins = _admins(rows)
     if email in admins and not admins - {email}:
-        raise HTTPException(
-            status_code=409,
-            detail="There must be at least one admin, so this admin's access can't be removed.",
-        )
+        raise HTTPException(status_code=409, detail=last_admin)
     await db.delete_supervisor(email)
+    if email in admins:
+        await _undo_if_no_admin(email, rows[email], last_admin)
     # Durable audit: revoking admin/trainer rights is a hard delete with no other record.
     await db.insert_audit_event(
         action="demote", actor=current_user["sub"],
