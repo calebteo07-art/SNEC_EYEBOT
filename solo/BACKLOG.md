@@ -629,6 +629,8 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The harness takes 35 s (16 s before): three students over 4,800 days and every
        question's settings on every plan. Keep the settings of a checklist if it grows.
    - **Phase 2c-v, before the screen: the two ceilings the review of 2c-iv measured.**
+     *In hand since 2026-12-24 19:50 UTC (the fiftieth cloud run); another run may take it
+     after 22:50 UTC.*
      Neither moved in 2c-iv.
      (a) *The form is a tell.* Whether a step is named is on screen. A student who keeps
      "how often was this sentence the answer" apart for the two kinds of question is right
