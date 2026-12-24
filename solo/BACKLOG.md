@@ -521,6 +521,10 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The pick is by case, so Dilation is in most days. Pick the procedure first.
      - `pickPatients` and `planDay` draw from the same seed; give each its own stream.
      - A miss on a 20-minute case costs twice the clock of one on a 10-minute case.
+   - **In hand since 2026-12-24 04:35 UTC (forty-fourth cloud run): phase 2a, the engine
+     says where the student is.** A "done" option only beside a step the screen can name as
+     done and the ledger reads as after it. The concepts and the lock wait for it: a run
+     that finds this line and no phase 2a commit after 08:00 UTC may take it over.
    - Phase 2's first constraint, from the review: a "done" option is fair only if the
      screen says where the student is in the procedure. `facing().done` lists every step
      before the one asked, the option itself and steps the ledger never shows among them:
