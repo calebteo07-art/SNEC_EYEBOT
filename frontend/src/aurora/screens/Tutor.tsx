@@ -25,7 +25,7 @@ import { useAuth } from "@/screens/AuthContext";
 import { useReward } from "@/aurora/rewards/RewardProvider";
 import { grantAchievements } from "@/aurora/rewards/achieve";
 import { firstNameOf } from "@/aurora/lib/displayName";
-import { apiErrorMessage } from "@/aurora/lib/apiError";
+import { apiErrorMessage, refusalReason } from "@/aurora/lib/apiError";
 import {
   MAX_IMAGES, imageOnlyText, prepareImage, rejectionMessage, triageFiles,
   type PreparedImage,
@@ -319,6 +319,7 @@ export function Tutor() {
 
     const aiMsgId = `ai-${Date.now() + 1}`;
     let aiContent = "";
+    let failure = FALLBACK_CONTENT;
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -326,6 +327,7 @@ export function Tutor() {
         credentials: "include",
         body: JSON.stringify({ messages: apiMessages }),
       });
+      failure = (await refusalReason(res)) ?? FALLBACK_CONTENT;
       if (!res.ok || !res.body) throw new Error("Stream unavailable");
 
       setMessages((prev) => [...prev, { type: "ai", id: aiMsgId, content: "" }]);
@@ -365,10 +367,10 @@ export function Tutor() {
       setMessages((prev) => {
         const last = prev[prev.length - 1];
         if (last.type === "ai" && last.id === aiMsgId)
-          return [...prev.slice(0, -1), { ...last, content: FALLBACK_CONTENT }];
-        return [...prev, { type: "ai", id: aiMsgId, content: FALLBACK_CONTENT }];
+          return [...prev.slice(0, -1), { ...last, content: failure }];
+        return [...prev, { type: "ai", id: aiMsgId, content: failure }];
       });
-      persistThread(messages.concat(userMsg, { type: "ai", id: aiMsgId, content: FALLBACK_CONTENT }), sid);
+      persistThread(messages.concat(userMsg, { type: "ai", id: aiMsgId, content: failure }), sid);
     } finally {
       setIsTyping(false);
       setStreamingId(null);

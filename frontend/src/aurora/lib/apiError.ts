@@ -36,3 +36,16 @@ export function apiErrorMessage(cause?: string | null): string {
   const punctuated = /[.!?…]$/.test(body) ? body : `${body}.`;
   return `${punctuated} ${RELOAD_INSTRUCTION}`;
 }
+
+/**
+ * Why the server refused this call (a 403's `detail`), or null for any other response.
+ *
+ * A refusal is not an outage: reloading cannot fix it, so a surface shows this INSTEAD of an
+ * apiErrorMessage. It is what a student sees when they are taken off the approved list while
+ * the app is open. Reads the body, so call it only on a response you will not use.
+ */
+export async function refusalReason(res: Response): Promise<string | null> {
+  if (res.status !== 403) return null;
+  const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+  return typeof body?.detail === "string" && body.detail.trim() ? body.detail : null;
+}

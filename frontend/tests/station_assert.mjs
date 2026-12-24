@@ -925,6 +925,39 @@ await p.waitForSelector('.aurora-station-step[data-ticked="true"]:has-text("afte
 if (await p.locator('[data-testid="dual-hint"]').count()) die("the ordinary hygiene step must not wait on a second identity confirmation");
 ok("the same merged chip's ordinary step still ticks on its own");
 
+// 7g. Taken off the approved list while the station is open: every AI call now answers 403
+//     with the reason. The student must be able to READ it in whichever pane they are using.
+//     It used to surface as "trouble reaching the service", nothing at all, and "your session
+//     expired". On its own page: the browser logs each 403 as a console error.
+const REMOVED = "Your account is no longer on the approved list.";
+const q = await ctx.newPage();
+for (const call of ["chat", "observe", "action", "submit"]) {
+  await q.route(`**/api/cases/C005/${call}`, (r) => r.fulfill({ ...J({ detail: REMOVED }), status: 403 }));
+}
+const readable = (selector, where) => q.locator(`${selector}:has-text("${REMOVED}")`).first()
+  .waitFor({ state: "visible", timeout: 8000 })
+  .catch(() => die(`a student removed mid-station must be told why in the ${where}`));
+await q.goto(base + "/cases/C005", { waitUntil: "domcontentloaded" });
+await q.waitForSelector('[data-testid="station"]', { timeout: 15000 });
+await q.locator('[data-testid="briefing-skip"]').click();
+await q.locator(".aurora-station-composer-input").fill("Good morning, may I have your name please?");
+await q.locator(".aurora-station-composer-send").click();
+await readable('[data-testid="patient-pane"]', "patient chat");
+await q.locator('.aurora-pchip:has-text("Hand hygiene")').click();
+await q.locator(".aurora-station-proc-input").fill("Alcohol hand rub, all surfaces, twenty seconds.");
+await q.locator(".aurora-station-proc-go").click();
+await readable('[data-testid="eyebot-pane"]', "action panel");
+if (process.env.SHOTS) await q.screenshot({ path: `${process.env.SHOTS}/removed-station.png` });
+await q.locator(".aurora-station-submit-toggle").click();
+await q.locator('textarea[data-field="findings"]').fill("Wavy lines, left eye.");
+await q.locator('textarea[data-field="recommendation"]').fill("Escalate to the doctor today.");
+await q.locator(".aurora-station-submit-go").click();
+await readable(".aurora-station-overlay-card", "handover form");
+if (process.env.SHOTS) await q.screenshot({ path: `${process.env.SHOTS}/removed-submit.png` });
+if (/session expired/i.test(await q.locator(".aurora-station-overlay-card").innerText())) die("a removed student must not be told to sign in again");
+await q.close();
+ok("a student removed mid-station is told why in the chat, the panel and the handover");
+
 // 8. mobile: no horizontal overflow at 390px
 await p.setViewportSize({ width: 390, height: 844 });
 await p.waitForTimeout(400);

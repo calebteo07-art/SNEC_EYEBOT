@@ -44,6 +44,13 @@ for (const name of ["OFFLINE", "FLOOD", "SERVER"]) {
 
 // 403 is the same story as 401 from the student's seat; unknown codes fall back to "ours".
 assert.strictEqual(submitErrorMessage(403), EXPIRED, "403 reads as an expired session too");
+// ...unless the server says why. A student taken off the approved list cannot sign in again,
+// so sending them to do that would be a dead end.
+const REFUSED = submitErrorMessage(403, "Your account is no longer on the approved list.");
+assert.match(REFUSED, /no longer on the approved list/, "a refusal must carry the server's reason");
+assert.match(REFUSED, /wasn't graded/, "a refusal must say what happened to the station");
+assert.ok(!/session expired|sign in|submit again/i.test(REFUSED), `a refusal must not suggest a retry: "${REFUSED}"`);
+assert.strictEqual(submitErrorMessage(500, "boom"), SERVER, "only a refusal carries the server's words");
 assert.strictEqual(submitErrorMessage(503), SERVER, "an unmapped 5xx uses the server message");
 assert.strictEqual(submitErrorMessage(418), SERVER, "an unmapped code must not crash or blank");
 

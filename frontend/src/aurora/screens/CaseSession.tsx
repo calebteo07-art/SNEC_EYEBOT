@@ -25,6 +25,7 @@ import { appendChunk, hasMessage, patchMessage } from "@/aurora/lib/streamMessag
 import { stationTurn, canSkip } from "@/aurora/lib/stationTurn";
 import { admit, chipOutcome, dualHalf, dualHint, panelOnlySteps, type DualKind } from "@/aurora/lib/dualStep";
 import { timerState, paceRead } from "@/aurora/lib/stationTimer";
+import { refusalReason } from "@/aurora/lib/apiError";
 import { submitErrorMessage } from "@/aurora/lib/submitError";
 import { buildSessionHtml, type SessionExportData } from "@/aurora/lib/sessionExport";
 import { scoreBuckets, type ScoreBreakdown } from "@/aurora/lib/scoreBuckets";
@@ -503,6 +504,7 @@ export function CaseSession() {
     // every chunk that landed after an unrelated append (an /action grade card), silently
     // truncating the patient mid-sentence in the graded transcript.
     const replyId = `p-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    let refused: string | null = null; // taken off the approved list mid-station
     try {
       // Only the patient conversation is sent as context — EyeBot exam chatter is excluded.
       // Sliced: the server caps the list, and an unsliced post 422'd the consult dead.
@@ -523,6 +525,7 @@ export function CaseSession() {
       // non-OK response used to collapse into one dead string, so a rate-limit was
       // indistinguishable from a crash and the consult looked broken. Name the cause.
       if (res.status === 429) throw new Error("rate");
+      refused = await refusalReason(res);
       if (!res.ok || !res.body) throw new Error("down");
       setMessages((prev) => [...prev, { role: "assistant", content: "", channel: "patient", id: replyId }]);
       setSending(false);
@@ -552,7 +555,8 @@ export function CaseSession() {
     } catch (err) {
       // The thread stays alive and the composer stays enabled in every case — a consult
       // that can't be continued is exactly the failure this is fixing.
-      const fb = (err as Error)?.message === "rate"
+      const fb = refused ? `(${refused})`
+        : (err as Error)?.message === "rate"
         ? "(You're sending faster than the patient can answer — give it a moment, then carry on.)"
         : "(I'm having trouble reaching the service right now.)";
       setMessages((prev) => hasMessage(prev, replyId)
@@ -643,6 +647,8 @@ export function CaseSession() {
         credentials: "include",
         body: JSON.stringify({ action_label: a.label, technique, finding: a.reveal_text, satisfies_steps: a.satisfies_steps }),
       });
+      const refused = await refusalReason(res);
+      if (refused) setMessages((prev) => [...prev, { role: "assistant", content: refused, channel: "eyebot" }]);
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as ActionGrade;
       if (data && data.verdict) {
@@ -674,7 +680,7 @@ export function CaseSession() {
         credentials: "include",
         body: JSON.stringify({ messages: toApi(messages.slice(-MAX_TRANSCRIPT)), findings: findings.trim(), recommendation: recommendation.trim(), performed_steps: performedOnly(ticked, skipped), skipped_steps: Array.from(skipped) }),
       });
-      if (!res.ok) { setSubmitError(submitErrorMessage(res.status)); return; }
+      if (!res.ok) { setSubmitError(submitErrorMessage(res.status, await refusalReason(res))); return; }
       const data = (await res.json()) as { result: DomainResult; coaching?: Coaching; lumens_awarded?: number };
       setResult(data.result);
       setCoaching(data.coaching ?? null);

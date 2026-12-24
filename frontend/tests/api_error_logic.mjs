@@ -8,7 +8,7 @@
    session/cache. This module is the single source of that sentence; the harness pins it so
    a new surface can't quietly ship a message that leaves the student with nowhere to go. */
 import assert from "node:assert";
-import { RELOAD_INSTRUCTION, apiErrorMessage } from "../src/aurora/lib/apiError.ts";
+import { RELOAD_INSTRUCTION, apiErrorMessage, refusalReason } from "../src/aurora/lib/apiError.ts";
 
 // The instruction itself must name the act — "try again" alone is what we're replacing.
 assert.match(RELOAD_INSTRUCTION, /reload/i, "the instruction must say reload");
@@ -55,5 +55,16 @@ for (const cause of [...CAUSES, ""]) {
   const msg = apiErrorMessage(cause);
   assert.ok(!/\byou (did|typed|entered|answered)\b/i.test(msg), `must not blame the student: "${msg}"`);
 }
+
+// Rule 6: a refusal is not an outage. Reloading can't fix a 403, so the student is shown the
+// server's own reason, and only for a 403 that carries one.
+const json = (status, body) => new Response(JSON.stringify(body), { status });
+assert.strictEqual(await refusalReason(json(403, { detail: "Not on the approved list." })), "Not on the approved list.");
+assert.strictEqual(await refusalReason(json(500, { detail: "boom" })), null, "only a 403 is a refusal");
+assert.strictEqual(await refusalReason(json(200, {})), null, "a success is not a refusal");
+for (const body of [{}, { detail: "" }, { detail: [{ msg: "x" }] }, null]) {
+  assert.strictEqual(await refusalReason(json(403, body)), null, `no readable reason in ${JSON.stringify(body)}`);
+}
+assert.strictEqual(await refusalReason(new Response("<html>", { status: 403 })), null, "a proxy's HTML 403 must not throw");
 
 console.log("api_error_logic: all assertions passed");
