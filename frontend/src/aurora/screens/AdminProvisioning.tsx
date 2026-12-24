@@ -138,7 +138,7 @@ export function AdminProvisioning() {
       qc.invalidateQueries({ queryKey: ["admin"] });
     } catch {
       setCsvImportSummary({ imported: 0, skipped: 0 });
-      setCsvErrors([{ row: 0, reason: "Network error — import failed." }]);
+      setCsvErrors([{ row: 0, reason: "The connection dropped before the result came back. The import may still be running, so wait a few minutes and check the approved accounts below before importing this file again." }]);
     }
     setCsvUploading(false);
   };
