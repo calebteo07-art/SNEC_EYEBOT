@@ -2615,6 +2615,9 @@ mocked and measured. This is the brief for that merge. No screen is built yet.
 with four. Everything below is written to that. What changed and why is under criterion 7
 and "Dropped"; what the change has not yet had drawn is under "The flow".*
 
+*Amended again 2026-12-24 (phase 2c-v): the day is practice and its score is not kept.
+That was only out of scope; it is now criterion 11, and "Known and left" says why.*
+
 **Job.** Run a practice clinic: eight booked patients on eight different procedures, one
 question each about the order of that patient's procedure, against a clinic clock. I see what a wrong or slow answer costs
 the patients booked behind, and I leave knowing which steps I put in the wrong place.
@@ -2746,7 +2749,16 @@ coarse pointer. No new dependency, no generated art, no request while a day is p
 9. Keyboard only, start to summary; a screen-reader pass gives the state line before the
    options and the verdict's reason without the list.
 10. The craft gate passes on the route at all four sizes; a `clinic_day_assert` harness
-    holds 2 to 6 and 8 against a pinned seed.
+    holds 2 to 6, 8 and 11 against a pinned seed.
+11. *Added 2026-12-24.* No score outlives the day. The screen sends no result anywhere,
+    shows none to staff, pays no Lumens for answers, feeds no streak or League, and sets
+    no day beside another day or another student. The sheet before the day opens and the
+    summary say "Practice day". The device keeps the timer choice. It may also keep which
+    steps were missed, to bring them back or lead to their deck in a later phase: a miss
+    on a fair question is worth keeping where a hit is not. It keeps no count and no
+    score. `clinic_day_assert` holds it: no request from the day opening to "Another
+    day", and storage the same before and after but for the timer choice (and the missed
+    steps, once a phase keeps them). A kept score needs this lock amended first.
 
 **What the engine owed this lock, before the screen** (criteria 5 and 6), paid on
 2026-12-24 with phase 2c: `Decision.allowance` and `allowanceFor`, with `planDay(…, timed)`;
@@ -2762,27 +2774,34 @@ countdown ring and "0:19" (a second clock beside the clinic's, and pressure a ti
 does not need). The full sheet above a question on a phone (250 px: 54% of questions needed
 a scroll, against 8% without it).
 
-**Known and left**, from the reviews of that change and of phase 2c-iv (the engine's header
-has the numbers). The third and fourth are still open: a score here does not yet mean eye
-care (backlog item 6, phase 2c-v, before the screen).
-- Sentences two procedures share ("Wash hands") can be met twice in a day: about one
+**Known and left**, from the reviews of that change and of phase 2c-iv, and from phase
+2c-v, which played the last three in the logic test and tried four other ways of setting
+the questions against them (the engine's header and the test have the numbers). None came
+near chance. A right answer cannot tell a student who knows the order from one who
+remembers the key, and that is why criterion 11 stands.
+- Sentences two procedures share ("Perform hand hygiene.") can be met twice in a day: about one
   question in ten, where memory is right about 38 times in 100. Mostly knowledge that
   carries.
 - The right answer is less often the shortest of the three: by length alone, 40 in 100.
 - Over many days, remembering only how often each sentence was the answer reaches 46 in 100
-  by day 30 (55 before phase 2c-iv's weighted draw). Keeping that memory apart for
-  questions with and without a step named, which the screen shows, reaches 70 in 100, and
-  91 where no step is named. Amended 2026-12-24.
-- With no step named the answer is the earliest of three steps still to do. A word list
-  written blind is right 43 times in 100 there (66 before); one fitted to the other
-  checklists 93, as before. Amended 2026-12-24.
+  by day 30. That was two memories spoiling each other. Kept apart for questions with and
+  without a step named, which the screen shows, it reaches 72 in 100: 95 where no step is
+  named and 63 where one is.
+- Remembering which sentence was the answer beside each step named: 81 in 100 by day 30.
+  That is an answer key filling up: nearly always right where the pair has been met before.
+- A question comes out one of four ways: no step named and the answer the first of the
+  three in the checklist's order (30 in 100); a step named and the answer the first (26),
+  the middle (25) or the last (19). A word list written blind is right 43 times in 100
+  where no step is named. One fitted to the other twenty checklists, by a student who has
+  never played: 88 there, 68 where a step is named, 74 overall. Much of that is what the
+  procedures share (some sentences word for word), which the training is meant to carry.
 - The screen never shows a step's category, or that it is critical, before the answer: a
   student who has learnt which categories come first is right about 60 times in 100.
 - A wrong answer now costs the patient's whole visit again, up to 20 minutes, and a pure
   guesser ends 74 minutes over a 111-minute day. It is a scoring rule and is said as one.
   Whether it should be a flat cost is the screen phase's to try on a student's eye.
 
-**Out of scope.** Lumens, a stored day, the League, Iris, who is called first (phase 1c),
+**Out of scope.** Lumens for answers, a stored score and the League (criterion 11), Iris, who is called first (phase 1c),
 the debrief from the case's notes (phase 3).
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16

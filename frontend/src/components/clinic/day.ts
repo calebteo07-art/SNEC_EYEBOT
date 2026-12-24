@@ -41,25 +41,38 @@
  *     fewer. With one question the same student is right 34% of the time, and chance is 33%
  *     (solo/JOURNAL.md, 2026-12-24, forty-sixth to forty-eighth runs).
  *   - What that does not close, each measured by the review of this change and none of it
- *     the draw's: (1) 41 sentences are on more than one checklist ("Wash hands"; fifteen
+ *     the draw's: (1) 41 sentences are on more than one checklist ("Perform hand hygiene."; fifteen
  *     shared by biometry and the OCT), so about one question in ten shows a sentence a
  *     verdict printed earlier that day, and on those memory is right about 38%. That is
  *     mostly knowledge that carries. (2) The right answer is the longest of the three more
  *     often than a third of the time: by length alone, 40%. (3) Over many days a student
  *     who remembers only how often each sentence was the answer is right 46% of the time
  *     by day 30 (55% while the wrong options were drawn evenly from shorter lists; see the
- *     next point). But whether a step is named is on screen, and the same student keeping
- *     that memory apart for the two kinds of question is right 70% of the time, and 91%
- *     where no step is named: none of the "not yet" steps beside such a question is ever
- *     the answer to one. (4) Where no step is named the answer is the checklist's opener
- *     among later steps. A list of words written blind ("greet" is early, "record" is
- *     late) is right 43% of the time there (66% before); a list fitted to the other twenty
- *     checklists is right 93% of the time, as it was. Both ceilings are the review's
- *     numbers (solo/JOURNAL.md, 2026-12-24, forty-ninth run), and they are the ledger's and
- *     the question's to mend: a score here does not yet mean eye care. Nine steps are only
- *     ever the answer (seven wipes before a test, which nothing is read as coming before,
- *     and the visual field's first two), and the answer is the earliest of the three more
- *     than half the time.
+ *     next point). That 46% is two memories spoiling each other. Whether a step is named
+ *     is on screen, and the same student keeping the memory apart for the two kinds of
+ *     question is right 72% of the time: 95% where no step is named and 63% where one is.
+ *     Within a checklist none of the "not yet" steps beside a question with no step named
+ *     is ever the answer to one. One who remembers which sentence was the answer beside
+ *     each step named is right 81% of the time: an answer key, filling up. (4) A list of
+ *     words written blind ("greet" is early, "record" is late) is right 43% of the time
+ *     where no step is named (66% before); a list fitted to the other twenty checklists,
+ *     by a student who has never played, 88% there, 68% where a step is named and 74%
+ *     overall (some of their sentences are this checklist's own). A question comes out
+ *     one of four ways: no step named and the answer the first of the three in the
+ *     checklist's order (30% of questions); a step named and the answer the first (26%),
+ *     the middle (25%) or the last (19%). Nine steps are only ever the answer (seven
+ *     wipes before a test, which nothing is read as coming before, and the visual field's
+ *     first two).
+ *   - So the score is practice and is not kept. I measured four other ways of setting the
+ *     questions against the students of (3) and (4) (the openers never asked; a step with
+ *     two "not yet" steps asked with no step named half the time, or every time; both):
+ *     the memory kept apart stayed between 63% and 81% and the fitted list between 68% and
+ *     78%. A right answer cannot tell a student who knows the order from one who remembers
+ *     the key or how visits tend to go. A day's result says how the day went. It is not
+ *     evidence that a student knows eye care, and a screen keeps, sends and compares no
+ *     score (docs/design-locks.md, "A day in the clinic", criterion 11). The numbers are
+ *     held in frontend/tests/clinic_day_logic.mjs, section 2c (solo/JOURNAL.md,
+ *     2026-12-24, forty-ninth and fiftieth runs).
  *   - The step asked is drawn from the steps of the checklist that the ledger asks and
  *     that have a fair question, each as likely as another. The wrong options are drawn from what may stand beside it, and not
  *     evenly (`settings`). A step counts one over the number of questions it can stand

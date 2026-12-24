@@ -25,8 +25,8 @@
  *    68% of the later ones (solo/JOURNAL.md, 2026-12-24). What is left: a sentence two
  *    checklists share can be met twice in a day, and choosing by an option's length alone
  *    is right more often than chance. Both are held where they are.
- * 2c. Memory over many days is played by three students who know no eye care, and held
- *    where it is. It is not closed: see the section.
+ * 2c. Memory over many days is played by six students who know no eye care, and held
+ *    where it is. It is not closed, and it is why the score is not kept: see the section.
  * 2d. How a question is set: every way, with its chance, to the number.
  * 3. The clock is the clinic's. A patient answered right and in time takes exactly the minutes
  *    the case gives, so a perfect day ends on time and nobody waits. A wrong answer costs the
@@ -948,7 +948,7 @@ for (const t of ["met", "was", "number"]) {
   assert.ok(pct(t, 0) < 1 / CHOICES + 0.03, `a student who knows nothing, by what the day's verdicts printed: ${told}`);
   for (let at = 1; at <= PATIENTS; at += 1) assert.ok(pct(t, at) < 0.38, `by "${t}" at patient ${at}: ${(100 * pct(t, at)).toFixed(1)}%`);
 }
-/* The little there is comes from sentences two checklists share ("Wash hands"; biometry and
+/* The little there is comes from sentences two checklists share ("Perform hand hygiene."; biometry and
    the OCT have fifteen in common). About one question in ten shows a sentence a verdict
    printed earlier that day, and on those the student who remembers what it was is right a
    little more often than chance (38%; 42% before a step's chance followed how many
@@ -1126,18 +1126,73 @@ assert.ok(Math.max(...dropWays.map((w) => w.chance)) / Math.min(...dropWays.map(
    item 6, phase 2c-iv): the word list is there and "often" is a point short. Held on both
    sides, so that a change either way is seen and this stops saying so once it is no
    longer true.
-   These three students are not the ceiling, and the review of this change measured two who
-   are nearer it (solo/JOURNAL.md, 2026-12-24, forty-ninth run). One keeps the "often"
-   memory apart for questions with and without a step named, which is on screen: 70% by
-   day 30 and 91% where no step is named, because none of the "not yet" steps beside such
-   a question is ever the answer to one. One has a word list fitted to the other twenty
-   checklists: 93% where no step is named. Neither is played here, and neither was moved
-   by this change. And nine steps are only ever the answer (below). */
+   These three students are not the ceiling. Three more are played here, and none of them
+   is near chance (solo/JOURNAL.md, 2026-12-24, forty-ninth and fiftieth runs):
+   - "apart": the "often" memory kept apart for questions with and without a step named,
+     which is on screen. 72% by day 30: 95% where no step is named and 63% where one is.
+     Within a checklist none of the "not yet" steps beside a question with no step named
+     is ever the answer to one (across checklists, one sentence that the two eye-drop
+     checklists share is both). So this student knows nothing of order: it has learnt
+     which sentences are answers. The 46% of "often" was the two memories spoiling each
+     other, not a fair draw.
+   - "pair": remembers, for each step named (or none), which sentence was the answer, and
+     picks the one that was most often. 81%. That is an answer key filling up: the review
+     found it right 96 times in 100 where the pair had been met and 29 where it had not.
+   - "fitted": has never played, and has read the other twenty checklists. Each word has
+     a place (0 where a checklist opens, 1 where it ends: the mean over the steps of the
+     other twenty that have it, for a word in two or more), and a sentence the mean of its
+     words'. Where no step is named it picks the sentence that sounds earliest, 88%; where
+     one is, the earliest that sounds later than the step named, 68%. Some of the other
+     twenty's sentences are this checklist's own, word for word: with those left out of
+     the fit the review measured 69% overall.
+   A question comes out one of four ways, counted below: no step named and the answer the
+   first of the three in the checklist's order (30% of questions); a step named and the
+   answer the first (26%), the middle (one "done" beside it, 25%) or the last (two "done",
+   19%). I tried four other ways of setting the questions against these students (the
+   openers never asked; any step with two "not yet" steps asked half the time with no
+   step named, or every time; both): "apart" stayed between 63% and 81% and "fitted"
+   between 68% and 78%. So I stopped trying to close them by the draw. A right answer
+   here cannot tell a student who knows the order from one who remembers the key or how
+   visits tend to go, and that is the reason the score is not kept: a day's result is the
+   day's, and no number here is evidence that a student knows eye care
+   (docs/design-locks.md, "A day in the clinic", criterion 11). All of it is held on both
+   sides, so that a change to the draw or the ledger shows here and the sentences above
+   stop being printed once they are false. And nine steps are only ever the answer
+   (below). */
 const EARLY = ["introduce", "greet", "identity", "identify", "wash", "switch on", "explain", "confirm", "request", "prepare", "seat", "ask", "check", "remove the dust", "consent", "allerg"];
 const LATE = ["record", "document", "file", "print", "save", "disinfect", "clean", "wipe", "switch off", "dispose", "discard", "thank", "inform", "advise", "repeat", "left eye", "result", "review", "at the end"];
 const sounds = (text) => { const e = EARLY.filter((w) => text.includes(w)).length, l = LATE.filter((w) => text.includes(w)).length; return e + l === 0 ? 0.5 : l / (e + l); };
 const best = (values) => { const top = Math.max(...values); return values.map((v, i) => (v === top ? i : -1)).filter((i) => i >= 0); };
 const tally = { often: [0, 0], ever: [0, 0], words: [0, 0] };
+/* "apart", "pair" and "fitted", each counted over all questions, those with no step named
+   (`bare`) and those with one (`named`). */
+const told2 = {};
+/* How each question was set: which of the three, in the checklist's order, the answer is. */
+const forms = { "none named, first": 0, "one named, first": 0, "one named, middle": 0, "one named, last": 0 };
+const count2 = (who, form, got) => { for (const k of [who, `${who} ${form}`]) { told2[k] ??= [0, 0]; told2[k][0] += got; told2[k][1] += 1; } };
+const wordsOf = (text) => text.match(/[a-z']+/g) ?? [];
+/* For each checklist, the places of words in the other twenty. */
+const PLACES = new Map(names.map((name) => {
+  const sums = new Map();
+  for (const other of names) {
+    if (other === name) continue;
+    const steps = stepsOf(other);
+    steps.forEach((x, i) => { for (const w of new Set(wordsOf(said(x.action)))) { const e = sums.get(w) ?? [0, 0]; sums.set(w, [e[0] + i / (steps.length - 1), e[1] + 1]); } });
+  }
+  return [name, new Map([...sums].filter(([, [, n]]) => n >= 2).map(([w, [sum, n]]) => [w, sum / n]))];
+}));
+const PLACED = new Map();
+const placeOf = (procedure, text) => {
+  const key = `${procedure} > ${text}`;
+  if (!PLACED.has(key)) { const at = wordsOf(text).map((w) => PLACES.get(procedure).get(w)).filter((v) => v !== undefined); PLACED.set(key, at.length === 0 ? 0.5 : at.reduce((a, b) => a + b, 0) / at.length); }
+  return PLACED.get(key);
+};
+/* Spelled out once, so that the list is not only its own arithmetic: read from the other
+   twenty checklists, "identity" is checked as a visit opens and "disinfect" comes near its
+   end. */
+const DILATION = "Eye Drop Instillation and Dilation";
+const placed = (w) => PLACES.get(DILATION).get(w);
+assert.ok(placed("identity") > 0.05 && placed("identity") < 0.2 && placed("disinfect") > 0.75 && placed("disinfect") < 0.95, `the fitted list's places: ${placed("identity")}, ${placed("disinfect")}`);
 const STUDENTS = 150;
 const SCORED = 28;
 const UNTIL = 32;
@@ -1145,6 +1200,8 @@ let everWrong = 0;
 let neverAsked = 0;
 for (let student = 0; student < STUDENTS; student += 1) {
   const memory = new Map();
+  const apart = new Map();
+  const pair = new Map();
   for (let d = 1; d <= UNTIL; d += 1) {
     const seed = seedOf(`student ${student} day ${d}`);
     const seen = [];
@@ -1153,7 +1210,16 @@ for (let student = 0; student < STUDENTS; student += 1) {
       const options = q.options.map((o) => text.get(o.step));
       const right = q.options.findIndex((o) => o.why === "next");
       const score = (picks) => (picks.includes(right) ? 1 / picks.length : 0);
+      const form = q.after === null ? "bare" : "named";
+      const dones = q.options.filter((o) => o.why === "done").length;
+      forms[q.after === null ? "none named, first" : `one named, ${["first", "middle", "last"][dones]}`] += 1;
+      const named = q.after === null ? "" : text.get(q.after);
+      const places = options.map((k) => placeOf(patient.procedure, k));
+      const from = q.after === null ? -1 : placeOf(patient.procedure, named);
+      count2("fitted", form, score(best(places.map((v) => (v > from ? -v : -2)))));
       if (d >= SCORED) {
+        count2("apart", form, score(best(options.map((k) => { const [was, shown] = apart.get(`${form} ${k}`) ?? [0, 0]; return (was + 1) / (shown + 3); }))));
+        count2("pair", form, score(best(options.map((k) => pair.get(`${named} > ${k}`) ?? 0))));
         tally.often[0] += score(best(options.map((k) => { const [was, shown] = memory.get(k) ?? [0, 0]; return (was + 1) / (shown + 3); })));
         tally.ever[0] += score(best(options.map((k) => ((memory.get(k)?.[0] ?? 0) > 0 ? 1 : 0))));
         tally.often[1] += 1;
@@ -1164,10 +1230,14 @@ for (let student = 0; student < STUDENTS; student += 1) {
         tally.words[1] += 1;
       }
       for (const o of q.options) if (o.why !== "next") { everWrong += 1; if (!met.has(`${patient.procedure} ${o.step}`)) neverAsked += 1; }
-      seen.push([options, right]);
+      seen.push([options, right, form, named]);
     }
     /* What a day's verdicts print is remembered at the day's end. */
-    for (const [options, right] of seen) options.forEach((k, i) => { const c = memory.get(k) ?? [0, 0]; memory.set(k, [c[0] + (i === right ? 1 : 0), c[1] + 1]); });
+    for (const [options, right, form, named] of seen) {
+      options.forEach((k, i) => { for (const [book, key] of [[memory, k], [apart, `${form} ${k}`]]) { const c = book.get(key) ?? [0, 0]; book.set(key, [c[0] + (i === right ? 1 : 0), c[1] + 1]); } });
+      const key = `${named} > ${options[right]}`;
+      pair.set(key, (pair.get(key) ?? 0) + 1);
+    }
   }
 }
 const rate = (t) => tally[t][0] / tally[t][1];
@@ -1175,10 +1245,23 @@ const many = `by day 30 "often" ${(100 * rate("often")).toFixed(1)}%, "ever" ${(
 assert.ok(tally.often[1] === STUDENTS * (UNTIL - SCORED + 1) * PATIENTS && tally.words[1] > 5000, "the students played");
 assert.ok(rate("often") < 0.48 && rate("ever") < 0.39 && rate("words") < 0.48, many);
 assert.ok(rate("often") > 0.42 && rate("words") > 0.4, `better than I wrote above: say so there, in the engine and in the backlog (${many})`);
+const rate2 = (k) => told2[k][0] / told2[k][1];
+const p2 = (k) => `${(100 * rate2(k)).toFixed(1)}%`;
+const ceilings = `"apart" ${p2("apart")} (no step named ${p2("apart bare")}, one named ${p2("apart named")}), "pair" ${p2("pair")}, "fitted" ${p2("fitted")} (${p2("fitted bare")}, ${p2("fitted named")})`;
+assert.ok(told2.apart[1] === tally.often[1] && told2.pair[1] === tally.often[1] && told2.fitted[1] === STUDENTS * UNTIL * PATIENTS && told2["apart bare"][1] > 1000, "the three were played");
+/* The four ways a question comes out, by their shares of all the questions drawn. */
+const shares = Object.entries(forms).map(([k, n]) => `${k} ${(100 * n / told2.fitted[1]).toFixed(0)}%`).join(", ");
+const shareOf = (k) => forms[k] / told2.fitted[1];
+assert.ok(Object.values(forms).reduce((a, b) => a + b, 0) === told2.fitted[1], "every question is one of the four");
+assert.ok(Math.abs(shareOf("none named, first") - 0.30) < 0.03 && Math.abs(shareOf("one named, first") - 0.26) < 0.03 && Math.abs(shareOf("one named, middle") - 0.25) < 0.03 && Math.abs(shareOf("one named, last") - 0.19) < 0.03, `how the questions come out has moved: say so above, in the engine and in the lock (${shares})`);
+const within = (k, low, high) => rate2(k) > low && rate2(k) < high;
+assert.ok(within("apart", 0.70, 0.76) && within("apart bare", 0.92, 0.98) && within("apart named", 0.61, 0.67), `the memory kept apart has moved: say so above, in the engine and in the lock (${ceilings})`);
+assert.ok(within("pair", 0.78, 0.84), `the answer key remembered has moved: say so above, in the engine, in the lock and in the backlog (${ceilings})`);
+assert.ok(within("fitted", 0.71, 0.77) && within("fitted bare", 0.85, 0.91) && within("fitted named", 0.65, 0.71), `the fitted word list has moved: say so above, in the engine and in the lock (${ceilings})`);
 
 /* One day's plan written out, so that a change to the dice (one roll more or fewer) is seen
    even where every rule still holds. */
 const written = (day) => day.visits.map((v) => v.decisions.map((d) => `${d.step}: ${d.after}>${d.options.map((o) => `${o.step}${o.why[0]}`).join(" ")}`).join(" | ")).join(" / ");
 assert.equal(written(planDay([nctCase, history], 7)), "24: 7>1d 24n 3d / 3: 1>9l 3n 28l");
 
-console.log(`clinic day logic: all assertions passed (a student who knows nothing: ${told}; a sentence met earlier in ${(100 * share).toFixed(1)}% of questions, memory right ${(100 * carried).toFixed(1)}% there; ${many})`);
+console.log(`clinic day logic: all assertions passed (a student who knows nothing: ${told}; a sentence met earlier in ${(100 * share).toFixed(1)}% of questions, memory right ${(100 * carried).toFixed(1)}% there; ${many}; ${ceilings}; the answer is: ${shares})`);
