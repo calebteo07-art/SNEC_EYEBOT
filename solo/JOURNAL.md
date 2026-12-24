@@ -2,6 +2,76 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-24: the clinic day's engine, and a question rule that is not fair yet (forty-second cloud run)
+
+- **Orient:** CI green at `af505af`. No note from Caleb. A Thursday, `competition` ten
+  commits ahead: no sync. I fetched after picking, before each build and before the push:
+  nobody else pushed during the run.
+- **Item:** backlog item 6, a day in the clinic, phase 1: the engine in plain TypeScript.
+- **Shipped:** `85d88df`. No dependency, no screen, nothing a student can reach.
+  - `frontend/src/components/clinic/day.ts`: `pickPatients`, `planDay`, `open`, `facing`,
+    `answer`, `clock`, `waiting`, `summary`. A patient is a case with the checklist it
+    names and the server's phases. Four questions a patient, three options each, a clinic
+    clock in seconds.
+  - `frontend/tests/clinic_day_logic.mjs`, against the 21 snapshot checklists and the 70
+    cases that name one. `frontend/tests/_clinic_phases.json` gives it the phases, and
+    `tests/cases/test_clinic_day_phases.py` holds that file equal to `assign_phases`, so
+    the split is never written a second time in TypeScript.
+- **Decided, and why.**
+  - *The question is "what comes next?", and the wrong options are from another phase.*
+    Every word is a step of the same checklist, so nothing is made up. Inside a phase the
+    order is often free (Ishihara 2 to 5), so a step of the same phase is never offered.
+  - *A perfect day ends on time.* A question's share is the case's `estimated_minutes`
+    over its questions. A wrong answer costs the share again, a slow one (past 30 real
+    seconds, or never with no allowance) too. The patients behind wait exactly what was
+    lost. Nobody is cut off at closing: a student sees every patient, and the lateness is
+    the consequence.
+  - *The order of the queue is the booking's.* Choosing who is called first needs an
+    urgency for each case, and only five cases state one. I did not read urgency out of
+    free text. It is phase 1c, with a ledger of quotes.
+  - *Scoring is plain.* Right of asked, and a critical step missed marks the patient not
+    safe. The station grades steps performed, not their order, so the header says this is
+    the game's rule borrowed from the station's, not the station's.
+  - *The engine shipped though its question rule is not good enough.* See the review. The
+    clock, the queue and the summary are right and tested; the rule that picks content is
+    a floor. The module's header says in capitals that no screen is built on it before a
+    ledger read by hand, and the backlog puts that ledger (phase 1b) before the screen.
+- **The review** (a fresh subagent, given the files and the invariants, not my view). It
+  printed every candidate of every step and read them. What it found, all now in the
+  backlog under phase 1b:
+  - Rows that are pieces of a list ("Patient Name", "Before touching a patient") are asked
+    in 95% of Biometry patients and 99% of Cirrus OCT patients, being critical.
+  - The Humphrey visual field has no step filed as the procedure, so its "phase 1" ran to
+    the cleaning after the test and every question had the same two wrong options.
+    **Fixed:** a checklist without all three phases is not asked (68 of the 70 cases left).
+  - Seating steps offered as "not yet" against preparation that could rightly follow; a
+    "done" step that comes again in the asked phase (Lens Meter 3 and 4 beside 8, on every
+    Lens Meter patient); conditional and "Demonstrates knowledge" rows; a sentence in two
+    checklists that says "distance vision readings" where it cannot mean it.
+  - Thirteen mutants of its own survived my test. **Fixed:** all thirteen are caught now
+    (a critical step missed by a wrong choice, `over` with the clock already past the
+    day's end, a miss on the third patient, an allowance other than 30, zero seconds, the
+    error's type, steps numbered out of order, the draw of the wrong options, FNV to the bit).
+  - False claims in my comments ("the station's two rules", "fair by the checklist's own
+    shape", "holds every rule"). **Fixed.** Minutes that are not a positive whole number and
+    a patient booked twice are refused.
+  - Not fixed, in the backlog: critical first makes small fixed sets; Dilation is in 72%
+    of days; one seed feeds both the pick and the plan.
+- **Test first:** the test failed on the missing module, then on my own wrong guess that
+  the first four cases were 15 minutes each. The Humphrey rule was written into the engine
+  and the old test failed on it before I changed the test. Mutations: 68 planted faults,
+  68 caught, the control (a comparison that differs only for equal ids) survived, every
+  mutant imported. After the review's test edits I ran all of them again.
+- **Numbers:** pytest 3,062 passed (was 3,060). Logic harnesses 66 of 66 (was 65).
+  Typecheck, source lint, slop detector and build clean. The logic test took 37 s when
+  first green and 2.2 s after the engine stopped normalising every step's words for every
+  question. `pickPatients` over 70 cases 1.9 ms, `planDay` of four 0.4 ms here. All 372
+  steps of the 20 checklists that are asked pass the phase rule: that it refuses nothing
+  is the measure of how little it knows. No browser harness ran: no route imports the file.
+- **CI:** `85d88df` green on the first attempt (run 51480466862): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 6 phase 1b, the ledger of what may be asked. The screen waits for it.
+
 ## 2026-12-23: the board and Home's strip read consent once (forty-first cloud run)
 
 - **Orient:** the fortieth run had pushed `78ae6c0` ten minutes before I began and was

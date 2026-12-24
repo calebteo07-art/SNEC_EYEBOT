@@ -497,8 +497,48 @@ journal. Epics ship one phase per run, and every phase works on its own.
 6. **Epic: a day in the clinic.** A practice day built from `cases/`: a queue of patients,
    triage and next-step decisions under a clock, scored against the existing checklists.
    Deterministic, keyless.
-   - Phase 1: the simulation engine in plain TypeScript with logic tests (queue, clock,
-     scoring from the checklist data).
+   - Phase 1 (2026-12-24, `85d88df`): `frontend/src/components/clinic/day.ts`, held by
+     `clinic_day_logic.mjs` and `tests/cases/test_clinic_day_phases.py`. Booked patients,
+     "what comes next?" four times each, a clinic clock, a waiting room, and a summary with
+     every miss. The clock, the queue and the score are sound. The question rule (wrong
+     options from another phase) is a floor and **not fair enough to show a student**.
+   - Phase 1b, next, and phase 2 waits for it: **the ledger of what may be asked.** A file
+     beside the engine (the vision ledger's pattern) that says, for each checklist, which
+     steps may be a question and which may stand beside each as "not yet" or "done", every
+     one read by hand against its sentence and held to the snapshot's words by a pytest, so a
+     changed sentence drops out. The engine asks only from it. What the review of phase 1
+     found, each to be settled there:
+     - Rows that are pieces of a list, not acts: Basic Biometry 7, 8, 10 to 14, 18, 19 and
+       Cirrus OCT 6, 7, 10 to 14 ("Patient Name", "Before touching a patient"), their
+       parent rows ending in a colon, and Cornea Topography 6 "Acquisition". They are
+       critical, so they are asked in 95% of those patients.
+     - Seating and preparing steps filed as `clinical_assessment` ("Position the patient
+       comfortably", "Ensure the patient's eye is dilated", "Prepare the appropriate eye
+       drops") offered as "not yet" against a preparation step that could rightly follow.
+     - A "done" step that comes again in the asked step's own phase: Lens Meter 3 and 4
+       beside 8 (9 cleans the same surfaces), Amsler 8 beside 10, Distance Vision 13
+       beside 20 and 21.
+     - Conditional and device rows ("If the initial IOP reading is ≥ 24mmHg", "For TRK-2P",
+       Distance Vision 14 to 18), "Demonstrates knowledge" rows (I-Care 1 to 5, Biometry 1),
+       "Doctor to examine patient's eyes after the procedure", and steps that hold all
+       through a test (Ishihara 5 and 10) as options or as questions.
+     - Cornea Topography 13 and Humphrey 16 say "distance vision readings": the checklist's
+       own slip. Never shown until the source is corrected (Caleb's, in the database).
+     - The Humphrey visual field has no step filed as the procedure, so it is not asked
+       (two cases name it). It needs phases of its own, written by hand in the ledger.
+     - Critical first makes a small fixed set: Lens Meter always asks 5, 6, 7, 8, and
+       Non-Contact Tonometry never asks a measuring step. Decide a mix (two critical, two
+       others) once the ledger says what is askable.
+     - The pick is by case, so Dilation is in 72% of days. Pick the procedure first.
+     - `pickPatients` and `planDay` draw from the same seed; give each its own stream.
+     - A miss on a 20-minute case costs twice the clock of one on a 10-minute case.
+     - Only the snapshot's phases are held in order; the live database's are not. Refuse a
+       checklist whose phases go backwards.
+     Check: the pytest fails on a ledger entry whose words are not the snapshot's; the logic
+     test fails on an option the ledger does not list.
+   - Phase 1c: who is called first. The order is the booking's today. Choosing it needs
+     an urgency for each case, quoted from the case's own `management.immediate` or
+     `triage_category` (five cases have one): a second ledger.
    - Phase 2: concepts, a lock, then the screen. Check: its harness and the craft gate.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 

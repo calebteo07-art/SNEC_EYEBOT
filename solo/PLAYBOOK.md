@@ -72,10 +72,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - In the cloud `/opt/pw-browsers` holds another Chromium build than this repo's Playwright
   asks for. Symlink its `chromium-*`, `chromium_headless_shell-*` and `ffmpeg-*` folders into
   a scratch folder under the numbers the launch error names; `PLAYWRIGHT_BROWSERS_PATH=` it.
-- A stylesheet moved from `index.css` to a route moves to the end of the cascade. List every
-  equal-weight pair (moved rule, rule that used to follow it) that can land on one element
-  before building, and write the old winner back. A computed-style recording finds these
-  only in the states it visits and with transitions left on: on 2026-12-22 mine had them off.
 - To compare two builds, copy each `.next/standalone` (with `static` and `public`) to a
   scratch folder and serve each on its own port. Before trusting a port, compare its
   stylesheet names with the build's: a server started earlier keeps the port and the old
@@ -203,3 +199,8 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - A flag is tested off against on, over random answers at every length, not only on the
   cases its rule names: on 2026-12-23 three wrong `waits` passed until then. And nothing
   heavy runs beside a browser harness (a mutation run cost it a frame-rate check).
+- A rule over categories is not a reading of the sentences. On 2026-12-24 my "fair by the
+  checklist's shape" passed 52 mutants and my own look at thirty questions; the reviewer
+  printed every candidate and found list fragments, steps that recur and a checklist with no
+  procedure phase. Before a rule picks content, print all it can pick and read it. And time
+  a new logic test: mine took 37 s (words made again for every question) until I looked.
