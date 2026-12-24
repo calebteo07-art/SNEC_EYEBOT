@@ -78,7 +78,7 @@
   box-shadow: 0 6px 0 var(--lb-hue-lo), 0 0 0 8px color-mix(in oklch, var(--lb-hue) 14%, transparent), 0 0 0 16px color-mix(in oklch, var(--lb-hue) 6%, transparent);
 }
 @supports (corner-shape: bevel) {
-  :is(.gm[data-screen="league"], .du-cer) :is(.du-panel, .du-mission, .du-cohort, .du-clock, .du-badge, .du-plate) { corner-shape: bevel; }
+  :is(.gm[data-screen="league"], .du-cer) :is(.du-panel, .du-mission, .du-cohort, .du-clock, .du-badge) { corner-shape: bevel; }
 }
 
 /* ── 1 · The duel ── */
@@ -469,7 +469,7 @@
 
 /* ══ Beside the display ══ */
 .du-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
-.du-mission, .du-cohort, .du-plate {
+.du-mission, .du-cohort {
   padding: 16px;
   border: 2px solid var(--lb-hue-hi);
   border-radius: 18px;
@@ -549,14 +549,6 @@
 .du-res__fold { text-align: center; color: var(--fx-dim); font: 700 var(--ct-size-14) / 1 var(--ct-font-code); }
 .du-cohort__wait { margin: 0; padding: 20px 0; text-align: center; color: var(--fx-dim); font: 700 var(--ct-size-14) / 1.3 var(--ct-font-text); }
 .du-res__all { width: 100%; }
-
-/* An error or an empty cohort: words on a plate, one way forward. Never a fake board. */
-.du-plate { grid-column: 1 / -1; justify-self: center; width: min(560px, 100%); }
-.du-plate .ct-state { padding-block: 8px; }
-.du-plate .ct-state__title { color: var(--ct-white); }
-.du-plate .ct-state__body { color: var(--ct-ink-100); }
-.du-plate .ct-state__glyph { color: var(--ct-ink-200); }
-.du-plate .ct-state--error .ct-state__glyph { color: color-mix(in oklch, var(--ct-danger-500) 60%, var(--ct-white)); }
 
 /* ══ Overlays: a student's card, the help sheet, the weekly result, the replay ══ */
 /* A student's card and the help sheet ride the craft Sheet (focus trap, Esc, the backdrop, the

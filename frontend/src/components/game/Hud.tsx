@@ -2,8 +2,9 @@
 /* The HUD: the game bar every migrated screen shares (Full arcade amendment and the Home
  * lock, docs/design-locks.md 2026-12-14). Left to right: the profile button (the student's
  * Eyecon in a gold ring, the level on its chip, the rank and the XP bar: the ONE level
- * readout), live clocks (a Lumens boost, a streak at risk), the Lumens counter that the coin
- * flight lands in, and the streak flame (the ONE streak numeral).
+ * readout), live clocks (a Lumens boost, a streak at risk, or the lost signal in the streak's
+ * place), the Lumens counter that the coin flight lands in, and the streak flame (the ONE
+ * streak numeral).
  *
  * Kept rules, each with a test:
  *  - an unknown is never a zero: until /api/progress answers there is no level, no Lumens and
@@ -20,6 +21,7 @@ import { boostRemaining, formatCountdown, streakRisk } from "@/aurora/lib/hud";
 import { XP_PER_LEVEL } from "@/lib/legacy/gamification";
 import { rankForLevel } from "@/lib/rank";
 import { cue } from "@/lib/feedback.ts";
+import { SignalPill, useOffline } from "@/components/lost/SignalLost.tsx";
 import { AccountSheet } from "./AccountSheet.tsx";
 import { PoolSwitch } from "./PoolSwitch.tsx";
 import { StreakSheet } from "./StreakSheet.tsx";
@@ -66,6 +68,7 @@ export function Hud() {
   }, []);
 
   const staff = user?.role === "trainer" || user?.role === "admin";
+  const offline = useOffline();
   const open = (which: "account" | "streak") => {
     cue("tap");
     setSheet(which);
@@ -98,7 +101,7 @@ export function Hud() {
         </span>
       </button>
 
-      {staff || ticking ? (
+      {staff || ticking || offline ? (
         <div className="gm-hud__ticker">
           {staff ? <PoolSwitch /> : null}
           {boost ? (
@@ -109,7 +112,7 @@ export function Hud() {
               <span className="gm-sr"> left of your Lumens boost</span>
             </span>
           ) : null}
-          {risk.atRisk ? (
+          {offline ? <SignalPill /> : risk.atRisk ? (
             <span className="gm-pill gm-pill--risk" data-testid="streak-risk">
               <img className="gm-pill__obj" src="/brand/home/streak-flame.webp" alt="" width={44} height={44} />
               <span data-testid="risk-timer">{now === null ? "" : formatCountdown(risk.msLeft)}</span>

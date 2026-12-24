@@ -25,6 +25,8 @@
 @import "./flashcards.css";
 @import "./waiting.css";
 @import "./league.css";
+/* The 404, the crash, and every failed or empty screen: "After hours". After the screens it stands in. */
+@import "./lost.css";
 /* The staff room (/admin), "The staff room" lock 2026-12-16: the room, then one file per part. */
 @import "./staffroom.css";
 @import "./staffroom-today.css";

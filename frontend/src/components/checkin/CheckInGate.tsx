@@ -18,6 +18,8 @@ import { Logo } from "@/aurora/Logo";
 import { cue } from "@/lib/feedback";
 import { isSoundOn, setSoundOn, subscribeSound } from "@/lib/sound";
 import { useIdlePause } from "@/components/craft/useIdlePause";
+import { DoorSlip } from "@/components/lost/DoorCard";
+import { NOTES } from "@/components/lost/lostModel";
 import { Arrow, Cross, SoundGlyph, StationScene, TapGlyph, Tick } from "./art";
 import { IrisLine } from "./IrisLine";
 import { buildLine, sgtToday, skipCost, type LineDetail } from "./line";
@@ -171,7 +173,7 @@ export function CheckInGate() {
   const pose = verdict === "right" ? POSES.right : verdict === "wrong" ? POSES.wrong : POSES.ask;
   const say = verdict === "right" ? "Beep beep! You're through!"
     : verdict === "wrong" ? (right >= 0 ? `So close! Gate ${letter(right)} was the way.` : "So close! It still counts.")
-    : `${hello()}, ${firstNameOf(user?.fullName)}! Which gate today?`;
+    : `${hello()}, ${firstNameOf(user?.fullName)}! ${phase === "failed" ? "The gates are dark. Try a reload." : "Which gate today?"}`;
   const showLanes = phase === "loading" || phase === "question" || phase === "sending" || answered;
   const stampCode = line.todayCode != null ? ` · IR ${line.todayCode}` : "";
 
@@ -196,12 +198,7 @@ export function CheckInGate() {
           <h1 className="ci-gantry__sign">Tap in for today</h1>
           <section className="ci-board" aria-live="polite">
             {phase === "failed" ? (
-              <div className="ci-board__err" role="alert">
-                <p>{apiErrorMessage("Today’s question didn’t load")}</p>
-                <button type="button" className="gm-key gm-key--cream" onClick={() => window.location.reload()}>
-                  <span className="gm-key__face"><span className="gm-key__label">Reload page</span></span>
-                </button>
-              </div>
+              <DoorSlip note={NOTES.checkinFailed} data-testid="checkin-failed" />
             ) : answered && result && q ? (
               <>
                 <p className={`ci-board__head ci-board__head--${verdict}`}>

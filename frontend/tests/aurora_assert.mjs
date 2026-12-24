@@ -797,7 +797,7 @@ await stp.locator('[data-testid="flash-start"]').click({ force: true });
 // error boundary never appear.
 await stp.waitForSelector('[data-testid="flash-note"]', { timeout: 15000 });
 await stp.waitForTimeout(600); // let any (mis)render settle
-if ((await stp.locator('h2:has-text("Something went wrong")').count()) > 0) {
+if ((await stp.locator('[data-testid="crash"]').count()) > 0) {
   console.error("FAIL: stale-shaped flashcard crashed the page (error boundary shown)"); process.exit(1);
 }
 if ((await stp.locator('[data-testid="flash-round"]').count()) > 0) {

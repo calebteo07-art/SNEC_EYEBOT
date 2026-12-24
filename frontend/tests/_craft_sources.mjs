@@ -20,6 +20,8 @@ export const CRAFT_SOURCES = [
   "src/styles/flashcards.css",
   "src/components/waiting",
   "src/styles/waiting.css",
+  "src/components/lost",
+  "src/styles/lost.css",
   "src/components/league",
   "src/styles/league.css",
   "src/components/staffroom",

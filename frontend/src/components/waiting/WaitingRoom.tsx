@@ -10,8 +10,8 @@
  * caseFilter's. */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ALL_LENS, filterCases, toggleRegion, toggleTopic, type ApiTopic, type Lens, type RegionId } from "@/aurora/lib/caseFilter";
-import { apiErrorMessage } from "@/aurora/lib/apiError";
-import { EmptyState, ErrorState } from "@/components/craft/States.tsx";
+import { DoorCard } from "@/components/lost/DoorCard.tsx";
+import { NOTES } from "@/components/lost/lostModel.ts";
 import { GameKey } from "@/components/game/GameKey.tsx";
 import { motionOk } from "@/components/game/motion.ts";
 import { cue } from "@/lib/feedback.ts";
@@ -138,16 +138,9 @@ export function WaitingRoom() {
   if (loading) {
     hall = <p className="wr-note" role="status">Calling the clinic in…</p>;
   } else if (failed) {
-    hall = (
-      <ErrorState
-        title="The waiting room didn’t open"
-        action={<GameKey onClick={() => window.location.reload()}>Reload</GameKey>}
-      >
-        {apiErrorMessage("Couldn’t load your patients")}
-      </ErrorState>
-    );
+    hall = <DoorCard note={NOTES.casesFailed} data-testid="cases-failed" />;
   } else if (!cases.length) {
-    hall = <EmptyState title="No patients yet">Your clinic has no patients waiting yet. Check back soon.</EmptyState>;
+    hall = <DoorCard note={NOTES.casesEmpty} data-testid="cases-empty"><GameKey href="/flashcards">Practise in Cards</GameKey></DoorCard>;
   } else if (!lensed.length) {
     hall = (
       <div className="wr-none" data-testid="nobody">
@@ -166,25 +159,29 @@ export function WaitingRoom() {
     hall = <Hall rows={rows} numbers={numbers} picked={picked} called={calling} onPick={pick} />;
   }
 
+  // Nobody to pick: the signs, the chart, the search and the counter have no job, so they
+  // leave, and the card stands under the board and the consult room's door.
+  const shut = !loading && !cases.length;
+
   return (
-    <div className="wr" data-calling={calling ? "true" : undefined} data-testid="waiting-room">
+    <div className="wr" data-shut={shut || undefined} data-calling={calling ? "true" : undefined} data-testid="waiting-room">
       <h1 className="gm-sr">The waiting room</h1>
-      <Signs
+      {shut ? null : <Signs
         signs={signs}
         total={cases.length}
         topic={lens.topic}
         whole={lens.topic === null && lens.region === "all"}
         onWhole={() => { cue("tap"); look(ALL_LENS, query); }}
         onSign={(key) => { cue("tap"); look(toggleTopic(lens, key), query); }}
-      />
+      />}
       <div className="wr-wall">
-        {sideways ? null : chart}
-        <Kiosk query={query} onQuery={(q) => look(lens, q)} />
+        {sideways || shut ? null : chart}
+        {shut ? null : <Kiosk query={query} onQuery={(q) => look(lens, q)} />}
         <Board
           num={pickedCase ? numbers.get(pickedCase.case_id) : undefined}
           calling={!!calling}
-          waiting={board.waiting}
-          seen={board.seen}
+          waiting={failed ? null : board.waiting}
+          seen={failed ? null : board.seen}
           lens={name}
         />
         <div className="wr-door" aria-hidden="true">
@@ -193,17 +190,17 @@ export function WaitingRoom() {
         </div>
       </div>
       <div className="wr-hall" role="group" aria-label="Patients waiting" data-testid="hall">
-        {sideways ? chart : null}
+        {sideways && !shut ? chart : null}
         {hall}
       </div>
-      <Counter
+      {shut ? null : <Counter
         c={pickedCase}
         num={pickedCase ? numbers.get(pickedCase.case_id) : undefined}
         mode={mode}
         calling={!!calling}
         onMode={chooseMode}
         onCall={callIn}
-      />
+      />}
     </div>
   );
 }

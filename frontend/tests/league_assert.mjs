@@ -880,28 +880,28 @@ try {
     const env = await boot(b);
     const { page } = env;
     await open(env, "error", { settle: false });
-    await page.waitForSelector(".du-plate", { timeout: 60_000 });
+    await page.waitForSelector(T("league-failed"), { timeout: 60_000 });
     const plate = await page.evaluate(() => ({
-      plates: document.querySelectorAll(".du-plate").length,
+      plates: document.querySelectorAll('[data-testid="league-failed"]').length,
       board: ["league-duel", "league-lanes", "league-comms", "league-card", "league-cohort", "league-key", "league-chip"]
         .filter((id) => document.querySelector(`[data-testid="${id}"]`)),
       text: document.querySelector('[data-testid="league-root"]').innerText,
     }));
-    check(plate.plates === 1 && plate.board.length === 0 && /The League didn.t load/.test(plate.text) && (await page.getByRole("button", { name: "Try again" }).count()) === 1,
-      "AC11: an error shows the error plate and its retry, and no board", JSON.stringify(plate.board));
+    check(plate.plates === 1 && plate.board.length === 0 && /Couldn.t load the board/.test(plate.text) && (await page.locator(T("lost-reload")).count()) === 1,
+      "AC11: an error shows the dark door and its reload, and no board", JSON.stringify(plate.board));
     env.s.view = "race";
-    await page.getByRole("button", { name: "Try again" }).click();
-    await page.waitForSelector(T("league-duel"), { timeout: 30_000 }).then(() => ok("AC11: Try again reads the board again"), () => bad("AC11: Try again did not bring the board back"));
+    await page.locator(T("lost-reload")).click({ force: true });
+    await page.waitForSelector(T("league-duel"), { timeout: 30_000 }).then(() => ok("AC11: RELOAD reads the board again"), () => bad("AC11: RELOAD did not bring the board back"));
 
     // A body with no entries list (the tour harness answers every call with {}) is an error,
     // not a board: it once took the whole shell down to "Something went wrong".
     await open(env, "malformed", { settle: false });
-    await page.waitForSelector(".du-plate", { timeout: 60_000 }).catch(() => {});
+    await page.waitForSelector(T("league-failed"), { timeout: 60_000 }).catch(() => {});
     const odd = await page.evaluate(() => ({
       root: !!document.querySelector('[data-testid="league-root"]'),
       text: document.querySelector('[data-testid="league-root"]')?.innerText ?? document.body.innerText.slice(0, 120),
     }));
-    check(odd.root && /The League didn.t load/.test(odd.text), "AC11: a board with no entries list shows the error plate, never a crash", odd.text.slice(0, 120));
+    check(odd.root && /Couldn.t load the board/.test(odd.text), "AC11: a board with no entries list shows the dark door, never a crash", odd.text.slice(0, 120));
 
     await open(env, "loading", { settle: false });
     await page.waitForSelector(T("league-root"), { timeout: 60_000 });
@@ -941,7 +941,7 @@ try {
       && f.warp === "Only ship in Nova · nobody moves up", "AC4-5: a league of one has no duel and says why nobody moves up", JSON.stringify({ iris: f.iris?.text, warp: f.warp }));
     await open(env, "empty");
     f = await page.evaluate(READ);
-    check(!f.duel && f.lanes.length === 0 && same(f.gold, ["league-key"]) && (await page.getByText("Nobody is on the board yet").count()) === 1,
+    check(!f.duel && f.lanes.length === 0 && same(f.gold, ["league-key"]) && (await page.locator(T("league-empty")).getByText("Nobody is on the board yet").count()) === 1,
       "AC11: an empty board says so, with the one gold key", JSON.stringify(f.gold));
     check(env.errors.length === 0, "error, loading and the odd pools raise no page error", env.errors.join(" | "));
     await close(env);

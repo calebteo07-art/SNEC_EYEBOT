@@ -1132,8 +1132,7 @@
   cursor: pointer;
 }
 .fc-rung[aria-checked="true"] { background: linear-gradient(in oklab to bottom, var(--ct-lumen-100), var(--fc-gold)); box-shadow: none; transform: translateY(3px); }
-.fc-tonight__note,
-.fc-wall__note {
+.fc-tonight__note {
   grid-column: 1 / -1;
   padding: var(--ct-space-2) var(--ct-space-3);
   border: 2px solid var(--ct-danger-700);
@@ -1142,7 +1141,6 @@
   color: var(--ct-danger-900);
   font: 600 var(--ct-size-14) / 1.35 var(--ct-font-text);
 }
-.fc-wall__note { justify-self: start; }
 .fc-call__line--bad { color: var(--ct-danger-900); font-weight: 600; }
 .fc-call__line .fc-stars { vertical-align: -3px; }
 /* The pause and leave dialogs stack their keys. */

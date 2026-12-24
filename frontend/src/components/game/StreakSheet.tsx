@@ -3,9 +3,9 @@
  * numeral on a screen), so this sheet shows what the number is made of: the week, the best
  * run, the freeze, and how far the next tier is. The rules are tools/gamification/streak.py. */
 import { Sheet } from "@/components/craft/Sheet.tsx";
-import { ErrorState } from "@/components/craft/States.tsx";
+import { DoorSlip } from "@/components/lost/DoorCard.tsx";
+import { NOTES } from "@/components/lost/lostModel.ts";
 import type { StreakDetail } from "@/hooks/useProgress";
-import { apiErrorMessage } from "@/aurora/lib/apiError";
 import { WeekRow } from "./WeekRow.tsx";
 
 export function StreakSheet({ open, onClose, detail }: { open: boolean; onClose: () => void; detail: StreakDetail | undefined }) {
@@ -37,7 +37,7 @@ export function StreakSheet({ open, onClose, detail }: { open: boolean; onClose:
           </p>
         </div>
       ) : (
-        <ErrorState title="Streak unavailable">{apiErrorMessage("Couldn’t load your streak")}</ErrorState>
+        <DoorSlip note={NOTES.streakFailed} as="h3" reload="blue" data-testid="streak-failed" />
       )}
     </Sheet>
   );

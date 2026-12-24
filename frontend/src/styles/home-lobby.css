@@ -347,7 +347,6 @@ button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
   text-align: center;
 }
 .hl-board__reset b { color: var(--gm-ink); font: 700 var(--ct-size-14) / 1 var(--ct-font-display); }
-.hl-board .ct-state { padding-block: var(--ct-space-5); }
 
 /* ── Free play. ── */
 .hl-play { min-width: 0; }

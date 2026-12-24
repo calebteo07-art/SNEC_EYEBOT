@@ -448,10 +448,9 @@
   background-repeat: no-repeat, repeat, repeat, repeat, repeat;
   scrollbar-width: thin;
 }
-/* Loading, an empty pool, a lens with nobody in it, a search with no match: words on a plate. */
+/* Loading, a lens with nobody in it, a search with no match: words on a plate. */
 .wr-note,
-.wr-none,
-.wr-hall > .ct-state {
+.wr-none {
   justify-self: start;
   max-width: 44ch;
   margin: var(--ct-space-2) 0;
@@ -972,6 +971,26 @@
   }
   .wr-callkey { grid-area: key; margin-top: 0; }
   .wr-callkey .gm-key__face { min-width: 0; min-height: 48px; padding: 0 var(--ct-space-3); font-size: var(--ct-size-16); }
+}
+
+/* ── Nobody to pick: the read failed, or the pool is empty ("After hours"). The signs, the chart,
+   the search and the counter have left; the board and the consult room's door stay on the wall,
+   and the door card stands in the middle of the hall. ── */
+.wr[data-shut] { grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "signs" "wall" "hall"; }
+.wr[data-shut] .wr-wall { display: flex; align-items: flex-end; justify-content: center; gap: 36px; min-height: 220px; padding: 26px 0 0; }
+.wr[data-shut] .wr-board { width: 420px; align-self: center; }
+.wr[data-shut] .wr-door { width: 150px; height: 200px; }
+.wr[data-shut] .wr-hall { display: grid; align-content: start; justify-items: center; padding-top: 28px; overflow: visible; }
+@media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
+  .wr[data-shut] .wr-wall { display: block; min-height: 0; padding: 6px 0 14px; }
+  .wr[data-shut] .wr-door { display: none; }
+  .wr[data-shut] .wr-board { width: auto; }
+  .wr[data-shut] .wr-hall { padding-bottom: var(--ct-space-5); }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .wr[data-shut] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "hall"; }
+  .wr[data-shut] .wr-wall { display: none; }
+  .wr[data-shut] .wr-hall { align-content: center; margin: 0 calc(-1 * var(--gm-pad)); padding: var(--ct-space-2) var(--gm-pad); background-size: 0 100%, 23px 19px, 31px 27px, 17px 29px, 37px 23px; }
 }
 
 /* ── Motion. Picking and lighting are transitions above; these are the moments and the loop,

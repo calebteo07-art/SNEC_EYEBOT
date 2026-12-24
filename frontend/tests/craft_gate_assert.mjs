@@ -212,6 +212,24 @@ CRAFT_STATES.push(
   { route: "/leaderboard", state: "monday", vps: ["phone"], ...league("monday") },
   { route: "/leaderboard", state: "ember", vps: ["phone"], ...league("ember") },
 );
+/* "After hours" (docs/design-locks.md, "404, error and empty states"): the 404, the crash, a door
+   card failed and empty, a slip and the staff note. lost_assert drives every other failure; these
+   are one of each piece. Breaking a read is what the audit is of, so `expects` names the console
+   lines that breakage itself writes, and any other error still fails. */
+const down = (r) => r.fulfill(J({ detail: "down" }, 500));
+const shows = (id) => (page) => page.waitForSelector(`[data-testid="${id}"]`, { timeout: 30000 });
+CRAFT_STATES.push(
+  { route: "/no/such/room", state: "404", enter: shows("lost"), expects: /status of 404/ },
+  {
+    route: "/homepage", state: "crash", enter: shows("crash"), expects: /^\[EyeBot [0-9A-F]{6}\]|^TypeError/,
+    setup: (ctx) => ctx.route("**/api/home", (r) => r.fulfill(J({ quests: [null], chest: null, boost: null, league: null }))),
+  },
+  { route: "/cases", state: "failed", enter: shows("cases-failed"), expects: /status of 500/, setup: (ctx) => ctx.route("**/api/cases", down) },
+  { route: "/cases", state: "empty", enter: shows("cases-empty"), setup: (ctx) => ctx.route("**/api/cases", (r) => r.fulfill(J({ cases: [] }))) },
+  { route: "/leaderboard", state: "failed", enter: shows("league-failed"), expects: /status of 500/, setup: (ctx) => ctx.route("**/api/leaderboard**", down) },
+  { route: "/checkin", state: "failed", enter: shows("checkin-failed"), expects: /status of 500/, setup: (ctx) => ctx.route("**/api/checkin/question", down) },
+  { route: "/admin/no-such-page", state: "staff 404", user: admin, enter: shows("staff-note"), expects: /status of 404/ },
+);
 /* The staff room (docs/design-locks.md, "The staff room", 2026-12-16): every /admin route, as an
    admin so Accounts and Audit render, waiting until the room has read its data. */
 const roomReady = async (page) => {
@@ -225,7 +243,7 @@ const SCREENS = [...CRAFT_ROUTES.map((route) => (route === "/flashcards" ? { rou
 const METADATA_ROUTES = [
   "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001/talk", "/flashcards",
   "/leaderboard", "/studio", "/admin", "/admin/students", "/admin/students/S001", "/admin/topics",
-  "/admin/accounts", "/admin/audit", "/craft",
+  "/admin/accounts", "/admin/audit", "/craft", "/no/such/room", "/admin/no-such-page",
 ];
 const VIEWPORTS = [
   { tag: "phone", width: 390, height: 844, coarse: true },
@@ -267,7 +285,7 @@ check(distinct.size === METADATA_ROUTES.length, "every route has its own <title>
 
 /* ── 2. The per-viewport audit. ── */
 const b = await chromium.launch();
-for (const { route, state, enter, init, setup, user, vps } of SCREENS) {
+for (const { route, state, enter, init, setup, user, vps, expects } of SCREENS) {
   const name = state ? `${route} (${state})` : route;
   for (const vp of VIEWPORTS.filter((v) => !vps || vps.includes(v.tag))) {
     const at = `${name} @ ${vp.tag}`;
@@ -286,7 +304,8 @@ for (const { route, state, enter, init, setup, user, vps } of SCREENS) {
     await page.waitForTimeout(400);
     if (CANARY) await plantCanaries(page);
 
-    check(errors.length === 0, `${at}: no console errors on load`, errors);
+    const surprises = errors.filter((e) => !expects?.test(e));
+    check(surprises.length === 0, `${at}: no console errors on load`, surprises);
 
     const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
     check(coarse === vp.coarse, `${at}: pointer is ${vp.coarse ? "coarse" : "fine"} as emulated`);

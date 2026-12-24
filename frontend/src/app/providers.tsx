@@ -3,7 +3,7 @@
  * fx layer (fluid WebGL canvas, preloader, route-wipe transition, motion/audio
  * providers, Lenis smooth-scroll) is gone; the AURORA shell drives its own calm,
  * CSS-only motion. What remains is data + auth + chrome:
- *   QueryClientProvider[ ErrorBoundary[ OfflineBanner, AuthProvider[ children,
+ *   QueryClientProvider[ ErrorBoundary[ SignalLost, AuthProvider[ children,
  *   Toaster ] ], Devtools(dev) ]
  */
 import { useEffect, type ReactNode } from "react";
@@ -13,7 +13,7 @@ import { Toaster } from "sonner";
 import { queryClient } from "@/lib/queryClient";
 import { AuthProvider } from "@/screens/AuthContext";
 import { ErrorBoundary } from "@/screens/ErrorBoundary";
-import { OfflineBanner } from "@/screens/OfflineBanner";
+import { SignalLost } from "@/components/lost/SignalLost.tsx";
 import { RewardProvider } from "@/aurora/rewards/RewardProvider";
 import { TourProvider } from "@/aurora/tour/TourProvider";
 
@@ -28,7 +28,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ErrorBoundary>
-        <OfflineBanner />
+        <SignalLost />
         <AuthProvider>
           <RewardProvider>
             {/* Wraps children (not a sibling) so CheckInGuard can read tour state and

@@ -18,7 +18,8 @@ import { useClaimQuest } from "@/hooks/useHome";
 import { apiErrorMessage } from "@/aurora/lib/apiError";
 import { cue } from "@/lib/feedback.ts";
 import { CheckGlyph } from "@/components/craft/glyphs.tsx";
-import { ErrorState } from "@/components/craft/States.tsx";
+import { DoorSlip } from "@/components/lost/DoorCard.tsx";
+import { NOTES } from "@/components/lost/lostModel.ts";
 import { toast } from "@/components/craft/Toast.tsx";
 import { GameKey } from "@/components/game/GameKey.tsx";
 import { flyLumens } from "@/components/game/flight.ts";
@@ -165,7 +166,7 @@ export function QuestBoard({
           <li className="hl-quest hl-quest--ghost" /><li className="hl-quest hl-quest--ghost" /><li className="hl-quest hl-quest--ghost" />
         </ol>
       ) : (
-        <ErrorState title="Quests unavailable">{apiErrorMessage("Couldn’t load today’s quests")}</ErrorState>
+        <DoorSlip note={NOTES.questsFailed} as="h3" reload="blue" data-testid="quests-failed" />
       )}
       <p className="gm-sr" role="status">{said}</p>
     </section>

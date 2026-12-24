@@ -7,6 +7,8 @@ import { useRef, type KeyboardEvent } from "react";
 import type { FlashcardSetInfo } from "@/hooks/useFlashcards";
 import { isLadderCleared, nextLevel, rungWord } from "@/aurora/lib/deckLadder";
 import { GameKey } from "@/components/game/GameKey.tsx";
+import { DoorSlip } from "@/components/lost/DoorCard.tsx";
+import { NOTES } from "@/components/lost/lostModel.ts";
 import { cue } from "@/lib/feedback.ts";
 import { TONIGHT_WHY, topicArt, topicBlurb, type TonightWhy } from "./rules.ts";
 import type { FlashTaunt } from "./taunts.ts";
@@ -118,12 +120,10 @@ export function DeckPick(p: DeckPickProps) {
 
       <section className="fc-wall" aria-busy={!p.sets && !p.topicsFailed}>
         <h2 className="fc-wall__head">All decks {sets.length > 0 && <small>{sets.length} topics</small>}</h2>
-        {p.topicsFailed && !p.sets && (
-          <p className="fc-wall__note" role="alert" data-testid="flash-topics-failed">
-            Your decks did not load. The review mix still plays; reload to see the rest.
-          </p>
-        )}
-        <ul className="fc-posters" role="radiogroup" aria-label="Pick a deck" ref={wall}>
+        {p.topicsFailed && !p.sets ? (
+          // The review mix is already Tonight's deck, so a wall of that one poster says nothing.
+          <DoorSlip note={NOTES.decksFailed} as="h3" reload="blue" data-testid="flash-topics-failed" />
+        ) : <ul className="fc-posters" role="radiogroup" aria-label="Pick a deck" ref={wall}>
           {keys.map((key, i) => {
             const s = sets[i - 1];
             const on = key === p.choice.key;
@@ -142,7 +142,7 @@ export function DeckPick(p: DeckPickProps) {
               </li>
             );
           })}
-        </ul>
+        </ul>}
       </section>
     </div>
   );
