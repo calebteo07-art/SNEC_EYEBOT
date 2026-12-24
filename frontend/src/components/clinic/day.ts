@@ -1,14 +1,21 @@
 /* A day in the clinic: the engine. No screen, no network, no words of its own.
  *
  * A day is a list of booked patients. Each is a case with the checklist the station grades
- * it against, every step carrying the phase the server gave it (tools/cases/phase_split.py:
- * 1 preparation, 2 the procedure, 3 what comes after). For each patient the engine asks a
- * few times "what comes next?" and runs a clinic clock on the answers.
+ * it against. For each patient the engine asks a few times "what comes next?" and runs a
+ * clinic clock on the answers.
  *
- *   - The wrong options are steps of the same checklist from another phase: one not due
- *     yet, or one already done. The order inside a phase is not always the only right one,
- *     so a step of the same phase is never an option. A checklist the server could not split
- *     into all three phases is not asked at all.
+ *   - What is asked is the ledger's (asks.json), and nothing else. I read every sentence of
+ *     the 21 checklists and wrote down which steps are one act with one place in the order,
+ *     and for each of them which steps can only come after it ("not yet") and which must
+ *     come before it and are not done again ("done"). A rule over categories was tried first
+ *     and was not fair: it asked about pieces of lists and offered steps a clinician could
+ *     defend (solo/JOURNAL.md, 2026-12-24).
+ *   - The ledger quotes each step it names. A step is shown only while the checklist in hand
+ *     still says those words, and says them once; a step beside a question only while it is
+ *     still on the side of the step asked where the ledger read it. A sentence someone edits
+ *     drops out of the game until it is read again, and takes with it any question it leaves
+ *     short. The reading is a judgement, reviewed once (solo/JOURNAL.md, 2026-12-24): the
+ *     tests hold its floors, not its fairness.
  *   - The clock is the clinic's, in seconds. A patient answered right and in time takes
  *     exactly the minutes the case gives (`estimated_minutes`), so a perfect day ends on time
  *     and nobody waits. A wrong answer costs the step again, a slow one too, and the patients
@@ -17,17 +24,13 @@
  *     decision counts the same, and a critical step missed marks the patient not safe. The
  *     station grades steps performed, not their order: this is the game's rule, not its.
  *
- * NOT YET FAIR ENOUGH TO SHOW A STUDENT. The phase rule is a floor. Read against the real
- * sentences (solo/JOURNAL.md, 2026-12-24) it still offers rows that are fragments of a list,
- * steps that recur, conditional steps and seating steps that a clinician could defend. No
- * screen is built on this until a ledger of the steps read by hand says which may be asked
- * and which may stand beside them (solo/BACKLOG.md, item 6, phase 1b).
- *
  * Every sentence a student reads is a step's own `action`; the engine deals in step numbers.
- * A checklist's order is the order its steps are given in. tests/clinic_day_logic.mjs holds
- * the rules here against the real checklists and cases. */
+ * A checklist's order is the order its steps are given in. frontend/tests/clinic_day_logic.mjs holds
+ * the rules here against the real checklists and cases, and tests/cases/test_clinic_asks.py
+ * holds the ledger's quotes to the checklists. */
+import asks from "./asks.json" with { type: "json" };
 
-export interface Step { number: number; action: string; critical: boolean; category: string; phase: number }
+export interface Step { number: number; action: string; critical: boolean; category: string }
 /** A booked patient: a case, the checklist it resolves to, and the minutes the case gives. */
 export interface Patient { id: string; name: string; procedure: string; minutes: number; steps: Step[] }
 
@@ -51,42 +54,63 @@ export const PATIENTS = 4;
 /** The real seconds a question may take. */
 export const ALLOWANCE = 30;
 
-/* What may be offered as "not yet": an act on the patient, or what follows one. Setting up a
-   machine, a safety check or a word to the patient ahead of its place is not always wrong. */
-const ACTS: readonly string[] = ["medication", "post_procedure", "documentation"];
-const act = (category: string) => category.startsWith("clinical_") || ACTS.includes(category);
-/* What is never offered as "done": a step one may rightly do again. */
-const REPEATED: readonly string[] = ["infection_control", "patient_education"];
+/** The ledger: for each checklist, the steps that may be asked, the steps that may stand
+ *  beside each, and the sentence of every step named. */
+export interface Ledger {
+  checklists: { procedure: string; words: { [number: string]: string | undefined }; asks: { step: number; later: number[]; done: number[] }[] }[];
+}
+export const LEDGER: Ledger = asks;
 
-const words = (s: Step) => s.action.toLowerCase().replace(/\s+/g, " ").trim();
+/* A sentence as it is compared: capitals and spacing aside. Kept by sentence, of which the
+   checklists have a few hundred: a day reads the same ones over and over. */
+const SAID = new Map<string, string>();
+function said(text: string): string {
+  let out = SAID.get(text);
+  if (out === undefined) {
+    out = text.toLowerCase().replace(/\s+/g, " ").trim();
+    SAID.set(text, out);
+  }
+  return out;
+}
 
-/* The steps whose words the checklist has once: the only ones ever offered as wrong. */
-function once(steps: readonly Step[]): Step[] {
+/* The ledger read against the checklist in hand: each step that may be asked, in the
+   checklist's order, with what may stand beside it. A named step stands only where the
+   checklist has that number, says the ledger's words there, and says them nowhere else. A
+   "not yet" that no longer comes after the step asked is dropped, a "done" that no longer
+   comes before it too, and a question left with fewer than two beside it is not asked. */
+function read(procedure: string, steps: readonly Step[], ledger: Ledger): { step: Step; later: Step[]; done: Step[] }[] {
+  const entry = ledger.checklists.find((c) => c.procedure === procedure);
+  if (!entry) return [];
+  const words = steps.map((s) => said(s.action));
   const count = new Map<string, number>();
-  const said = steps.map(words);
-  for (const w of said) count.set(w, (count.get(w) ?? 0) + 1);
-  return steps.filter((_, i) => count.get(said[i]) === 1);
-}
-
-/** The steps that may stand beside `number` as wrong options, each list in checklist order. */
-export function candidates(steps: readonly Step[], number: number, single: readonly Step[] = once(steps)): { later: Step[]; done: Step[] } {
-  const step = steps.find((s) => s.number === number);
-  if (!step) throw new RangeError(`the checklist has no step ${number}`);
-  return {
-    later: single.filter((s) => s.phase > step.phase && act(s.category)),
-    done: single.filter((s) => s.phase < step.phase && !REPEATED.includes(s.category)),
+  for (const w of words) count.set(w, (count.get(w) ?? 0) + 1);
+  const at = (number: number) => {
+    const i = steps.findIndex((s) => s.number === number);
+    const quote = entry.words[String(number)];
+    return i >= 0 && quote !== undefined && words[i] === said(quote) && count.get(words[i]) === 1 ? i : -1;
   };
+  const out: { at: number; step: Step; later: Step[]; done: Step[] }[] = [];
+  for (const ask of entry.asks) {
+    const i = at(ask.step);
+    if (i < 0) continue;
+    const later = ask.later.map(at).filter((j) => j > i).sort((a, b) => a - b).map((j) => steps[j]);
+    const done = ask.done.map(at).filter((j) => j >= 0 && j < i).sort((a, b) => a - b).map((j) => steps[j]);
+    if (later.length + done.length >= CHOICES - 1) out.push({ at: i, step: steps[i], later, done });
+  }
+  return out.sort((a, b) => a.at - b.at).map(({ step, later, done }) => ({ step, later, done }));
 }
 
-/** The steps a question can be about: two others can stand beside each. None where the
- *  checklist lacks a phase: with no procedure found, "before" and "after" mean nothing. */
-export function askable(steps: readonly Step[]): Step[] {
-  if (![1, 2, 3].every((phase) => steps.some((s) => s.phase === phase))) return [];
-  const single = once(steps);
-  return steps.filter((s) => {
-    const { later, done } = candidates(steps, s.number, single);
-    return later.length + done.length >= CHOICES - 1;
-  });
+/** The steps that may stand beside `number` as wrong options, each list in checklist order.
+ *  Both are empty for a step the ledger does not ask. */
+export function candidates(procedure: string, steps: readonly Step[], number: number, ledger: Ledger = LEDGER): { later: Step[]; done: Step[] } {
+  if (!steps.some((s) => s.number === number)) throw new RangeError(`the checklist has no step ${number}`);
+  const found = read(procedure, steps, ledger).find((a) => a.step.number === number);
+  return { later: found?.later ?? [], done: found?.done ?? [] };
+}
+
+/** The steps a question can be about, in the checklist's order. */
+export function askable(procedure: string, steps: readonly Step[], ledger: Ledger = LEDGER): Step[] {
+  return read(procedure, steps, ledger).map((a) => a.step);
 }
 
 /** A seed from a text (FNV-1a), so a day can be named: a date and a student. */
@@ -117,18 +141,20 @@ function shuffled<T>(items: readonly T[], roll: () => number): T[] {
 /** The day's patients: a different procedure each where there are enough, then others. Only
  *  cases with a patient's full number of questions, and (ids being different) the same
  *  whatever order they come in. */
-export function pickPatients(pool: readonly Patient[], seed: number, count = PATIENTS): Patient[] {
+export function pickPatients(pool: readonly Patient[], seed: number, count = PATIENTS, ledger: Ledger = LEDGER): Patient[] {
   const roll = dice(seed);
-  const able = pool.filter((p) => askable(p.steps).length >= DECISIONS).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const able = pool.filter((p) => askable(p.procedure, p.steps, ledger).length >= DECISIONS).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const order = shuffled(able, roll);
   const firsts = order.filter((p, i) => order.findIndex((o) => o.procedure === p.procedure) === i);
   return [...firsts, ...order.filter((p) => !firsts.includes(p))].slice(0, count);
 }
 
-/* A patient's questions: critical steps are chosen before any other, and the chosen are asked
-   in the checklist's order. One
-   wrong option from each side where the checklist has both. */
-function decisionsFor(patient: Patient, roll: () => number): Decision[] {
+/* A patient's questions: half of them critical steps and half not, drawn, where the ledger
+   has that many of each. Where one kind runs short the other fills its places (only one
+   kind can have any left over, so the order of the two fills decides nothing). The chosen
+   are asked in the checklist's order, with one wrong option from each side where the
+   ledger gives both. */
+function decisionsFor(patient: Patient, roll: () => number, ledger: Ledger): Decision[] {
   const { steps } = patient;
   if (!Number.isInteger(patient.minutes) || patient.minutes <= 0) throw new RangeError(`${patient.id} is booked for ${patient.minutes} minutes`);
   const seen = new Set<number>();
@@ -136,14 +162,16 @@ function decisionsFor(patient: Patient, roll: () => number): Decision[] {
     if (seen.has(s.number)) throw new RangeError(`${patient.id} has step ${s.number} twice`);
     seen.add(s.number);
   }
-  const can = askable(steps);
-  if (can.length === 0) throw new RangeError(`${patient.id} has nothing to ask: no step has two others to stand beside it`);
-  const chosen = [...shuffled(can.filter((s) => s.critical), roll), ...shuffled(can.filter((s) => !s.critical), roll)]
+  const can = read(patient.procedure, steps, ledger);
+  if (can.length === 0) throw new RangeError(`${patient.id} has nothing to ask: the ledger allows no question on its checklist as it stands`);
+  const critical = shuffled(can.filter((a) => a.step.critical), roll);
+  const others = shuffled(can.filter((a) => !a.step.critical), roll);
+  const half = DECISIONS / 2;
+  const chosen = [...critical.slice(0, half), ...others.slice(0, half), ...critical.slice(half), ...others.slice(half)]
     .slice(0, DECISIONS)
-    .sort((a, b) => steps.indexOf(a) - steps.indexOf(b));
+    .sort((a, b) => can.indexOf(a) - can.indexOf(b));
   const share = (patient.minutes * 60) / chosen.length;
-  return chosen.map((step) => {
-    const { later, done } = candidates(steps, step.number);
+  return chosen.map(({ step, later, done }) => {
     const a = shuffled(later, roll);
     const b = shuffled(done, roll);
     const beside: Option[] = a.length > 0 && b.length > 0
@@ -155,12 +183,12 @@ function decisionsFor(patient: Patient, roll: () => number): Decision[] {
 
 /** The day: the patients in the order given, each booked for the second the one before is
  *  due to leave. */
-export function planDay(patients: readonly Patient[], seed: number, allowance: number | null = ALLOWANCE): Day {
+export function planDay(patients: readonly Patient[], seed: number, allowance: number | null = ALLOWANCE, ledger: Ledger = LEDGER): Day {
   const roll = dice(seed);
   if (new Set(patients.map((p) => p.id)).size !== patients.length) throw new RangeError("a patient is booked twice in one day");
   let booked = 0;
   const visits = patients.map((patient) => {
-    const visit: Visit = { patient, booked, decisions: decisionsFor(patient, roll) };
+    const visit: Visit = { patient, booked, decisions: decisionsFor(patient, roll, ledger) };
     booked += patient.minutes * 60;
     return visit;
   });
@@ -193,8 +221,9 @@ function at(day: Day, n: number): { visit: number; index: number } | null {
 }
 
 /** The question in front of the student, or null once the day has ended. `done` is every
- *  step before the one asked, a "done" option among them: a screen that lists it whole gives
- *  that option away. */
+ *  step before the one asked: the question's "done" option, where it has one, is among them,
+ *  and so are steps the ledger never shows. A screen that lists it whole gives the option
+ *  away and shows what the ledger left out. */
 export interface Facing { visit: number; index: number; patient: Patient; decision: Decision; done: Step[] }
 export function facing(state: State): Facing | null {
   const where = at(state.day, state.answers.length);

@@ -2,18 +2,18 @@
  *
  * The day is a list of booked patients, each a case with its own checklist. For each one the
  * engine asks a few times "what comes next?", and a clinic clock runs on the answers. This
- * holds the rules to the real checklists (the snapshot in tests/fixtures, with the server's
- * phases from _clinic_phases.json, itself held by tests/cases/test_clinic_day_phases.py) and
- * to the cases in cases/ that name one of them.
+ * holds the rules to the real checklists (the snapshot in tests/fixtures), to the ledger of
+ * what may be asked (src/components/clinic/asks.json, its quotes held to the snapshot by
+ * tests/cases/test_clinic_asks.py) and to the cases in cases/ that name a checklist.
  *
- * 1. The wrong options are steps of the same
- *    checklist from another phase: one that is not due yet (an act on the patient, or what
- *    follows it), or one already done. Never a step one may rightly repeat (cleaning hands,
- *    reassuring), and never words the checklist has twice. A checklist without all three
- *    phases is not asked. This is a floor and not yet fair enough for a student: day.ts says
- *    what a reading of the sentences found.
+ * 1. The engine asks what the ledger lists and nothing else: a step is a question only if
+ *    the ledger asks it, and the steps beside it are the ledger's for that step. A step is
+ *    shown only while the checklist in hand says the ledger's words for it, once, and (for a
+ *    step beside the one asked) on the side of it the ledger read. A question left with
+ *    fewer than two beside it is not asked.
  * 2. A plan is made again from its seed. Every option is a step of that patient's checklist,
- *    one is next, and the critical steps are asked before any other.
+ *    one is next, and the questions are half critical steps and half not where the ledger
+ *    has that many of each.
  * 3. The clock is the clinic's. A patient answered right and in time takes exactly the minutes
  *    the case gives, so a perfect day ends on time and nobody waits. A wrong answer costs the
  *    step again, a slow one too, and the patients behind wait that long.
@@ -27,20 +27,22 @@ import assert from "node:assert";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import {
-  ALLOWANCE, CHOICES, DECISIONS, PATIENTS,
+  ALLOWANCE, CHOICES, DECISIONS, LEDGER, PATIENTS,
   answer, askable, candidates, clock, facing, open, pickPatients, planDay, seedOf, summary, waiting,
 } from "../src/components/clinic/day.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const snapshot = JSON.parse(readFileSync(path.join(ROOT, "tests/fixtures/procedure_checklists.json"), "utf8"));
-const phases = JSON.parse(readFileSync(path.join(import.meta.dirname, "_clinic_phases.json"), "utf8"));
+const ledger = JSON.parse(readFileSync(path.join(ROOT, "frontend/src/components/clinic/asks.json"), "utf8"));
 const stepsOf = (name) => {
   const c = snapshot.find((x) => x.procedure_name === name);
-  return c.steps.map((s, i) => ({ number: s.step_number, action: s.action, critical: s.critical, category: s.category, phase: phases[name][i] }));
+  return c.steps.map((s) => ({ number: s.step_number, action: s.action, critical: s.critical, category: s.category }));
 };
 const names = snapshot.map((c) => c.procedure_name);
 assert.equal(names.length, 21, "the snapshot's 21 checklists");
-assert.deepEqual(Object.keys(phases).sort(), [...names].sort(), "a list of phases for each");
+assert.deepEqual(LEDGER, ledger, "the engine's ledger is the file");
+assert.deepEqual(ledger.checklists.map((c) => c.procedure), names, "an entry for each");
+const entryOf = (name) => ledger.checklists.find((c) => c.procedure === name);
 
 /* The cases that name one of those checklists: the day's real patients. */
 const cases = readdirSync(path.join(ROOT, "cases")).filter((f) => f.endsWith(".json")).sort()
@@ -49,9 +51,8 @@ const real = cases.filter((c) => names.includes(c.checklist_procedure)).map((c) 
   id: c.case_id, name: c.patient.name, procedure: c.checklist_procedure, minutes: c.estimated_minutes, steps: stepsOf(c.checklist_procedure),
 }));
 assert.equal(real.length, 70, "70 cases name a checklist in the snapshot");
-/* Two of them name the Humphrey visual field, which is not asked (section 1). */
-const bookable = real.filter((p) => p.procedure !== "Humphrey Visual Field");
-assert.equal(bookable.length, 68);
+/* Every one of them can be booked: the ledger gives each checklist a patient's questions. */
+const bookable = real;
 
 const words = (s) => s.action.toLowerCase().replace(/\s+/g, " ").trim();
 const nums = (steps) => steps.map((s) => s.number);
@@ -62,87 +63,129 @@ assert.equal(DECISIONS, 4, "four questions a patient");
 assert.equal(PATIENTS, 4, "four patients a day: sixteen questions");
 assert.equal(ALLOWANCE, 30, "thirty seconds a question: sixteen fit eight minutes");
 
-const LATER_OK = (cat) => cat.startsWith("clinical_") || ["medication", "post_procedure", "documentation"].includes(cat);
-const DONE_NO = ["infection_control", "patient_education"];
+/* The whole ledger, on the checklists it was read from: the steps asked are the ledger's, the
+   steps beside each are the ledger's, and there is no other. */
+let listed = 0;
 for (const name of names) {
   const steps = stepsOf(name);
-  const count = new Map();
-  for (const s of steps) count.set(words(s), (count.get(words(s)) ?? 0) + 1);
+  const entry = entryOf(name);
+  assert.deepEqual(nums(askable(name, steps)), entry.asks.map((a) => a.step), `${name}: the steps asked are the ledger's, in the checklist's order`);
   for (const step of steps) {
-    const { later, done } = candidates(steps, step.number);
-    for (const s of later) {
-      assert.ok(s.phase > step.phase, `${name} ${step.number}: "not yet" is a step of a later phase (${s.number})`);
-      assert.ok(LATER_OK(s.category), `${name} ${step.number}: "not yet" is an act on the patient or what follows it, never ${s.category} (${s.number})`);
-    }
-    for (const s of done) {
-      assert.ok(s.phase < step.phase, `${name} ${step.number}: "done" is a step of an earlier phase (${s.number})`);
-      assert.ok(!DONE_NO.includes(s.category), `${name} ${step.number}: a step one may rightly repeat is never "done" (${s.number}, ${s.category})`);
-    }
-    for (const s of [...later, ...done]) assert.equal(count.get(words(s)), 1, `${name} ${step.number}: words the checklist has twice are never an option (${s.number})`);
-    /* Nothing that passes the rule is left out: the lists are the rule, whole. */
-    assert.deepEqual(nums(later), nums(steps.filter((s) => s.phase > step.phase && LATER_OK(s.category) && count.get(words(s)) === 1)), `${name} ${step.number}: every "not yet" there is`);
-    assert.deepEqual(nums(done), nums(steps.filter((s) => s.phase < step.phase && !DONE_NO.includes(s.category) && count.get(words(s)) === 1)), `${name} ${step.number}: every "done" there is`);
+    const ask = entry.asks.find((a) => a.step === step.number);
+    const { later, done } = candidates(name, steps, step.number);
+    assert.deepEqual(nums(later), ask ? ask.later : [], `${name} ${step.number}: "not yet" is what the ledger lists, and nothing it does not`);
+    assert.deepEqual(nums(done), ask ? ask.done : [], `${name} ${step.number}: "done" is what the ledger lists, and nothing it does not`);
+    listed += later.length + done.length;
   }
 }
-/* Spelled out once on the checklists themselves, so the rule above cannot be wrong together
-   with the code. Dilation: 1 to 4 prepare, 5 to 13 are the procedure, 14 to 16 come after. */
+assert.equal(listed, ledger.checklists.reduce((n, c) => n + c.asks.reduce((m, a) => m + a.later.length + a.done.length, 0), 0));
+/* Some of it spelled out on the checklists themselves, so that the loop above is not all
+   there is. Dilation, at "instil the drop" (12): closing the eye, the waste and the record
+   come after; the order, the identity, the right eye, the drops and the allergy are behind. */
 const dilation = stepsOf("Eye Drop Instillation and Dilation");
-assert.deepEqual(phases["Eye Drop Instillation and Dilation"], [1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3]);
-/* Before "identify the patient": preparing the drops, positioning, instilling, and what
-   follows. Not the allergy check (6, a safety check), the explaining (7, 8), the hand hygiene
-   (9, 14). */
-assert.deepEqual(nums(candidates(dilation, 3).later), [5, 10, 11, 12, 13, 15, 16]);
-assert.deepEqual(nums(candidates(dilation, 3).done), [], "nothing is done before the first phase");
-/* At "instil the drop": after it only what phase 3 has (not its hand hygiene), and behind it
-   the four checks of phase 1. */
-assert.deepEqual(nums(candidates(dilation, 12).later), [15, 16]);
-assert.deepEqual(nums(candidates(dilation, 12).done), [1, 2, 3, 4]);
-assert.deepEqual(nums(candidates(dilation, 16).later), [], "nothing is later than the last phase");
-assert.deepEqual(nums(candidates(dilation, 16).done), [1, 2, 3, 4, 5, 6, 10, 11, 12, 13], "behind the last phase: everything but the explaining and the hand hygiene");
-/* Non-contact tonometry, at "position the patient" (8): introducing oneself (2) and explaining
-   (4) are filed as patient education, 5 and 6 are infection control. */
+assert.deepEqual(nums(candidates("Eye Drop Instillation and Dilation", dilation, 12).later), [13, 14, 16]);
+assert.deepEqual(nums(candidates("Eye Drop Instillation and Dilation", dilation, 12).done), [1, 3, 4, 5, 6]);
+assert.deepEqual(nums(candidates("Eye Drop Instillation and Dilation", dilation, 3).done), [], "nothing must come before identifying the patient");
+assert.deepEqual(candidates("Eye Drop Instillation and Dilation", dilation, 10), { later: [], done: [] }, "seating is not asked");
+assert.throws(() => candidates("Eye Drop Instillation and Dilation", dilation, 99), RangeError, "a step the checklist does not have");
+/* The lens meter: the three rows that clean the optical surfaces (3, 4, 9) are never shown. */
+const lens = stepsOf("Lens Meter Investigation");
+assert.deepEqual(nums(askable("Lens Meter Investigation", lens)), [1, 5, 6, 7, 8]);
+assert.deepEqual(nums(candidates("Lens Meter Investigation", lens, 8).done), [1, 5, 6, 7]);
+assert.deepEqual(nums(candidates("Lens Meter Investigation", lens, 8).later), [10]);
+/* Basic biometry is written as lists: no piece of one ("Patient Name", "Before touching a
+   patient") is a question or stands beside one. */
+const biometry = stepsOf("Basic Biometry");
+assert.deepEqual(nums(askable("Basic Biometry", biometry)), [2, 15, 17, 22, 24, 26]);
+assert.deepEqual(nums(candidates("Basic Biometry", biometry, 17).later), [22, 24, 26, 28]);
+assert.deepEqual(nums(candidates("Basic Biometry", biometry, 17).done), [2]);
+/* The Humphrey visual field: its two headings (6, 7) stand beside a step and are not asked. */
+const humphrey = stepsOf("Humphrey Visual Field");
+assert.deepEqual(nums(askable("Humphrey Visual Field", humphrey)), [1, 3, 4, 13]);
+assert.deepEqual(nums(candidates("Humphrey Visual Field", humphrey, 13).done), [1, 3, 6, 7]);
+/* What the review of the ledger took out, held by number. Non-contact tonometry: "around three
+   readings" (17) is the pressing of 16 again, and the two wipes are not set against each other. */
 const nct = stepsOf("Non-Contact Tonometry");
-assert.deepEqual(nums(candidates(nct, 8).done), [1, 3, 7]);
-assert.deepEqual(nums(candidates(nct, 8).later), [23, 24]);
-/* A step in the same phase is never an option, whatever it is: the order inside a phase is
-   not always the only right one. */
-const flat = [1, 2, 3, 4].map((n) => ({ number: n, action: `Act ${n}`, critical: false, category: "clinical_assessment", phase: 2 }));
-assert.deepEqual(candidates(flat, 1), { later: [], done: [] });
-assert.deepEqual(askable(flat), [], "a checklist of one phase has nothing fair to ask");
-/* Words the checklist has twice, in any case or spacing. */
-const twice = [
-  { number: 1, action: "Check the order", critical: true, category: "documentation", phase: 1 },
-  { number: 2, action: "Measure the eye", critical: true, category: "clinical_assessment", phase: 2 },
-  { number: 3, action: "Record the reading", critical: false, category: "documentation", phase: 3 },
-  { number: 4, action: "check  the ORDER", critical: false, category: "documentation", phase: 3 },
-  { number: 5, action: "Send the patient on", critical: false, category: "post_procedure", phase: 3 },
-];
-assert.deepEqual(nums(candidates(twice, 2).later), [3, 5]);
-assert.deepEqual(nums(candidates(twice, 2).done), [], "step 1's words are step 4's too");
-assert.deepEqual(nums(askable(twice)), [1, 2], "a step is asked where two others can stand beside it");
-assert.throws(() => candidates(twice, 9), RangeError, "a step the checklist does not have");
-/* The database files one real step under "clinical_", a category cut short (the server's
-   phase split reads it as the procedure too). The snapshot has none, so it is spelled here. */
-const cut = twice.map((s) => (s.number === 2 ? { ...s, category: "clinical_" } : s));
-assert.deepEqual(nums(candidates(cut, 1).later), [2, 3, 5]);
-assert.deepEqual(nums(candidates(cut.map((s) => (s.number === 2 ? { ...s, category: "equipment" } : s)), 1).later), [3, 5], "and a machine set up early is not offered as too soon");
-
-/* A checklist the server could not split into three phases is not asked. The Humphrey visual
-   field has no step filed as the procedure, so its "phase 1" runs to the cleaning after the
-   test, and its last two steps would be the wrong options of every question. */
-assert.deepEqual([...new Set(phases["Humphrey Visual Field"])], [1, 3]);
-assert.deepEqual(askable(stepsOf("Humphrey Visual Field")), []);
-assert.deepEqual(names.filter((n) => [1, 2, 3].some((ph) => !phases[n].includes(ph))), ["Humphrey Visual Field"], "the only one");
-assert.deepEqual(askable(twice.filter((s) => s.phase !== 3).concat({ ...twice[2], number: 6, phase: 2 }, { ...twice[4], number: 7, phase: 2 })), [], "no third phase: nothing");
-/* Every step of every other real checklist can be asked today: each number is the
-   checklist's length, written down so a change to the rule or the snapshot is seen. */
-assert.deepEqual(Object.fromEntries(names.map((n) => [n, askable(stepsOf(n)).length])), {
-  "Aberrometry Investigation": 21, "Amsler Grid Testing": 13, "Auto Kerato-Refractometry (SOP)": 16, "Basic Biometry": 28, "Cirrus OCT": 26,
-  "Cornea Topography": 13, "Distance Vision Testing LogMAR": 22, "Endothelial Cell Count Investigation": 20, "Eye Drop Instillation and Dilation": 16,
-  "Flare Cell Measurement Investigation": 17, "History Taking": 29, "Humphrey Visual Field": 0, "I-Care Competency": 14, "Instillation of Eye Drops": 14,
-  "Ishihara Colour Vision Testing": 13, "Lens Meter Investigation": 10, "Macula Potential (Acuity Test) Investigation": 19, "Near Vision Testing (SOP)": 15,
-  "Non-Contact Tonometry": 24, "Non-Contact Tonometry (SOP)": 17, "PFAER and Fall Risk Assessment": 25,
+assert.deepEqual(nums(candidates("Non-Contact Tonometry", nct, 16).later), [21, 22, 24]);
+assert.deepEqual(candidates("Non-Contact Tonometry", nct, 17), { later: [], done: [] });
+assert.deepEqual([nums(candidates("Non-Contact Tonometry", nct, 6).later), nums(candidates("Non-Contact Tonometry", nct, 6).done)], [[16, 24], []]);
+/* History taking: no question of the interview is itself asked. */
+assert.deepEqual(nums(askable("History Taking", stepsOf("History Taking"))), [1, 3, 4, 28, 29]);
+/* How many steps of each checklist can be asked, written down so a change to the ledger or
+   the snapshot is seen. 150 of 388. */
+assert.deepEqual(Object.fromEntries(names.map((n) => [n, askable(n, stepsOf(n)).length])), {
+  "Aberrometry Investigation": 8, "Amsler Grid Testing": 7, "Auto Kerato-Refractometry (SOP)": 7, "Basic Biometry": 6, "Cirrus OCT": 6,
+  "Cornea Topography": 5, "Distance Vision Testing LogMAR": 9, "Endothelial Cell Count Investigation": 10, "Eye Drop Instillation and Dilation": 10,
+  "Flare Cell Measurement Investigation": 9, "History Taking": 5, "Humphrey Visual Field": 4, "I-Care Competency": 5, "Instillation of Eye Drops": 8,
+  "Ishihara Colour Vision Testing": 7, "Lens Meter Investigation": 5, "Macula Potential (Acuity Test) Investigation": 9, "Near Vision Testing (SOP)": 8,
+  "Non-Contact Tonometry": 10, "Non-Contact Tonometry (SOP)": 7, "PFAER and Fall Risk Assessment": 5,
 });
+assert.deepEqual(askable("A checklist nobody has read", lens), [], "a checklist the ledger does not have is not asked");
+
+/* A checklist that is no longer the one that was read. I-Care: 6 has 12 and 14 after it;
+   12 has 14 after it and 6, 7 and 8 behind. */
+const ICARE = "I-Care Competency";
+const icare = stepsOf(ICARE);
+assert.deepEqual(nums(askable(ICARE, icare)), [6, 8, 9, 12, 14]);
+assert.deepEqual(nums(candidates(ICARE, icare, 6).later), [12, 14]);
+assert.deepEqual([nums(candidates(ICARE, icare, 12).later), nums(candidates(ICARE, icare, 12).done)], [[14], [6, 7, 8]]);
+const edit = (steps, number, change) => steps.map((s) => (s.number === number ? { ...s, ...change } : s));
+/* A sentence that changed is shown nowhere: not asked, and beside nothing. */
+const reworded = edit(icare, 14, { action: "Document the IOP reading and the time onto the EMR." });
+assert.deepEqual(nums(askable(ICARE, reworded)), [9, 12], "14 is not asked, and 6 and 8 are left with one step beside them");
+assert.deepEqual([nums(candidates(ICARE, reworded, 12).later), nums(candidates(ICARE, reworded, 12).done)], [[], [6, 7, 8]]);
+assert.deepEqual(candidates(ICARE, reworded, 6), { later: [], done: [] });
+/* A step beside a question is held to its quote like the step asked: 7 stands behind 12. */
+assert.deepEqual(nums(candidates(ICARE, edit(icare, 7, { action: "Introduce self to the patient." }), 12).done), [6, 8], "one word more");
+assert.deepEqual(nums(candidates(ICARE, edit(icare, 7, { action: "Introduce self to patient" }), 12).done), [6, 8], "a full stop less");
+assert.deepEqual(nums(candidates(ICARE, edit(icare, 7, { action: "Introduce self to patient. Smile." }), 12).done), [6, 8], "the same beginning");
+assert.deepEqual(nums(candidates(ICARE, edit(icare, 14, { action: `${icare[13].action} Sign it.` }), 12).later), []);
+/* Capitals and spacing are not a change of sentence. */
+const respaced = edit(icare, 14, { action: `  ${icare[13].action.toUpperCase().replace(/ /g, "  ")} ` });
+assert.deepEqual(nums(askable(ICARE, respaced)), [6, 8, 9, 12, 14]);
+/* A step taken out is like one that changed. */
+assert.deepEqual(nums(askable(ICARE, icare.filter((s) => s.number !== 14))), [9, 12]);
+/* Words the checklist now has twice are shown nowhere: nobody could tell the two apart. */
+const doubled = [...icare, { ...icare[5], number: 15 }];
+assert.deepEqual(nums(askable(ICARE, doubled)), [8, 9, 12, 14], "6 is said twice: not asked");
+assert.deepEqual(nums(candidates(ICARE, doubled, 9).done), [], "and beside nothing");
+assert.deepEqual(nums(candidates(ICARE, doubled, 12).done), [7, 8]);
+/* A "not yet" said twice is dropped like a "done" said twice, and capitals do not hide a twin. */
+assert.deepEqual(nums(candidates(ICARE, [...icare, { ...icare[13], number: 15 }], 12).later), []);
+assert.deepEqual(nums(candidates(ICARE, [...icare, { ...icare[13], number: 15, action: icare[13].action.toUpperCase() }], 12).later), []);
+assert.deepEqual(nums(candidates(ICARE, [...icare, { ...icare[6], number: 15, action: `  ${icare[6].action.toLowerCase()}` }], 12).done), [6, 8]);
+/* A "not yet" that has moved before the step asked is dropped, and a "done" moved after it. */
+const early = [icare[13], ...icare.slice(0, 13)];
+assert.deepEqual(nums(candidates(ICARE, early, 12).later), [], "14 now comes first");
+assert.deepEqual(nums(askable(ICARE, early)), [9, 12], "14 itself has nothing behind it any more, and 6 and 8 have one step after them");
+const lateSix = [...icare.filter((s) => s.number !== 6), icare[5]];
+assert.deepEqual(nums(candidates(ICARE, lateSix, 12).done), [7, 8], "6 now comes last");
+assert.deepEqual(nums(askable(ICARE, lateSix)), [8, 9, 12, 14], "and has nothing after it");
+assert.deepEqual(nums(candidates(ICARE, lateSix, 9).done), []);
+assert.deepEqual(nums(askable(ICARE, [...icare].reverse())), [], "upside down, nothing the ledger read holds");
+
+/* A ledger of one's own, for the checklists made up below. */
+const plain = [
+  { number: 1, action: "Check the order", critical: true, category: "documentation" },
+  { number: 2, action: "Measure the eye", critical: true, category: "clinical_assessment" },
+  { number: 3, action: "Record the reading", critical: false, category: "documentation" },
+  { number: 4, action: "Clean the machine", critical: false, category: "infection_control" },
+  { number: 5, action: "Send the patient on", critical: false, category: "post_procedure" },
+];
+const toy = (procedure, steps, asks) => ({ checklists: [{ procedure, words: Object.fromEntries(steps.map((s) => [s.number, s.action])), asks }] });
+const TOY = toy("x", plain, [{ step: 2, later: [3, 5], done: [1] }, { step: 1, later: [2, 3], done: [] }, { step: 3, later: [5], done: [] }]);
+assert.deepEqual(nums(askable("x", plain, TOY)), [1, 2], "in the checklist's order, and 3 has one step beside it: not asked");
+assert.deepEqual(nums(candidates("x", plain, 2, TOY).later), [3, 5]);
+/* Whatever order the ledger lists them in, the steps beside come in the checklist's. */
+const BACKWARDS = toy("x", plain, [{ step: 3, later: [5, 4], done: [2, 1] }]);
+assert.deepEqual([nums(candidates("x", plain, 3, BACKWARDS).later), nums(candidates("x", plain, 3, BACKWARDS).done)], [[4, 5], [1, 2]]);
+assert.deepEqual(askable("x", plain), [], "the real ledger has no such checklist");
+/* A ledger that sets a step beside itself shows it once, as the step asked. */
+const ITSELF = toy("x", plain, [{ step: 2, later: [2, 3, 5], done: [2, 1] }]);
+assert.deepEqual([nums(candidates("x", plain, 2, ITSELF).later), nums(candidates("x", plain, 2, ITSELF).done)], [[3, 5], [1]]);
+/* A ledger that names a step with no quote shows nothing of it. */
+const unquoted = { checklists: [{ ...TOY.checklists[0], words: { 1: "Check the order", 2: "Measure the eye", 3: "Record the reading" } }] };
+assert.deepEqual(nums(candidates("x", plain, 2, unquoted).later), [3]);
 
 /* ── 2 · the plan ── */
 const SEEDS = Array.from({ length: 60 }, (_, i) => seedOf(`day ${i}`));
@@ -156,27 +199,38 @@ const byNumber = (patient) => new Map(patient.steps.map((s) => [s.number, s]));
 const place = [0, 0, 0];
 let both = 0, oneSided = 0;
 const beside = new Map();
+const met = new Set();
+const visitAsked = (day) => day.visits[0].decisions.map((d) => d.step);
+/* Two checklists have no case yet (the endothelial cell count and the I-Care): a patient is
+   made up for each, so every checklist is planned. */
+const uncased = names.filter((n) => !real.some((p) => p.procedure === n));
+assert.deepEqual(uncased, ["Endothelial Cell Count Investigation", "I-Care Competency"]);
+const everyone = [...bookable, ...uncased.map((n) => ({ id: `none ${n}`, name: "-", procedure: n, minutes: 10, steps: stepsOf(n) }))];
 for (const seed of SEEDS) {
-  for (const patient of bookable) {
+  for (const patient of everyone) {
     const day = planDay([patient], seed);
+    for (const n of visitAsked(day)) met.add(`${patient.procedure} ${n}`);
     assert.deepEqual(planDay([patient], seed), day, "the same seed plans the same day");
     const [visit] = day.visits;
     const steps = byNumber(patient);
-    const can = askable(patient.steps);
+    const can = askable(patient.procedure, patient.steps);
     assert.equal(visit.decisions.length, Math.min(DECISIONS, can.length));
     const asked = visit.decisions.map((d) => d.step);
     assert.deepEqual(asked, [...new Set(asked)].sort((a, b) => a - b), "a patient's questions are different steps, in the checklist's order");
-    /* The critical steps first: none is left out while another step is asked. */
-    const critical = can.filter((s) => s.critical).map((s) => s.number);
-    if (critical.length >= DECISIONS) assert.ok(asked.every((n) => critical.includes(n)), `${patient.id}: a step that is not critical is asked while critical ones are not`);
-    else assert.ok(critical.every((n) => asked.includes(n)), `${patient.id}: a critical step is left out`);
+    assert.ok(asked.every((n) => nums(can).includes(n)), `${patient.id}: a step the ledger does not ask`);
+    /* Half critical and half not; where one kind runs short the other fills its places. */
+    const critical = can.filter((s) => s.critical).length;
+    const others = can.length - critical;
+    const wantCritical = Math.min(critical, DECISIONS - Math.min(others, DECISIONS / 2));
+    assert.equal(asked.filter((n) => steps.get(n).critical).length, wantCritical, `${patient.id}: ${wantCritical} of its ${critical} critical steps are asked`);
+    assert.equal(visit.decisions.length, Math.min(DECISIONS, wantCritical + others));
     for (const d of visit.decisions) {
       const step = steps.get(d.step);
       assert.equal(d.options.length, CHOICES);
       assert.deepEqual(d.options.filter((o) => o.why === "next").map((o) => o.step), [d.step], "one option is next, and it is the step asked");
       assert.equal(new Set(d.options.map((o) => o.step)).size, CHOICES, "three different steps");
       assert.equal(new Set(d.options.map((o) => words(steps.get(o.step)))).size, CHOICES, "in three different sentences");
-      const { later, done } = candidates(patient.steps, d.step);
+      const { later, done } = candidates(patient.procedure, patient.steps, d.step);
       for (const o of d.options) {
         if (o.why === "later") assert.ok(nums(later).includes(o.step), "a \"not yet\" option is one the rule allows");
         if (o.why === "done") assert.ok(nums(done).includes(o.step), "a \"done\" option is one the rule allows");
@@ -199,9 +253,33 @@ assert.ok(both > 1000 && oneSided > 1000, `both kinds of question are met (${bot
    two to draw from is met with more than one pair. */
 const drawn = [...beside.values()].filter((b) => b.can > 2);
 assert.ok(drawn.length > 100 && drawn.filter((b) => b.seen.size > 1).length / drawn.length > 0.95, "the wrong options change from day to day");
-/* Where critical steps do not fill a patient's questions, the others are drawn too. */
+/* Every question the ledger allows is met on some day. */
+const allAsks = ledger.checklists.flatMap((c) => c.asks.map((a) => `${c.procedure} ${a.step}`));
+assert.deepEqual(allAsks.filter((k) => !met.has(k)), [], "a question the ledger allows is never asked");
+assert.equal(met.size, allAsks.length);
+/* The mix, spelled out. History taking has one critical step: it is always asked, with three
+   drawn from the other four. */
 const history = bookable.find((p) => p.procedure === "History Taking");
-assert.ok(new Set(SEEDS.map((seed) => planDay([history], seed).visits[0].decisions.map((d) => d.step).join(" "))).size > 40, "one critical step and three drawn from twenty-eight");
+const historyDays = SEEDS.map((seed) => planDay([history], seed).visits[0].decisions.map((d) => d.step));
+assert.ok(historyDays.every((d) => d[0] === 1));
+assert.equal(new Set(historyDays.map((d) => d.join(" "))).size, 4, "every three of the four");
+/* The lens meter has four critical steps and one other: the other is always asked, with
+   three of the four. */
+const lensCase = bookable.find((p) => p.procedure === "Lens Meter Investigation");
+const lensDays = SEEDS.map((seed) => planDay([lensCase], seed).visits[0].decisions.map((d) => d.step));
+assert.ok(lensDays.every((d) => d[0] === 1 && d.length === 4));
+assert.equal(new Set(lensDays.map((d) => d.join(" "))).size, 4, "every three of the four");
+/* Non-contact tonometry has three critical steps and seven others: two and two, so a
+   measuring step (12, 15, 16) is asked on some days. */
+const nctCase = bookable.find((p) => p.procedure === "Non-Contact Tonometry");
+const nctDays = SEEDS.map((seed) => planDay([nctCase], seed).visits[0].decisions.map((d) => d.step));
+assert.ok(nctDays.every((d) => d.filter((n) => [3, 6, 21].includes(n)).length === 2));
+assert.ok(nctDays.filter((d) => d.some((n) => [12, 15, 16].includes(n))).length > 20);
+/* A long checklist that changed after it was read, through the plan itself: with the record
+   (24) reworded, no day shows it, as a question or beside one. */
+const nctEdited = { ...nctCase, steps: edit(nctCase.steps, 24, { action: "Record the readings." }) };
+for (const seed of SEEDS) for (const d of planDay([nctEdited], seed).visits[0].decisions) assert.ok(d.options.every((o) => o.step !== 24));
+assert.ok(SEEDS.some((seed) => planDay([nctCase], seed).visits[0].decisions.some((d) => d.options.some((o) => o.step === 24))), "and unchanged it is shown");
 /* The right answer is in no habitual place. */
 const all = place[0] + place[1] + place[2];
 for (const n of place) assert.ok(n / all > 0.3 && n / all < 0.37, `the next step is in each place a third of the time (${place.map((x) => (x / all).toFixed(3))})`);
@@ -220,21 +298,28 @@ assert.deepEqual(four.visits.map((v) => v.booked), [0, 900, 1800, 2700]);
 assert.deepEqual(four.visits.flatMap((v) => v.decisions.map((d) => d.share)), Array(16).fill(225));
 assert.equal(planDay(sample, 7, null).allowance, null, "a day with no time limit on a question");
 assert.deepEqual(planDay([], 7).visits, [], "an empty day is a day");
-assert.throws(() => planDay([{ ...sample[0], steps: flat }], 7), (e) => e instanceof RangeError && /nothing to ask/.test(e.message), "a patient with nothing fair to ask is refused, not seen in silence");
-assert.throws(() => planDay([{ ...sample[0], steps: [...twice, twice[0]] }], 7), (e) => e instanceof RangeError && /step 1 twice/.test(e.message), "two steps with one number cannot be told apart");
+assert.throws(() => planDay([{ ...sample[0], steps: plain }], 7), (e) => e instanceof RangeError && /nothing to ask/.test(e.message), "a patient with nothing the ledger asks is refused, not seen in silence");
+assert.throws(() => planDay([{ ...sample[0], procedure: "A checklist nobody has read" }], 7), (e) => e instanceof RangeError && /nothing to ask/.test(e.message));
+assert.throws(() => planDay([{ ...sample[0], steps: [...plain, plain[0]] }], 7), (e) => e instanceof RangeError && /step 1 twice/.test(e.message), "two steps with one number cannot be told apart");
 assert.throws(() => planDay([sample[0], sample[1], sample[0]], 7), RangeError, "one patient booked twice in a day");
 for (const minutes of [0, -5, 12.5, NaN]) assert.throws(() => planDay([{ ...sample[0], minutes }], 7), RangeError, `a booking of ${minutes} minutes`);
 /* The checklist's order is the order its steps come in, whatever their numbers: these go
    40, 10, 30, 20, 50, and the two that can be asked are asked 40 then 10. */
 const renumber = { 1: 40, 2: 10, 3: 30, 4: 20, 5: 50 };
-const gapped = planDay([{ id: "gapped", name: "G", procedure: "x", minutes: 10, steps: twice.map((s) => ({ ...s, number: renumber[s.number] })) }], 3);
+const gappedSteps = plain.map((s) => ({ ...s, number: renumber[s.number] }));
+const GAPPED = toy("x", gappedSteps, [{ step: 10, later: [30, 50], done: [40] }, { step: 40, later: [10, 30], done: [] }]);
+const gapped = planDay([{ id: "gapped", name: "G", procedure: "x", minutes: 10, steps: gappedSteps }], 3, ALLOWANCE, GAPPED);
 assert.deepEqual(gapped.visits[0].decisions.map((d) => d.step), [40, 10]);
 assert.deepEqual(nums(facing(answer(open(gapped), null, 0)).done), [40], "and what is done is what comes before in that order");
-/* A short checklist is asked as far as it goes: `twice` has two askable steps. */
-const short = planDay([{ id: "short", name: "S", procedure: "x", minutes: 10, steps: twice }], 3);
+/* A short checklist is asked as far as it goes: the toy ledger asks two of its steps. */
+const short = planDay([{ id: "short", name: "S", procedure: "x", minutes: 10, steps: plain }], 3, ALLOWANCE, TOY);
 assert.deepEqual(short.visits[0].decisions.map((d) => d.step), [1, 2]);
 assert.deepEqual(short.visits[0].decisions.map((d) => d.share), [300, 300]);
-assert.deepEqual(short.visits[0].decisions[1].options.map((o) => o.step).sort(), [2, 3, 5]);
+assert.deepEqual(short.visits[0].decisions[0].options.map((o) => o.step).sort(), [1, 2, 3], "one side only: both of its steps");
+const second = short.visits[0].decisions[1].options;
+assert.equal(second.find((o) => o.why === "done").step, 1);
+assert.ok([3, 5].includes(second.find((o) => o.why === "later").step));
+assert.throws(() => planDay([{ id: "short", name: "S", procedure: "x", minutes: 10, steps: plain }], 3), RangeError, "without that ledger there is nothing to ask");
 for (let n = 1; n <= DECISIONS; n += 1) for (const p of real) assert.ok(Number.isInteger((p.minutes * 60) / n), "any number of questions shares whole seconds");
 
 /* ── 3 and 4 · the clock, the queue and the score ── */
@@ -336,7 +421,7 @@ assert.equal(third.misses[0].patient, sample[2]);
 assert.deepEqual(third.patients.map((p) => p.right), [4, 4, 3, 4]);
 
 /* A missed critical step is a patient not safe; a missed other step is only a miss. */
-const mixed = bookable.find((p) => { const c = askable(p.steps).filter((s) => s.critical).length; return c > 0 && c < DECISIONS; });
+const mixed = bookable.find((p) => { const c = askable(p.procedure, p.steps).filter((s) => s.critical).length; return c > 0 && c < DECISIONS; });
 assert.ok(mixed, "a case whose questions are critical and not");
 const mixedDay = planDay([mixed], 11);
 const stepOf = byNumber(mixed);
@@ -438,11 +523,19 @@ for (const seed of SEEDS) {
   assert.equal(new Set(picked.map((p) => p.id)).size, PATIENTS);
   assert.deepEqual([...new Set(picked.slice(0, 2).map((p) => p.procedure))].sort(), ["History Taking", "Non-Contact Tonometry"], "the two procedures there are come first, one each");
 }
-/* A patient with fewer askable steps than a patient's questions is never booked. */
-const thin = { id: "thin", name: "T", procedure: "thin", minutes: 10, steps: twice };
+/* A patient with fewer questions than a patient's full number is never booked, nor one whose
+   checklist the ledger does not have. */
+const thin = { id: "thin", name: "T", procedure: "x", minutes: 10, steps: plain };
+const WITH_TOY = { checklists: [...ledger.checklists, ...TOY.checklists] };
+assert.equal(askable("x", plain, WITH_TOY).length, 2);
+for (const seed of SEEDS) assert.ok(!pickPatients([thin, ...twoKinds], seed, PATIENTS, WITH_TOY).includes(thin));
 for (const seed of SEEDS) assert.ok(!pickPatients([thin, ...twoKinds], seed).includes(thin));
-for (const seed of SEEDS) assert.ok(pickPatients(real, seed, 68).every((p) => p.procedure !== "Humphrey Visual Field"), "nor one whose checklist is not asked");
-assert.equal(pickPatients(real, 1, 100).length, 68);
+/* The ledger handed in is the one that decides: with four questions for the made-up
+   checklist its patient is booked, and never by the real ledger. */
+const FULL = toy("x", plain, [{ step: 1, later: [2, 3], done: [] }, { step: 2, later: [3, 5], done: [1] }, { step: 3, later: [5], done: [1, 2] }, { step: 5, later: [], done: [1, 2, 3] }]);
+assert.deepEqual(pickPatients([thin], 1, PATIENTS, FULL), [thin]);
+assert.deepEqual(pickPatients([thin], 1), []);
+assert.equal(pickPatients(real, 1, 100).length, 70);
 assert.deepEqual(pickPatients([thin], 1), []);
 assert.deepEqual(pickPatients(real.slice(0, 2), 1).length, 2, "fewer cases than a day: all of them");
 assert.equal(pickPatients(real, 5, 6).length, 6, "a longer day when asked for");

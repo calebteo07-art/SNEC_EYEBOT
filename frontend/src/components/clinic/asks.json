@@ -1,0 +1,2051 @@
+{
+ "about": "What a day in the clinic may ask, read by hand against every sentence of the 21 checklists. A step is a question only if I read it as one act with one place in the order. Beside it, `later` are steps that can only come after it, and `done` are steps that must come before it and are not done again at that point. A step that is not named here is never set as a question or beside one: a piece of a list that is not a sentence, a row of knowledge, a step that begins with a condition, another person's act, hand hygiene with no moment of its own, seating (a clinician may seat a patient sooner or later), and a step the checklist says again in other words where the two could be confused. A step the checklist files as infection control or patient education is never `done`: each is rightly done again. Two steps that differ by a word ('before', 'after') are not set against each other. `left` gives the main things left out of each checklist and why, by step number. `words` holds each named step's sentence as I read it: the engine (day.ts) shows a step only while the checklist still says exactly that, and tests/cases/test_clinic_asks.py holds every sentence to the snapshot. The reading is a judgement: the test holds its floors, not its fairness.",
+ "checklists": [
+  {
+   "procedure": "Aberrometry Investigation",
+   "left": "3 is never an option: 20 wipes the machine again. 8 (dim the room) has no fixed place among the steps around it. 6, 7, 11 and 12 explain or seat. 17 is not set against 16. 19 reads as coming before the filing of 18 and is filed after it: 18 is not a question, and 19 is not set against 16, which verifies in nearly the same words.",
+   "words": {
+    "1": "Remove the dust cover from the acquisition unit and switch on the machine. Allow the machine to warm up and wait for it to finish auto-calibration.",
+    "4": "Introduce self to patient and verify the patient's identity to ensure correctness.",
+    "5": "Confirm the consulting doctor's request on the test required.",
+    "9": "Enter the patient's data and other required information into the machine.",
+    "10": "Select the appropriate test as indicated by the doctor.",
+    "13": "Perform the procedure on the Right eye first: move the acquisition head with the joystick until the right eye is centred on the monitor.",
+    "15": "Press the joystick to capture the reading and continue with a second measurement, then click the 'Result Screen' to compute the final reading.",
+    "16": "View and verify the results, then proceed to save and print the data.",
+    "17": "Repeat the procedure for the Left eye.",
+    "18": "File the data into the patient's medical record folder.",
+    "19": "Verify the patient's data on the printed results, then initial and indicate the date beside the patient's particulars as a record of the check performed.",
+    "20": "Disinfect the machine with alcohol wipes after each patient's use.",
+    "21": "Switch off the machine and place the dust cover over it at the end of each session."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      9,
+      10,
+      13,
+      15,
+      16
+     ],
+     "done": []
+    },
+    {
+     "step": 4,
+     "later": [
+      13,
+      15,
+      16,
+      18,
+      19
+     ],
+     "done": []
+    },
+    {
+     "step": 5,
+     "later": [
+      10,
+      13,
+      15,
+      16,
+      18
+     ],
+     "done": []
+    },
+    {
+     "step": 10,
+     "later": [
+      15,
+      16,
+      18,
+      19
+     ],
+     "done": [
+      1,
+      5
+     ]
+    },
+    {
+     "step": 13,
+     "later": [
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "done": [
+      1,
+      4,
+      5,
+      10
+     ]
+    },
+    {
+     "step": 15,
+     "later": [
+      16,
+      17,
+      18,
+      19
+     ],
+     "done": [
+      1,
+      4,
+      5,
+      9,
+      10
+     ]
+    },
+    {
+     "step": 16,
+     "later": [
+      18,
+      20,
+      21
+     ],
+     "done": [
+      1,
+      4,
+      5,
+      9,
+      10
+     ]
+    },
+    {
+     "step": 20,
+     "later": [
+      21
+     ],
+     "done": [
+      4,
+      5,
+      10,
+      13,
+      15,
+      16
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Amsler Grid Testing",
+   "left": "10 is a judgement that holds only if something new is found. 8 and 11 both write the findings down: neither stands beside the other, and the two are never offered together. 6 holds all through the test: an option, never a question, and never 'done' where the second eye may still be to come. 2, 3 and 4 have no fixed order among themselves. 12 has no fixed place against 13.",
+   "words": {
+    "1": "Perform hand hygiene and confirm the patient's identity (name and NRIC/date of birth) and the indication for Amsler testing (e.g. macular/AMD monitoring).",
+    "5": "Explain the procedure: hold the grid at normal reading distance (~30 cm), cover one eye, and look steadily at the central dot.",
+    "6": "Test one eye at a time (occlude the other), with the patient fixating on the central dot throughout.",
+    "7": "Ask whether all corners and sides are visible and whether any lines appear wavy, bent, blurred or missing, or any area looks grey/dark.",
+    "8": "Record the specific location and nature of any distortion or scotoma on the grid, for each eye.",
+    "9": "Compare today's findings with the patient's previously recorded Amsler results.",
+    "11": "Document the Amsler grid findings clearly for each eye for handover and comparison.",
+    "13": "Perform hand hygiene and hand the findings to the doctor, including the comparison with baseline."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      6,
+      7,
+      8,
+      9,
+      13
+     ],
+     "done": []
+    },
+    {
+     "step": 5,
+     "later": [
+      6,
+      7,
+      8,
+      9,
+      13
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 7,
+     "later": [
+      8,
+      9,
+      11,
+      13
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 8,
+     "later": [
+      9,
+      13
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 9,
+     "later": [
+      13
+     ],
+     "done": [
+      1,
+      6,
+      7
+     ]
+    },
+    {
+     "step": 11,
+     "later": [
+      13
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 13,
+     "later": [],
+     "done": [
+      6,
+      7,
+      9
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Auto Kerato-Refractometry (SOP)",
+   "left": "7 is hand hygiene. 16 is the doctor's act. 10 and 11 seat and instruct. 15 gives two ways of keeping the result and is filed after the wipe: an option after the preparation, never a question. 8 and 13 wipe in nearly the same words and are not set against each other.",
+   "words": {
+    "1": "Obtain appropriate requisites: Auto Kerato-Refractometer machine, Thermal Paper, Alcohol wipes",
+    "2": "Set ‘RK’ reading mode and select the auto start mode.",
+    "3": "Check doctor’s order to perform Auto Kerato-Refratometry in patient’s medical records / EMR.",
+    "5": "Identify patient against medical record notes using at least 2 identifiers to ensure correctness: Patient Name, Patient Identification Number / Address / Date of Birth",
+    "6": "Explain the purpose and procedure to patient.",
+    "8": "Wipe the essential parts of the machine that comes in contact with the patient with alcohol wipes before start of procedure.",
+    "9": "Ask patient to remove glasses or contact lenses if worn.",
+    "12": "Align and focus the target on the monitor, depress the joystick button and a reading will be displayed on the screen. Take around three readings to verify the readings accuracy and obtain the average reading.",
+    "13": "Wipe the essential parts of the machine that comes in contact with the patient with alcohol wipes after the procedure.",
+    "14": "Discard all wastes into the waste bag and perform hand hygiene.",
+    "15": "Results will be captured into OEI. Press Save and Quit tab after the three readings are taken. Alternatively, print and paste the results on patient’s medical record notes."
+   },
+   "asks": [
+    {
+     "step": 3,
+     "later": [
+      12,
+      13,
+      15
+     ],
+     "done": []
+    },
+    {
+     "step": 5,
+     "later": [
+      12,
+      13,
+      15
+     ],
+     "done": []
+    },
+    {
+     "step": 6,
+     "later": [
+      12,
+      13,
+      15
+     ],
+     "done": [
+      3
+     ]
+    },
+    {
+     "step": 8,
+     "later": [
+      12,
+      15
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 9,
+     "later": [
+      12,
+      13,
+      15
+     ],
+     "done": [
+      3,
+      5
+     ]
+    },
+    {
+     "step": 12,
+     "later": [
+      13,
+      14,
+      15
+     ],
+     "done": [
+      1,
+      2,
+      3,
+      5
+     ]
+    },
+    {
+     "step": 13,
+     "later": [],
+     "done": [
+      3,
+      5,
+      12
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Basic Biometry",
+   "left": "1 is knowledge, not an act. 6 and 9 end where their lists begin and 7, 8 and 10 to 14 are those lists' pieces; 18 and 19 are the choices 17 names. 20 and 21 seat. 23 (the formula) has no place I can read against 22. 25 and 27 are care and hand hygiene, with no one moment. 28 is not set against 22, which the operator does alone at the screen.",
+   "words": {
+    "2": "Check doctor’s written order on the Biometry request form",
+    "15": "Explain the procedure and its purpose to the patient.",
+    "17": "Choose the correct lens and refractive status of the eye",
+    "22": "Validate the measurement.",
+    "24": "Print out biometry results for operating eye.",
+    "26": "Disinfect after use.",
+    "28": "Ensure patient is comfortable after the procedure."
+   },
+   "asks": [
+    {
+     "step": 2,
+     "later": [
+      22,
+      24,
+      26
+     ],
+     "done": []
+    },
+    {
+     "step": 15,
+     "later": [
+      22,
+      24,
+      26,
+      28
+     ],
+     "done": [
+      2
+     ]
+    },
+    {
+     "step": 17,
+     "later": [
+      22,
+      24,
+      26,
+      28
+     ],
+     "done": [
+      2
+     ]
+    },
+    {
+     "step": 22,
+     "later": [
+      24,
+      26
+     ],
+     "done": [
+      2,
+      17
+     ]
+    },
+    {
+     "step": 24,
+     "later": [],
+     "done": [
+      2,
+      17,
+      22
+     ]
+    },
+    {
+     "step": 26,
+     "later": [],
+     "done": [
+      2,
+      17,
+      22
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Cirrus OCT",
+   "left": "5 and 9 end where their lists begin and 6, 7, 10 to 14 are those lists' pieces. 17 and 18 seat. 19 is a standard for the capture, not a step with a moment: an option, never a question. 21 (which area to scan) is filed after the capture it must come before, so it is never shown. 23 and 25 are care and hand hygiene. 8 is not set against 24. 26 is not set against a step the operator does alone at the screen.",
+   "words": {
+    "1": "Check doctor’s written order for Cirrus OCT testing in patient’s medical record / OCT order form",
+    "8": "Disinfect equipment before test.",
+    "16": "Give clear explanation to patient on performing the Test and inform patient to focus on the fixation star.",
+    "19": "Ensure the sharpest image is captured.",
+    "20": "Validate the measurement.",
+    "22": "Print out OCT results for both eyes.",
+    "24": "Disinfect after use.",
+    "26": "Ensure patient is comfortable after the procedure."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      19,
+      20,
+      22,
+      24
+     ],
+     "done": []
+    },
+    {
+     "step": 8,
+     "later": [
+      19,
+      20,
+      22,
+      26
+     ],
+     "done": []
+    },
+    {
+     "step": 16,
+     "later": [
+      19,
+      20,
+      22,
+      24
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 20,
+     "later": [
+      22,
+      24
+     ],
+     "done": [
+      1,
+      19
+     ]
+    },
+    {
+     "step": 22,
+     "later": [],
+     "done": [
+      1,
+      19,
+      20
+     ]
+    },
+    {
+     "step": 24,
+     "later": [],
+     "done": [
+      1,
+      19,
+      20
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Cornea Topography",
+   "left": "6 is one word. 13 says 'distance vision readings', the checklist's own slip: never shown. 9 is 'before and after', not a moment. 5 and 11 are hand hygiene. 12 is not set against 7, which the operator does alone at the screen.",
+   "words": {
+    "1": "Check doctor’s written order for Cornea Topography in patient’s medical record / EMR/ Visual field order form",
+    "3": "Identify the correct patient for Cornea Topography and check the patient’s identity against medical record/EMR using at least 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth",
+    "4": "Explain the procedure and its purpose to the patient.",
+    "7": "Validate the measurement.",
+    "8": "Print out 4 Maps Cornea Topography.",
+    "12": "Ensure patient is comfortable after the procedure."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      7,
+      8,
+      12
+     ],
+     "done": []
+    },
+    {
+     "step": 3,
+     "later": [
+      7,
+      8,
+      12
+     ],
+     "done": []
+    },
+    {
+     "step": 4,
+     "later": [
+      7,
+      8,
+      12
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 7,
+     "later": [
+      8
+     ],
+     "done": [
+      1,
+      3
+     ]
+    },
+    {
+     "step": 8,
+     "later": [],
+     "done": [
+      1,
+      3,
+      7
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Distance Vision Testing LogMAR",
+   "left": "13 writes the reading down and 22 does again: 13 is never shown, and 22 is not set against the second eye, since the first eye's reading may rightly be written before it. 14 to 18 each begin with a condition. 5 and 21 are hand hygiene. 8 seats. 7 and 20 wipe the occluder in nearly the same words and are not set against each other.",
+   "words": {
+    "1": "Check doctor's order for visual acuity - distance vision testing in patient's medical record / EMR.",
+    "3": "Identify patient against medical record / EMR using at least 2 identifiers: Patient Name; Patient Identification Number / Address / Date of Birth.",
+    "6": "Use the correct occluder: general occluder for a non-infected case; occluder with the orange sticker for an infected case.",
+    "7": "Wipe the occluder with alcohol wipes before the start of the procedure.",
+    "10": "Test the right eye first (by convention) by occluding the left eye. Ask patient to read ALL 5 letters or numbers from left to right (largest characters) starting from the top line.",
+    "12": "Stop the test when patient is unable to read all 5 letters from a line (e.g. 6/15). Count the number of letters that patient is able to read correctly from that line (e.g. 2 correct letters from the 6/15 line).",
+    "19": "Repeat the test for the left eye with the right eye occluded.",
+    "20": "Wipe the occluder with alcohol wipes after the procedure.",
+    "22": "Record the date / time / distance vision readings onto the patient's medical record / EMR."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      10,
+      12,
+      19,
+      20,
+      22
+     ],
+     "done": []
+    },
+    {
+     "step": 3,
+     "later": [
+      10,
+      12,
+      19,
+      20,
+      22
+     ],
+     "done": []
+    },
+    {
+     "step": 6,
+     "later": [
+      10,
+      12,
+      19,
+      20
+     ],
+     "done": [
+      1,
+      3
+     ]
+    },
+    {
+     "step": 7,
+     "later": [
+      10,
+      12,
+      19,
+      22
+     ],
+     "done": [
+      6
+     ]
+    },
+    {
+     "step": 10,
+     "later": [
+      12,
+      19,
+      20,
+      22
+     ],
+     "done": [
+      1,
+      3,
+      6
+     ]
+    },
+    {
+     "step": 12,
+     "later": [
+      19,
+      20,
+      22
+     ],
+     "done": [
+      1,
+      3,
+      6
+     ]
+    },
+    {
+     "step": 19,
+     "later": [
+      20
+     ],
+     "done": [
+      1,
+      3,
+      6,
+      10
+     ]
+    },
+    {
+     "step": 20,
+     "later": [],
+     "done": [
+      1,
+      3,
+      6,
+      10,
+      19
+     ]
+    },
+    {
+     "step": 22,
+     "later": [],
+     "done": [
+      1,
+      3,
+      6,
+      10,
+      19
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Endothelial Cell Count Investigation",
+   "left": "3 is never an option: 19 wipes the machine again. 9, 10 and 11 seat the patient. 6 and 7 explain. 16 is not set against 15.",
+   "words": {
+    "1": "Remove the dust cover and switch on the specular microscope.",
+    "4": "Introduce self to patient and verify the patient's identity to ensure correctness.",
+    "5": "Confirm the consulting doctor's request on the test required.",
+    "8": "Enter the patient's data and other required information into the machine.",
+    "12": "Perform the procedure on the Right eye first: align the patient's head to position the centre of the pupil in the centre of the computer monitor and advise the patient to fixate on the green light inside.",
+    "13": "Click 'RECORD' to capture the image, then click 'PATTERN' to select the cell size.",
+    "14": "Click 'ANALYSIS (MANUAL)' and select cells in a circular or centre-analysis pattern, identifying the true centre of the cells with a spiral, continuous and consistent selection technique.",
+    "15": "Ensure the cells counted after analysis are more than 100, or as per the doctor's request.",
+    "16": "Repeat the procedure for the Left eye.",
+    "17": "Print out the analysed results; the test will be saved automatically.",
+    "18": "Paste and file the results into the patient's medical record folder.",
+    "19": "Disinfect the machine with alcohol wipes after each patient's use.",
+    "20": "Switch off the machine and place the dust cover over it at the end of each session."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      8,
+      13,
+      14,
+      17
+     ],
+     "done": []
+    },
+    {
+     "step": 4,
+     "later": [
+      12,
+      13,
+      14,
+      17,
+      18
+     ],
+     "done": []
+    },
+    {
+     "step": 5,
+     "later": [
+      13,
+      14,
+      17,
+      18
+     ],
+     "done": []
+    },
+    {
+     "step": 12,
+     "later": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "done": [
+      1,
+      4,
+      5,
+      8
+     ]
+    },
+    {
+     "step": 13,
+     "later": [
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "done": [
+      1,
+      4,
+      5,
+      8
+     ]
+    },
+    {
+     "step": 14,
+     "later": [
+      15,
+      17,
+      18,
+      20
+     ],
+     "done": [
+      1,
+      4,
+      5,
+      8,
+      13
+     ]
+    },
+    {
+     "step": 15,
+     "later": [
+      17,
+      18,
+      20
+     ],
+     "done": [
+      1,
+      4,
+      5,
+      8,
+      13,
+      14
+     ]
+    },
+    {
+     "step": 17,
+     "later": [
+      18,
+      20
+     ],
+     "done": [
+      4,
+      5,
+      8,
+      13,
+      14
+     ]
+    },
+    {
+     "step": 18,
+     "later": [
+      20
+     ],
+     "done": [
+      4,
+      5,
+      13,
+      14,
+      17
+     ]
+    },
+    {
+     "step": 19,
+     "later": [
+      20
+     ],
+     "done": [
+      4,
+      5,
+      13,
+      14
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Eye Drop Instillation and Dilation",
+   "left": "10 seats, and ends in a stray 'Recumbent position.' 7 and 8 explain. 9 is hand hygiene with a second half that holds during the drop. 15 has no fixed place after the drop. 5 is not set against the identity: drops may be prepared before the patient is called.",
+   "words": {
+    "1": "Check doctor’s medication order for dilatation in patient’s medical record/EMR.",
+    "3": "Identify the correct patient for eye drop instillation and check the patient’s identity against medical record/EMR using 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
+    "4": "Check patient’s EMR to ensure correct eye to be dilated and place the appropriate coloured stickers on the side of patient’s clothing to indicate correct eye for dilatation.",
+    "5": "Prepare the appropriate eye drops and observe the Guidelines on Administration of Medication. Check the eye drop: Name, Strength, Manufacturer’s expiry date, Date of opening, Date of discard, Clarity of medication - If clear bottle.",
+    "6": "Check that the patient is not allergic to the selected eye drops by verifying with the patient’s medical record/EMR and by asking the patient.",
+    "11": "Give clear and proper instruction to patient: Request patient to look upwards and do not blink eye.",
+    "12": "Instill the eye drop in a proper manner: Gently pull the lower lid downwards with tissue or lint square to expose the lower fornix. With the other hand, hold the eye drop bottle about 2.5cm from the eye. Instill 1 or 2 drops into the centre of the lower fornix. The tip of the eye drop bottle should not touch the eyelashes or lid during instillation.",
+    "13": "Request patient to close the eye gently to prevent squeezing out the eye medication. Keep eye closed for 30 sec (or till patient is comfortable) after the instillation of eye drop. Wipe off excess fluid from the eye with the tissue paper.",
+    "14": "Discard all wastes into the waste bag and perform hand hygiene.",
+    "16": "Record the date and time of the procedure performed onto the patient’s medical record/EMR."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      5,
+      12,
+      13,
+      16
+     ],
+     "done": []
+    },
+    {
+     "step": 3,
+     "later": [
+      12,
+      13,
+      16
+     ],
+     "done": []
+    },
+    {
+     "step": 4,
+     "later": [
+      12,
+      13,
+      16
+     ],
+     "done": [
+      1,
+      3
+     ]
+    },
+    {
+     "step": 5,
+     "later": [
+      12,
+      13,
+      14,
+      16
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 6,
+     "later": [
+      12,
+      13,
+      16
+     ],
+     "done": [
+      1,
+      3
+     ]
+    },
+    {
+     "step": 11,
+     "later": [
+      12,
+      13,
+      14,
+      16
+     ],
+     "done": [
+      1,
+      3,
+      4,
+      5,
+      6
+     ]
+    },
+    {
+     "step": 12,
+     "later": [
+      13,
+      14,
+      16
+     ],
+     "done": [
+      1,
+      3,
+      4,
+      5,
+      6
+     ]
+    },
+    {
+     "step": 13,
+     "later": [
+      14,
+      16
+     ],
+     "done": [
+      1,
+      3,
+      4,
+      5,
+      6,
+      12
+     ]
+    },
+    {
+     "step": 14,
+     "later": [],
+     "done": [
+      1,
+      3,
+      5,
+      6,
+      12
+     ]
+    },
+    {
+     "step": 16,
+     "later": [],
+     "done": [
+      1,
+      3,
+      5,
+      6,
+      12
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Flare Cell Measurement Investigation",
+   "left": "3 is never an option: 17 wipes the machine again. 9 to 12 seat and instruct. 6 and 7 explain.",
+   "words": {
+    "1": "Remove the dust cover and switch on the machine. Allow the machine to warm up and wait for it to finish auto-calibration.",
+    "4": "Introduce self to patient and verify the patient's identity to ensure correctness.",
+    "5": "Confirm the consulting doctor's request on the test required.",
+    "8": "Select the appropriate test as indicated by the doctor.",
+    "13": "Perform the procedure on the Right eye first: position the microscope and light source 90 degrees apart so that the laser slit light connects the focal points at the cornea.",
+    "14": "Press the 'MEASURE' button on the joystick to begin the laser beam scan and search for the patient's measurement site.",
+    "15": "Locate the measurement site by moving the measuring window slightly below the centre of the optical axis, near the centre of the anterior chamber; the window blinks more rapidly as alignment nears, and alignment is correct when blinking becomes rapid or stops.",
+    "16": "Press the 'STORE' button on the mobile stand to store the measurements once the flare measurement is displayed.",
+    "17": "Disinfect the machine with alcohol wipes after each patient's use."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      8,
+      14,
+      16,
+      17
+     ],
+     "done": []
+    },
+    {
+     "step": 4,
+     "later": [
+      13,
+      14,
+      16,
+      17
+     ],
+     "done": []
+    },
+    {
+     "step": 5,
+     "later": [
+      8,
+      14,
+      16,
+      17
+     ],
+     "done": []
+    },
+    {
+     "step": 8,
+     "later": [
+      14,
+      16,
+      17
+     ],
+     "done": [
+      1,
+      5
+     ]
+    },
+    {
+     "step": 13,
+     "later": [
+      14,
+      16,
+      17
+     ],
+     "done": [
+      1,
+      4,
+      5,
+      8
+     ]
+    },
+    {
+     "step": 14,
+     "later": [
+      16,
+      17
+     ],
+     "done": [
+      1,
+      4,
+      5,
+      8
+     ]
+    },
+    {
+     "step": 15,
+     "later": [
+      16,
+      17
+     ],
+     "done": [
+      1,
+      4,
+      5,
+      8
+     ]
+    },
+    {
+     "step": 16,
+     "later": [
+      17
+     ],
+     "done": [
+      1,
+      4,
+      5,
+      8,
+      14
+     ]
+    },
+    {
+     "step": 17,
+     "later": [],
+     "done": [
+      4,
+      5,
+      8,
+      14,
+      16
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "History Taking",
+   "left": "The questions (5 to 26) are rows of lists with no order among themselves: none is a question here, and one stands beside another step only where it is plainly later or plainly asked already. 27 holds only 'if touched'. 2 introduces. 28 and 29 are not set against each other.",
+   "words": {
+    "1": "Identify the correct patient for History taking and check the patient’s identity against medical record notes using at least 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
+    "3": "Listens attentively to opening statement without interruption.",
+    "4": "Explain to the patient that he/she would like to know more about the present day’s purpose of visit to eye hospital.",
+    "9": "Ask more about the symptom: Did the symptom start all of a sudden or gradually?",
+    "19": "Ask about Past Ocular history: Any previous injuries?",
+    "23": "Ask about Past medical history: Any history of Diabetes, High blood pressure, heart disease or Asthma?",
+    "28": "Ensure patient is directed to waiting room.",
+    "29": "Record the date / time / of the history taking summary and relevant information in the patient’s medical record."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      9,
+      19,
+      23,
+      28,
+      29
+     ],
+     "done": []
+    },
+    {
+     "step": 3,
+     "later": [
+      9,
+      19,
+      23,
+      28,
+      29
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 4,
+     "later": [
+      9,
+      19,
+      23,
+      28,
+      29
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 28,
+     "later": [],
+     "done": [
+      1,
+      3,
+      19,
+      23
+     ]
+    },
+    {
+     "step": 29,
+     "later": [],
+     "done": [
+      1,
+      3,
+      19,
+      23
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Humphrey Visual Field",
+   "left": "16 says 'distance vision readings', the checklist's own slip: never shown. 6 and 7 are headings more than sentences: options, never questions. 8 and 9 have no place I can read against them. 10 holds all through the test: an option after the preparation. 11 is 'before and after'. 5 and 14 are hand hygiene.",
+   "words": {
+    "1": "Check doctor’s written order for visual field testing in patient’s medical record / Visual field order form",
+    "3": "Identify the correct patient for Visual field testing and check the patient’s identity against medical record/ EMR using at least 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth",
+    "4": "Explain the procedure and its purpose to the patient.",
+    "6": "Selecting test pattern and test eye",
+    "7": "Selecting threshold parameters setup",
+    "10": "Monitor patient’s progress throughout the test (fixation loss, false positives, and false negatives) settings.",
+    "13": "Disinfect after use.",
+    "15": "Ensure patient is comfortable after the procedure."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      6,
+      13,
+      15
+     ],
+     "done": []
+    },
+    {
+     "step": 3,
+     "later": [
+      10,
+      13,
+      15
+     ],
+     "done": []
+    },
+    {
+     "step": 4,
+     "later": [
+      10,
+      13,
+      15
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 13,
+     "later": [],
+     "done": [
+      1,
+      3,
+      6,
+      7
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "I-Care Competency",
+   "left": "1 to 5 are knowledge, not acts. 10 seats. 11 and 13 are hand hygiene, in the same words.",
+   "words": {
+    "6": "Check patient’s medical record / EMR for doctor’s order to perform ICARE Tonometry",
+    "7": "Introduce self to patient.",
+    "8": "Identify patient against medical record / EMR using 2 identifiers: Patient’s Name, Patient Identification Number / Address / Date of Birth",
+    "9": "Explain purpose and procedure to patient.",
+    "12": "Perform the following steps: Press the power button ON, Load the probe, Adjust the measurement distance between the tip of the probe and patient’s cornea, Press measurement button, Read IOP result, Press power button OFF, Remove the used probe & discard into the waste bag",
+    "14": "Document IOP reading(s) onto patient’s medical record/ EMR."
+   },
+   "asks": [
+    {
+     "step": 6,
+     "later": [
+      12,
+      14
+     ],
+     "done": []
+    },
+    {
+     "step": 8,
+     "later": [
+      12,
+      14
+     ],
+     "done": []
+    },
+    {
+     "step": 9,
+     "later": [
+      12,
+      14
+     ],
+     "done": [
+      6
+     ]
+    },
+    {
+     "step": 12,
+     "later": [
+      14
+     ],
+     "done": [
+      6,
+      7,
+      8
+     ]
+    },
+    {
+     "step": 14,
+     "later": [],
+     "done": [
+      6,
+      7,
+      8,
+      12
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Instillation of Eye Drops",
+   "left": "1 is two acts in one row, the second of them the instillation itself: never shown. 7 is hand hygiene with a second half that holds during the drop. 8 seats. 6 explains. 13 has no fixed place after the drop. 4 is not set against the identity.",
+   "words": {
+    "3": "Identify the correct patient for eye drop instillation and check the patient’s identity against medical record/EMR using 2 identifiers: Patient Name Patient Identification Number / Address / Date of Birth.",
+    "4": "Prepare the appropriate eye drops and observe the Guidelines on Administration of Medication. Check the eye drop: Name, Strength, Manufacturer’s expiry date, Date of opening, Date of discard, Clarity of medication - If clear bottle.",
+    "5": "Check that the patient is not allergic to the selected eye drops by verifying with the patient’s medical record/EMR and by asking the patient.",
+    "9": "Request patient to look upwards and do not blink eye.",
+    "10": "Gently pull the lower lid downwards with tissue or lint square to expose the lower fornix. With the other hand, hold the eye drop bottle about 2.5cm from the eye. Instill 1 or 2 drops into the centre of the lower fornix. The tip of the eye drop bottle should not touch the eyelashes or lid during instillation.",
+    "11": "Request patient to close the eye gently to prevent squeezing out the eye medication. Keep eye closed for 30 seconds (or till patient is comfortable) after the instillation of eye drop. Wipe off excess fluid from the eye with the tissue paper.",
+    "12": "Discard all wastes into the waste bag and perform hand hygiene.",
+    "14": "Record the date and time of the procedure performed onto the patient’s medical record/EMR."
+   },
+   "asks": [
+    {
+     "step": 3,
+     "later": [
+      10,
+      11,
+      14
+     ],
+     "done": []
+    },
+    {
+     "step": 4,
+     "later": [
+      10,
+      11,
+      12,
+      14
+     ],
+     "done": []
+    },
+    {
+     "step": 5,
+     "later": [
+      10,
+      11,
+      14
+     ],
+     "done": [
+      3
+     ]
+    },
+    {
+     "step": 9,
+     "later": [
+      10,
+      11,
+      12,
+      14
+     ],
+     "done": [
+      3,
+      4,
+      5
+     ]
+    },
+    {
+     "step": 10,
+     "later": [
+      11,
+      12,
+      14
+     ],
+     "done": [
+      3,
+      4,
+      5
+     ]
+    },
+    {
+     "step": 11,
+     "later": [
+      12,
+      14
+     ],
+     "done": [
+      3,
+      4,
+      5,
+      10
+     ]
+    },
+    {
+     "step": 12,
+     "later": [],
+     "done": [
+      3,
+      4,
+      5,
+      10
+     ]
+    },
+    {
+     "step": 14,
+     "later": [],
+     "done": [
+      3,
+      4,
+      5,
+      10
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Ishihara Colour Vision Testing",
+   "left": "5 and 10 hold all through the test. 11 and 12 both record the result, so 12 is never shown. 2 and 3 have no fixed order. 8 is how every plate is held, the demonstration plate too. 9 is not 'done' at 11: the second eye may still be to come. 4 is not set against the identity: an occluder may be wiped before the patient is called.",
+   "words": {
+    "1": "Perform hand hygiene and confirm the patient's identity (name and NRIC/date of birth) and the purpose of the test.",
+    "4": "Wipe the occluder with an alcohol wipe before use.",
+    "6": "Explain the procedure: ask the patient to read the number seen on each plate (or trace the path), responding within about 3 seconds per plate.",
+    "7": "Show the demonstration plate first to confirm the patient understands the task.",
+    "9": "Test each eye separately (occlude the other eye) with correction worn, following the standard plate sequence.",
+    "11": "Tally and record the number of plates correctly identified out of the total, for each eye.",
+    "13": "Perform hand hygiene and hand the recorded result to the doctor, noting the testing purpose."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      7,
+      9,
+      11,
+      13
+     ],
+     "done": []
+    },
+    {
+     "step": 4,
+     "later": [
+      9,
+      11,
+      13
+     ],
+     "done": []
+    },
+    {
+     "step": 6,
+     "later": [
+      7,
+      9,
+      11,
+      13
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 7,
+     "later": [
+      9,
+      11,
+      13
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 9,
+     "later": [
+      11,
+      13
+     ],
+     "done": [
+      1,
+      7
+     ]
+    },
+    {
+     "step": 11,
+     "later": [
+      13
+     ],
+     "done": [
+      1,
+      7
+     ]
+    },
+    {
+     "step": 13,
+     "later": [],
+     "done": [
+      7,
+      9,
+      11
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Lens Meter Investigation",
+   "left": "3 and 4 clean the optical surfaces and 9 cleans them again: none of the three is shown. 2 has no fixed place. 5 and 7 turn the same knobs in nearly the same words and are not set against each other.",
+   "words": {
+    "1": "Remove the dust cover and switch on the Lensmeter.",
+    "5": "Set the spherical and cylinder marking to 0/180 degrees by adjusting the diopter knob and the axis by adjusting the wheel turner.",
+    "6": "Align the spectacle / lens by centering the target so that the optical centre coincides with the inside marking.",
+    "7": "Check the spherical, cylinder and axis power by adjusting the diopter marking knob and the target rotation wheel.",
+    "8": "Print or record the reading into the patient's medical record folder.",
+    "10": "Switch off the equipment and place the dust cover over it at the end of each session."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      6,
+      7,
+      8,
+      10
+     ],
+     "done": []
+    },
+    {
+     "step": 5,
+     "later": [
+      6,
+      8,
+      10
+     ],
+     "done": [
+      1
+     ]
+    },
+    {
+     "step": 6,
+     "later": [
+      7,
+      8,
+      10
+     ],
+     "done": [
+      1,
+      5
+     ]
+    },
+    {
+     "step": 7,
+     "later": [
+      8,
+      10
+     ],
+     "done": [
+      1,
+      6
+     ]
+    },
+    {
+     "step": 8,
+     "later": [
+      10
+     ],
+     "done": [
+      1,
+      5,
+      6,
+      7
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Macula Potential (Acuity Test) Investigation",
+   "left": "3 is never an option: 18 wipes the machine again. 9 (dim the room) has no fixed place. 11 to 13 seat. 14 says one eye at a time, so 15 and 16 are not 'done' at 17. 6 and 8 explain.",
+   "words": {
+    "1": "Remove the dust cover from the acquisition unit and switch on the Potential Acuity Meter.",
+    "4": "Introduce self to patient and verify the patient's identity to ensure correctness.",
+    "5": "Confirm the consulting doctor's request on the test required.",
+    "7": "Ensure the patient's eye is dilated before proceeding.",
+    "10": "Adjust the built-in corrective lens according to the patient's latest refraction records, corrected for near vision.",
+    "15": "Align the aiming beam to the visual axis of the patient's eye so that the patient is focusing into the chart.",
+    "16": "Request the patient to read out the number / alphabet chart inside the orange light.",
+    "17": "Record the results into the patient's medical record folder.",
+    "18": "Disinfect the machine with alcohol wipes after each patient's use.",
+    "19": "Switch off the machine and place the dust cover over it at the end of each session."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      15,
+      16,
+      17
+     ],
+     "done": []
+    },
+    {
+     "step": 4,
+     "later": [
+      15,
+      16,
+      17,
+      18
+     ],
+     "done": []
+    },
+    {
+     "step": 5,
+     "later": [
+      15,
+      16,
+      17,
+      18
+     ],
+     "done": []
+    },
+    {
+     "step": 7,
+     "later": [
+      15,
+      16,
+      17
+     ],
+     "done": [
+      4,
+      5
+     ]
+    },
+    {
+     "step": 10,
+     "later": [
+      16,
+      17,
+      18
+     ],
+     "done": [
+      1,
+      4,
+      5
+     ]
+    },
+    {
+     "step": 15,
+     "later": [
+      16,
+      17,
+      18
+     ],
+     "done": [
+      1,
+      4,
+      5,
+      7
+     ]
+    },
+    {
+     "step": 16,
+     "later": [
+      17,
+      18,
+      19
+     ],
+     "done": [
+      1,
+      4,
+      5,
+      7,
+      15
+     ]
+    },
+    {
+     "step": 17,
+     "later": [
+      19
+     ],
+     "done": [
+      4,
+      5,
+      7
+     ]
+    },
+    {
+     "step": 18,
+     "later": [
+      19
+     ],
+     "done": [
+      4,
+      5,
+      7,
+      15,
+      16
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Near Vision Testing (SOP)",
+   "left": "15 is the doctor's act. 6 is hand hygiene. 8 seats. 9 is how the whole test is held. 1 is a list of what to fetch. 7 and 12 wipe the occluder in nearly the same words and are not set against each other. 14 is not set against the second eye.",
+   "words": {
+    "2": "Check doctor’s electronic order for Visual Acuity – Near Vision Testing in patient’s EMR.",
+    "4": "Identify patient against medical record notes using at least 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
+    "5": "Explain the purpose and procedure to patient.",
+    "7": "Wipe occluder with alcohol wipes before start of procedure.",
+    "10": "Test the right eye first (by convention) by occluding the left eye and ask patient to read with the right eye from the largest characters to the line of the smallest characters until patient is unable to read any further.",
+    "11": "Repeat the test for the left eye with the other eye occluded.",
+    "12": "Wipe occluder with alcohol wipes after the procedure.",
+    "13": "Discard all wastes into the waste bag and perform hand hygiene.",
+    "14": "Record the date / time / near vision readings onto the patient’s medical record / EMR notes, e.g. Near Vision – “N5 or J2” with / without glasses."
+   },
+   "asks": [
+    {
+     "step": 2,
+     "later": [
+      10,
+      11,
+      12,
+      14
+     ],
+     "done": []
+    },
+    {
+     "step": 4,
+     "later": [
+      10,
+      11,
+      12,
+      14
+     ],
+     "done": []
+    },
+    {
+     "step": 5,
+     "later": [
+      10,
+      11,
+      12,
+      14
+     ],
+     "done": [
+      2
+     ]
+    },
+    {
+     "step": 7,
+     "later": [
+      10,
+      11,
+      14
+     ],
+     "done": []
+    },
+    {
+     "step": 10,
+     "later": [
+      11,
+      12,
+      13,
+      14
+     ],
+     "done": [
+      2,
+      4
+     ]
+    },
+    {
+     "step": 11,
+     "later": [
+      12,
+      13
+     ],
+     "done": [
+      2,
+      4,
+      10
+     ]
+    },
+    {
+     "step": 12,
+     "later": [],
+     "done": [
+      2,
+      4,
+      10,
+      11
+     ]
+    },
+    {
+     "step": 14,
+     "later": [],
+     "done": [
+      2,
+      4,
+      10,
+      11
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Non-Contact Tonometry",
+   "left": "17 (around three readings) is the pressing of 16 over again, and 20 says it once more with a condition: neither is shown. 18 and 19 are for one machine. 5 is hand hygiene. 8 and 9 seat. 11, 13 and 14 are moves of one alignment that I do not ask; 12 and 15 are asked, and never set against another move. 6 is not set against 21, which wipes the same parts in nearly the same words, nor against the order and the identity: a machine may be wiped before the patient is called.",
+   "words": {
+    "1": "Check doctor’s order to perform Non-Contact Tonometry in patient’s medical record/EMR.",
+    "3": "Identify patient against medical record/EMR using at least 2 identifiers: Patient Name Patient Identification Number / Address / Date of Birth",
+    "6": "Wipe the essential parts of the machine that comes in contact with the patient with alcohol wipes before start of procedure.",
+    "7": "Ask patient to remove glasses or contact lenses if worn.",
+    "10": "Inform patient of the following: Open both eyes widely and look at the yellow / green light. Will feel a puff of air blown into the eye, do not squeeze the eyelids. Test the right eye first (by convention), followed by the left eye.",
+    "12": "Move the control lever in directions as needed in order to bring the patient’s eye to the centre of the monitor screen.",
+    "15": "Move the machine body in directions as needed in order to get alignment dot within the inner alignment mark on the monitor.",
+    "16": "After the alignment is adjusted, press the “measurement switch”. Air is ejected for the measurement and the measurement value is displayed.",
+    "21": "Wipe the parts of the machine that comes into contact with the patient with alcohol wipes after the procedure.",
+    "22": "Discard all wastes into the waste bag and perform hand hygiene.",
+    "24": "Record the date / time / readings(s) onto the patient’s medical record / EMR."
+   },
+   "asks": [
+    {
+     "step": 1,
+     "later": [
+      16,
+      21,
+      24
+     ],
+     "done": []
+    },
+    {
+     "step": 3,
+     "later": [
+      16,
+      21,
+      24
+     ],
+     "done": []
+    },
+    {
+     "step": 6,
+     "later": [
+      16,
+      24
+     ],
+     "done": []
+    },
+    {
+     "step": 7,
+     "later": [
+      16,
+      24
+     ],
+     "done": [
+      1,
+      3
+     ]
+    },
+    {
+     "step": 10,
+     "later": [
+      16,
+      21,
+      24
+     ],
+     "done": [
+      1,
+      3
+     ]
+    },
+    {
+     "step": 12,
+     "later": [
+      16,
+      21,
+      24
+     ],
+     "done": [
+      1,
+      3,
+      7
+     ]
+    },
+    {
+     "step": 15,
+     "later": [
+      16,
+      21,
+      24
+     ],
+     "done": [
+      1,
+      3,
+      7
+     ]
+    },
+    {
+     "step": 16,
+     "later": [
+      21,
+      22,
+      24
+     ],
+     "done": [
+      1,
+      3,
+      7
+     ]
+    },
+    {
+     "step": 21,
+     "later": [],
+     "done": [
+      1,
+      3,
+      7,
+      16
+     ]
+    },
+    {
+     "step": 24,
+     "later": [],
+     "done": [
+      1,
+      3,
+      7,
+      16
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "Non-Contact Tonometry (SOP)",
+   "left": "10 ends where its list would begin. 12 is the other machine's test. 17 is the doctor's act. 15 is two machines' ways of keeping the result in one row. 6 is hand hygiene. 9 seats. 1 names nothing to fetch. 7 and 13 wipe in the same words but for 'before' and 'after' and are not set against each other. 2 is two checks in one row, both before the patient is touched.",
+   "words": {
+    "2": "Check doctor’s electronic order to perform Non-Contact Tonometry in patient’s EMR. Assess if patient is 1st day post-pterygium surgery or suspected to have foreign body in the eye as it is not advisable to perform air-puff tonometry on such patients.",
+    "4": "Identify patient against medical record notes using at least 2 identifiers.",
+    "7": "Wipe the essential parts of the machine that comes in contact with the patient with alcohol wipes before start of procedure.",
+    "8": "Ask patient to remove glasses or contact lenses if worn.",
+    "11": "Perform the Non-Contact Tonometry.",
+    "13": "Wipe the essential parts of the machine that comes in contact with the patient with alcohol wipes after the procedure.",
+    "14": "Discard all wastes into the waste bag and perform hand hygiene.",
+    "16": "Record the date / time / air puff readings onto the patient’s medical record / EMR notes e.g. RE 18 mmHg / LE 15 mmHg."
+   },
+   "asks": [
+    {
+     "step": 2,
+     "later": [
+      11,
+      13,
+      16
+     ],
+     "done": []
+    },
+    {
+     "step": 4,
+     "later": [
+      11,
+      13,
+      16
+     ],
+     "done": []
+    },
+    {
+     "step": 7,
+     "later": [
+      11,
+      16
+     ],
+     "done": []
+    },
+    {
+     "step": 8,
+     "later": [
+      11,
+      13,
+      16
+     ],
+     "done": [
+      2,
+      4
+     ]
+    },
+    {
+     "step": 11,
+     "later": [
+      13,
+      14,
+      16
+     ],
+     "done": [
+      2,
+      4,
+      8
+     ]
+    },
+    {
+     "step": 13,
+     "later": [],
+     "done": [
+      2,
+      4,
+      8,
+      11
+     ]
+    },
+    {
+     "step": 16,
+     "later": [],
+     "done": [
+      2,
+      4,
+      8,
+      11
+     ]
+    }
+   ]
+  },
+  {
+   "procedure": "PFAER and Fall Risk Assessment",
+   "left": "Three parts (5 to 8 screening, 9 to 15 teaching, 16 to 25 the fall risk) with no order between them that I can read. 16 to 21 are rows of one score sheet: never a question, and beside one only where the total or the identification decides. 10 holds only where a barrier is found, so 9 has nothing to stand beside it. 4 is hand hygiene. 11 to 15 are fields of one form.",
+   "words": {
+    "2": "Identify the correct patient. Check the patient’s identity against medical record/EMR using at least 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth",
+    "3": "Explain the procedure and its purpose to the patient.",
+    "16": "Ask for History of Falls",
+    "17": "Assess for mental status",
+    "20": "Assess for Transfer score",
+    "21": "Assess for Mobility score",
+    "22": "Give the total weighted risk score accurately",
+    "23": "Identify the fall risk category accurately.",
+    "24": "Provide Falls Precaution Education",
+    "25": "Place Fall Risk Sticker on top of appointment slip and patient’s shoulder area."
+   },
+   "asks": [
+    {
+     "step": 2,
+     "later": [
+      16,
+      22,
+      23,
+      25
+     ],
+     "done": []
+    },
+    {
+     "step": 3,
+     "later": [
+      16,
+      22,
+      23,
+      25
+     ],
+     "done": [
+      2
+     ]
+    },
+    {
+     "step": 22,
+     "later": [
+      23,
+      24,
+      25
+     ],
+     "done": [
+      2,
+      16,
+      17,
+      20,
+      21
+     ]
+    },
+    {
+     "step": 23,
+     "later": [
+      24,
+      25
+     ],
+     "done": [
+      2,
+      16,
+      21,
+      22
+     ]
+    },
+    {
+     "step": 25,
+     "later": [],
+     "done": [
+      2,
+      16,
+      21,
+      22,
+      23
+     ]
+    }
+   ]
+  }
+ ]
+}
