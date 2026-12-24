@@ -1,0 +1,278 @@
+/* A day in the clinic: the engine. No screen, no network, no words of its own.
+ *
+ * A day is a list of booked patients. Each is a case with the checklist the station grades
+ * it against, every step carrying the phase the server gave it (tools/cases/phase_split.py:
+ * 1 preparation, 2 the procedure, 3 what comes after). For each patient the engine asks a
+ * few times "what comes next?" and runs a clinic clock on the answers.
+ *
+ *   - The wrong options are steps of the same checklist from another phase: one not due
+ *     yet, or one already done. The order inside a phase is not always the only right one,
+ *     so a step of the same phase is never an option. A checklist the server could not split
+ *     into all three phases is not asked at all.
+ *   - The clock is the clinic's, in seconds. A patient answered right and in time takes
+ *     exactly the minutes the case gives (`estimated_minutes`), so a perfect day ends on time
+ *     and nobody waits. A wrong answer costs the step again, a slow one too, and the patients
+ *     booked behind wait that long.
+ *   - Scoring borrows two ideas from the station (tools/cases/station_score.py): every
+ *     decision counts the same, and a critical step missed marks the patient not safe. The
+ *     station grades steps performed, not their order: this is the game's rule, not its.
+ *
+ * NOT YET FAIR ENOUGH TO SHOW A STUDENT. The phase rule is a floor. Read against the real
+ * sentences (solo/JOURNAL.md, 2026-12-24) it still offers rows that are fragments of a list,
+ * steps that recur, conditional steps and seating steps that a clinician could defend. No
+ * screen is built on this until a ledger of the steps read by hand says which may be asked
+ * and which may stand beside them (solo/BACKLOG.md, item 6, phase 1b).
+ *
+ * Every sentence a student reads is a step's own `action`; the engine deals in step numbers.
+ * A checklist's order is the order its steps are given in. tests/clinic_day_logic.mjs holds
+ * the rules here against the real checklists and cases. */
+
+export interface Step { number: number; action: string; critical: boolean; category: string; phase: number }
+/** A booked patient: a case, the checklist it resolves to, and the minutes the case gives. */
+export interface Patient { id: string; name: string; procedure: string; minutes: number; steps: Step[] }
+
+/** Why an option is what it is: the next step, one not due yet, or one already done. */
+export type Why = "next" | "later" | "done";
+export interface Option { step: number; why: Why }
+/** A question: the step that is next, the options in the order shown, and the clinic seconds
+ *  it takes when answered right and in time. */
+export interface Decision { step: number; options: Option[]; share: number }
+/** A patient's place in the day: `booked` is the clinic second they are due. */
+export interface Visit { patient: Patient; booked: number; decisions: Decision[] }
+/** `allowance` is the real seconds a question may take before it is slow; null is no limit. */
+export interface Day { seed: number; allowance: number | null; visits: Visit[] }
+
+/** The options a question has, the next step among them. */
+export const CHOICES = 3;
+/** The questions a patient is asked, where the checklist has that many to ask. */
+export const DECISIONS = 4;
+/** The patients a day books. */
+export const PATIENTS = 4;
+/** The real seconds a question may take. */
+export const ALLOWANCE = 30;
+
+/* What may be offered as "not yet": an act on the patient, or what follows one. Setting up a
+   machine, a safety check or a word to the patient ahead of its place is not always wrong. */
+const ACTS: readonly string[] = ["medication", "post_procedure", "documentation"];
+const act = (category: string) => category.startsWith("clinical_") || ACTS.includes(category);
+/* What is never offered as "done": a step one may rightly do again. */
+const REPEATED: readonly string[] = ["infection_control", "patient_education"];
+
+const words = (s: Step) => s.action.toLowerCase().replace(/\s+/g, " ").trim();
+
+/* The steps whose words the checklist has once: the only ones ever offered as wrong. */
+function once(steps: readonly Step[]): Step[] {
+  const count = new Map<string, number>();
+  const said = steps.map(words);
+  for (const w of said) count.set(w, (count.get(w) ?? 0) + 1);
+  return steps.filter((_, i) => count.get(said[i]) === 1);
+}
+
+/** The steps that may stand beside `number` as wrong options, each list in checklist order. */
+export function candidates(steps: readonly Step[], number: number, single: readonly Step[] = once(steps)): { later: Step[]; done: Step[] } {
+  const step = steps.find((s) => s.number === number);
+  if (!step) throw new RangeError(`the checklist has no step ${number}`);
+  return {
+    later: single.filter((s) => s.phase > step.phase && act(s.category)),
+    done: single.filter((s) => s.phase < step.phase && !REPEATED.includes(s.category)),
+  };
+}
+
+/** The steps a question can be about: two others can stand beside each. None where the
+ *  checklist lacks a phase: with no procedure found, "before" and "after" mean nothing. */
+export function askable(steps: readonly Step[]): Step[] {
+  if (![1, 2, 3].every((phase) => steps.some((s) => s.phase === phase))) return [];
+  const single = once(steps);
+  return steps.filter((s) => {
+    const { later, done } = candidates(steps, s.number, single);
+    return later.length + done.length >= CHOICES - 1;
+  });
+}
+
+/** A seed from a text (FNV-1a), so a day can be named: a date and a student. */
+export function seedOf(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+/* A small seeded generator (mulberry32), so a day can be made again from its seed. */
+function dice(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffled<T>(items: readonly T[], roll: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(roll() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** The day's patients: a different procedure each where there are enough, then others. Only
+ *  cases with a patient's full number of questions, and (ids being different) the same
+ *  whatever order they come in. */
+export function pickPatients(pool: readonly Patient[], seed: number, count = PATIENTS): Patient[] {
+  const roll = dice(seed);
+  const able = pool.filter((p) => askable(p.steps).length >= DECISIONS).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const order = shuffled(able, roll);
+  const firsts = order.filter((p, i) => order.findIndex((o) => o.procedure === p.procedure) === i);
+  return [...firsts, ...order.filter((p) => !firsts.includes(p))].slice(0, count);
+}
+
+/* A patient's questions: critical steps are chosen before any other, and the chosen are asked
+   in the checklist's order. One
+   wrong option from each side where the checklist has both. */
+function decisionsFor(patient: Patient, roll: () => number): Decision[] {
+  const { steps } = patient;
+  if (!Number.isInteger(patient.minutes) || patient.minutes <= 0) throw new RangeError(`${patient.id} is booked for ${patient.minutes} minutes`);
+  const seen = new Set<number>();
+  for (const s of steps) {
+    if (seen.has(s.number)) throw new RangeError(`${patient.id} has step ${s.number} twice`);
+    seen.add(s.number);
+  }
+  const can = askable(steps);
+  if (can.length === 0) throw new RangeError(`${patient.id} has nothing to ask: no step has two others to stand beside it`);
+  const chosen = [...shuffled(can.filter((s) => s.critical), roll), ...shuffled(can.filter((s) => !s.critical), roll)]
+    .slice(0, DECISIONS)
+    .sort((a, b) => steps.indexOf(a) - steps.indexOf(b));
+  const share = (patient.minutes * 60) / chosen.length;
+  return chosen.map((step) => {
+    const { later, done } = candidates(steps, step.number);
+    const a = shuffled(later, roll);
+    const b = shuffled(done, roll);
+    const beside: Option[] = a.length > 0 && b.length > 0
+      ? [{ step: a[0].number, why: "later" }, { step: b[0].number, why: "done" }]
+      : [...a.map((s): Option => ({ step: s.number, why: "later" })), ...b.map((s): Option => ({ step: s.number, why: "done" }))].slice(0, CHOICES - 1);
+    return { step: step.number, share, options: shuffled<Option>([{ step: step.number, why: "next" }, ...beside], roll) };
+  });
+}
+
+/** The day: the patients in the order given, each booked for the second the one before is
+ *  due to leave. */
+export function planDay(patients: readonly Patient[], seed: number, allowance: number | null = ALLOWANCE): Day {
+  const roll = dice(seed);
+  if (new Set(patients.map((p) => p.id)).size !== patients.length) throw new RangeError("a patient is booked twice in one day");
+  let booked = 0;
+  const visits = patients.map((patient) => {
+    const visit: Visit = { patient, booked, decisions: decisionsFor(patient, roll) };
+    booked += patient.minutes * 60;
+    return visit;
+  });
+  return { seed, allowance, visits };
+}
+
+/** One answer: the step chosen (null is "not sure"), and what it cost in clinic seconds. */
+export interface Answer { chosen: number | null; right: boolean; slow: boolean; cost: number }
+/** A day being played: the plan and the answers so far. Never changed, only made again. */
+export interface State { day: Day; answers: Answer[] }
+
+export function open(day: Day): State {
+  return { day, answers: [] };
+}
+
+/** The clinic clock, in seconds: what the answers so far have cost. */
+export function clock(state: State): number {
+  return state.answers.reduce((n, a) => n + a.cost, 0);
+}
+
+/* Where the nth answer of a day belongs. */
+function at(day: Day, n: number): { visit: number; index: number } | null {
+  let left = n;
+  for (let visit = 0; visit < day.visits.length; visit += 1) {
+    const { length } = day.visits[visit].decisions;
+    if (left < length) return { visit, index: left };
+    left -= length;
+  }
+  return null;
+}
+
+/** The question in front of the student, or null once the day has ended. `done` is every
+ *  step before the one asked, a "done" option among them: a screen that lists it whole gives
+ *  that option away. */
+export interface Facing { visit: number; index: number; patient: Patient; decision: Decision; done: Step[] }
+export function facing(state: State): Facing | null {
+  const where = at(state.day, state.answers.length);
+  if (!where) return null;
+  const { patient, decisions } = state.day.visits[where.visit];
+  const decision = decisions[where.index];
+  const upTo = patient.steps.findIndex((s) => s.number === decision.step);
+  return { ...where, patient, decision, done: patient.steps.slice(0, upTo) };
+}
+
+/** Answer the question in front: a step among its options, or null for "not sure". `seconds`
+ *  is the real time the answer took. After the day has ended a press changes nothing. */
+export function answer(state: State, chosen: number | null, seconds: number): State {
+  const f = facing(state);
+  if (!f) return state;
+  if (chosen !== null && !f.decision.options.some((o) => o.step === chosen)) throw new RangeError(`step ${chosen} is not an option of this question`);
+  if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError(`an answer takes zero seconds or more, not ${seconds}`);
+  const right = chosen === f.decision.step;
+  const slow = state.day.allowance !== null && seconds > state.day.allowance;
+  const cost = f.decision.share * (1 + (right ? 0 : 1) + (slow ? 1 : 0));
+  return { day: state.day, answers: [...state.answers, { chosen, right, slow, cost }] };
+}
+
+/** The waiting room: who is due and not yet in the chair, and for how many seconds. */
+export function waiting(state: State): { patient: Patient; since: number }[] {
+  const f = facing(state);
+  if (!f) return [];
+  const now = clock(state);
+  return state.day.visits.slice(f.visit + 1).filter((v) => v.booked <= now).map((v) => ({ patient: v.patient, since: now - v.booked }));
+}
+
+/** A wrong answer: the step that was next, the step chosen (null for "not sure"), and whether
+ *  that one was not due yet or done already. */
+export interface Miss { patient: Patient; step: Step; chosen: Step | null; why: "later" | "done" | "not-sure" }
+/** A patient answered for, in whole or in part. `waited` is the seconds between the booking
+ *  and the chair; `safe` is no critical step missed. */
+export interface PatientResult { patient: Patient; asked: number; right: number; missedCritical: Step[]; safe: boolean; took: number; waited: number }
+/** The day so far. `safe` counts the patients with no critical step missed so far, the one in
+ *  the chair among them; an empty day is finished. `over` is how late
+ *  the day ended, and stays 0 until it has. */
+export interface Summary { finished: boolean; asked: number; right: number; safe: number; over: number; patients: PatientResult[]; misses: Miss[] }
+
+export function summary(state: State): Summary {
+  const { day, answers } = state;
+  const patients: PatientResult[] = [];
+  const misses: Miss[] = [];
+  let n = 0;
+  let now = 0;
+  for (const visit of day.visits) {
+    if (n >= answers.length) break;
+    const { patient } = visit;
+    const result: PatientResult = { patient, asked: 0, right: 0, missedCritical: [], safe: true, took: 0, waited: now - visit.booked };
+    for (const decision of visit.decisions) {
+      if (n >= answers.length) break;
+      const a = answers[n];
+      n += 1;
+      result.asked += 1;
+      result.took += a.cost;
+      if (a.right) { result.right += 1; continue; }
+      const step = patient.steps.find((s) => s.number === decision.step)!;
+      const chosen = a.chosen === null ? null : patient.steps.find((s) => s.number === a.chosen)!;
+      const why = a.chosen === null ? "not-sure" : (decision.options.find((o) => o.step === a.chosen)!.why as "later" | "done");
+      misses.push({ patient, step, chosen, why });
+      if (step.critical) result.missedCritical.push(step);
+    }
+    result.safe = result.missedCritical.length === 0;
+    now += result.took;
+    patients.push(result);
+  }
+  const finished = at(day, answers.length) === null;
+  const due = day.visits.reduce((t, v) => t + v.patient.minutes * 60, 0);
+  return {
+    finished,
+    asked: answers.length,
+    right: answers.filter((a) => a.right).length,
+    safe: patients.filter((p) => p.safe).length,
+    over: finished ? now - due : 0,
+    patients,
+    misses,
+  };
+}
