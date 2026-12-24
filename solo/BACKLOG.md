@@ -575,6 +575,9 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - No real question has more than 166 words, so no allowance is over 80 s today.
      - A step whose sentence is blank can still be offered if the ledger's words are blank
        too (`read`, from phase 1b; the real checklists have none).
+   - **In hand since 2026-12-24 10:40 UTC (forty-seventh cloud run): phase 2c-ii.** Another
+     run may take it after 13:30 UTC if this line is still here; until then take phase 2d
+     or item 7.
    - Phase 2c-ii: **a draw under which "seen before" says nothing about "right".** The
      lock's criterion 7 is withdrawn. Keeping a step asked later out of sight and drawing
      unseen steps first took "three options all shown" from 26% to 8% of a patient's later
