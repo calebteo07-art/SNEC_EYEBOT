@@ -16,6 +16,18 @@
  *     drops out of the game until it is read again, and takes with it any question it leaves
  *     short. The reading is a judgement, reviewed once (solo/JOURNAL.md, 2026-12-24): the
  *     tests hold its floors, not its fairness.
+ *   - A question says where the student is with one step, `after`: a step the ledger reads
+ *     as done at the step asked. A "done" option is fair only beside it. Without it a student
+ *     who knows that the option must come before the step asked cannot tell whether it has
+ *     been done, and either answer is right. So a "done" option is offered only with an
+ *     `after` that the ledger reads as coming after the option (a stand). Where no stand
+ *     exists the wrong options are both "not yet", which needs no place to be fair, and a
+ *     step with no two fair options beside it is not asked. `after` is a fact and not the
+ *     step just before: other steps can lie between it and the step asked (the fall-risk
+ *     score is asked after "history of falls", four assessments early). So what a screen may
+ *     say is "this is done; of these three, which is still to do and comes first", and never
+ *     "you have just done this, what is next". The stand taken is the nearest to the step
+ *     asked that fits.
  *   - The clock is the clinic's, in seconds. A patient answered right and in time takes
  *     exactly the minutes the case gives (`estimated_minutes`), so a perfect day ends on time
  *     and nobody waits. A wrong answer costs the step again, a slow one too, and the patients
@@ -37,9 +49,10 @@ export interface Patient { id: string; name: string; procedure: string; minutes:
 /** Why an option is what it is: the next step, one not due yet, or one already done. */
 export type Why = "next" | "later" | "done";
 export interface Option { step: number; why: Why }
-/** A question: the step that is next, the options in the order shown, and the clinic seconds
- *  it takes when answered right and in time. */
-export interface Decision { step: number; options: Option[]; share: number }
+/** A question: the step that is next, the step the screen names as done (null where the
+ *  ledger has none behind it), the options in the order shown, and the clinic seconds it takes
+ *  when answered right and in time. */
+export interface Decision { step: number; after: number | null; options: Option[]; share: number }
 /** A patient's place in the day: `booked` is the clinic second they are due. */
 export interface Visit { patient: Patient; booked: number; decisions: Decision[] }
 /** `allowance` is the real seconds a question may take before it is slow; null is no limit. */
@@ -73,12 +86,19 @@ function said(text: string): string {
   return out;
 }
 
-/* The ledger read against the checklist in hand: each step that may be asked, in the
+/** A step the screen can name as done, and the "done" steps that proves: the ledger reads
+ *  each of them as coming before `after`. */
+export interface Stand { after: Step; done: Step[] }
+interface Reading { step: Step; later: Step[]; done: Step[]; stands: Stand[]; fair: boolean }
+
+/* The ledger read against the checklist in hand: each step the ledger asks, in the
    checklist's order, with what may stand beside it. A named step stands only where the
    checklist has that number, says the ledger's words there, and says them nowhere else. A
    "not yet" that no longer comes after the step asked is dropped, a "done" that no longer
-   comes before it too, and a question left with fewer than two beside it is not asked. */
-function read(procedure: string, steps: readonly Step[], ledger: Ledger): { step: Step; later: Step[]; done: Step[] }[] {
+   comes before it too, and a step listed twice counts once. One step is read as before another where the later one lists it as
+   done or it lists the later one as not yet, by what is left of those lists. A question is
+   fair with one option of each kind, two "not yet", or two "done" proved by one stand. */
+function read(procedure: string, steps: readonly Step[], ledger: Ledger): Reading[] {
   const entry = ledger.checklists.find((c) => c.procedure === procedure);
   if (!entry) return [];
   const words = steps.map((s) => said(s.action));
@@ -89,28 +109,35 @@ function read(procedure: string, steps: readonly Step[], ledger: Ledger): { step
     const quote = entry.words[String(number)];
     return i >= 0 && quote !== undefined && words[i] === said(quote) && count.get(words[i]) === 1 ? i : -1;
   };
-  const out: { at: number; step: Step; later: Step[]; done: Step[] }[] = [];
+  const held = new Map<number, { later: number[]; done: number[] }>();
   for (const ask of entry.asks) {
     const i = at(ask.step);
     if (i < 0) continue;
-    const later = ask.later.map(at).filter((j) => j > i).sort((a, b) => a - b).map((j) => steps[j]);
-    const done = ask.done.map(at).filter((j) => j >= 0 && j < i).sort((a, b) => a - b).map((j) => steps[j]);
-    if (later.length + done.length >= CHOICES - 1) out.push({ at: i, step: steps[i], later, done });
+    const once = (list: number[]) => [...new Set(list)].sort((a, b) => a - b);
+    held.set(i, { later: once(ask.later.map(at).filter((j) => j > i)), done: once(ask.done.map(at).filter((j) => j >= 0 && j < i)) });
   }
-  return out.sort((a, b) => a.at - b.at).map(({ step, later, done }) => ({ step, later, done }));
+  const before = (x: number, y: number) => Boolean(held.get(y)?.done.includes(x) || held.get(x)?.later.includes(y));
+  const pick = (list: number[]) => list.map((j) => steps[j]);
+  return [...held.entries()].sort(([a], [b]) => a - b).map(([i, { later, done }]) => {
+    const stands = done.map((a) => ({ after: steps[a], done: pick(done.filter((d) => before(d, a))) })).filter((s) => s.done.length > 0);
+    const fair = (later.length > 0 && stands.length > 0) || later.length >= CHOICES - 1 || stands.some((s) => s.done.length >= CHOICES - 1);
+    return { step: steps[i], later: pick(later), done: pick(done), stands, fair };
+  });
 }
 
-/** The steps that may stand beside `number` as wrong options, each list in checklist order.
- *  Both are empty for a step the ledger does not ask. */
-export function candidates(procedure: string, steps: readonly Step[], number: number, ledger: Ledger = LEDGER): { later: Step[]; done: Step[] } {
+/** What the ledger still says of step `number`, each list in checklist order: the steps that
+ *  come after it, the steps done by then, and the stands among those. All empty for a step
+ *  the ledger does not ask. Whether it makes a question is `askable`'s to say. */
+export function candidates(procedure: string, steps: readonly Step[], number: number, ledger: Ledger = LEDGER): { later: Step[]; done: Step[]; stands: Stand[] } {
   if (!steps.some((s) => s.number === number)) throw new RangeError(`the checklist has no step ${number}`);
   const found = read(procedure, steps, ledger).find((a) => a.step.number === number);
-  return { later: found?.later ?? [], done: found?.done ?? [] };
+  return { later: found?.later ?? [], done: found?.done ?? [], stands: found?.stands ?? [] };
 }
 
-/** The steps a question can be about, in the checklist's order. */
+/** The steps a question can be about, in the checklist's order: the ones the ledger asks
+ *  that two fair options can stand beside. */
 export function askable(procedure: string, steps: readonly Step[], ledger: Ledger = LEDGER): Step[] {
-  return read(procedure, steps, ledger).map((a) => a.step);
+  return read(procedure, steps, ledger).filter((a) => a.fair).map((a) => a.step);
 }
 
 /** A seed from a text (FNV-1a), so a day can be named: a date and a student. */
@@ -152,8 +179,10 @@ export function pickPatients(pool: readonly Patient[], seed: number, count = PAT
 /* A patient's questions: half of them critical steps and half not, drawn, where the ledger
    has that many of each. Where one kind runs short the other fills its places (only one
    kind can have any left over, so the order of the two fills decides nothing). The chosen
-   are asked in the checklist's order, with one wrong option from each side where the
-   ledger gives both. */
+   are asked in the checklist's order. Beside each: one "not yet" and one "done" where a
+   stand proves one, the last such stand named as `after`; else two "not yet", with the last
+   of the step's "done" named where it has any; else (a step the ledger reads nothing as
+   after) two "done" of the last stand that proves two. */
 function decisionsFor(patient: Patient, roll: () => number, ledger: Ledger): Decision[] {
   const { steps } = patient;
   if (!Number.isInteger(patient.minutes) || patient.minutes <= 0) throw new RangeError(`${patient.id} is booked for ${patient.minutes} minutes`);
@@ -162,7 +191,7 @@ function decisionsFor(patient: Patient, roll: () => number, ledger: Ledger): Dec
     if (seen.has(s.number)) throw new RangeError(`${patient.id} has step ${s.number} twice`);
     seen.add(s.number);
   }
-  const can = read(patient.procedure, steps, ledger);
+  const can = read(patient.procedure, steps, ledger).filter((a) => a.fair);
   if (can.length === 0) throw new RangeError(`${patient.id} has nothing to ask: the ledger allows no question on its checklist as it stands`);
   const critical = shuffled(can.filter((a) => a.step.critical), roll);
   const others = shuffled(can.filter((a) => !a.step.critical), roll);
@@ -171,13 +200,17 @@ function decisionsFor(patient: Patient, roll: () => number, ledger: Ledger): Dec
     .slice(0, DECISIONS)
     .sort((a, b) => can.indexOf(a) - can.indexOf(b));
   const share = (patient.minutes * 60) / chosen.length;
-  return chosen.map(({ step, later, done }) => {
-    const a = shuffled(later, roll);
-    const b = shuffled(done, roll);
-    const beside: Option[] = a.length > 0 && b.length > 0
-      ? [{ step: a[0].number, why: "later" }, { step: b[0].number, why: "done" }]
-      : [...a.map((s): Option => ({ step: s.number, why: "later" })), ...b.map((s): Option => ({ step: s.number, why: "done" }))].slice(0, CHOICES - 1);
-    return { step: step.number, share, options: shuffled<Option>([{ step: step.number, why: "next" }, ...beside], roll) };
+  return chosen.map(({ step, later, done, stands }) => {
+    const notYet = shuffled(later, roll).map((s): Option => ({ step: s.number, why: "later" }));
+    let after: Step | null = done.length > 0 ? done[done.length - 1] : null;
+    let beside = notYet.slice(0, CHOICES - 1);
+    const stand = (notYet.length > 0 ? stands : stands.filter((s) => s.done.length >= CHOICES - 1)).at(-1);
+    if (stand) {
+      const proved = shuffled(stand.done, roll).map((s): Option => ({ step: s.number, why: "done" }));
+      after = stand.after;
+      beside = [...notYet.slice(0, 1), ...proved].slice(0, CHOICES - 1);
+    }
+    return { step: step.number, after: after?.number ?? null, share, options: shuffled<Option>([{ step: step.number, why: "next" }, ...beside], roll) };
   });
 }
 
@@ -220,18 +253,17 @@ function at(day: Day, n: number): { visit: number; index: number } | null {
   return null;
 }
 
-/** The question in front of the student, or null once the day has ended. `done` is every
- *  step before the one asked: the question's "done" option, where it has one, is among them,
- *  and so are steps the ledger never shows. A screen that lists it whole gives the option
- *  away and shows what the ledger left out. */
-export interface Facing { visit: number; index: number; patient: Patient; decision: Decision; done: Step[] }
+/** The question in front of the student, or null once the day has ended. `after` is the one
+ *  step a screen names as done (the decision's, as the checklist has it). A screen prints no
+ *  other step from before the one asked: a "done" option is among them, and so are steps the
+ *  ledger never shows. Nothing here stops one that reads `patient.steps` for itself. */
+export interface Facing { visit: number; index: number; patient: Patient; decision: Decision; after: Step | null }
 export function facing(state: State): Facing | null {
   const where = at(state.day, state.answers.length);
   if (!where) return null;
   const { patient, decisions } = state.day.visits[where.visit];
   const decision = decisions[where.index];
-  const upTo = patient.steps.findIndex((s) => s.number === decision.step);
-  return { ...where, patient, decision, done: patient.steps.slice(0, upTo) };
+  return { ...where, patient, decision, after: patient.steps.find((s) => s.number === decision.after) ?? null };
 }
 
 /** Answer the question in front: a step among its options, or null for "not sure". `seconds`
@@ -255,9 +287,9 @@ export function waiting(state: State): { patient: Patient; since: number }[] {
   return state.day.visits.slice(f.visit + 1).filter((v) => v.booked <= now).map((v) => ({ patient: v.patient, since: now - v.booked }));
 }
 
-/** A wrong answer: the step that was next, the step chosen (null for "not sure"), and whether
- *  that one was not due yet or done already. */
-export interface Miss { patient: Patient; step: Step; chosen: Step | null; why: "later" | "done" | "not-sure" }
+/** A wrong answer: the step that was next, the step the screen had named as done, the step
+ *  chosen (null for "not sure"), and whether that one was not due yet or done already. */
+export interface Miss { patient: Patient; step: Step; after: Step | null; chosen: Step | null; why: "later" | "done" | "not-sure" }
 /** A patient answered for, in whole or in part. `waited` is the seconds between the booking
  *  and the chair; `safe` is no critical step missed. */
 export interface PatientResult { patient: Patient; asked: number; right: number; missedCritical: Step[]; safe: boolean; took: number; waited: number }
@@ -286,7 +318,7 @@ export function summary(state: State): Summary {
       const step = patient.steps.find((s) => s.number === decision.step)!;
       const chosen = a.chosen === null ? null : patient.steps.find((s) => s.number === a.chosen)!;
       const why = a.chosen === null ? "not-sure" : (decision.options.find((o) => o.step === a.chosen)!.why as "later" | "done");
-      misses.push({ patient, step, chosen, why });
+      misses.push({ patient, step, after: patient.steps.find((s) => s.number === decision.after) ?? null, chosen, why });
       if (step.critical) result.missedCritical.push(step);
     }
     result.safe = result.missedCritical.length === 0;

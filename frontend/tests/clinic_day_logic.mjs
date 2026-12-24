@@ -9,8 +9,12 @@
  * 1. The engine asks what the ledger lists and nothing else: a step is a question only if
  *    the ledger asks it, and the steps beside it are the ledger's for that step. A step is
  *    shown only while the checklist in hand says the ledger's words for it, once, and (for a
- *    step beside the one asked) on the side of it the ledger read. A question left with
- *    fewer than two beside it is not asked.
+ *    step beside the one asked) on the side of it the ledger read.
+ * 1b. A question names one step as done, `after`, and a "done" option is offered only
+ *    where the ledger proves it by that: `after` is a step the ledger lists as done at the
+ *    step asked, and the option a step the ledger reads as before `after`. A step that cannot
+ *    have two such options beside it is not asked. This holds the engine to that rule; that
+ *    the rule is fair was read by a person (solo/JOURNAL.md, 2026-12-24), not tested.
  * 2. A plan is made again from its seed. Every option is a step of that patient's checklist,
  *    one is next, and the questions are half critical steps and half not where the ledger
  *    has that many of each.
@@ -43,6 +47,7 @@ assert.equal(names.length, 21, "the snapshot's 21 checklists");
 assert.deepEqual(LEDGER, ledger, "the engine's ledger is the file");
 assert.deepEqual(ledger.checklists.map((c) => c.procedure), names, "an entry for each");
 const entryOf = (name) => ledger.checklists.find((c) => c.procedure === name);
+const ICARE_NAME = "I-Care Competency";
 
 /* The cases that name one of those checklists: the day's real patients. */
 const cases = readdirSync(path.join(ROOT, "cases")).filter((f) => f.endsWith(".json")).sort()
@@ -51,8 +56,9 @@ const real = cases.filter((c) => names.includes(c.checklist_procedure)).map((c) 
   id: c.case_id, name: c.patient.name, procedure: c.checklist_procedure, minutes: c.estimated_minutes, steps: stepsOf(c.checklist_procedure),
 }));
 assert.equal(real.length, 70, "70 cases name a checklist in the snapshot");
-/* Every one of them can be booked: the ledger gives each checklist a patient's questions. */
-const bookable = real;
+/* The ones that can be booked: the ledger gives their checklist a patient's questions. */
+const bookable = real.filter((p) => p.procedure !== "Humphrey Visual Field");
+assert.equal(bookable.length, 68, "all but the two visual fields, which have three fair questions (1b)");
 
 const words = (s) => s.action.toLowerCase().replace(/\s+/g, " ").trim();
 const nums = (steps) => steps.map((s) => s.number);
@@ -65,11 +71,13 @@ assert.equal(ALLOWANCE, 30, "thirty seconds a question: sixteen fit eight minute
 
 /* The whole ledger, on the checklists it was read from: the steps asked are the ledger's, the
    steps beside each are the ledger's, and there is no other. */
+/* Four steps the ledger asks have no fair question (1b), each spelled out further down. */
+const UNFAIR = { "Amsler Grid Testing": [11], "Cornea Topography": [7], "Humphrey Visual Field": [13], "I-Care Competency": [12] };
 let listed = 0;
 for (const name of names) {
   const steps = stepsOf(name);
   const entry = entryOf(name);
-  assert.deepEqual(nums(askable(name, steps)), entry.asks.map((a) => a.step), `${name}: the steps asked are the ledger's, in the checklist's order`);
+  assert.deepEqual(nums(askable(name, steps)), entry.asks.map((a) => a.step).filter((n) => !(UNFAIR[name] ?? []).includes(n)), `${name}: the steps asked are the ledger's, in the checklist's order, less the ones with no fair question`);
   for (const step of steps) {
     const ask = entry.asks.find((a) => a.step === step.number);
     const { later, done } = candidates(name, steps, step.number);
@@ -86,7 +94,7 @@ const dilation = stepsOf("Eye Drop Instillation and Dilation");
 assert.deepEqual(nums(candidates("Eye Drop Instillation and Dilation", dilation, 12).later), [13, 14, 16]);
 assert.deepEqual(nums(candidates("Eye Drop Instillation and Dilation", dilation, 12).done), [1, 3, 4, 5, 6]);
 assert.deepEqual(nums(candidates("Eye Drop Instillation and Dilation", dilation, 3).done), [], "nothing must come before identifying the patient");
-assert.deepEqual(candidates("Eye Drop Instillation and Dilation", dilation, 10), { later: [], done: [] }, "seating is not asked");
+assert.deepEqual(candidates("Eye Drop Instillation and Dilation", dilation, 10), { later: [], done: [], stands: [] }, "seating is not asked");
 assert.throws(() => candidates("Eye Drop Instillation and Dilation", dilation, 99), RangeError, "a step the checklist does not have");
 /* The lens meter: the three rows that clean the optical surfaces (3, 4, 9) are never shown. */
 const lens = stepsOf("Lens Meter Investigation");
@@ -101,22 +109,22 @@ assert.deepEqual(nums(candidates("Basic Biometry", biometry, 17).later), [22, 24
 assert.deepEqual(nums(candidates("Basic Biometry", biometry, 17).done), [2]);
 /* The Humphrey visual field: its two headings (6, 7) stand beside a step and are not asked. */
 const humphrey = stepsOf("Humphrey Visual Field");
-assert.deepEqual(nums(askable("Humphrey Visual Field", humphrey)), [1, 3, 4, 13]);
+assert.deepEqual(nums(askable("Humphrey Visual Field", humphrey)), [1, 3, 4], "13 has no fair question (1b)");
 assert.deepEqual(nums(candidates("Humphrey Visual Field", humphrey, 13).done), [1, 3, 6, 7]);
 /* What the review of the ledger took out, held by number. Non-contact tonometry: "around three
    readings" (17) is the pressing of 16 again, and the two wipes are not set against each other. */
 const nct = stepsOf("Non-Contact Tonometry");
 assert.deepEqual(nums(candidates("Non-Contact Tonometry", nct, 16).later), [21, 22, 24]);
-assert.deepEqual(candidates("Non-Contact Tonometry", nct, 17), { later: [], done: [] });
+assert.deepEqual(candidates("Non-Contact Tonometry", nct, 17), { later: [], done: [], stands: [] });
 assert.deepEqual([nums(candidates("Non-Contact Tonometry", nct, 6).later), nums(candidates("Non-Contact Tonometry", nct, 6).done)], [[16, 24], []]);
 /* History taking: no question of the interview is itself asked. */
 assert.deepEqual(nums(askable("History Taking", stepsOf("History Taking"))), [1, 3, 4, 28, 29]);
 /* How many steps of each checklist can be asked, written down so a change to the ledger or
-   the snapshot is seen. 150 of 388. */
+   the snapshot is seen. 146 of 388. */
 assert.deepEqual(Object.fromEntries(names.map((n) => [n, askable(n, stepsOf(n)).length])), {
-  "Aberrometry Investigation": 8, "Amsler Grid Testing": 7, "Auto Kerato-Refractometry (SOP)": 7, "Basic Biometry": 6, "Cirrus OCT": 6,
-  "Cornea Topography": 5, "Distance Vision Testing LogMAR": 9, "Endothelial Cell Count Investigation": 10, "Eye Drop Instillation and Dilation": 10,
-  "Flare Cell Measurement Investigation": 9, "History Taking": 5, "Humphrey Visual Field": 4, "I-Care Competency": 5, "Instillation of Eye Drops": 8,
+  "Aberrometry Investigation": 8, "Amsler Grid Testing": 6, "Auto Kerato-Refractometry (SOP)": 7, "Basic Biometry": 6, "Cirrus OCT": 6,
+  "Cornea Topography": 4, "Distance Vision Testing LogMAR": 9, "Endothelial Cell Count Investigation": 10, "Eye Drop Instillation and Dilation": 10,
+  "Flare Cell Measurement Investigation": 9, "History Taking": 5, "Humphrey Visual Field": 3, "I-Care Competency": 4, "Instillation of Eye Drops": 8,
   "Ishihara Colour Vision Testing": 7, "Lens Meter Investigation": 5, "Macula Potential (Acuity Test) Investigation": 9, "Near Vision Testing (SOP)": 8,
   "Non-Contact Tonometry": 10, "Non-Contact Tonometry (SOP)": 7, "PFAER and Fall Risk Assessment": 5,
 });
@@ -124,17 +132,17 @@ assert.deepEqual(askable("A checklist nobody has read", lens), [], "a checklist 
 
 /* A checklist that is no longer the one that was read. I-Care: 6 has 12 and 14 after it;
    12 has 14 after it and 6, 7 and 8 behind. */
-const ICARE = "I-Care Competency";
+const ICARE = ICARE_NAME;
 const icare = stepsOf(ICARE);
-assert.deepEqual(nums(askable(ICARE, icare)), [6, 8, 9, 12, 14]);
+assert.deepEqual(nums(askable(ICARE, icare)), [6, 8, 9, 14], "12 has one step after it and nothing proves a step behind it (1b)");
 assert.deepEqual(nums(candidates(ICARE, icare, 6).later), [12, 14]);
 assert.deepEqual([nums(candidates(ICARE, icare, 12).later), nums(candidates(ICARE, icare, 12).done)], [[14], [6, 7, 8]]);
 const edit = (steps, number, change) => steps.map((s) => (s.number === number ? { ...s, ...change } : s));
 /* A sentence that changed is shown nowhere: not asked, and beside nothing. */
 const reworded = edit(icare, 14, { action: "Document the IOP reading and the time onto the EMR." });
-assert.deepEqual(nums(askable(ICARE, reworded)), [9, 12], "14 is not asked, and 6 and 8 are left with one step beside them");
+assert.deepEqual(nums(askable(ICARE, reworded)), [], "14 is not asked, and 6, 8 and 9 are left with one step after them");
 assert.deepEqual([nums(candidates(ICARE, reworded, 12).later), nums(candidates(ICARE, reworded, 12).done)], [[], [6, 7, 8]]);
-assert.deepEqual(candidates(ICARE, reworded, 6), { later: [], done: [] });
+assert.deepEqual(nums(candidates(ICARE, reworded, 6).later), [12], "what the ledger still says of a step that is no longer asked");
 /* A step beside a question is held to its quote like the step asked: 7 stands behind 12. */
 assert.deepEqual(nums(candidates(ICARE, edit(icare, 7, { action: "Introduce self to the patient." }), 12).done), [6, 8], "one word more");
 assert.deepEqual(nums(candidates(ICARE, edit(icare, 7, { action: "Introduce self to patient" }), 12).done), [6, 8], "a full stop less");
@@ -142,12 +150,12 @@ assert.deepEqual(nums(candidates(ICARE, edit(icare, 7, { action: "Introduce self
 assert.deepEqual(nums(candidates(ICARE, edit(icare, 14, { action: `${icare[13].action} Sign it.` }), 12).later), []);
 /* Capitals and spacing are not a change of sentence. */
 const respaced = edit(icare, 14, { action: `  ${icare[13].action.toUpperCase().replace(/ /g, "  ")} ` });
-assert.deepEqual(nums(askable(ICARE, respaced)), [6, 8, 9, 12, 14]);
+assert.deepEqual(nums(askable(ICARE, respaced)), [6, 8, 9, 14]);
 /* A step taken out is like one that changed. */
-assert.deepEqual(nums(askable(ICARE, icare.filter((s) => s.number !== 14))), [9, 12]);
+assert.deepEqual(nums(askable(ICARE, icare.filter((s) => s.number !== 14))), []);
 /* Words the checklist now has twice are shown nowhere: nobody could tell the two apart. */
 const doubled = [...icare, { ...icare[5], number: 15 }];
-assert.deepEqual(nums(askable(ICARE, doubled)), [8, 9, 12, 14], "6 is said twice: not asked");
+assert.deepEqual(nums(askable(ICARE, doubled)), [8, 9, 14], "6 is said twice: not asked");
 assert.deepEqual(nums(candidates(ICARE, doubled, 9).done), [], "and beside nothing");
 assert.deepEqual(nums(candidates(ICARE, doubled, 12).done), [7, 8]);
 /* A "not yet" said twice is dropped like a "done" said twice, and capitals do not hide a twin. */
@@ -157,10 +165,10 @@ assert.deepEqual(nums(candidates(ICARE, [...icare, { ...icare[6], number: 15, ac
 /* A "not yet" that has moved before the step asked is dropped, and a "done" moved after it. */
 const early = [icare[13], ...icare.slice(0, 13)];
 assert.deepEqual(nums(candidates(ICARE, early, 12).later), [], "14 now comes first");
-assert.deepEqual(nums(askable(ICARE, early)), [9, 12], "14 itself has nothing behind it any more, and 6 and 8 have one step after them");
+assert.deepEqual(nums(askable(ICARE, early)), [], "14 itself has nothing behind it any more, and 6, 8 and 9 have one step after them");
 const lateSix = [...icare.filter((s) => s.number !== 6), icare[5]];
 assert.deepEqual(nums(candidates(ICARE, lateSix, 12).done), [7, 8], "6 now comes last");
-assert.deepEqual(nums(askable(ICARE, lateSix)), [8, 9, 12, 14], "and has nothing after it");
+assert.deepEqual(nums(askable(ICARE, lateSix)), [8, 9, 14], "and has nothing after it");
 assert.deepEqual(nums(candidates(ICARE, lateSix, 9).done), []);
 assert.deepEqual(nums(askable(ICARE, [...icare].reverse())), [], "upside down, nothing the ledger read holds");
 
@@ -187,6 +195,82 @@ assert.deepEqual([nums(candidates("x", plain, 2, ITSELF).later), nums(candidates
 const unquoted = { checklists: [{ ...TOY.checklists[0], words: { 1: "Check the order", 2: "Measure the eye", 3: "Record the reading" } }] };
 assert.deepEqual(nums(candidates("x", plain, 2, unquoted).later), [3]);
 
+/* ── 1b · where the student is ── */
+/* A stand is a step the screen can name as done (`after`) with the "done" steps it proves:
+   both are the ledger's "done" for the step asked, the proved one comes before `after` in the
+   checklist, and the ledger reads it as before `after`, from either end (`after` lists it as
+   done, or it lists `after` as later). Worked out again here from the file, not asked of the
+   engine. */
+const shape = (stands) => stands.map((s) => [s.after.number, nums(s.done)]);
+let proved = 0;
+const kinds = { mixed: 0, later: 0, done: 0, none: 0 };
+for (const name of names) {
+  const steps = stepsOf(name);
+  const entry = entryOf(name);
+  const byStep = new Map(entry.asks.map((a) => [a.step, a]));
+  const before = (x, y) => Boolean(byStep.get(y)?.done.includes(x) || byStep.get(x)?.later.includes(y));
+  for (const ask of entry.asks) {
+    const want = ask.done.map((a) => [a, ask.done.filter((d) => d < a && before(d, a))]).filter(([, d]) => d.length > 0);
+    assert.deepEqual(shape(candidates(name, steps, ask.step).stands), want, `${name} ${ask.step}: the stands`);
+    proved += want.length;
+    const kind = ask.later.length > 0 && want.length > 0 ? "mixed" : ask.later.length >= 2 ? "later" : want.some(([, d]) => d.length >= 2) ? "done" : "none";
+    kinds[kind] += 1;
+    assert.equal(nums(askable(name, steps)).includes(ask.step), kind !== "none", `${name} ${ask.step}: asked if and only if two fair options can stand beside it`);
+    if (kind === "none") assert.ok(UNFAIR[name].includes(ask.step));
+  }
+}
+assert.deepEqual(kinds, { mixed: 43, later: 78, done: 25, none: 4 }, "what kind of question each of the 150 can be");
+assert.equal(proved, 127, "stands in the whole ledger");
+/* Spelled out. The lens meter's "read the power" (8): with the lens placed (6) the machine is
+   on (1) and the glasses identified (5). */
+assert.deepEqual(shape(candidates("Lens Meter Investigation", lens, 8).stands), [[5, [1]], [6, [1, 5]], [7, [1, 6]]]);
+assert.deepEqual(shape(candidates("Lens Meter Investigation", lens, 5).stands), [], "one step behind it: nothing to prove it by");
+/* Dilation's drop (12): the order (1) and the identity (3) are behind the allergy check (4);
+   nothing in the ledger sets 4 against 5, so neither proves the other. */
+assert.deepEqual(shape(candidates("Eye Drop Instillation and Dilation", dilation, 12).stands), [[4, [1, 3]], [5, [1]], [6, [1, 3]]]);
+/* The four with no fair question. The visual field's cleaning (13) has nothing read as after
+   it, and only one step behind it is proved by another; the other three have one step after
+   them and none proved. */
+assert.deepEqual(shape(candidates("Humphrey Visual Field", humphrey, 13).stands), [[6, [1]]]);
+assert.deepEqual(candidates("Humphrey Visual Field", humphrey, 13).later, []);
+assert.deepEqual([nums(candidates(ICARE_NAME, stepsOf(ICARE_NAME), 12).later), candidates(ICARE_NAME, stepsOf(ICARE_NAME), 12).stands], [[14], []]);
+assert.deepEqual([nums(candidates("Amsler Grid Testing", stepsOf("Amsler Grid Testing"), 11).later), candidates("Amsler Grid Testing", stepsOf("Amsler Grid Testing"), 11).stands], [[13], []]);
+assert.deepEqual([nums(candidates("Cornea Topography", stepsOf("Cornea Topography"), 7).later), candidates("Cornea Topography", stepsOf("Cornea Topography"), 7).stands], [[8], []]);
+
+/* On made-up checklists. Two steps behind the one asked and nothing read between them: no
+   stand, and with one step after it the question is not asked. */
+const LOOSE = toy("x", plain, [{ step: 3, later: [5], done: [1, 2] }]);
+assert.deepEqual(candidates("x", plain, 3, LOOSE).stands, []);
+assert.deepEqual(askable("x", plain, LOOSE), []);
+/* Read from the far end: 2 lists 1 as done. */
+const FROM_DONE = toy("x", plain, [{ step: 3, later: [5], done: [1, 2] }, { step: 2, later: [], done: [1] }]);
+assert.deepEqual(shape(candidates("x", plain, 3, FROM_DONE).stands), [[2, [1]]]);
+assert.deepEqual(nums(askable("x", plain, FROM_DONE)), [3], "3 is asked now, and 2 (one step beside it) is not: its reading still counts");
+/* Read from the near end: 1 lists 2 as later. */
+const FROM_LATER = toy("x", plain, [{ step: 3, later: [5], done: [1, 2] }, { step: 1, later: [2], done: [] }]);
+assert.deepEqual(shape(candidates("x", plain, 3, FROM_LATER).stands), [[2, [1]]]);
+/* The reading is of those two steps: one about 4 proves nothing about 2. */
+assert.deepEqual(candidates("x", plain, 3, toy("x", plain, [{ step: 3, later: [5], done: [1, 2] }, { step: 4, later: [], done: [1] }, { step: 1, later: [4], done: [] }])).stands, []);
+/* `after` and what it proves are both "done" for the step asked: 2 is read as after 1, and
+   is not listed behind 3, so it is not shown with 3 at all. */
+assert.deepEqual(candidates("x", plain, 3, toy("x", plain, [{ step: 3, later: [4, 5], done: [1] }, { step: 2, later: [], done: [1] }])).stands, []);
+/* A reading stands only while its own sentences do: with 2 reworded, 2 is no stand; with 1
+   reworded there is nothing left to prove. */
+assert.deepEqual(candidates("x", edit(plain, 2, { action: "Measure both eyes" }), 3, FROM_DONE).stands, []);
+assert.deepEqual(candidates("x", edit(plain, 1, { action: "Check the order form" }), 3, FROM_DONE).stands, []);
+/* And only in the order it was read: with 2 moved before 1 the ledger's "1 is done at 2" no
+   longer holds, and 2 does not prove 1. */
+const swapped = [plain[1], plain[0], ...plain.slice(2)];
+assert.deepEqual(candidates("x", swapped, 3, FROM_DONE).stands, []);
+assert.deepEqual(candidates("x", swapped, 3, FROM_LATER).stands, []);
+/* Two proved by one stand make a last step's question; one proved does not. */
+const LAST = toy("x", plain, [{ step: 5, later: [], done: [1, 2, 3] }, { step: 3, later: [], done: [1, 2] }]);
+assert.deepEqual(shape(candidates("x", plain, 5, LAST).stands), [[3, [1, 2]]]);
+assert.deepEqual(nums(askable("x", plain, LAST)), [5]);
+const LAST_ONE = toy("x", plain, [{ step: 5, later: [], done: [1, 2, 3] }, { step: 3, later: [], done: [1] }, { step: 2, later: [], done: [1] }]);
+assert.deepEqual(shape(candidates("x", plain, 5, LAST_ONE).stands), [[2, [1]], [3, [1]]], "two stands of one are not one stand of two");
+assert.deepEqual(askable("x", plain, LAST_ONE), []);
+
 /* ── 2 · the plan ── */
 const SEEDS = Array.from({ length: 60 }, (_, i) => seedOf(`day ${i}`));
 assert.equal(seedOf("2026-12-24 a"), seedOf("2026-12-24 a"), "a seed is its text's");
@@ -197,7 +281,8 @@ for (const text of ["", "a", "2026-12-24 a", "é漢"]) assert.ok(Number.isIntege
 
 const byNumber = (patient) => new Map(patient.steps.map((s) => [s.number, s]));
 const place = [0, 0, 0];
-let both = 0, oneSided = 0;
+const met2 = { mixed: 0, later: 0, done: 0 };
+const pairs = (n) => (n * (n - 1)) / 2;
 const beside = new Map();
 const met = new Set();
 const visitAsked = (day) => day.visits[0].decisions.map((d) => d.step);
@@ -205,7 +290,7 @@ const visitAsked = (day) => day.visits[0].decisions.map((d) => d.step);
    made up for each, so every checklist is planned. */
 const uncased = names.filter((n) => !real.some((p) => p.procedure === n));
 assert.deepEqual(uncased, ["Endothelial Cell Count Investigation", "I-Care Competency"]);
-const everyone = [...bookable, ...uncased.map((n) => ({ id: `none ${n}`, name: "-", procedure: n, minutes: 10, steps: stepsOf(n) }))];
+const everyone = [...real, ...uncased.map((n) => ({ id: `none ${n}`, name: "-", procedure: n, minutes: 10, steps: stepsOf(n) }))];
 for (const seed of SEEDS) {
   for (const patient of everyone) {
     const day = planDay([patient], seed);
@@ -230,31 +315,54 @@ for (const seed of SEEDS) {
       assert.deepEqual(d.options.filter((o) => o.why === "next").map((o) => o.step), [d.step], "one option is next, and it is the step asked");
       assert.equal(new Set(d.options.map((o) => o.step)).size, CHOICES, "three different steps");
       assert.equal(new Set(d.options.map((o) => words(steps.get(o.step)))).size, CHOICES, "in three different sentences");
-      const { later, done } = candidates(patient.procedure, patient.steps, d.step);
+      const { later, done, stands } = candidates(patient.procedure, patient.steps, d.step);
+      /* Where the student is: nothing, or a step the ledger reads as done at the step asked,
+         and never one of the options. */
+      assert.ok(d.after === null || nums(done).includes(d.after), `${patient.id} ${d.step}: \`after\` is not a "done" of the step asked`);
+      assert.ok(d.options.every((o) => o.step !== d.after), "the step named as done is not offered");
+      const stand = stands.find((s) => s.after.number === d.after);
       for (const o of d.options) {
         if (o.why === "later") assert.ok(nums(later).includes(o.step), "a \"not yet\" option is one the rule allows");
-        if (o.why === "done") assert.ok(nums(done).includes(o.step), "a \"done\" option is one the rule allows");
+        if (o.why === "done") assert.ok(stand && nums(stand.done).includes(o.step), `${patient.id} ${d.step}: a "done" option that \`after\` does not prove`);
       }
-      /* One of each where the checklist has both, so a middle step is told from both sides. */
+      /* One of each where the ledger can prove a "done", by the last stand there is. Else two
+         that come later, with the last of the step's "done" named where it has any. Else (a
+         step with nothing read as after it) two proved by the last stand that proves two. */
       const whys = d.options.map((o) => o.why).sort().join(" ");
-      if (later.length > 0 && done.length > 0) { assert.equal(whys, "done later next", `${patient.id} ${d.step}: both sides exist and one is not used`); both += 1; }
-      else { assert.ok(["later later next", "done done next"].includes(whys), whys); oneSided += 1; }
+      let can;
+      if (later.length > 0 && stands.length > 0) {
+        assert.equal(whys, "done later next", `${patient.id} ${d.step}: both sides can be shown and one is not`);
+        assert.equal(d.after, stands.at(-1).after.number, `${patient.id} ${d.step}: the nearest stand is the one named`);
+        met2.mixed += 1;
+        can = later.length * stand.done.length;
+      } else if (later.length >= 2) {
+        assert.equal(whys, "later later next");
+        assert.equal(d.after, done.length > 0 ? done[done.length - 1].number : null, `${patient.id} ${d.step}: the last step behind is named, where there is one`);
+        met2.later += 1;
+        can = pairs(later.length);
+      } else {
+        assert.equal(whys, "done done next");
+        assert.equal(d.after, stands.filter((s) => s.done.length >= 2).at(-1).after.number, `${patient.id} ${d.step}: the nearest stand that proves two`);
+        met2.done += 1;
+        can = pairs(stand.done.length);
+      }
       place[d.options.findIndex((o) => o.why === "next")] += 1;
       const key = `${patient.procedure} ${d.step}`;
-      if (!beside.has(key)) beside.set(key, { seen: new Set(), can: later.length > 0 && done.length > 0 ? later.length * done.length : later.length + done.length });
-      beside.get(key).seen.add(d.options.filter((o) => o.why !== "next").map((o) => o.step).sort().join(" "));
+      if (!beside.has(key)) beside.set(key, { seen: new Set(), can });
+      beside.get(key).seen.add(`${d.after} ${d.options.filter((o) => o.why !== "next").map((o) => o.step).sort().join(" ")}`);
       assert.equal(d.share * visit.decisions.length, patient.minutes * 60, "the questions share the patient's minutes evenly, in whole seconds");
       assert.ok(Number.isInteger(d.share));
     }
   }
 }
-assert.ok(both > 1000 && oneSided > 1000, `both kinds of question are met (${both}, ${oneSided})`);
-/* The steps beside the next one are drawn, not the first that fit: a question with more than
-   two to draw from is met with more than one pair. */
+assert.ok(met2.mixed > 1000 && met2.later > 1000 && met2.done > 500, `all three kinds of question are met (${JSON.stringify(met2)})`);
+/* The steps beside the next one are drawn, not the first that fit: a question with more
+   than two ways to be set is met in more than one. */
 const drawn = [...beside.values()].filter((b) => b.can > 2);
 assert.ok(drawn.length > 100 && drawn.filter((b) => b.seen.size > 1).length / drawn.length > 0.95, "the wrong options change from day to day");
 /* Every question the ledger allows is met on some day. */
-const allAsks = ledger.checklists.flatMap((c) => c.asks.map((a) => `${c.procedure} ${a.step}`));
+const allAsks = ledger.checklists.flatMap((c) => c.asks.filter((a) => !(UNFAIR[c.procedure] ?? []).includes(a.step)).map((a) => `${c.procedure} ${a.step}`));
+assert.equal(allAsks.length, 146);
 assert.deepEqual(allAsks.filter((k) => !met.has(k)), [], "a question the ledger allows is never asked");
 assert.equal(met.size, allAsks.length);
 /* The mix, spelled out. History taking has one critical step: it is always asked, with three
@@ -278,7 +386,7 @@ assert.ok(nctDays.filter((d) => d.some((n) => [12, 15, 16].includes(n))).length 
 /* A long checklist that changed after it was read, through the plan itself: with the record
    (24) reworded, no day shows it, as a question or beside one. */
 const nctEdited = { ...nctCase, steps: edit(nctCase.steps, 24, { action: "Record the readings." }) };
-for (const seed of SEEDS) for (const d of planDay([nctEdited], seed).visits[0].decisions) assert.ok(d.options.every((o) => o.step !== 24));
+for (const seed of SEEDS) for (const d of planDay([nctEdited], seed).visits[0].decisions) assert.ok(d.options.every((o) => o.step !== 24) && d.after !== 24);
 assert.ok(SEEDS.some((seed) => planDay([nctCase], seed).visits[0].decisions.some((d) => d.options.some((o) => o.step === 24))), "and unchanged it is shown");
 /* The right answer is in no habitual place. */
 const all = place[0] + place[1] + place[2];
@@ -310,15 +418,59 @@ const gappedSteps = plain.map((s) => ({ ...s, number: renumber[s.number] }));
 const GAPPED = toy("x", gappedSteps, [{ step: 10, later: [30, 50], done: [40] }, { step: 40, later: [10, 30], done: [] }]);
 const gapped = planDay([{ id: "gapped", name: "G", procedure: "x", minutes: 10, steps: gappedSteps }], 3, ALLOWANCE, GAPPED);
 assert.deepEqual(gapped.visits[0].decisions.map((d) => d.step), [40, 10]);
-assert.deepEqual(nums(facing(answer(open(gapped), null, 0)).done), [40], "and what is done is what comes before in that order");
+assert.equal(gapped.visits[0].decisions[0].after, null, "nothing is behind the first");
+assert.equal(gapped.visits[0].decisions[1].after, 40, "and what is done is what comes before in that order");
+/* The last "done" is the last in the checklist's order, not the highest number: behind 30
+   are 40 and then 10. */
+const GAPPED_TWO = toy("x", gappedSteps, [{ step: 30, later: [20, 50], done: [40, 10] }]);
+assert.equal(planDay([{ id: "gapped", name: "G", procedure: "x", minutes: 10, steps: gappedSteps }], 3, ALLOWANCE, GAPPED_TWO).visits[0].decisions[0].after, 10);
+assert.equal(facing(answer(open(gapped), null, 0)).after, gappedSteps[0], "the question in front gives the step itself");
 /* A short checklist is asked as far as it goes: the toy ledger asks two of its steps. */
 const short = planDay([{ id: "short", name: "S", procedure: "x", minutes: 10, steps: plain }], 3, ALLOWANCE, TOY);
 assert.deepEqual(short.visits[0].decisions.map((d) => d.step), [1, 2]);
 assert.deepEqual(short.visits[0].decisions.map((d) => d.share), [300, 300]);
 assert.deepEqual(short.visits[0].decisions[0].options.map((o) => o.step).sort(), [1, 2, 3], "one side only: both of its steps");
-const second = short.visits[0].decisions[1].options;
-assert.equal(second.find((o) => o.why === "done").step, 1);
-assert.ok([3, 5].includes(second.find((o) => o.why === "later").step));
+/* 1 is behind 2 and nothing proves it by another step: 1 is named as done, never offered. */
+assert.deepEqual(short.visits[0].decisions[1].options.map((o) => [o.step, o.why]).sort(), [[2, "next"], [3, "later"], [5, "later"]]);
+assert.deepEqual(short.visits[0].decisions.map((d) => d.after), [null, 1]);
+/* A whole checklist with the readings between its steps (FULL, below, has them): on every
+   day 3 is asked after 2 with 1 as done and 5 as not yet, and 5 after 3 with 1 and 2 as done. */
+const PROVED = toy("x", plain, [{ step: 1, later: [2, 3], done: [] }, { step: 2, later: [3, 5], done: [1] }, { step: 3, later: [5], done: [1, 2] }, { step: 5, later: [], done: [1, 2, 3] }]);
+for (const seed of SEEDS) {
+  const [, two, three, five] = planDay([{ id: "proved", name: "P", procedure: "x", minutes: 10, steps: plain }], seed, ALLOWANCE, PROVED).visits[0].decisions;
+  assert.deepEqual([two.after, two.options.map((o) => [o.step, o.why]).sort()], [1, [[2, "next"], [3, "later"], [5, "later"]]]);
+  assert.deepEqual([three.after, three.options.map((o) => [o.step, o.why]).sort()], [2, [[1, "done"], [3, "next"], [5, "later"]]]);
+  assert.deepEqual(five.options.map((o) => [o.step, o.why]).sort(), [[1, "done"], [2, "done"], [5, "next"]]);
+  assert.equal(five.after, 3, "the one stand that proves two");
+}
+/* Where more than one step can be named it is the nearest. Dilation's drop (12) could
+   stand after the allergy check (4), the drops check (5) or the eye check (6): it is 6, and
+   each step 6 proves is offered on some day. */
+const dilationCase = bookable.find((p) => p.procedure === "Eye Drop Instillation and Dilation");
+const drops = new Set(Array.from({ length: 200 }, (_, i) => seedOf(`drop ${i}`)).flatMap((seed) => planDay([dilationCase], seed).visits[0].decisions
+  .filter((d) => d.step === 12).map((d) => `${d.after} proves ${d.options.find((o) => o.why === "done").step}`)));
+assert.deepEqual([...drops].sort(), ["6 proves 1", "6 proves 3"]);
+/* The nearest stand that fits is not always the last step behind. Here 4 is the last "done"
+   of 5 and proves nothing, and 3 proves two: 3 is named, and 4 is not shown. */
+const NEAR = toy("x", plain, [{ step: 5, later: [], done: [1, 2, 3, 4] }, { step: 3, later: [], done: [1, 2] }]);
+for (const seed of SEEDS) {
+  const [five] = planDay([{ id: "near", name: "N", procedure: "x", minutes: 10, steps: plain }], seed, ALLOWANCE, NEAR).visits[0].decisions;
+  assert.deepEqual([five.after, five.options.map((o) => o.step).sort()], [3, [1, 2, 5]]);
+}
+/* Nor always the last stand: here 4 proves one and 3 proves two, and a question with
+   nothing after it needs two. */
+const NEAR_ONE = toy("x", plain, [{ step: 5, later: [], done: [1, 2, 3, 4] }, { step: 3, later: [], done: [1, 2] }, { step: 4, later: [], done: [1] }]);
+assert.deepEqual(shape(candidates("x", plain, 5, NEAR_ONE).stands), [[3, [1, 2]], [4, [1]]]);
+for (const seed of SEEDS) {
+  const [five] = planDay([{ id: "near", name: "N", procedure: "x", minutes: 10, steps: plain }], seed, ALLOWANCE, NEAR_ONE).visits[0].decisions;
+  assert.deepEqual([five.after, five.options.map((o) => o.step).sort()], [3, [1, 2, 5]]);
+}
+/* A step the ledger lists twice counts once: no option comes twice. */
+const TWICE = toy("x", plain, [{ step: 1, later: [3, 3, 5, 5], done: [] }, { step: 5, later: [], done: [1, 1, 2, 2, 3] }, { step: 3, later: [], done: [1, 2, 2] }]);
+assert.deepEqual([nums(candidates("x", plain, 1, TWICE).later), nums(candidates("x", plain, 5, TWICE).done), shape(candidates("x", plain, 5, TWICE).stands)], [[3, 5], [1, 2, 3], [[3, [1, 2]]]]);
+assert.deepEqual(candidates("x", plain, 1, toy("x", plain, [{ step: 1, later: [3, 3], done: [] }])).later.length, 1);
+assert.deepEqual(askable("x", plain, toy("x", plain, [{ step: 1, later: [3, 3], done: [] }])), [], "one step after it, said twice, is one");
+
 assert.throws(() => planDay([{ id: "short", name: "S", procedure: "x", minutes: 10, steps: plain }], 3), RangeError, "without that ledger there is nothing to ask");
 for (let n = 1; n <= DECISIONS; n += 1) for (const p of real) assert.ok(Number.isInteger((p.minutes * 60) / n), "any number of questions shares whole seconds");
 
@@ -341,7 +493,8 @@ assert.equal(first.visit, 0);
 assert.equal(first.index, 0);
 assert.equal(first.patient, sample[0]);
 assert.equal(first.decision, four.visits[0].decisions[0]);
-assert.deepEqual(nums(first.done), nums(sample[0].steps.filter((s) => s.number < first.decision.step)), "what is done is every step before the one asked");
+assert.equal(first.after, first.decision.after === null ? null : sample[0].steps.find((s) => s.number === first.decision.after), "the step named as done, as the checklist has it");
+assert.ok(!("done" in first), "and not the list of every step before: a screen that printed it would give the \"done\" option away");
 const perfect = play(four, (s) => answer(s, right(s), 5));
 assert.equal(facing(perfect), null);
 assert.equal(clock(perfect), 3600, "four patients of fifteen minutes: an hour");
@@ -369,6 +522,15 @@ assert.equal(miss.patient, sample[0]);
 assert.equal(miss.step.number, four.visits[0].decisions[1].step);
 assert.equal(miss.chosen.number, four.visits[0].decisions[1].options.find((o) => o.why !== "next").step);
 assert.equal(miss.why, four.visits[0].decisions[1].options.find((o) => o.why !== "next").why, "a miss says whether the step chosen was done already or not yet due");
+assert.equal(miss.after?.number ?? null, four.visits[0].decisions[1].after, "and which step the screen had named as done");
+/* On every question of the four patients, and some name a step that is not the first. */
+const missAfters = new Set();
+four.visits.flatMap((v) => v.decisions).forEach((d, at) => {
+  const [m] = summary(play(four, (st, i) => answer(st, i === at ? null : right(st), 5))).misses;
+  assert.equal(m.after?.number ?? null, d.after);
+  if (m.after) { assert.equal(m.after, m.patient.steps.find((x) => x.number === d.after)); missAfters.add(m.patient.steps.indexOf(m.after)); }
+});
+assert.ok([...missAfters].some((i) => i > 0), "a step named that is not the checklist's first");
 
 /* A slow answer costs the same and is no miss. Thirty seconds is in time; past it is slow. */
 const edge = play(four, (s, i) => answer(s, right(s), i === 0 ? 30 : 5));
@@ -451,6 +613,7 @@ assert.equal(after.day, start.day, "the plan is the same plan");
 
 /* Any play of any day keeps the books: random answers, random seconds, every seed. */
 let roll = 1;
+let namedInPlay = 0;
 const rand = () => { roll = (Math.imul(roll, 1103515245) + 12345) >>> 0; return roll / 4294967296; };
 for (const seed of SEEDS) {
   const patients = pickPatients(bookable, seed);
@@ -460,6 +623,8 @@ for (const seed of SEEDS) {
   while (facing(state)) {
     const f = facing(state);
     assert.ok(clock(state) >= day.visits[f.visit].booked, "nobody is called before their booking");
+    assert.equal(f.after, f.decision.after === null ? null : f.patient.steps.find((x) => x.number === f.decision.after), "the step named is the patient's own");
+    if (f.after) namedInPlay += 1;
     const r = rand();
     const chosen = r < 0.1 ? null : r < 0.6 ? f.decision.step : f.decision.options[Math.floor(rand() * CHOICES)].step;
     const seconds = rand() * 60;
@@ -496,6 +661,8 @@ for (const seed of SEEDS) {
     late += p.took - p.patient.minutes * 60;
   });
 }
+
+assert.ok(namedInPlay > 300, `questions that name a step were met in play (${namedInPlay})`);
 
 /* ── 5 · the day's patients ── */
 for (const role of ["OA", "OT", "PSA"]) {
@@ -535,7 +702,8 @@ for (const seed of SEEDS) assert.ok(!pickPatients([thin, ...twoKinds], seed).inc
 const FULL = toy("x", plain, [{ step: 1, later: [2, 3], done: [] }, { step: 2, later: [3, 5], done: [1] }, { step: 3, later: [5], done: [1, 2] }, { step: 5, later: [], done: [1, 2, 3] }]);
 assert.deepEqual(pickPatients([thin], 1, PATIENTS, FULL), [thin]);
 assert.deepEqual(pickPatients([thin], 1), []);
-assert.equal(pickPatients(real, 1, 100).length, 70);
+assert.equal(pickPatients(real, 1, 100).length, 68, "the two visual fields are not booked: three fair questions (1b)");
+assert.ok(pickPatients(real, 1, 100).every((p) => bookable.includes(p)));
 assert.deepEqual(pickPatients([thin], 1), []);
 assert.deepEqual(pickPatients(real.slice(0, 2), 1).length, 2, "fewer cases than a day: all of them");
 assert.equal(pickPatients(real, 5, 6).length, 6, "a longer day when asked for");
