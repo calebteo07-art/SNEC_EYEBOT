@@ -609,6 +609,8 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The lock's flow (the verdict's key goes to the next patient, the strip opens the
        sheet) is unmocked.
    - **Phase 2c-iv, before the screen: a score that means eye care.** From the review of
+     *In hand since 2026-12-24 16:40 UTC (the forty-ninth cloud run); another run may take it
+     after 19:40 UTC.*
      2c-iii, on its own seeds. (a) 21% of wrong options are steps the ledger never asks, so
      over many days "has this sentence ever been the answer" is right 44% and "how often"
      56% by day 30 (62% in the end). (b) The answer is the earliest of the three 57% of the
