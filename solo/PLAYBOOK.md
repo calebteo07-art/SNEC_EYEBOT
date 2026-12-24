@@ -200,6 +200,9 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   other: on 2026-12-23 "nothing kept takes no place" and "past eight the oldest goes" each
   passed alone, and an empty-handed ninth student pushed a waiting one out. And a long job
   piped into `cut` or `tail` shows nothing until it ends: write its output to a file.
+  On 2026-12-24 I piped one anyway and sat blind for 16 minutes; it loaded a 650 kB page
+  17,280 times. Size a loop before starting it. And a mock's wording gets the reading the
+  engine's does: one heading over four forms was false for 45% of questions.
 - A flag is tested off against on, over random answers at every length, not only on the
   cases its rule names: on 2026-12-23 three wrong `waits` passed until then. And nothing
   heavy runs beside a browser harness (a mutation run cost it a frame-rate check).

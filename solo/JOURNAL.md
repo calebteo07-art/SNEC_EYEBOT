@@ -2,6 +2,65 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-24: the clinic day's lock, "The day sheet" (forty-fifth cloud run)
+
+- **Orient:** CI green at `bad49c5`. No note from Caleb. A Thursday, `competition` ten
+  commits ahead: no sync. I pushed an "in hand" line first (`d8ab44d`) and fetched before
+  the lock's push: nobody else pushed during the run.
+- **Item:** backlog item 6, a day in the clinic, phase 2b: concepts and a lock.
+- **Shipped:** `158852e`, the lock in `docs/design-locks.md` and the backlog. No code, no
+  screen, nothing a student can reach. No test was written first: nothing that runs changed.
+- **The concepts** (`.tmp/clinic-concepts/mock.html`, on sixty real days from the engine,
+  in the token file's colours and the three faces): A, the patient in the chair with a
+  clipboard; B, the appointment sheet with the question on a rail under the done step; C, a
+  dark LED queue board with a countdown ring. Four states each at 390x844 and 1440x900.
+- **Measured before the critic.**
+  - Words on screen a question (the done step and three options), 16,000 questions: median
+    62, 90th percentile 131, most 166. At 200 words a minute 17.4% cannot be read in the
+    engine's flat 30 s; at 150, 28.6%.
+  - The fold at 390x844, 960 questions each: A 28% need a scroll, B 54%, C 17%. At 390x700:
+    87%, 99%, 63%. A verdict drawn under the question: every one, in every concept.
+- **The critic** (a fresh subagent, given the files, the mocks and the numbers, told to
+  print real questions and read the words over each; it read 52). None of the three fit to
+  lock. What it found, and what I did with each:
+  - My heading, "Still to do: which of these comes first?", is false for the 45% of
+    questions with a "done" option: read plainly it picks the done step. **Taken:** two
+    headings by form, both in the lock.
+  - No "Done" line reads as "nothing has been done" (step 7 asked with six behind it).
+    **Taken:** a state line always. Its "Partway through the checklist." is false at a
+    checklist's first step, so I added "Nothing is done yet." for that case.
+  - "First to do" on the right answer teaches a false neighbour. **Taken:** "first of these
+    three", and "other steps may lie between" in the question and the verdict.
+  - The flat 30 s. **Taken:** its rule, 10 s and 0.4 s a word in steps of 5 s, between 30
+    and 120. A bar and no numbers; "10 seconds left" said once; a "No timer" choice. I did
+    not tie "No timer" to reduced motion as it proposed: that setting is about movement.
+  - "Not sure" costs exactly a wrong answer, so a guess beats it. **Decided:** it costs the
+    time and is never a critical step missed. The engine says otherwise today.
+  - "Not safe" beside a patient's name is a clinical-sounding claim the checklists do not
+    make. **Taken:** "critical step missed".
+  - 26% of a patient's later questions show three options already shown and numbered in
+    that patient's earlier verdicts. **Taken** as a criterion; the engine owes it.
+  - Its ranking: B, then C, then A. Take B's rows and rail, C's board as words, A's ticket
+    line; drop the drawn patient, the dark ground, the ring, the sheet above a question.
+- **The merge, mocked and measured after the review** (concept D in the same file, 480
+  questions a size): the strip is 38 px; at 390x844 8% of questions need a scroll (38 of
+  480), at 390x700 41%, with 279 px of options in view at worst; NEXT is on screen for every
+  verdict at 390x844, 390x700 and 320x568; no sideways overflow. The critic did not see D.
+- **Decided, and why.**
+  - *The route is `/cases/day`* and the door a secondary key in the waiting room: six tabs
+    are the most a 320 px phone holds at 44 px, and the day's patients are that room's.
+  - *The verdict cites step numbers, not quotes.* The list under it has every sentence
+    whole; "Step 9 comes before step 11." is one line where two quotes were ten.
+  - *The engine's three debts are a phase of their own (2c)*, before the screen: each wants
+    a failing test, mutations and a reader, and this run was the lock.
+- **Numbers:** no gate ran: the change is two Markdown files, and `/verify` names nothing
+  for that. Mock screenshots: 42 of mine. The fold loops loaded 20,160 pages.
+- **CI:** `158852e` green on the first attempt (run 51532440068): pytest, typecheck and build
+  with every browser harness, supply-chain audit. My push cancelled the run on `d8ab44d`
+  (the backlog line), and this run covers both. I held this entry until it finished.
+- Next: item 6 phase 2c: the allowance for each decision, "Not sure" apart from a wrong
+  answer, and options a patient has not been shown, each test first.
+
 ## 2026-12-24: a question names one step as done (forty-fourth cloud run)
 
 - **Orient:** CI green at `a2aedf6`. No note from Caleb. A Thursday, `competition` ten
