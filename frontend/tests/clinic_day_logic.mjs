@@ -24,8 +24,10 @@
  *    often as chance, at every place in the day. Four questions a patient gave that student
  *    68% of the later ones (solo/JOURNAL.md, 2026-12-24). What is left: a sentence two
  *    checklists share can be met twice in a day, and choosing by an option's length alone
- *    is right more often than chance. Both are held where they are. Memory over many days
- *    is not played here (the engine's header has the review's numbers).
+ *    is right more often than chance. Both are held where they are.
+ * 2c. Memory over many days is played by three students who know no eye care, and held
+ *    where it is. It is not closed: see the section.
+ * 2d. How a question is set: every way, with its chance, to the number.
  * 3. The clock is the clinic's. A patient answered right and in time takes exactly the minutes
  *    the case gives, so a perfect day ends on time and nobody waits. A wrong answer costs the
  *    patient's minutes again, "not sure" and a slow one too, and the patients behind wait that long. "In
@@ -41,8 +43,8 @@ import assert from "node:assert";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import {
-  CHOICES, LEDGER, PATIENTS,
-  allowanceFor, answer, askable, candidates, clock, facing, open, pickPatients, planDay, seedOf, summary, waiting,
+  CHOICES, HALVINGS, LEDGER, PATIENTS, RARE,
+  allowanceFor, answer, askable, candidates, clock, facing, open, pickPatients, planDay, seedOf, settings, summary, waiting,
 } from "../src/components/clinic/day.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -124,7 +126,7 @@ assert.deepEqual(nums(candidates("Humphrey Visual Field", humphrey, 13).done), [
 const nct = stepsOf("Non-Contact Tonometry");
 assert.deepEqual(nums(candidates("Non-Contact Tonometry", nct, 16).later), [21, 22, 24]);
 assert.deepEqual(candidates("Non-Contact Tonometry", nct, 17), { later: [], done: [], stands: [] });
-assert.deepEqual([nums(candidates("Non-Contact Tonometry", nct, 6).later), nums(candidates("Non-Contact Tonometry", nct, 6).done)], [[16, 24], []]);
+assert.deepEqual([nums(candidates("Non-Contact Tonometry", nct, 6).later), nums(candidates("Non-Contact Tonometry", nct, 6).done)], [[16, 22, 24], []], "the waste (22) is after it, carried through 16; the other wipe (21) is not beside it");
 /* History taking: no question of the interview is itself asked. */
 assert.deepEqual(nums(askable("History Taking", stepsOf("History Taking"))), [1, 3, 4, 28, 29]);
 /* How many steps of each checklist can be asked, written down so a change to the ledger or
@@ -138,19 +140,21 @@ assert.deepEqual(Object.fromEntries(names.map((n) => [n, askable(n, stepsOf(n)).
 });
 assert.deepEqual(askable("A checklist nobody has read", lens), [], "a checklist the ledger does not have is not asked");
 
-/* A checklist that is no longer the one that was read. I-Care: 6 has 12 and 14 after it;
-   12 has 14 after it and 6, 7 and 8 behind. */
+/* A checklist that is no longer the one that was read. I-Care: 6 has 9, 12 and 14 after it
+   (9 carried through: the order is behind the explaining); 12 has 14 after it and 6, 7 and 8
+   behind. */
 const ICARE = ICARE_NAME;
 const icare = stepsOf(ICARE);
 assert.deepEqual(nums(askable(ICARE, icare)), [6, 8, 9, 14], "12 has one step after it and nothing proves a step behind it (1b)");
-assert.deepEqual(nums(candidates(ICARE, icare, 6).later), [12, 14]);
+assert.deepEqual(nums(candidates(ICARE, icare, 6).later), [9, 12, 14]);
 assert.deepEqual([nums(candidates(ICARE, icare, 12).later), nums(candidates(ICARE, icare, 12).done)], [[14], [6, 7, 8]]);
 const edit = (steps, number, change) => steps.map((s) => (s.number === number ? { ...s, ...change } : s));
 /* A sentence that changed is shown nowhere: not asked, and beside nothing. */
 const reworded = edit(icare, 14, { action: "Document the IOP reading and the time onto the EMR." });
-assert.deepEqual(nums(askable(ICARE, reworded)), [], "14 is not asked, and 6, 8 and 9 are left with one step after them");
+assert.deepEqual(nums(askable(ICARE, reworded)), [6], "14 is not asked, 8 and 9 are left with one step after them, and 6 still has two");
 assert.deepEqual([nums(candidates(ICARE, reworded, 12).later), nums(candidates(ICARE, reworded, 12).done)], [[], [6, 7, 8]]);
-assert.deepEqual(nums(candidates(ICARE, reworded, 6).later), [12], "what the ledger still says of a step that is no longer asked");
+assert.deepEqual(nums(candidates(ICARE, reworded, 6).later), [9, 12]);
+assert.deepEqual(nums(candidates(ICARE, reworded, 8).later), [12], "what the ledger still says of a step that is no longer asked");
 /* A step beside a question is held to its quote like the step asked: 7 stands behind 12. */
 assert.deepEqual(nums(candidates(ICARE, edit(icare, 7, { action: "Introduce self to the patient." }), 12).done), [6, 8], "one word more");
 assert.deepEqual(nums(candidates(ICARE, edit(icare, 7, { action: "Introduce self to patient" }), 12).done), [6, 8], "a full stop less");
@@ -160,7 +164,7 @@ assert.deepEqual(nums(candidates(ICARE, edit(icare, 14, { action: `${icare[13].a
 const respaced = edit(icare, 14, { action: `  ${icare[13].action.toUpperCase().replace(/ /g, "  ")} ` });
 assert.deepEqual(nums(askable(ICARE, respaced)), [6, 8, 9, 14]);
 /* A step taken out is like one that changed. */
-assert.deepEqual(nums(askable(ICARE, icare.filter((s) => s.number !== 14))), []);
+assert.deepEqual(nums(askable(ICARE, icare.filter((s) => s.number !== 14))), [6]);
 /* Words the checklist now has twice are shown nowhere: nobody could tell the two apart. */
 const doubled = [...icare, { ...icare[5], number: 15 }];
 assert.deepEqual(nums(askable(ICARE, doubled)), [8, 9, 14], "6 is said twice: not asked");
@@ -173,7 +177,7 @@ assert.deepEqual(nums(candidates(ICARE, [...icare, { ...icare[6], number: 15, ac
 /* A "not yet" that has moved before the step asked is dropped, and a "done" moved after it. */
 const early = [icare[13], ...icare.slice(0, 13)];
 assert.deepEqual(nums(candidates(ICARE, early, 12).later), [], "14 now comes first");
-assert.deepEqual(nums(askable(ICARE, early)), [], "14 itself has nothing behind it any more, and 6, 8 and 9 have one step after them");
+assert.deepEqual(nums(askable(ICARE, early)), [6], "14 itself has nothing behind it any more, 8 and 9 have one step after them, and 6 keeps two");
 const lateSix = [...icare.filter((s) => s.number !== 6), icare[5]];
 assert.deepEqual(nums(candidates(ICARE, lateSix, 12).done), [7, 8], "6 now comes last");
 assert.deepEqual(nums(askable(ICARE, lateSix)), [8, 9, 14], "and has nothing after it");
@@ -228,7 +232,7 @@ for (const name of names) {
   }
 }
 assert.deepEqual(kinds, { mixed: 43, later: 78, done: 25, none: 4 }, "what kind of question each of the 150 can be");
-assert.equal(proved, 127, "stands in the whole ledger");
+assert.equal(proved, 152, "stands in the whole ledger (127 before its readings were carried through)");
 /* Spelled out. The lens meter's "read the power" (8): with the lens placed (6) the machine is
    on (1) and the glasses identified (5). */
 assert.deepEqual(shape(candidates("Lens Meter Investigation", lens, 8).stands), [[5, [1]], [6, [1, 5]], [7, [1, 6]]]);
@@ -336,16 +340,16 @@ for (const seed of MANY) {
         if (o.why === "later") assert.ok(nums(later).includes(o.step), "a \"not yet\" option is one the rule allows");
         if (o.why === "done") assert.ok(stand && nums(stand.done).includes(o.step), `${patient.id} ${d.step}: a "done" option that \`after\` does not prove`);
       }
-      /* One of each where the ledger can prove a "done", by the last stand there is. Else two
-         that come later, with the last of the step's "done" named where it has any. Else (a
-         step with nothing read as after it) two proved by the last stand that proves two. */
+      /* One of each where the ledger can prove a "done", by one of the stands there are. Else
+         two that come later, with the last of the step's "done" named where it has any. Else
+         (a step with nothing read as after it) two proved by a stand that proves two. */
       const whys = d.options.map((o) => o.why).sort().join(" ");
       let can;
       if (later.length > 0 && stands.length > 0) {
         assert.equal(whys, "done later next", `${patient.id} ${d.step}: both sides can be shown and one is not`);
-        assert.equal(d.after, stands.at(-1).after.number, `${patient.id} ${d.step}: the nearest stand is the one named`);
+        assert.ok(stand, `${patient.id} ${d.step}: the step named is a stand's`);
         met2.mixed += 1;
-        can = later.length * stand.done.length;
+        can = stands.reduce((n, x) => n + later.length * x.done.length, 0);
       } else if (later.length >= 2) {
         assert.equal(whys, "later later next");
         assert.equal(d.after, done.length > 0 ? done[done.length - 1].number : null, `${patient.id} ${d.step}: the last step behind is named, where there is one`);
@@ -353,11 +357,14 @@ for (const seed of MANY) {
         can = pairs(later.length);
       } else {
         assert.equal(whys, "done done next");
-        assert.equal(d.after, stands.filter((s) => s.done.length >= 2).at(-1).after.number, `${patient.id} ${d.step}: the nearest stand that proves two`);
+        assert.ok(stand && stand.done.length >= 2, `${patient.id} ${d.step}: a stand that proves two`);
         met2.done += 1;
-        can = pairs(stand.done.length);
+        can = stands.reduce((n, x) => n + pairs(x.done.length), 0);
       }
-      place[d.options.findIndex((o) => o.why === "next")] += 1;
+      /* And it is one of the question's settings: as many as the rule above allows. */
+      const ways = settings(patient.procedure, patient.steps, d.step);
+      assert.equal(ways.length, can, `${patient.id} ${d.step}: the ways it can be set`);
+      assert.ok(ways.some((w) => (w.after?.number ?? null) === d.after && w.beside.every((o) => d.options.some((x) => x.step === o.step && x.why === o.why))), `${patient.id} ${d.step}: set in a way that is not one of its settings`);
       const key = `${patient.procedure} ${d.step}`;
       if (!beside.has(key)) beside.set(key, { seen: new Set(), can });
       beside.get(key).seen.add(`${d.after} ${d.options.filter((o) => o.why !== "next").map((o) => o.step).sort().join(" ")}`);
@@ -396,6 +403,7 @@ for (const name of names) {
     const { step, options } = planDay([patient], seedOf(`even ${i}`)).visits[0].decisions[0];
     times.set(step, (times.get(step) ?? 0) + 1);
     if (options[0].step === step) firstOption.set(step, (firstOption.get(step) ?? 0) + 1);
+    place[options.findIndex((o) => o.why === "next")] += 1;
   }
   /* And each step's answer is the first option a third of the times it is asked. */
   for (const [step, n] of times) assert.ok(Math.abs((firstOption.get(step) ?? 0) - n / CHOICES) < 4 * Math.sqrt(n * 2 / 9), `${name} ${step}: the answer is the first option ${firstOption.get(step) ?? 0} times in ${n}`);
@@ -413,7 +421,9 @@ const nctCase = bookable.find((p) => p.procedure === "Non-Contact Tonometry");
 const nctEdited = { ...nctCase, steps: edit(nctCase.steps, 24, { action: "Record the readings." }) };
 for (const seed of MANY) for (const d of planDay([nctEdited], seed).visits[0].decisions) assert.ok(d.options.every((o) => o.step !== 24) && d.after !== 24);
 assert.ok(MANY.some((seed) => planDay([nctCase], seed).visits[0].decisions.some((d) => d.options.some((o) => o.step === 24))), "and unchanged it is shown");
-/* The right answer is in no habitual place. */
+/* The right answer is in no habitual place: over those 2,000 seeds. (A patient planned alone
+   is dealt the same rolls as any other on that seed, so the 240 seeds above are 240 draws
+   of the place and no more.) */
 const all = place[0] + place[1] + place[2];
 for (const n of place) assert.ok(n / all > 0.3 && n / all < 0.37, `the next step is in each place a third of the time (${place.map((x) => (x / all).toFixed(3))})`);
 /* Another seed is another day. */
@@ -473,21 +483,22 @@ for (const [step, want] of [[2, [1, [[2, "next"], [3, "later"], [5, "later"]]]],
   assert.ok(asked.length > 30, `${step} is asked on some days`);
   for (const d of asked) assert.deepEqual(set(d), want, step === 5 ? "the one stand that proves two" : undefined);
 }
-/* Where more than one step can be named it is the nearest. Dilation's drop (12) could
-   stand after the allergy check (4), the drops check (5) or the eye check (6): it is 6, and
-   each step 6 proves is offered on some day. */
+/* Where more than one step can be named, each is named on some day. Dilation's drop (12)
+   can stand after the eye check (4), the drops check (5) or the allergy check (6), and each
+   step each of them proves is offered. (The nearest alone was named before, and only its
+   "done" steps were ever shown: 145 of the 276 the ledger listed.) */
 const dilationCase = bookable.find((p) => p.procedure === "Eye Drop Instillation and Dilation");
 const drops = new Set(Array.from({ length: 200 }, (_, i) => seedOf(`drop ${i}`)).flatMap((seed) => planDay([dilationCase], seed).visits[0].decisions
   .filter((d) => d.step === 12).map((d) => `${d.after} proves ${d.options.find((o) => o.why === "done").step}`)));
-assert.deepEqual([...drops].sort(), ["6 proves 1", "6 proves 3"]);
-/* The nearest stand that fits is not always the last step behind. Here 4 is the last "done"
-   of 5 and proves nothing, and 3 proves two: 3 is named, and 4 is not shown. */
+assert.deepEqual([...drops].sort(), ["4 proves 1", "4 proves 3", "5 proves 1", "6 proves 1", "6 proves 3"]);
+/* A stand that fits is not always the last step behind. Here 4 is the last "done" of 5 and
+   proves nothing, and 3 proves two: 3 is named, and 4 is not shown. */
 const NEAR = toy("x", plain, [{ step: 5, later: [], done: [1, 2, 3, 4] }, { step: 3, later: [], done: [1, 2] }]);
 for (const seed of SEEDS) {
   const [five] = planDay([{ id: "near", name: "N", procedure: "x", minutes: 10, steps: plain }], seed, true, NEAR).visits[0].decisions;
   assert.deepEqual([five.after, five.options.map((o) => o.step).sort()], [3, [1, 2, 5]]);
 }
-/* Nor always the last stand: here 4 proves one and 3 proves two, and a question with
+/* Nor is every stand one that fits: here 4 proves one and 3 proves two, and a question with
    nothing after it needs two. */
 const NEAR_ONE = toy("x", plain, [{ step: 5, later: [], done: [1, 2, 3, 4] }, { step: 3, later: [], done: [1, 2] }, { step: 4, later: [], done: [1] }]);
 assert.deepEqual(shape(candidates("x", plain, 5, NEAR_ONE).stands), [[3, [1, 2]], [4, [1]]]);
@@ -938,38 +949,236 @@ for (const t of ["met", "was", "number"]) {
   for (let at = 1; at <= PATIENTS; at += 1) assert.ok(pct(t, at) < 0.38, `by "${t}" at patient ${at}: ${(100 * pct(t, at)).toFixed(1)}%`);
 }
 /* The little there is comes from sentences two checklists share ("Wash hands"; biometry and
-   the OCT have fifteen in common). About one question in eleven shows a sentence a verdict
-   printed earlier that day, and on those the student who remembers what it was is right
-   more often than chance: knowledge that carries from one procedure to its sibling. Held
-   on both sides, so that this stops saying so once it is no longer true. */
+   the OCT have fifteen in common). About one question in ten shows a sentence a verdict
+   printed earlier that day, and on those the student who remembers what it was is right a
+   little more often than chance (38%; 42% before a step's chance followed how many
+   questions it can stand beside): knowledge that carries from one procedure to its
+   sibling. Held on both sides, so that this stops saying so once it is no longer true. */
 const share = repeated / (DAYS * PATIENTS);
-assert.ok(share > 0.04 && share < 0.12, `${(100 * share).toFixed(1)}% of questions show a sentence met earlier that day`);
+assert.ok(share > 0.06 && share < 0.14, `${(100 * share).toFixed(1)}% of questions show a sentence met earlier that day`);
 const carried = Math.max(...["was", "number"].map((t) => againScore[t][0] / againScore[t][1]));
-assert.ok(carried > 0.36 && carried < 0.5, `on those questions memory is right ${(100 * carried).toFixed(1)}% of the time`);
+assert.ok(carried > 1 / CHOICES && carried < 0.45, `on those questions memory is right ${(100 * carried).toFixed(1)}% of the time`);
 /* What is left is in the sentences themselves and was always there: the right answer is not
    as often the shortest of the three. Choosing by length alone is right about 40 times in
    100. Held under 45 so that a change which makes it worse is seen, and above chance so
    that this stops saying so once it is no longer true. */
 assert.ok(pct("length", 0) < 0.45, `choosing by length alone: ${told}`);
 assert.ok(pct("length", 0) > 1 / CHOICES + 0.03, "length tells more than nothing: if this fails, say so above and in the engine");
-/* Every wrong option the rule allows beside a step is offered there on some day: the steps
-   set after it, and the steps proved done by the stand the engine names. */
-const allowedBeside = new Set();
-for (const p of bookable.filter((x, i) => bookable.findIndex((y) => y.procedure === x.procedure) === i)) {
-  for (const step of askable(p.procedure, p.steps)) {
-    const { later, stands } = candidates(p.procedure, p.steps, step.number);
-    const stand = (later.length > 0 ? stands : stands.filter((x) => x.done.length >= CHOICES - 1)).at(-1);
-    for (const l of later) allowedBeside.add(`${p.procedure} ${step.number} later ${l.number}`);
-    for (const x of stand?.done ?? []) allowedBeside.add(`${p.procedure} ${step.number} done ${x.number}`);
+/* Every wrong option the rule allows beside a step can be met there: the steps set after
+   it, and the steps proved done by any stand that fits. Exactly, from the settings: each
+   has a chance, and none under one asking in 250 (the rarest is a far step the ledger never
+   asks, 1 in 175). And by the days played above: nothing is offered that the rule does not
+   allow, and every option with a chance of 1 in 20 or more was met. */
+const allowedBeside = new Map();
+for (const name of names) {
+  const steps = stepsOf(name);
+  for (const step of askable(name, steps)) {
+    const { later, stands } = candidates(name, steps, step.number);
+    const fit = later.length > 0 ? stands : stands.filter((x) => x.done.length >= CHOICES - 1);
+    const ways = settings(name, steps, step.number);
+    const chance = (why, n) => ways.filter((w) => w.beside.some((o) => o.step === n && o.why === why)).reduce((sum, w) => sum + w.chance, 0);
+    for (const l of later) allowedBeside.set(`${name} ${step.number} later ${l.number}`, { name, step: l.number, chance: chance("later", l.number) });
+    for (const stand of fit) for (const x of stand.done) allowedBeside.set(`${name} ${step.number} done ${x.number}`, { name, step: x.number, chance: chance("done", x.number) });
+    assert.equal(new Set(ways.flatMap((w) => w.beside.map((o) => `${o.why} ${o.step}`))).size, [...allowedBeside.keys()].filter((k) => k.startsWith(`${name} ${step.number} `)).length, `${name} ${step.number}: a setting shows a step the rule does not allow`);
   }
 }
-assert.deepEqual([...allowedBeside].filter((k) => !offered.has(k)), [], "an option the rule allows is never offered");
+assert.equal(allowedBeside.size, 712, "the wrong options there are to meet on the 21 checklists");
+const rarest = Math.min(...[...allowedBeside.values()].map((o) => o.chance));
+assert.ok(rarest > 1 / 250, `the rarest option is met once in ${(1 / rarest).toFixed(0)} askings of its question`);
 assert.deepEqual([...offered].filter((k) => !allowedBeside.has(k)), [], "an option is offered that the rule does not allow");
-assert.equal(offered.size, 490, "the wrong options there are to meet, on the 19 checklists with a case");
+const casedKinds = new Set(bookable.map((p) => p.procedure));
+assert.deepEqual([...allowedBeside].filter(([k, o]) => o.chance >= 1 / 20 && casedKinds.has(o.name) && !offered.has(k)).map(([k]) => k), [], "an option the rule gives one chance in twenty is never offered");
+assert.ok(offered.size > 600, `${offered.size} of them were met on the 19 checklists with a case`);
+
+/* The steps that are asked and stand beside no other question: on screen, each is always
+   the answer. Seven wipes before a test (nothing is read as coming before one, and a wipe is
+   never "done"), and the visual field's order check and identity, which have each other
+   and one explaining to stand beside. */
+const besideSomething = new Set([...allowedBeside.values()].map((o) => `${o.name} ${o.step}`));
+assert.deepEqual(names.flatMap((name) => nums(askable(name, stepsOf(name))).filter((n) => !besideSomething.has(`${name} ${n}`)).map((n) => `${name} ${n}`)), [
+  "Auto Kerato-Refractometry (SOP) 8", "Cirrus OCT 8", "Distance Vision Testing LogMAR 7", "Humphrey Visual Field 1", "Humphrey Visual Field 3", "Ishihara Colour Vision Testing 4",
+  "Near Vision Testing (SOP) 7", "Non-Contact Tonometry 6", "Non-Contact Tonometry (SOP) 7",
+]);
+
+/* ── 2d · how a question is set ── */
+/* Its settings, to the number, on a made-up checklist. 1 is asked with 2, 3, 4 and 5 after
+   it; 2 is asked with 3 and 5 after it. A step counts one over the number of questions it
+   can stand beside (2: one; 3 and 5: two; 4: one), an eighth of that if the ledger never
+   asks it (3, 4 and 5), and half for each place down the list. So beside 1: step 2 counts
+   1, step 3 1/16 halved, step 4 1/8 quartered, step 5 1/16 cut to an eighth. A pair is as
+   likely as the two multiplied: 128, 128, 32, 4, 1 and 1 inParts of 294. */
+assert.deepEqual([RARE, HALVINGS], [8, 3]);
+const WEIGHED = toy("x", plain, [{ step: 1, later: [2, 3, 4, 5], done: [] }, { step: 2, later: [3, 5], done: [1] }]);
+const inParts = (ways, of) => ways.map((w) => [w.after?.number ?? null, ...w.beside.map((o) => `${o.step}${o.why[0]}`), Math.round(w.chance * of * 1e9) / 1e9]);
+assert.deepEqual(inParts(settings("x", plain, 1, WEIGHED), 294), [[null, "2l", "3l", 128], [null, "2l", "4l", 128], [null, "2l", "5l", 32], [null, "3l", "4l", 4], [null, "3l", "5l", 1], [null, "4l", "5l", 1]]);
+assert.deepEqual(inParts(settings("x", plain, 2, WEIGHED), 1), [[1, "3l", "5l", 1]], "one way: 1 is named, and is not an option");
+assert.deepEqual(settings("x", plain, 3, WEIGHED), [], "a step that is not asked has none");
+assert.throws(() => settings("x", plain, 9, WEIGHED), RangeError);
+/* Past the fourth place a step counts as the fourth does. Seven steps, the first asked and
+   the rest after it, none of them asked: 1, 1/2, 1/4, 1/8, 1/8, 1/8. */
+const sevenSteps = Array.from({ length: 7 }, (_, i) => ({ number: i + 1, action: `Act ${i + 1}`, critical: false, category: "clinical_assessment" }));
+const FAR = toy("y", sevenSteps, [{ step: 1, later: [2, 3, 4, 5, 6, 7], done: [] }]);
+const farWays = new Map(settings("y", sevenSteps, 1, FAR).map((w) => [w.beside.map((o) => o.step).join(" "), w.chance]));
+assert.equal(farWays.size, 15);
+const alike = (x, y) => Math.abs(x - y) < 1e-12;
+assert.ok(alike(farWays.get("2 3") / farWays.get("2 4"), 2) && alike(farWays.get("2 4") / farWays.get("2 5"), 2) && alike(farWays.get("2 5"), farWays.get("2 6")) && alike(farWays.get("2 6"), farWays.get("2 7")), "halved three times and no more");
+assert.ok(alike(farWays.get("5 6"), farWays.get("6 7")));
+/* The stands that fit are each as likely as another, whatever their steps weigh; under one
+   stand a pair is as likely as its weights multiplied. 5 can stand after 3 (which proves 1
+   and 2) or after 4 (which proves 1, 2 and 3): half each. 1 and 2 can stand beside two
+   questions (4 and 5) and 3 beside one, so under 4 a pair with 3 in it is twice as likely
+   as 1 with 2: a tenth, a fifth and a fifth. */
+const STANDS = toy("x", plain, [{ step: 5, later: [], done: [1, 2, 3, 4] }, { step: 3, later: [], done: [1, 2] }, { step: 4, later: [], done: [1, 2, 3] }]);
+const fiveWays = settings("x", plain, 5, STANDS);
+assert.deepEqual(fiveWays.map((w) => [w.after.number, w.beside.map((o) => o.step).join(" ")]), [[3, "1 2"], [4, "1 2"], [4, "1 3"], [4, "2 3"]]);
+assert.ok(fiveWays.every((w) => w.beside.every((o) => o.why === "done")));
+assert.deepEqual(nums(askable("x", plain, STANDS)), [4, 5], "3 has nothing to prove a step by");
+assert.ok(alike(fiveWays[0].chance, 1 / 2), "the stand after 3 has one pair, and half the chance");
+assert.ok(alike(fiveWays[1].chance, 1 / 10) && alike(fiveWays[2].chance, 1 / 5) && alike(fiveWays[3].chance, 1 / 5));
+/* One of each kind: the "not yet" and the "done" are drawn apart, by their own weights. */
+const MIXED = toy("x", plain, [{ step: 1, later: [2], done: [] }, { step: 2, later: [3], done: [1] }, { step: 3, later: [4, 5], done: [1, 2] }]);
+assert.deepEqual(inParts(settings("x", plain, 3, MIXED), 3), [[2, "4l", "1d", 2], [2, "5l", "1d", 1]], "5 is a place further than 4: half as likely");
+/* A real one, to the number. I-Care's order check (6) has the explaining (9), the
+   measurement (12) and the record (14) after it. 9 is asked and stands beside this question
+   alone: 1. 12 stands beside three questions and is not asked (the ledger lists it, and
+   it has no fair question of its own): 1/24, halved. 14 is asked and stands beside three:
+   1/3, quartered. In parts of 61: 12, 48 and 1. */
+assert.deepEqual(inParts(settings(ICARE, icare, 6), 61), [[null, "9l", "12l", 12], [null, "9l", "14l", 48], [null, "12l", "14l", 1]]);
+/* Halved by the place in the question's own list, not by how far down the checklist the
+   step is: 1 has 2, 4 and 5 after it (3 is not listed), none of them asked, each beside this
+   question alone. 1, 1/2 and 1/4: the pairs are 4, 2 and 1 parts of 7. */
+assert.deepEqual(inParts(settings("x", plain, 1, toy("x", plain, [{ step: 1, later: [2, 4, 5], done: [] }])), 7), [[null, "2l", "4l", 4], [null, "2l", "5l", 2], [null, "4l", "5l", 1]]);
+/* The whole rule worked out again here, from what `candidates` and `askable` give, for every
+   question of the 21 checklists: a "done" step's weight in a question of one of each kind,
+   a step beside five questions or more, a step never asked, every stand. */
+let weighed = 0;
+for (const name of names) {
+  const steps = stepsOf(name);
+  const can = nums(askable(name, steps));
+  const besideEach = can.map((n) => candidates(name, steps, n));
+  const weightOf = (n) => (can.includes(n) ? 1 : 1 / 8) / besideEach.filter((c) => nums(c.later).includes(n) || c.stands.some((x) => nums(x.done).includes(n))).length;
+  can.forEach((n, at) => {
+    const { later, done, stands } = besideEach[at];
+    const notYet = nums(later).map((x, i) => [`${x}l`, weightOf(x) / [1, 2, 4, 8][Math.min(i, 3)]]);
+    const fit = later.length > 0 ? stands : stands.filter((x) => x.done.length >= 2);
+    const two = (list) => list.flatMap((x, i) => list.slice(i + 1).map((y) => [x, y]));
+    const groups = fit.length === 0 ? [[done.length > 0 ? done[done.length - 1].number : null, two(notYet)]] : fit.map((x) => {
+      const behind = nums(x.done).map((d) => [`${d}d`, weightOf(d)]);
+      return [x.after.number, later.length > 0 ? notYet.flatMap((l) => behind.map((d) => [l, d])) : two(behind)];
+    });
+    const want = new Map();
+    for (const [after, sets] of groups) {
+      const total = sets.reduce((sum, [x, y]) => sum + x[1] * y[1], 0);
+      for (const [x, y] of sets) want.set(`${after} ${x[0]} ${y[0]}`, (x[1] * y[1]) / total / groups.length);
+    }
+    const got = new Map(settings(name, steps, n).map((w) => [`${w.after?.number ?? null} ${w.beside.map((o) => `${o.step}${o.why[0]}`).join(" ")}`, w.chance]));
+    assert.deepEqual([...got.keys()].sort(), [...want.keys()].sort(), `${name} ${n}: its settings`);
+    for (const [key, chance] of want) assert.ok(alike(got.get(key), chance), `${name} ${n} set as ${key}: ${got.get(key)}, where the rule gives ${chance}`);
+    weighed += want.size;
+  });
+}
+assert.ok(weighed > 1500, `${weighed} settings weighed`);
+/* On the real checklists every question's settings add up to one, and none has no chance. */
+for (const name of names) {
+  const steps = stepsOf(name);
+  for (const step of askable(name, steps)) {
+    const ways = settings(name, steps, step.number);
+    assert.ok(ways.length > 0 && ways.every((w) => w.chance > 0 && w.beside.length === CHOICES - 1), `${name} ${step.number}`);
+    assert.ok(alike(ways.reduce((n, w) => n + w.chance, 0), 1), `${name} ${step.number}: the chances add up to one`);
+  }
+  for (const step of steps) if (!nums(askable(name, steps)).includes(step.number)) assert.deepEqual(settings(name, steps, step.number), []);
+}
+/* And the plan draws by them. Dilation's drop (12) on 12,000 seeds: each of its settings is
+   met about as often as its chance says (within four standard deviations). */
+const dropWays = settings("Eye Drop Instillation and Dilation", dilation, 12);
+const dropMet = new Map();
+let dropAsked = 0;
+for (let i = 0; i < 12000; i += 1) {
+  const [d] = planDay([dilationCase], seedOf(`set ${i}`)).visits[0].decisions;
+  if (d.step !== 12) continue;
+  dropAsked += 1;
+  const key = `${d.after} ${d.options.filter((o) => o.why !== "next").map((o) => o.step).sort((x, y) => x - y).join(" ")}`;
+  dropMet.set(key, (dropMet.get(key) ?? 0) + 1);
+}
+assert.ok(dropAsked > 1000 && dropWays.length >= 10, `the drop was asked ${dropAsked} times and has ${dropWays.length} settings`);
+for (const w of dropWays) {
+  const key = `${w.after.number} ${w.beside.map((o) => o.step).sort((x, y) => x - y).join(" ")}`;
+  const want = dropAsked * w.chance;
+  assert.ok(Math.abs((dropMet.get(key) ?? 0) - want) < 4 * Math.sqrt(want * (1 - w.chance)) + 1, `the drop set as ${key}: ${dropMet.get(key) ?? 0} times, where its chance gives ${want.toFixed(0)}`);
+}
+assert.ok(Math.max(...dropWays.map((w) => w.chance)) / Math.min(...dropWays.map((w) => w.chance)) > 3, "and its settings are not all alike, so the check above can tell a weighted draw from an even one");
+
+/* ── 2c · what many days give away ── */
+/* Two students who know no eye care, each over 32 days of eight patients, scored on days 28
+   to 32. A tie is a coin.
+   - "often": remembers, for every sentence seen as an option, how often it was the answer,
+     and picks the one that was most often (a sentence not yet seen counts as a third).
+   - "ever": remembers only which sentences have been an answer, and picks one of those.
+   And one who has never seen the game: where no step is named as done the answer is the
+   earliest of three, so a list of words written blind ("greet" is early, "record" is late)
+   picks the option that sounds earliest.
+   Before, "often" was right 55% of the time, "ever" 40%, and the word list 66% where no
+   step is named. Now 46%, 37% and 43%. The ledger's readings carried through (a before b
+   and b before c: a before c, each pair read) set steps that had only ever been answers
+   beside other questions, and the draw did the rest (a step counts less the more questions
+   it can stand beside, a step never asked an eighth, a "not yet" step half for each place
+   down the list). I had set myself under 45% for the first and the last (solo/BACKLOG.md,
+   item 6, phase 2c-iv): the word list is there and "often" is a point short. Held on both
+   sides, so that a change either way is seen and this stops saying so once it is no
+   longer true.
+   These three students are not the ceiling, and the review of this change measured two who
+   are nearer it (solo/JOURNAL.md, 2026-12-24, forty-ninth run). One keeps the "often"
+   memory apart for questions with and without a step named, which is on screen: 70% by
+   day 30 and 91% where no step is named, because none of the "not yet" steps beside such
+   a question is ever the answer to one. One has a word list fitted to the other twenty
+   checklists: 93% where no step is named. Neither is played here, and neither was moved
+   by this change. And nine steps are only ever the answer (below). */
+const EARLY = ["introduce", "greet", "identity", "identify", "wash", "switch on", "explain", "confirm", "request", "prepare", "seat", "ask", "check", "remove the dust", "consent", "allerg"];
+const LATE = ["record", "document", "file", "print", "save", "disinfect", "clean", "wipe", "switch off", "dispose", "discard", "thank", "inform", "advise", "repeat", "left eye", "result", "review", "at the end"];
+const sounds = (text) => { const e = EARLY.filter((w) => text.includes(w)).length, l = LATE.filter((w) => text.includes(w)).length; return e + l === 0 ? 0.5 : l / (e + l); };
+const best = (values) => { const top = Math.max(...values); return values.map((v, i) => (v === top ? i : -1)).filter((i) => i >= 0); };
+const tally = { often: [0, 0], ever: [0, 0], words: [0, 0] };
+const STUDENTS = 150;
+const SCORED = 28;
+const UNTIL = 32;
+let everWrong = 0;
+let neverAsked = 0;
+for (let student = 0; student < STUDENTS; student += 1) {
+  const memory = new Map();
+  for (let d = 1; d <= UNTIL; d += 1) {
+    const seed = seedOf(`student ${student} day ${d}`);
+    const seen = [];
+    for (const { patient, decisions: [q] } of planDay(pickPatients(real, seed), seed).visits) {
+      const text = new Map(patient.steps.map((x) => [x.number, said(x.action)]));
+      const options = q.options.map((o) => text.get(o.step));
+      const right = q.options.findIndex((o) => o.why === "next");
+      const score = (picks) => (picks.includes(right) ? 1 / picks.length : 0);
+      if (d >= SCORED) {
+        tally.often[0] += score(best(options.map((k) => { const [was, shown] = memory.get(k) ?? [0, 0]; return (was + 1) / (shown + 3); })));
+        tally.ever[0] += score(best(options.map((k) => ((memory.get(k)?.[0] ?? 0) > 0 ? 1 : 0))));
+        tally.often[1] += 1;
+        tally.ever[1] += 1;
+      }
+      if (q.after === null) {
+        tally.words[0] += score(best(options.map((k) => -sounds(k))));
+        tally.words[1] += 1;
+      }
+      for (const o of q.options) if (o.why !== "next") { everWrong += 1; if (!met.has(`${patient.procedure} ${o.step}`)) neverAsked += 1; }
+      seen.push([options, right]);
+    }
+    /* What a day's verdicts print is remembered at the day's end. */
+    for (const [options, right] of seen) options.forEach((k, i) => { const c = memory.get(k) ?? [0, 0]; memory.set(k, [c[0] + (i === right ? 1 : 0), c[1] + 1]); });
+  }
+}
+const rate = (t) => tally[t][0] / tally[t][1];
+const many = `by day 30 "often" ${(100 * rate("often")).toFixed(1)}%, "ever" ${(100 * rate("ever")).toFixed(1)}%; a blind word list where no step is named ${(100 * rate("words")).toFixed(1)}%; ${(100 * neverAsked / everWrong).toFixed(0)}% of wrong options are steps never asked`;
+assert.ok(tally.often[1] === STUDENTS * (UNTIL - SCORED + 1) * PATIENTS && tally.words[1] > 5000, "the students played");
+assert.ok(rate("often") < 0.48 && rate("ever") < 0.39 && rate("words") < 0.48, many);
+assert.ok(rate("often") > 0.42 && rate("words") > 0.4, `better than I wrote above: say so there, in the engine and in the backlog (${many})`);
 
 /* One day's plan written out, so that a change to the dice (one roll more or fewer) is seen
    even where every rule still holds. */
 const written = (day) => day.visits.map((v) => v.decisions.map((d) => `${d.step}: ${d.after}>${d.options.map((o) => `${o.step}${o.why[0]}`).join(" ")}`).join(" | ")).join(" / ");
-assert.equal(written(planDay([nctCase, history], 7)), "24: 16>1d 7d 24n / 3: 1>3n 23l 19l");
+assert.equal(written(planDay([nctCase, history], 7)), "24: 7>1d 24n 3d / 3: 1>9l 3n 28l");
 
-console.log(`clinic day logic: all assertions passed (a student who knows nothing: ${told}; a sentence met earlier in ${(100 * share).toFixed(1)}% of questions, memory right ${(100 * carried).toFixed(1)}% there)`);
+console.log(`clinic day logic: all assertions passed (a student who knows nothing: ${told}; a sentence met earlier in ${(100 * share).toFixed(1)}% of questions, memory right ${(100 * carried).toFixed(1)}% there; ${many})`);

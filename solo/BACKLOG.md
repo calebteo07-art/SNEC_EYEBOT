@@ -608,23 +608,52 @@ journal. Epics ship one phase per run, and every phase works on its own.
        132 of the 146 questions are met on real days. A case each is content I cannot add.
      - The lock's flow (the verdict's key goes to the next patient, the strip opens the
        sheet) is unmocked.
-   - **Phase 2c-iv, before the screen: a score that means eye care.** From the review of
-     *In hand since 2026-12-24 16:40 UTC (the forty-ninth cloud run); another run may take it
-     after 19:40 UTC.*
-     2c-iii, on its own seeds. (a) 21% of wrong options are steps the ledger never asks, so
-     over many days "has this sentence ever been the answer" is right 44% and "how often"
-     56% by day 30 (62% in the end). (b) The answer is the earliest of the three 57% of the
-     time, because two "not yet" is the commonest form. (c) With no step named (31% of
-     questions) the answer is the opener, and words alone ("greet" before "record") are
-     right 76% there; on two-"done" questions "sounds latest" is right 89%. (d) Only the
-     last stand's "done" steps are offered: 145 of the 276 the ledger lists. (e) 162 of
-     353 sentences ever reach a screen. Ways in: read more steps into the ledger as
-     questions (by hand, reviewed); draw the stand instead of taking the nearest; prefer
-     wrong options that are themselves asked; ask "which comes last" where two are done.
-     Check: over 30 simulated days the student who remembers only which sentences were
-     answers stays under 45%, and the word-list student under 45% on questions with no
-     step named; a fresh review told to find the next tell.
-   - Phase 2d: the screen, to the lock's criteria as amended, after phase 2c-iv. Check: `clinic_day_assert` and the craft gate.
+   - Phase 2c-iv (2026-12-24): **the ledger carried through, and a weighted draw.** 156
+     readings added (a before b and b before c: a before c, each pair read by me and then
+     by a reviewer; 54 implied pairs left out, each named with its reason in `APART` in
+     `tests/cases/test_clinic_asks.py`, which now holds the ledger closed). `settings()` in
+     `day.ts` lists every way a question can be set with its chance: every stand that fits,
+     a step's weight one over the questions it can stand beside, a step never asked an
+     eighth, a "not yet" step halved for each place down the list (three times at most).
+     By day 30 the student who remembers how often a sentence was the answer: 55% to 46%.
+     The blind word list where no step is named: 66% to 43%. My check was under 45% for
+     both: one met, one a point short. What it left:
+     - Pairs the ledger had before this phase that the same reasons now argue against, and
+       that I left as they were: Distance Vision `done` 1 and 3 at 6 (an occluder may be
+       chosen before the patient is called); Endothelial Cell Count `done` 13 and 14 at 17
+       (the right eye may be printed before the left is captured); the lens meter's 1
+       beside 10 ("switch on" beside "switch off"). Read each and take it out or say why.
+     - Two planted faults nothing catches: the step asked leaning early (`roll ** 1.08`:
+       the evenness check allows four standard deviations), and a plan seed cut to 16 bits.
+     - `listed` in the harness (section 1) cannot fail once the loop above it passes.
+     - The harness takes 35 s (16 s before): three students over 4,800 days and every
+       question's settings on every plan. Keep the settings of a checklist if it grows.
+   - **Phase 2c-v, before the screen: the two ceilings the review of 2c-iv measured.**
+     Neither moved in 2c-iv.
+     (a) *The form is a tell.* Whether a step is named is on screen. A student who keeps
+     "how often was this sentence the answer" apart for the two kinds of question is right
+     70% by day 30 and 91% where no step is named (100% by day 100): 44 questions name no
+     step, and none of their "not yet" steps is ever the answer to such a question. Ways
+     in: ask the openers less often, or as another kind of question ("which of these three
+     comes last"); let an opener stand beside another opener where the ledger reads the
+     two as ordered. Naming a step the ledger reads as unordered with the one asked is
+     not a way in: it would say a thing no source says.
+     (b) *Word order.* A word list fitted to the other twenty checklists is right 93% where
+     no step is named and 77% overall, and the near-neighbour halving made it a little
+     better where a step is named (67% to 70%). Much of this is knowledge that carries
+     from one procedure to the next, which is the point of the training; decide what share
+     of it is a tell before chasing it.
+     (c) Nine steps are only ever the answer (seven wipes before a test, the visual field's
+     first two): a wipe is never `done` and nothing is read as before it.
+     (d) (named step, answer) remembered as a pair: 81% by day 30, 95% by day 100. That is
+     the 146 questions learnt by rote; more questions is the only way in.
+     (e) Small ones the weighting opened, 38% to 43% each: the option most like the named
+     step, the most-seen option where a step is named, the odd one out where none is.
+     Check: the per-form "often" student and the fitted word list are played in the
+     harness, and each is under 55% by day 30; a fresh review told to find the next tell.
+     If two more phases do not get there, the screen ships with a practice label and no
+     score kept, and the score waits.
+   - Phase 2d: the screen, to the lock's criteria as amended, after phase 2c-v. Check: `clinic_day_assert` and the craft gate.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
 7. **Staff-console leftovers.** `deltaPct` in

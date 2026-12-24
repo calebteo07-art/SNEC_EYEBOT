@@ -26,8 +26,8 @@
  *     step just before: other steps can lie between it and the step asked (the fall-risk
  *     score is asked after "history of falls", four assessments early). So what a screen may
  *     say is "this is done; of these three, which is still to do and comes first", and never
- *     "you have just done this, what is next". The stand taken is the nearest to the step
- *     asked that fits.
+ *     "you have just done this, what is next". The stands that fit are each as likely as
+ *     another.
  *   - A patient is asked one question, and a day's patients are on different checklists
  *     where the pool has that many. So what a verdict prints of one checklist (its steps,
  *     their numbers, what each was) is not asked about again that day. Four questions a
@@ -41,19 +41,34 @@
  *     fewer. With one question the same student is right 34% of the time, and chance is 33%
  *     (solo/JOURNAL.md, 2026-12-24, forty-sixth to forty-eighth runs).
  *   - What that does not close, each measured by the review of this change and none of it
- *     the draw's: (1) 38 sentences are on more than one checklist ("Wash hands"; fifteen
- *     shared by biometry and the OCT), so about one question in eleven shows a sentence a
- *     verdict printed earlier that day, and on those memory is right about 44%. That is
+ *     the draw's: (1) 41 sentences are on more than one checklist ("Wash hands"; fifteen
+ *     shared by biometry and the OCT), so about one question in ten shows a sentence a
+ *     verdict printed earlier that day, and on those memory is right about 38%. That is
  *     mostly knowledge that carries. (2) The right answer is the longest of the three more
  *     often than a third of the time: by length alone, 40%. (3) Over many days a student
- *     who remembers only which sentences tend to be the answer reaches about 56% by day 30,
- *     because a fifth of the wrong options are steps the ledger never asks and the answer
- *     is the earliest of the three 57% of the time. (4) Where no step is named the answer
- *     is the checklist's opener among later steps, and plain sense of how any appointment
- *     goes ("greet" before "record") is right three times in four. The last two are the
- *     ledger's to mend, before a student's score is taken to mean eye care.
- *   - The step asked is drawn from all the ledger asks of the checklist, each as likely
- *     as another, and the wrong options are drawn from what may stand beside it. The plan
+ *     who remembers only how often each sentence was the answer is right 46% of the time
+ *     by day 30 (55% while the wrong options were drawn evenly from shorter lists; see the
+ *     next point). But whether a step is named is on screen, and the same student keeping
+ *     that memory apart for the two kinds of question is right 70% of the time, and 91%
+ *     where no step is named: none of the "not yet" steps beside such a question is ever
+ *     the answer to one. (4) Where no step is named the answer is the checklist's opener
+ *     among later steps. A list of words written blind ("greet" is early, "record" is
+ *     late) is right 43% of the time there (66% before); a list fitted to the other twenty
+ *     checklists is right 93% of the time, as it was. Both ceilings are the review's
+ *     numbers (solo/JOURNAL.md, 2026-12-24, forty-ninth run), and they are the ledger's and
+ *     the question's to mend: a score here does not yet mean eye care. Nine steps are only
+ *     ever the answer (seven wipes before a test, which nothing is read as coming before,
+ *     and the visual field's first two), and the answer is the earliest of the three more
+ *     than half the time.
+ *   - The step asked is drawn from the steps of the checklist that the ledger asks and
+ *     that have a fair question, each as likely as another. The wrong options are drawn from what may stand beside it, and not
+ *     evenly (`settings`). A step counts one over the number of questions it can stand
+ *     beside, so that a step with few places is not on screen mostly as the answer; a step
+ *     the ledger never asks, which is never the answer, counts an eighth of that; and a
+ *     "not yet" step counts half for each place down the list, to an eighth, so that the
+ *     steps beside the one asked are more often its near neighbours than the far end of the
+ *     visit. The numbers are mine, chosen among a dozen settings that came out within a
+ *     point or two of each other (solo/JOURNAL.md, 2026-12-24, forty-ninth run). The plan
  *     draws from its own stream and not the one that picked the patients: from one stream
  *     the day's first patient was asked some steps half as often as others.
  *   - The clock is the clinic's, in seconds. A patient answered right and in time takes
@@ -221,11 +236,67 @@ export function pickPatients(pool: readonly Patient[], seed: number, count = PAT
   return [...firsts, ...shuffled(able.filter((p) => !firsts.includes(p)), roll)].slice(0, count);
 }
 
-/* A patient's question: one step of those the ledger asks, each as likely as another.
-   Beside it: one "not yet" and one "done" where a stand proves one, the last such stand
-   named as `after`; else two "not yet", with the last of the step's "done" named where it
-   has any; else (a step the ledger reads nothing as after) two "done" of the last stand
-   that proves two. Each kind is drawn. */
+/** One way a question can be set: the step named as done, the two steps beside the next
+ *  one, and how likely the draw is to take it. A question's settings add up to one. */
+export interface Setting { after: Step | null; beside: Option[]; chance: number }
+
+/** A step the ledger never asks counts this much less, beside a question, than one it asks. */
+export const RARE = 8;
+/** Each place down a question's "not yet" list halves a step's chance, for this many places. */
+export const HALVINGS = 3;
+
+/* How much each step counts when a question's wrong options are drawn. One over the number
+   of questions it can stand beside: a step that fits few questions would be on screen
+   mostly as the answer, and a student who remembered only that would be right. A step the
+   ledger never asks is never the answer, so it counts an eighth: it can still be met. */
+function weights(readings: readonly Reading[]): Map<number, number> {
+  const reach = new Map<number, number>();
+  for (const a of readings) for (const s of new Set([...a.later, ...a.stands.flatMap((x) => x.done)])) reach.set(s.number, (reach.get(s.number) ?? 0) + 1);
+  const asked = new Set(readings.map((a) => a.step.number));
+  return new Map([...reach].map(([n, r]) => [n, (asked.has(n) ? 1 : 1 / RARE) / r]));
+}
+
+/* Every way to set a question. One "not yet" and one "done" where a stand proves one, with
+   that stand's step named; else two "not yet", with the last of the step's "done" named
+   where it has any; else (a step the ledger reads nothing as after) two "done" of a stand
+   that proves two. The stands that fit are each as likely as another. Under a stand a pair
+   is as likely as its two steps' weights multiplied, and a "not yet" step counts half as
+   much for each place down the list, to an eighth: the steps soon after the one asked are
+   the ones a student has to know apart, and a far one ("switch off the machine") is told
+   by how any appointment goes. */
+function settingsOf({ later, done, stands }: Reading, weight: ReadonlyMap<number, number>): Setting[] {
+  type Drawn = Option & { w: number };
+  const notYet = later.map((s, i): Drawn => ({ step: s.number, why: "later", w: weight.get(s.number)! / 2 ** Math.min(i, HALVINGS) }));
+  const behind = (stand: Stand) => stand.done.map((s): Drawn => ({ step: s.number, why: "done", w: weight.get(s.number)! }));
+  const pairs = (list: Drawn[]) => list.flatMap((x, i) => list.slice(i + 1).map((y): [Drawn, Drawn] => [x, y]));
+  const fit = later.length > 0 ? stands : stands.filter((s) => s.done.length >= CHOICES - 1);
+  const groups = fit.length === 0
+    ? [{ after: done.at(-1) ?? null, sets: pairs(notYet) }]
+    : fit.map((stand) => ({ after: stand.after, sets: later.length > 0 ? notYet.flatMap((x) => behind(stand).map((y): [Drawn, Drawn] => [x, y])) : pairs(behind(stand)) }));
+  return groups.flatMap(({ after, sets }) => {
+    const total = sets.reduce((n, [x, y]) => n + x.w * y.w, 0);
+    return sets.map(([x, y]): Setting => ({ after, beside: [{ step: x.step, why: x.why }, { step: y.step, why: y.why }], chance: (x.w * y.w) / total / groups.length }));
+  });
+}
+
+/* The questions a checklist has, each with its settings. The plan and `settings` both read
+   this, so what one is tested to do the other does. */
+function questions(procedure: string, steps: readonly Step[], ledger: Ledger): { step: Step; ways: Setting[] }[] {
+  const can = read(procedure, steps, ledger).filter((a) => a.fair);
+  const weight = weights(can);
+  return can.map((a) => ({ step: a.step, ways: settingsOf(a, weight) }));
+}
+
+/** Every way the question about step `number` can be set, with its chance. Empty for a step
+ *  that is not asked. */
+export function settings(procedure: string, steps: readonly Step[], number: number, ledger: Ledger = LEDGER): Setting[] {
+  if (!steps.some((s) => s.number === number)) throw new RangeError(`the checklist has no step ${number}`);
+  return questions(procedure, steps, ledger).find((q) => q.step.number === number)?.ways ?? [];
+}
+
+/* A patient's question: one step of those the ledger asks, each as likely as another, set
+   in one of its ways by their chances. Three rolls and the shuffle's: the step, the
+   setting, the order of the options. */
 function decisionFor(patient: Patient, roll: () => number, ledger: Ledger, timed: boolean): Decision {
   const { steps } = patient;
   if (!Number.isInteger(patient.minutes) || patient.minutes <= 0) throw new RangeError(`${patient.id} is booked for ${patient.minutes} minutes`);
@@ -234,23 +305,17 @@ function decisionFor(patient: Patient, roll: () => number, ledger: Ledger, timed
     if (seen.has(s.number)) throw new RangeError(`${patient.id} has step ${s.number} twice`);
     seen.add(s.number);
   }
-  const can = read(patient.procedure, steps, ledger).filter((a) => a.fair);
+  const can = questions(patient.procedure, steps, ledger);
   if (can.length === 0) throw new RangeError(`${patient.id} has nothing to ask: the ledger allows no question on its checklist as it stands`);
-  const { step, later, done, stands } = can[Math.floor(roll() * can.length)];
-  const drawn = (list: readonly Step[], why: Why) => shuffled(list, roll).map((s): Option => ({ step: s.number, why }));
-  const notYet = drawn(later, "later");
-  let after: Step | null = done.length > 0 ? done[done.length - 1] : null;
-  let beside = notYet.slice(0, CHOICES - 1);
-  const stand = (notYet.length > 0 ? stands : stands.filter((s) => s.done.length >= CHOICES - 1)).at(-1);
-  if (stand) {
-    after = stand.after;
-    beside = [...notYet.slice(0, 1), ...drawn(stand.done, "done")].slice(0, CHOICES - 1);
-  }
-  const options = shuffled<Option>([{ step: step.number, why: "next" }, ...beside], roll);
+  const asked = can[Math.floor(roll() * can.length)];
+  const { ways } = asked;
+  let left = roll();
+  const way = ways.find((w) => (left -= w.chance) < 0) ?? ways[ways.length - 1];
+  const options = shuffled<Option>([{ step: asked.step.number, why: "next" }, ...way.beside], roll);
   const action = new Map(steps.map((s) => [s.number, s.action]));
-  const shown = [...options.map((o) => o.step), ...(after ? [after.number] : [])];
+  const shown = [...options.map((o) => o.step), ...(way.after ? [way.after.number] : [])];
   const allowance = timed ? allowanceFor(shown.reduce((n, at) => n + wordsIn(action.get(at)!), 0)) : null;
-  return { step: step.number, after: after?.number ?? null, share: patient.minutes * 60, allowance, options };
+  return { step: asked.step.number, after: way.after?.number ?? null, share: patient.minutes * 60, allowance, options };
 }
 
 /* What sets the plan's stream apart from the pick's, which is the seed's own. */
@@ -300,7 +365,7 @@ function at(day: Day, n: number): { visit: number; index: number } | null {
  *  step a screen names as done (the decision's, as the checklist has it). A screen prints no
  *  other step from before the one asked: a "done" option is among them, and so are steps the
  *  ledger never shows. Nor a step's `category` or `critical` before the answer: by category
- *  alone a student who knows nothing is right 48 times in 100. Nothing here stops a screen
+ *  a student who has learnt which kinds come first is right about 60 times in 100. Nothing here stops a screen
  *  that reads `patient.steps` for itself. */
 export interface Facing { visit: number; index: number; patient: Patient; decision: Decision; after: Step | null }
 export function facing(state: State): Facing | null {

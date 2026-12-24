@@ -168,3 +168,106 @@ def test_a_reading_for_one_eye_is_not_late_while_the_other_is_tested():
     assert 9 not in asks["Ishihara Colour Vision Testing"][11]["done"]
     assert not {15, 16} & set(asks["Macula Potential (Acuity Test) Investigation"][17]["done"])
     assert 6 not in asks["Amsler Grid Testing"][8]["done"]
+
+
+# What the ledger's own readings imply and I read and left out: (checklist, "later" or
+# "done", the step asked) and the steps not set beside it.
+APART = {
+    # 16 may be viewed for the right eye before 17 repeats the capture for the left.
+    ("Aberrometry Investigation", "done", 16): {13, 15},
+    # 8 and 11 both write the findings down and are never offered together.
+    ("Amsler Grid Testing", "later", 1): {11},
+    ("Amsler Grid Testing", "later", 5): {11},
+    ("Amsler Grid Testing", "done", 13): {1, 11},  # and 1 opens with 13's own hand hygiene
+    # 7 is asked of each eye, and the first eye's answer may be written before the second.
+    ("Amsler Grid Testing", "done", 8): {7},
+    ("Amsler Grid Testing", "done", 11): {7},
+    # The same wipe "before" and "after".
+    ("Auto Kerato-Refractometry (SOP)", "later", 8): {13},
+    ("Cirrus OCT", "later", 8): {24},
+    ("Distance Vision Testing LogMAR", "later", 7): {20},
+    ("Near Vision Testing (SOP)", "later", 7): {12},
+    ("Non-Contact Tonometry", "later", 6): {21},
+    ("Non-Contact Tonometry (SOP)", "later", 7): {13},
+    # An occluder may be chosen and wiped before the patient is called, as the other
+    # checklists read; and 6 reads as choosing it or as using it, so 7 is not late at 6.
+    ("Distance Vision Testing LogMAR", "later", 1): {6, 7},
+    ("Distance Vision Testing LogMAR", "later", 3): {6, 7},
+    ("Distance Vision Testing LogMAR", "later", 6): {7},
+    ("Distance Vision Testing LogMAR", "done", 7): {1, 3},
+    # What may be done from the record, before the patient is called or in one look at it.
+    ("Macula Potential (Acuity Test) Investigation", "later", 4): {10},
+    ("Macula Potential (Acuity Test) Investigation", "later", 5): {7, 10},
+    ("Eye Drop Instillation and Dilation", "later", 1): {4},
+    ("Eye Drop Instillation and Dilation", "later", 3): {4},
+    # A patient may begin to speak before the identifiers are checked.
+    ("History Taking", "later", 1): {3},
+    # "Switch on" beside "switch off", the dust cover in both.
+    ("Aberrometry Investigation", "later", 1): {21},
+    ("Endothelial Cell Count Investigation", "later", 1): {20},
+    ("Macula Potential (Acuity Test) Investigation", "later", 1): {19},
+    # The comparison may be made while the findings are marked.
+    ("Amsler Grid Testing", "done", 9): {8},
+    # One eye's reading may be written while the other eye is still to be tested.
+    ("Distance Vision Testing LogMAR", "later", 19): {22},
+    ("Distance Vision Testing LogMAR", "done", 19): {12},
+    ("Distance Vision Testing LogMAR", "done", 22): {12},
+    ("Ishihara Colour Vision Testing", "done", 11): {9},
+    ("Macula Potential (Acuity Test) Investigation", "done", 17): {10, 15, 16},
+    ("Non-Contact Tonometry", "done", 24): {12, 15, 16},
+    ("Endothelial Cell Count Investigation", "done", 17): {12, 15},
+    ("Near Vision Testing (SOP)", "later", 11): {14},
+    ("Ishihara Colour Vision Testing", "done", 13): {1},  # 1 opens with 13's own hand hygiene
+    # Said or done again with every drop (the other eye-drop checklist files the instruction
+    # as patient education).
+    ("Eye Drop Instillation and Dilation", "done", 12): {11},
+    ("Eye Drop Instillation and Dilation", "done", 13): {11},
+    ("Eye Drop Instillation and Dilation", "done", 14): {11, 13},
+    ("Eye Drop Instillation and Dilation", "done", 16): {11, 13},
+    ("Instillation of Eye Drops", "done", 12): {11},
+    ("Instillation of Eye Drops", "done", 14): {11},
+    # The same knobs in nearly the same words.
+    ("Lens Meter Investigation", "later", 5): {7},
+    ("Lens Meter Investigation", "done", 7): {5},
+}
+
+
+def _implied(entry: dict) -> set[tuple[int, int]]:
+    """Every (a, b) the ledger reads as a before b, carried through the steps it asks."""
+    asked = {a["step"] for a in entry["asks"]}
+    before = {(a["step"], n) for a in entry["asks"] for n in a["later"]} | {(n, a["step"]) for a in entry["asks"] for n in a["done"]}
+    grew = True
+    while grew:
+        more = {(a, c) for a, b in before if b in asked for b2, c in before if b2 == b} - before
+        grew = bool(more)
+        before |= more
+    return before
+
+
+@pytest.mark.parametrize("entry", ENTRIES, ids=lambda e: e["procedure"])
+def test_a_reading_is_carried_through(entry):
+    """A step asked has one place in the order. So where the ledger reads a before b and b
+    before c, c is "not yet" at a, and a (if it is asked, and not of a kind done again) is
+    "done" at c. Each such pair is listed, or named in APART with the reason I left it out:
+    a chain of true readings can still end at a twin, or cross from one eye to the other."""
+    name = entry["procedure"]
+    steps = {s["step_number"]: s for s in CHECKLISTS[name]}
+    asked = {a["step"] for a in entry["asks"]}
+    implied = _implied(entry)
+    for ask in entry["asks"]:
+        q = ask["step"]
+        later = {c for a, c in implied if a == q} - set(ask["later"])
+        done = {a for a, c in implied if c == q and a in asked and steps[a]["category"] not in AGAIN} - set(ask["done"])
+        assert later == APART.get((name, "later", q), set()), f"{q}: read as before {sorted(later)}, which are not beside it as not yet due"
+        assert done == APART.get((name, "done", q), set()), f"{q}: read as after {sorted(done)}, which are not beside it as done"
+
+
+def test_a_link_is_not_kept_where_its_chain_is_left_apart():
+    """APART may excuse a chain's end only where the reason is the end's own. Where I left a
+    pair out because a step may come sooner than the chain says, a link went with it: held by
+    number. (The occluder: 6 is not late at the order or the identity, and 7 not late at 6.)"""
+    asks = {e["procedure"]: {a["step"]: a for a in e["asks"]} for e in ENTRIES}
+    distance = asks["Distance Vision Testing LogMAR"]
+    assert not {6, 7} & set(distance[1]["later"]) and not {6, 7} & set(distance[3]["later"])
+    assert 7 not in distance[6]["later"]
+    assert 16 not in asks["Non-Contact Tonometry"][24]["done"], "one eye's reading may be written before the other is measured"

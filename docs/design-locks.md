@@ -2762,20 +2762,22 @@ countdown ring and "0:19" (a second clock beside the clinic's, and pressure a ti
 does not need). The full sheet above a question on a phone (250 px: 54% of questions needed
 a scroll, against 8% without it).
 
-**Known and left**, from the review of that change (the engine's header has the numbers).
-None is the draw's, and the third and fourth are the ledger's to mend before a score here
-is taken to mean eye care (backlog item 6, phase 2c-iv, before the screen).
+**Known and left**, from the reviews of that change and of phase 2c-iv (the engine's header
+has the numbers). The third and fourth are still open: a score here does not yet mean eye
+care (backlog item 6, phase 2c-v, before the screen).
 - Sentences two procedures share ("Wash hands") can be met twice in a day: about one
-  question in eleven, where memory is right about 43 times in 100. Mostly knowledge that
+  question in ten, where memory is right about 38 times in 100. Mostly knowledge that
   carries.
 - The right answer is less often the shortest of the three: by length alone, 40 in 100.
-- Over many days, remembering only which sentences tend to be the answer reaches about 56
-  in 100 by day 30: a fifth of the wrong options are steps the ledger never asks, and the
-  answer is the earliest of the three 57 times in 100.
-- With no step named the answer is the earliest of three steps still to do, and plain sense
-  of how an appointment goes is right three times in four there.
-- The screen never shows a step's category, or that it is critical, before the answer: by
-  category alone a student who knows nothing is right 48 times in 100.
+- Over many days, remembering only how often each sentence was the answer reaches 46 in 100
+  by day 30 (55 before phase 2c-iv's weighted draw). Keeping that memory apart for
+  questions with and without a step named, which the screen shows, reaches 70 in 100, and
+  91 where no step is named. Amended 2026-12-24.
+- With no step named the answer is the earliest of three steps still to do. A word list
+  written blind is right 43 times in 100 there (66 before); one fitted to the other
+  checklists 93, as before. Amended 2026-12-24.
+- The screen never shows a step's category, or that it is critical, before the answer: a
+  student who has learnt which categories come first is right about 60 times in 100.
 - A wrong answer now costs the patient's whole visit again, up to 20 minutes, and a pure
   guesser ends 74 minutes over a 111-minute day. It is a scoring rule and is said as one.
   Whether it should be a flat cost is the screen phase's to try on a student's eye.

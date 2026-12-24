@@ -1,9 +1,9 @@
 {
- "about": "What a day in the clinic may ask, read by hand against every sentence of the 21 checklists. A step is a question only if I read it as one act with one place in the order. Beside it, `later` are steps that can only come after it, and `done` are steps that must come before it and are not done again at that point. A step that is not named here is never set as a question or beside one: a piece of a list that is not a sentence, a row of knowledge, a step that begins with a condition, another person's act, hand hygiene with no moment of its own, seating (a clinician may seat a patient sooner or later), and a step the checklist says again in other words where the two could be confused. A step the checklist files as infection control or patient education is never `done`: each is rightly done again. Two steps that differ by a word ('before', 'after') are not set against each other. `left` gives the main things left out of each checklist and why, by step number. `words` holds each named step's sentence as I read it: the engine (day.ts) shows a step only while the checklist still says exactly that, and tests/cases/test_clinic_asks.py holds every sentence to the snapshot. The reading is a judgement: the test holds its floors, not its fairness.",
+ "about": "What a day in the clinic may ask, read by hand against every sentence of the 21 checklists. A step is a question only if I read it as one act with one place in the order. Beside it, `later` are steps that can only come after it, and `done` are steps that must come before it and are not done again at that point. A step that is not named here is never set as a question or beside one: a piece of a list that is not a sentence, a row of knowledge, a step that begins with a condition, another person's act, hand hygiene with no moment of its own, seating (a clinician may seat a patient sooner or later), and a step the checklist says again in other words where the two could be confused. A step the checklist files as infection control or patient education is never `done`: each is rightly done again. Two steps that differ by a word ('before', 'after') are not set against each other. `left` gives the main things left out of each checklist and why, by step number. `words` holds each named step's sentence as I read it: the engine (day.ts) shows a step only while the checklist still says exactly that, and tests/cases/test_clinic_asks.py holds every sentence to the snapshot. A reading is carried through: a step asked has one place, so where I read a before b and b before c, c is `later` at a, and a (if it is asked, and not of a kind done again) is `done` at c. I read every pair that gave and left out the ones a chain of true readings does not make fair: twins, a step that comes again for the second eye, a wipe that may be done before the patient is called. The test names each pair left out and why. The reading is a judgement: the test holds its floors, not its fairness.",
  "checklists": [
   {
    "procedure": "Aberrometry Investigation",
-   "left": "3 is never an option: 20 wipes the machine again. 8 (dim the room) has no fixed place among the steps around it. 6, 7, 11 and 12 explain or seat. 17 is not set against 16. 19 reads as coming before the filing of 18 and is filed after it: 18 is not a question, and 19 is not set against 16, which verifies in nearly the same words.",
+   "left": "3 is never an option: 20 wipes the machine again. 8 (dim the room) has no fixed place among the steps around it. 6, 7, 11 and 12 explain or seat. 17 is not set against 16. 19 reads as coming before the filing of 18 and is filed after it: 18 is not a question, and 19 is not set against 16, which verifies in nearly the same words. 13 and 15 are not 'done' at 16: the results may be viewed for the right eye before 17 repeats the capture for the left. 21 is not set against 1, its mirror in nearly the same words.",
    "words": {
     "1": "Remove the dust cover from the acquisition unit and switch on the machine. Allow the machine to warm up and wait for it to finish auto-calibration.",
     "4": "Introduce self to patient and verify the patient's identity to ensure correctness.",
@@ -27,7 +27,11 @@
       10,
       13,
       15,
-      16
+      16,
+      17,
+      18,
+      19,
+      20
      ],
      "done": []
     },
@@ -37,8 +41,11 @@
       13,
       15,
       16,
+      17,
       18,
-      19
+      19,
+      20,
+      21
      ],
      "done": []
     },
@@ -49,17 +56,25 @@
       13,
       15,
       16,
-      18
+      17,
+      18,
+      19,
+      20,
+      21
      ],
      "done": []
     },
     {
      "step": 10,
      "later": [
+      13,
       15,
       16,
+      17,
       18,
-      19
+      19,
+      20,
+      21
      ],
      "done": [
       1,
@@ -73,7 +88,9 @@
       16,
       17,
       18,
-      19
+      19,
+      20,
+      21
      ],
      "done": [
       1,
@@ -88,14 +105,17 @@
       16,
       17,
       18,
-      19
+      19,
+      20,
+      21
      ],
      "done": [
       1,
       4,
       5,
       9,
-      10
+      10,
+      13
      ]
     },
     {
@@ -119,6 +139,7 @@
       21
      ],
      "done": [
+      1,
       4,
       5,
       10,
@@ -131,7 +152,7 @@
   },
   {
    "procedure": "Amsler Grid Testing",
-   "left": "10 is a judgement that holds only if something new is found. 8 and 11 both write the findings down: neither stands beside the other, and the two are never offered together. 6 holds all through the test: an option, never a question, and never 'done' where the second eye may still be to come. 2, 3 and 4 have no fixed order among themselves. 12 has no fixed place against 13.",
+   "left": "10 is a judgement that holds only if something new is found. 8 and 11 both write the findings down: neither stands beside the other, and the two are never offered together. 6 holds all through the test: an option, never a question, and never 'done' where the second eye may still be to come. 2, 3 and 4 have no fixed order among themselves. 12 has no fixed place against 13. 7 is not 'done' at 8 or 11: it is asked of each eye. 8 is not 'done' at 9: the comparison may be made while the findings are marked. 1 is not 'done' at 13, which opens with the same hand hygiene.",
    "words": {
     "1": "Perform hand hygiene and confirm the patient's identity (name and NRIC/date of birth) and the indication for Amsler testing (e.g. macular/AMD monitoring).",
     "5": "Explain the procedure: hold the grid at normal reading distance (~30 cm), cover one eye, and look steadily at the central dot.",
@@ -146,6 +167,7 @@
     {
      "step": 1,
      "later": [
+      5,
       6,
       7,
       8,
@@ -215,6 +237,7 @@
      "done": [
       6,
       7,
+      8,
       9
      ]
     }
@@ -240,8 +263,11 @@
     {
      "step": 3,
      "later": [
+      6,
+      9,
       12,
       13,
+      14,
       15
      ],
      "done": []
@@ -249,8 +275,10 @@
     {
      "step": 5,
      "later": [
+      9,
       12,
       13,
+      14,
       15
      ],
      "done": []
@@ -260,6 +288,7 @@
      "later": [
       12,
       13,
+      14,
       15
      ],
      "done": [
@@ -270,6 +299,7 @@
      "step": 8,
      "later": [
       12,
+      14,
       15
      ],
      "done": [
@@ -281,6 +311,7 @@
      "later": [
       12,
       13,
+      14,
       15
      ],
      "done": [
@@ -329,9 +360,12 @@
     {
      "step": 2,
      "later": [
+      15,
+      17,
       22,
       24,
-      26
+      26,
+      28
      ],
      "done": []
     },
@@ -407,6 +441,7 @@
     {
      "step": 1,
      "later": [
+      16,
       19,
       20,
       22,
@@ -482,6 +517,7 @@
     {
      "step": 1,
      "later": [
+      4,
       7,
       8,
       12
@@ -531,7 +567,7 @@
   },
   {
    "procedure": "Distance Vision Testing LogMAR",
-   "left": "13 writes the reading down and 22 does again: 13 is never shown, and 22 is not set against the second eye, since the first eye's reading may rightly be written before it. 14 to 18 each begin with a condition. 5 and 21 are hand hygiene. 8 seats. 7 and 20 wipe the occluder in nearly the same words and are not set against each other.",
+   "left": "13 writes the reading down and 22 does again: 13 is never shown, and 22 is not set against the second eye, since the first eye's reading may rightly be written before it. 14 to 18 each begin with a condition. 5 and 21 are hand hygiene. 8 seats. 7 and 20 wipe the occluder in nearly the same words and are not set against each other. 12 is not 'done' at 19 or 22: it comes again for the left eye. 6 reads as choosing the occluder or as using it, and an occluder may be chosen and wiped before the patient is called: 6 and 7 are not 'later' at the order or the identity, nor 7 at 6.",
    "words": {
     "1": "Check doctor's order for visual acuity - distance vision testing in patient's medical record / EMR.",
     "3": "Identify patient against medical record / EMR using at least 2 identifiers: Patient Name; Patient Identification Number / Address / Date of Birth.",
@@ -572,7 +608,8 @@
       10,
       12,
       19,
-      20
+      20,
+      22
      ],
      "done": [
       1,
@@ -615,7 +652,8 @@
      "done": [
       1,
       3,
-      6
+      6,
+      10
      ]
     },
     {
@@ -638,6 +676,7 @@
       3,
       6,
       10,
+      12,
       19
      ]
     },
@@ -656,7 +695,7 @@
   },
   {
    "procedure": "Endothelial Cell Count Investigation",
-   "left": "3 is never an option: 19 wipes the machine again. 9, 10 and 11 seat the patient. 6 and 7 explain. 16 is not set against 15.",
+   "left": "3 is never an option: 19 wipes the machine again. 9, 10 and 11 seat the patient. 6 and 7 explain. 16 is not set against 15. 12 and 15 are not 'done' at 17: the right eye's results may be printed before 16 repeats for the left. 20 is not set against 1, its mirror in nearly the same words.",
    "words": {
     "1": "Remove the dust cover and switch on the specular microscope.",
     "4": "Introduce self to patient and verify the patient's identity to ensure correctness.",
@@ -677,9 +716,14 @@
      "step": 1,
      "later": [
       8,
+      12,
       13,
       14,
-      17
+      15,
+      16,
+      17,
+      18,
+      19
      ],
      "done": []
     },
@@ -689,18 +733,27 @@
       12,
       13,
       14,
+      15,
+      16,
       17,
-      18
+      18,
+      19,
+      20
      ],
      "done": []
     },
     {
      "step": 5,
      "later": [
+      12,
       13,
       14,
+      15,
+      16,
       17,
-      18
+      18,
+      19,
+      20
      ],
      "done": []
     },
@@ -712,7 +765,9 @@
       15,
       16,
       17,
-      18
+      18,
+      19,
+      20
      ],
      "done": [
       1,
@@ -728,13 +783,16 @@
       15,
       16,
       17,
-      18
+      18,
+      19,
+      20
      ],
      "done": [
       1,
       4,
       5,
-      8
+      8,
+      12
      ]
     },
     {
@@ -743,6 +801,7 @@
       15,
       17,
       18,
+      19,
       20
      ],
      "done": [
@@ -750,6 +809,7 @@
       4,
       5,
       8,
+      12,
       13
      ]
     },
@@ -765,6 +825,7 @@
       4,
       5,
       8,
+      12,
       13,
       14
      ]
@@ -776,6 +837,7 @@
       20
      ],
      "done": [
+      1,
       4,
       5,
       8,
@@ -789,10 +851,13 @@
       20
      ],
      "done": [
+      1,
       4,
       5,
+      12,
       13,
       14,
+      15,
       17
      ]
     },
@@ -802,8 +867,10 @@
       20
      ],
      "done": [
+      1,
       4,
       5,
+      12,
       13,
       14
      ]
@@ -812,7 +879,7 @@
   },
   {
    "procedure": "Eye Drop Instillation and Dilation",
-   "left": "10 seats, and ends in a stray 'Recumbent position.' 7 and 8 explain. 9 is hand hygiene with a second half that holds during the drop. 15 has no fixed place after the drop. 5 is not set against the identity: drops may be prepared before the patient is called.",
+   "left": "10 seats, and ends in a stray 'Recumbent position.' 7 and 8 explain. 9 is hand hygiene with a second half that holds during the drop. 15 has no fixed place after the drop. 5 is not set against the identity: drops may be prepared before the patient is called. 11 is an instruction and 13 a closing of the eye, each given again with every drop: never 'done'. 4 is not 'later' at 1 or 3: the eye may be checked in the same look at the record.",
    "words": {
     "1": "Check doctor’s medication order for dilatation in patient’s medical record/EMR.",
     "3": "Identify the correct patient for eye drop instillation and check the patient’s identity against medical record/EMR using 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
@@ -830,8 +897,11 @@
      "step": 1,
      "later": [
       5,
+      6,
+      11,
       12,
       13,
+      14,
       16
      ],
      "done": []
@@ -839,8 +909,11 @@
     {
      "step": 3,
      "later": [
+      6,
+      11,
       12,
       13,
+      14,
       16
      ],
      "done": []
@@ -848,8 +921,10 @@
     {
      "step": 4,
      "later": [
+      11,
       12,
       13,
+      14,
       16
      ],
      "done": [
@@ -860,6 +935,7 @@
     {
      "step": 5,
      "later": [
+      11,
       12,
       13,
       14,
@@ -872,8 +948,10 @@
     {
      "step": 6,
      "later": [
+      11,
       12,
       13,
+      14,
       16
      ],
      "done": [
@@ -933,6 +1011,7 @@
      "done": [
       1,
       3,
+      4,
       5,
       6,
       12
@@ -944,6 +1023,7 @@
      "done": [
       1,
       3,
+      4,
       5,
       6,
       12
@@ -970,7 +1050,9 @@
      "step": 1,
      "later": [
       8,
+      13,
       14,
+      15,
       16,
       17
      ],
@@ -981,6 +1063,7 @@
      "later": [
       13,
       14,
+      15,
       16,
       17
      ],
@@ -990,7 +1073,9 @@
      "step": 5,
      "later": [
       8,
+      13,
       14,
+      15,
       16,
       17
      ],
@@ -999,7 +1084,9 @@
     {
      "step": 8,
      "later": [
+      13,
       14,
+      15,
       16,
       17
      ],
@@ -1032,7 +1119,8 @@
       1,
       4,
       5,
-      8
+      8,
+      13
      ]
     },
     {
@@ -1058,17 +1146,22 @@
       4,
       5,
       8,
-      14
+      13,
+      14,
+      15
      ]
     },
     {
      "step": 17,
      "later": [],
      "done": [
+      1,
       4,
       5,
       8,
+      13,
       14,
+      15,
       16
      ]
     }
@@ -1076,7 +1169,7 @@
   },
   {
    "procedure": "History Taking",
-   "left": "The questions (5 to 26) are rows of lists with no order among themselves: none is a question here, and one stands beside another step only where it is plainly later or plainly asked already. 27 holds only 'if touched'. 2 introduces. 28 and 29 are not set against each other.",
+   "left": "The questions (5 to 26) are rows of lists with no order among themselves: none is a question here, and one stands beside another step only where it is plainly later or plainly asked already. 27 holds only 'if touched'. 2 introduces. 28 and 29 are not set against each other. 3 is not 'later' at 1: a patient may begin before the identifiers are checked.",
    "words": {
     "1": "Identify the correct patient for History taking and check the patient’s identity against medical record notes using at least 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
     "3": "Listens attentively to opening statement without interruption.",
@@ -1091,6 +1184,7 @@
     {
      "step": 1,
      "later": [
+      4,
       9,
       19,
       23,
@@ -1131,6 +1225,7 @@
      "done": [
       1,
       3,
+      4,
       19,
       23
      ]
@@ -1141,6 +1236,7 @@
      "done": [
       1,
       3,
+      4,
       19,
       23
      ]
@@ -1164,7 +1260,9 @@
     {
      "step": 1,
      "later": [
+      4,
       6,
+      10,
       13,
       15
      ],
@@ -1217,6 +1315,7 @@
     {
      "step": 6,
      "later": [
+      9,
       12,
       14
      ],
@@ -1265,7 +1364,7 @@
   },
   {
    "procedure": "Instillation of Eye Drops",
-   "left": "1 is two acts in one row, the second of them the instillation itself: never shown. 7 is hand hygiene with a second half that holds during the drop. 8 seats. 6 explains. 13 has no fixed place after the drop. 4 is not set against the identity.",
+   "left": "1 is two acts in one row, the second of them the instillation itself: never shown. 7 is hand hygiene with a second half that holds during the drop. 8 seats. 6 explains. 13 has no fixed place after the drop. 4 is not set against the identity. 11 comes again with every drop: never 'done'.",
    "words": {
     "3": "Identify the correct patient for eye drop instillation and check the patient’s identity against medical record/EMR using 2 identifiers: Patient Name Patient Identification Number / Address / Date of Birth.",
     "4": "Prepare the appropriate eye drops and observe the Guidelines on Administration of Medication. Check the eye drop: Name, Strength, Manufacturer’s expiry date, Date of opening, Date of discard, Clarity of medication - If clear bottle.",
@@ -1280,8 +1379,11 @@
     {
      "step": 3,
      "later": [
+      5,
+      9,
       10,
       11,
+      12,
       14
      ],
      "done": []
@@ -1289,6 +1391,7 @@
     {
      "step": 4,
      "later": [
+      9,
       10,
       11,
       12,
@@ -1299,8 +1402,10 @@
     {
      "step": 5,
      "later": [
+      9,
       10,
       11,
+      12,
       14
      ],
      "done": [
@@ -1371,7 +1476,7 @@
   },
   {
    "procedure": "Ishihara Colour Vision Testing",
-   "left": "5 and 10 hold all through the test. 11 and 12 both record the result, so 12 is never shown. 2 and 3 have no fixed order. 8 is how every plate is held, the demonstration plate too. 9 is not 'done' at 11: the second eye may still be to come. 4 is not set against the identity: an occluder may be wiped before the patient is called.",
+   "left": "5 and 10 hold all through the test. 11 and 12 both record the result, so 12 is never shown. 2 and 3 have no fixed order. 8 is how every plate is held, the demonstration plate too. 9 is not 'done' at 11: the second eye may still be to come. 4 is not set against the identity: an occluder may be wiped before the patient is called. 1 is not 'done' at 13, which opens with the same hand hygiene.",
    "words": {
     "1": "Perform hand hygiene and confirm the patient's identity (name and NRIC/date of birth) and the purpose of the test.",
     "4": "Wipe the occluder with an alcohol wipe before use.",
@@ -1385,6 +1490,7 @@
     {
      "step": 1,
      "later": [
+      6,
       7,
       9,
       11,
@@ -1471,6 +1577,7 @@
     {
      "step": 1,
      "later": [
+      5,
       6,
       7,
       8,
@@ -1528,7 +1635,7 @@
   },
   {
    "procedure": "Macula Potential (Acuity Test) Investigation",
-   "left": "3 is never an option: 18 wipes the machine again. 9 (dim the room) has no fixed place. 11 to 13 seat. 14 says one eye at a time, so 15 and 16 are not 'done' at 17. 6 and 8 explain.",
+   "left": "3 is never an option: 18 wipes the machine again. 9 (dim the room) has no fixed place. 11 to 13 seat. 14 says one eye at a time, so 15 and 16 are not 'done' at 17. 6 and 8 explain. 10 is not 'done' at 17 either: the lens is set for each eye, and from the records, so it is not 'later' at 4 or 5; nor is 7 at 5. 19 is not set against 1, its mirror in nearly the same words.",
    "words": {
     "1": "Remove the dust cover from the acquisition unit and switch on the Potential Acuity Meter.",
     "4": "Introduce self to patient and verify the patient's identity to ensure correctness.",
@@ -1545,19 +1652,23 @@
     {
      "step": 1,
      "later": [
+      10,
       15,
       16,
-      17
+      17,
+      18
      ],
      "done": []
     },
     {
      "step": 4,
      "later": [
+      7,
       15,
       16,
       17,
-      18
+      18,
+      19
      ],
      "done": []
     },
@@ -1567,7 +1678,8 @@
       15,
       16,
       17,
-      18
+      18,
+      19
      ],
      "done": []
     },
@@ -1576,7 +1688,9 @@
      "later": [
       15,
       16,
-      17
+      17,
+      18,
+      19
      ],
      "done": [
       4,
@@ -1588,7 +1702,8 @@
      "later": [
       16,
       17,
-      18
+      18,
+      19
      ],
      "done": [
       1,
@@ -1601,7 +1716,8 @@
      "later": [
       16,
       17,
-      18
+      18,
+      19
      ],
      "done": [
       1,
@@ -1622,6 +1738,7 @@
       4,
       5,
       7,
+      10,
       15
      ]
     },
@@ -1631,6 +1748,7 @@
       19
      ],
      "done": [
+      1,
       4,
       5,
       7
@@ -1642,9 +1760,11 @@
       19
      ],
      "done": [
+      1,
       4,
       5,
       7,
+      10,
       15,
       16
      ]
@@ -1669,9 +1789,11 @@
     {
      "step": 2,
      "later": [
+      5,
       10,
       11,
       12,
+      13,
       14
      ],
      "done": []
@@ -1682,6 +1804,7 @@
       10,
       11,
       12,
+      13,
       14
      ],
      "done": []
@@ -1692,6 +1815,7 @@
       10,
       11,
       12,
+      13,
       14
      ],
      "done": [
@@ -1703,6 +1827,7 @@
      "later": [
       10,
       11,
+      13,
       14
      ],
      "done": []
@@ -1756,7 +1881,7 @@
   },
   {
    "procedure": "Non-Contact Tonometry",
-   "left": "17 (around three readings) is the pressing of 16 over again, and 20 says it once more with a condition: neither is shown. 18 and 19 are for one machine. 5 is hand hygiene. 8 and 9 seat. 11, 13 and 14 are moves of one alignment that I do not ask; 12 and 15 are asked, and never set against another move. 6 is not set against 21, which wipes the same parts in nearly the same words, nor against the order and the identity: a machine may be wiped before the patient is called.",
+   "left": "17 (around three readings) is the pressing of 16 over again, and 20 says it once more with a condition: neither is shown. 18 and 19 are for one machine. 5 is hand hygiene. 8 and 9 seat. 11, 13 and 14 are moves of one alignment that I do not ask; 12 and 15 are asked, and never set against another move. 6 is not set against 21, which wipes the same parts in nearly the same words, nor against the order and the identity: a machine may be wiped before the patient is called. The moves and the pressing (12, 15, 16) are not 'done' at 24: one eye's reading may be written while the other is still to be measured.",
    "words": {
     "1": "Check doctor’s order to perform Non-Contact Tonometry in patient’s medical record/EMR.",
     "3": "Identify patient against medical record/EMR using at least 2 identifiers: Patient Name Patient Identification Number / Address / Date of Birth",
@@ -1774,8 +1899,13 @@
     {
      "step": 1,
      "later": [
+      7,
+      10,
+      12,
+      15,
       16,
       21,
+      22,
       24
      ],
      "done": []
@@ -1783,8 +1913,13 @@
     {
      "step": 3,
      "later": [
+      7,
+      10,
+      12,
+      15,
       16,
       21,
+      22,
       24
      ],
      "done": []
@@ -1793,6 +1928,7 @@
      "step": 6,
      "later": [
       16,
+      22,
       24
      ],
      "done": []
@@ -1800,7 +1936,11 @@
     {
      "step": 7,
      "later": [
+      12,
+      15,
       16,
+      21,
+      22,
       24
      ],
      "done": [
@@ -1813,6 +1953,7 @@
      "later": [
       16,
       21,
+      22,
       24
      ],
      "done": [
@@ -1825,6 +1966,7 @@
      "later": [
       16,
       21,
+      22,
       24
      ],
      "done": [
@@ -1838,6 +1980,7 @@
      "later": [
       16,
       21,
+      22,
       24
      ],
      "done": [
@@ -1856,7 +1999,9 @@
      "done": [
       1,
       3,
-      7
+      7,
+      12,
+      15
      ]
     },
     {
@@ -1866,6 +2011,8 @@
       1,
       3,
       7,
+      12,
+      15,
       16
      ]
     },
@@ -1875,8 +2022,7 @@
      "done": [
       1,
       3,
-      7,
-      16
+      7
      ]
     }
    ]
@@ -1898,8 +2044,10 @@
     {
      "step": 2,
      "later": [
+      8,
       11,
       13,
+      14,
       16
      ],
      "done": []
@@ -1907,8 +2055,10 @@
     {
      "step": 4,
      "later": [
+      8,
       11,
       13,
+      14,
       16
      ],
      "done": []
@@ -1917,6 +2067,7 @@
      "step": 7,
      "later": [
       11,
+      14,
       16
      ],
      "done": []
@@ -1926,6 +2077,7 @@
      "later": [
       11,
       13,
+      14,
       16
      ],
      "done": [
@@ -1987,9 +2139,11 @@
     {
      "step": 2,
      "later": [
+      3,
       16,
       22,
       23,
+      24,
       25
      ],
      "done": []
@@ -2000,6 +2154,7 @@
       16,
       22,
       23,
+      24,
       25
      ],
      "done": [
