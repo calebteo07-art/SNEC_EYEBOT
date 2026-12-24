@@ -2714,9 +2714,17 @@ coarse pointer. No new dependency, no generated art, no request while a day is p
    unseen steps drawn first) and took it out before it shipped: all-three fell to 8%, and
    the one option a patient had not seen became the right answer 92 times in 100 (58
    before), so a student who knows nothing scored 67% by picking what is new (46% before).
-   The plain draw stays. What replaces this criterion is a rule under which an option's
-   being seen says nothing about its being right; it is open in the backlog, and the screen
-   is not held to it.
+   *Amended later on 2026-12-24.* The draw now takes a wrong option the patient has not been
+   shown before one that has, and hides the answer from nothing. All later questions
+   together, a shown option is right 32% of the time and a fresh one 35% (24% and 47% under
+   the plain draw). It is not closed: by a question's place among the patient's four the
+   tilt remains (40% for a student who knows nothing, 46% before), and the review found the
+   larger tell untouched. Because the verdict prints step numbers and questions come in the
+   checklist's order, the lowest remembered number past the last answer is right on 61% of
+   later questions and 97% of fourth ones. **The verdict as locked above ("the steps shown
+   … with their step numbers and a tag in words each") is therefore open again**, and so
+   is four questions a patient in checklist order: backlog item 6, phase 2c-iii, decides
+   both before a screen is built.
 8. The summary's counts equal `summary(state)`, and it lists every miss.
 9. Keyboard only, start to summary; a screen-reader pass gives the state line before the
    options and the verdict's reason without the list.

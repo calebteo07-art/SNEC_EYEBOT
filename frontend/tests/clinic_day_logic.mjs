@@ -18,6 +18,15 @@
  * 2. A plan is made again from its seed. Every option is a step of that patient's checklist,
  *    one is next, and the questions are half critical steps and half not where the ledger
  *    has that many of each.
+ * 2b. A wrong option a patient has been shown is not repeated while a fresh one is left. A
+ *    step is shown once it has been an option or the step named as done in one of that
+ *    patient's earlier questions. A wrong option that has been shown stands beside a question
+ *    only when no step of its kind that has not been shown is left. This holds the rule, and
+ *    what it buys over 2,000 days: taken all together a shown option and a fresh one are right
+ *    about as often, and choosing by "shown" alone is less of a tell than under a plain draw.
+ *    It is not closed: by the question's place the tilt is still there (the second question
+ *    favours the fresh option, the fourth the shown one), and a student who remembers what an
+ *    option was, or its number, does about as well as before (solo/JOURNAL.md, 2026-12-24).
  * 3. The clock is the clinic's. A patient answered right and in time takes exactly the minutes
  *    the case gives, so a perfect day ends on time and nobody waits. A wrong answer costs the
  *    step again, "not sure" and a slow one too, and the patients behind wait that long. "In
@@ -787,5 +796,142 @@ assert.ok(pickPatients(real, 1, 100).every((p) => bookable.includes(p)));
 assert.deepEqual(pickPatients([thin], 1), []);
 assert.deepEqual(pickPatients(real.slice(0, 2), 1).length, 2, "fewer cases than a day: all of them");
 assert.equal(pickPatients(real, 5, 6).length, 6, "a longer day when asked for");
+
+/* ── 2b · what a patient has been shown ── */
+/* On made-up checklists first. Seven steps; 1 is asked beside 5 and 6, and they are then
+   shown. 2 has 3, 5, 6 and 7 after it: the two not shown (3 and 7) stand beside it on every
+   day. 3 has only 5 and 6, both shown: it is still asked, beside them. */
+const seven = [1, 2, 3, 4, 5, 6, 7].map((number) => ({ number, action: `Do the thing numbered ${number}`, critical: false, category: "procedure" }));
+const shownTo = { id: "shown", name: "S", procedure: "x", minutes: 10, steps: seven };
+const stepsShown = (d) => d.options.map((o) => o.step).sort((x, y) => x - y);
+const FRESH = toy("x", seven, [{ step: 1, later: [5, 6], done: [] }, { step: 2, later: [3, 5, 6, 7], done: [] }, { step: 3, later: [5, 6], done: [] }]);
+for (const seed of SEEDS) {
+  const [first, second, third] = planDay([shownTo], seed, true, FRESH).visits[0].decisions;
+  assert.deepEqual(stepsShown(first), [1, 5, 6]);
+  assert.deepEqual(stepsShown(second), [2, 3, 7], "the two not shown stand beside it, never 5 or 6");
+  assert.deepEqual(stepsShown(third), [3, 5, 6], "nothing fresh is left: it is asked beside what was shown");
+}
+/* One fresh step and two shown: the fresh one always, and either of the others. */
+const ONE_FRESH = toy("x", seven, [{ step: 1, later: [5, 6], done: [] }, { step: 2, later: [5, 6, 7], done: [] }]);
+const mates = new Set();
+for (const seed of SEEDS) {
+  const second = stepsShown(planDay([shownTo], seed, true, ONE_FRESH).visits[0].decisions[1]);
+  assert.ok(second.includes(7), "the one step not shown is taken");
+  mates.add(second.find((n) => n === 5 || n === 6));
+}
+assert.deepEqual([...mates].sort(), [5, 6], "and what was shown is drawn, not taken in order");
+/* The step named as done has been shown too. 3 is asked with 1 named (nothing is proved done
+   before 1, so both options are "not yet"). 5 is then asked with 4 named, which proves 1 and
+   2 done: 1 has been shown, so 2 is the "done" option on every day. */
+const NAMED = toy("x", seven, [{ step: 3, later: [6, 7], done: [1] }, { step: 4, later: [], done: [1, 2] }, { step: 5, later: [6, 7], done: [1, 2, 4] }]);
+assert.deepEqual(nums(askable("x", seven, NAMED)), [3, 5]);
+for (const seed of SEEDS) {
+  const [first, second] = planDay([shownTo], seed, true, NAMED).visits[0].decisions;
+  assert.equal(first.after, 1);
+  assert.ok(first.options.every((o) => o.step !== 1), "1 is named and is not an option");
+  assert.equal(second.after, 4);
+  assert.deepEqual(second.options.filter((o) => o.why === "done").map((o) => o.step), [2], "1 was named as done, so 2 is the fresh one");
+}
+/* A "done" option that has been shown is still offered where the stand proves no other. */
+const NAMED_ONE = toy("x", seven, [{ step: 3, later: [6, 7], done: [1] }, { step: 4, later: [], done: [1] }, { step: 5, later: [6, 7], done: [1, 4] }]);
+for (const seed of SEEDS) assert.deepEqual(planDay([shownTo], seed, true, NAMED_ONE).visits[0].decisions[1].options.filter((o) => o.why === "done").map((o) => o.step), [1]);
+/* What one patient was shown is nothing to the next: two patients on one checklist are each
+   asked 2 beside 3 and 7. */
+for (const seed of SEEDS) {
+  for (const v of planDay([shownTo, { ...shownTo, id: "shown too" }], seed, true, FRESH).visits) assert.deepEqual(stepsShown(v.decisions[1]), [2, 3, 7]);
+}
+
+/* On the real days. The rule itself, for every question: a wrong option that has been shown
+   means every step of its kind the ledger allows there has been shown, or stands beside it. */
+const DAYS = 2000;
+const blank = () => ({ later: 0, shown: 0, shownRight: 0, fresh: 0, freshRight: 0, same: 0, oneShown: [0, 0], oneFresh: [0, 0], allShown: 0 });
+/* Counted for all later questions together (0), and for the second, third and fourth. */
+const tallies = [blank(), blank(), blank(), blank()];
+const offered = new Set();
+for (let d = 0; d < DAYS; d += 1) {
+  const seed = seedOf(`shown ${d}`);
+  const day = planDay(pickPatients(real, seed), seed);
+  for (const { patient, decisions } of day.visits) {
+    const shown = new Set();
+    decisions.forEach((q, k) => {
+      const can = candidates(patient.procedure, patient.steps, q.step);
+      const stand = can.stands.find((s) => s.after.number === q.after);
+      for (const why of ["later", "done"]) {
+        const picked = q.options.filter((o) => o.why === why).map((o) => o.step);
+        for (const n of picked) offered.add(`${patient.procedure} ${q.step} ${why} ${n}`);
+        if (picked.length === 0) continue;
+        const pool = nums(why === "later" ? can.later : stand.done);
+        assert.ok(picked.every((n) => pool.includes(n)));
+        const left = pool.filter((n) => !shown.has(n) && !picked.includes(n));
+        assert.ok(left.length === 0 || picked.every((n) => !shown.has(n)), `${patient.id}, step ${q.step}: a "${why}" option already shown (${picked}) while ${left} had not been`);
+      }
+      if (k > 0) {
+        const flags = q.options.map((o) => shown.has(o.step));
+        const n = flags.filter(Boolean).length;
+        const rightShown = shown.has(q.step);
+        for (const tally of [tallies[0], tallies[k]]) {
+          tally.later += 1;
+          tally.shown += n;
+          tally.fresh += CHOICES - n;
+          if (rightShown) tally.shownRight += 1; else tally.freshRight += 1;
+          if (n === 0 || n === CHOICES) tally.same += 1;
+          if (n === CHOICES) tally.allShown += 1;
+          if (n === 1) tally.oneShown[rightShown ? 0 : 1] += 1;
+          if (n === 2) tally.oneFresh[rightShown ? 1 : 0] += 1;
+        }
+      }
+      for (const o of q.options) shown.add(o.step);
+      if (q.after !== null) shown.add(q.after);
+    });
+  }
+}
+const tally = tallies[0];
+/* All later questions together: a shown option and a fresh one are right about as often,
+   within five points. Under a plain draw they were 24% and 47% (a fresh option was the answer
+   twice as often). */
+const pShown = tally.shownRight / tally.shown;
+const pFresh = tally.freshRight / tally.fresh;
+assert.ok(Math.abs(pShown - pFresh) < 0.05, `an option already shown is right ${(100 * pShown).toFixed(1)}% of the time, one not shown ${(100 * pFresh).toFixed(1)}%`);
+/* The best anyone can do who knows only which options were shown: with all three alike, a
+   guess; with one unlike the others, whichever of "the odd one" and "one of the pair" is
+   right more often there. Chance is one in three. Without the question's place the plain
+   draw gave 46.1% and this gives under 37.3%. */
+const bestOf = (t) => t.same / CHOICES + Math.max(t.oneShown[0], t.oneShown[1] / 2) + Math.max(t.oneFresh[0], t.oneFresh[1] / 2);
+const best = bestOf(tally) / tally.later;
+assert.ok(best < 1 / 3 + 0.04, `choosing by "shown" alone is right ${(100 * best).toFixed(1)}% of the time`);
+/* A student knows which question of a patient's four this is, and by that the tell is still
+   there: the second question favours the fresh option and the fourth the shown one. Held as
+   it is, under the plain draw's 46.3%, so that a change which makes it worse is seen. */
+const byPlace = (bestOf(tallies[1]) + bestOf(tallies[2]) + bestOf(tallies[3])) / tally.later;
+assert.ok(byPlace < 0.42, `choosing by "shown" and the question's place is right ${(100 * byPlace).toFixed(1)}% of the time`);
+assert.ok(byPlace > best, "the question's place tells more than nothing: if this fails, say so above and tighten the bound");
+/* The cost: questions whose three options have all been shown are a few more than under a
+   plain draw (26%), because fresh steps are spent sooner. Capped here. */
+assert.ok(tally.allShown / tally.later < 0.33, `${(100 * tally.allShown / tally.later).toFixed(1)}% of later questions show three options already shown`);
+/* Every step the ledger sets after a bookable step is offered there on some day. Of the 481
+   options a plain draw offers, two are never offered now: the fall-risk assessment's category
+   (23) is never asked beside "done" 2 or 16. Of its checklist's five questions 3 is the one
+   that is not a critical step, so it is always asked, with 2 named as done. 16 has been
+   shown by then as well: where 2 and 3 are both asked they show 16, 22, 23 and 25 between
+   them (the second takes what the first did not), and where 2 is not, 22 is asked with 16
+   named. 21 is shown nowhere before 23. Each of the two is still offered as "done" elsewhere
+   (beside 25). The count is these days' own: a change to the ledger or the cases moves it,
+   and is a reason to look again. */
+for (const p of bookable.filter((x, i) => bookable.findIndex((y) => y.procedure === x.procedure) === i)) {
+  for (const s of askable(p.procedure, p.steps)) {
+    for (const l of candidates(p.procedure, p.steps, s.number).later) assert.ok(offered.has(`${p.procedure} ${s.number} later ${l.number}`), `${p.procedure}: ${l.number} is never offered beside ${s.number}`);
+  }
+}
+const FALLS = "PFAER and Fall Risk Assessment";
+assert.equal(offered.size, 479, "the options offered over 2,000 days: the plain draw's 481 but two");
+for (const n of [2, 16]) {
+  assert.ok(!offered.has(`${FALLS} 23 done ${n}`));
+  assert.ok(offered.has(`${FALLS} 25 done ${n}`), `${n} is offered as done elsewhere`);
+}
+assert.ok(offered.has(`${FALLS} 22 done 2`) && offered.has(`${FALLS} 23 done 21`));
+
+/* One patient's plan written out, so that a change to the dice (one roll more or fewer) is
+   seen even where every rule still holds. */
+assert.equal("null>16l 24l 1n | null>24l 6n 16l | 7>3d 21l 16n | 16>7d 3d 21n", planDay([nctCase], 7).visits[0].decisions.map((d) => `${d.after}>${d.options.map((o) => `${o.step}${o.why[0]}`).join(" ")}`).join(" | "));
 
 console.log("clinic day logic: all assertions passed");

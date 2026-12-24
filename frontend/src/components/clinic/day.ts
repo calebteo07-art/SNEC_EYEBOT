@@ -28,11 +28,23 @@
  *     say is "this is done; of these three, which is still to do and comes first", and never
  *     "you have just done this, what is next". The stand taken is the nearest to the step
  *     asked that fits.
- *   - The draw takes no account of what a patient's earlier questions showed. I tried it
- *     (keep a step asked later out of sight, draw unseen steps first) and it made the option
- *     a patient has not seen the right one 92 times in 100: a tell that needs no knowledge
- *     (solo/JOURNAL.md, 2026-12-24, forty-sixth run). Until a rule leaves seen and unseen
- *     options equally likely to be right, a plain draw is the fairer one.
+ *   - A step has been shown to a patient's student once it was an option or the step named
+ *     as done in one of that patient's earlier questions (a verdict prints all four, with
+ *     their numbers). A wrong option that has been shown is drawn only when no step of its
+ *     kind that has not been shown is left. A plain draw repeats wrong options, and the right
+ *     answer was then the unfamiliar one twice as often as the familiar: a student who knew
+ *     nothing and picked what was new scored 46%. The right answer is kept out of nothing: a
+ *     step asked later may be shown before it is asked (by a patient's fourth question it
+ *     nearly always has been). Hiding it as well made the one fresh option right 92 times in
+ *     100. What this buys is measured on the real checklists, not proved, and it is partial:
+ *     all later questions together, shown and fresh options are right about as often (32%
+ *     and 35%), but a second question still favours the fresh option and a fourth the shown
+ *     one, so by "shown" and the question's place a student who knows nothing scores 40%.
+ *     And it does nothing about the larger tell, which is the order itself: every "done"
+ *     option comes before `after`, and the answer before every "not yet", so a student who
+ *     remembers step numbers from the verdicts can find the lowest one past `after`. That is
+ *     the verdict's and the lock's to settle before a student sees this
+ *     (solo/JOURNAL.md, 2026-12-24, forty-sixth and forty-seventh runs).
  *   - The clock is the clinic's, in seconds. A patient answered right and in time takes
  *     exactly the minutes the case gives (`estimated_minutes`), so a perfect day ends on time
  *     and nobody waits. A wrong answer costs the step again, "not sure" and a slow answer
@@ -201,7 +213,8 @@ export function pickPatients(pool: readonly Patient[], seed: number, count = PAT
    are asked in the checklist's order. Beside each: one "not yet" and one "done" where a
    stand proves one, the last such stand named as `after`; else two "not yet", with the last
    of the step's "done" named where it has any; else (a step the ledger reads nothing as
-   after) two "done" of the last stand that proves two. */
+   after) two "done" of the last stand that proves two. Each kind is drawn, and of what is
+   drawn the steps this patient has not been shown come first. */
 function decisionsFor(patient: Patient, roll: () => number, ledger: Ledger, timed: boolean): Decision[] {
   const { steps } = patient;
   if (!Number.isInteger(patient.minutes) || patient.minutes <= 0) throw new RangeError(`${patient.id} is booked for ${patient.minutes} minutes`);
@@ -220,17 +233,24 @@ function decisionsFor(patient: Patient, roll: () => number, ledger: Ledger, time
     .sort((a, b) => can.indexOf(a) - can.indexOf(b));
   const share = (patient.minutes * 60) / chosen.length;
   const action = new Map(steps.map((s) => [s.number, s.action]));
+  const shown = new Set<number>();
+  const drawn = (list: readonly Step[], why: Why) => {
+    const order = shuffled(list, roll).map((s): Option => ({ step: s.number, why }));
+    return [...order.filter((o) => !shown.has(o.step)), ...order.filter((o) => shown.has(o.step))];
+  };
   return chosen.map(({ step, later, done, stands }) => {
-    const notYet = shuffled(later, roll).map((s): Option => ({ step: s.number, why: "later" }));
+    const notYet = drawn(later, "later");
     let after: Step | null = done.length > 0 ? done[done.length - 1] : null;
     let beside = notYet.slice(0, CHOICES - 1);
     const stand = (notYet.length > 0 ? stands : stands.filter((s) => s.done.length >= CHOICES - 1)).at(-1);
     if (stand) {
-      const proved = shuffled(stand.done, roll).map((s): Option => ({ step: s.number, why: "done" }));
+      const proved = drawn(stand.done, "done");
       after = stand.after;
       beside = [...notYet.slice(0, 1), ...proved].slice(0, CHOICES - 1);
     }
     const options = shuffled<Option>([{ step: step.number, why: "next" }, ...beside], roll);
+    for (const o of options) shown.add(o.step);
+    if (after) shown.add(after.number);
     const read = [...options.map((o) => o.step), ...(after ? [after.number] : [])];
     const allowance = timed ? allowanceFor(read.reduce((n, at) => n + wordsIn(action.get(at)!), 0)) : null;
     return { step: step.number, after: after?.number ?? null, share, allowance, options };

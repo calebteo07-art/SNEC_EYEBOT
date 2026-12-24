@@ -575,22 +575,36 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - No real question has more than 166 words, so no allowance is over 80 s today.
      - A step whose sentence is blank can still be offered if the ledger's words are blank
        too (`read`, from phase 1b; the real checklists have none).
-   - **In hand since 2026-12-24 10:40 UTC (forty-seventh cloud run): phase 2c-ii.** Another
-     run may take it after 13:30 UTC if this line is still here; until then take phase 2d
-     or item 7.
-   - Phase 2c-ii: **a draw under which "seen before" says nothing about "right".** The
-     lock's criterion 7 is withdrawn. Keeping a step asked later out of sight and drawing
-     unseen steps first took "three options all shown" from 26% to 8% of a patient's later
-     questions, and made the one unseen option right 92% of the time (58% on the plain
-     draw, where chance is 33%): 67% by picking what is new, knowing nothing (46% plain).
-     It also left 26 ledger options never offered. The plain draw is itself tilted (58%,
-     and 51% by the numbers alone), because few steps stand beside each question. Ways in:
-     match the wrong options' seen-ness to the answer's; ask a patient's questions so the
-     pools do not overlap; more readings in the ledger; or a verdict that shows no numbers
-     (a lock decision). Check: over 2,000 days, P(right | seen) and P(right | unseen) within
-     five points of each other, and no ledger option never offered; a fresh review.
-   - Phase 2d: the screen, to the lock's criteria (7 is withdrawn). Check: `clinic_day_assert` and the
-     craft gate.
+   - Phase 2c-ii (2026-12-24): **a wrong option a patient has been shown is not repeated
+     while a fresh one of its kind is left** (`drawn` in `day.ts`). The right answer is kept
+     out of nothing. Over 2,000 days, all later questions together: a shown option is right
+     32% of the time and a fresh one 35% (24% and 47% before); the best choice by "shown"
+     alone is right 35.6% (46.1% before). The check I had set is met only in that pooled
+     form, and the review showed what the pooling hides. What it left:
+     - By the question's place the tilt is still there: shown minus fresh is -18 points on
+       a patient's second question and +18 on the fourth; by "shown" and place a student who
+       knows nothing scores 40.1% (46.3% before). By checklist it runs from -50 (Cornea
+       Topography) to +27 (the fall-risk assessment).
+     - Two options are never offered now (the fall-risk assessment, 23 beside "done" 2 or
+       16; each is offered elsewhere). The harness names them.
+     - The commonest pair of wrong options for a question is shown 43% of the time (38%
+       before); six questions have one pair above 60% that were under 35%. A student who
+       plays several days meets the same pairs. Three options all shown: 29% (26% before).
+   - **Phase 2c-iii, before the screen: the order is the tell.** Questions come in the
+     checklist's order, every "done" option is before `after`, and the answer is before
+     every "not yet". With the verdict's step numbers a student who knows no eye care picks
+     the lowest remembered number past the last answer: 61% of later questions (53% before
+     2c-ii), 97% of fourth questions (92% before). Without numbers, "pick what was 'not
+     yet' before" is right 50% (41% before). A table learned from numbers and roles: 65%
+     (69% before); the ceiling has not moved. This is the lock's to decide, with concepts
+     and a critic: a verdict with no numbers and no tags on the options not chosen; a
+     patient's questions out of checklist order; two questions a patient and eight
+     patients; or a patient's questions drawn from parts of the checklist that share no
+     steps. Check: over 2,000 days no strategy of a student who knows nothing but remembers
+     every verdict is right more than 45% of the time on later questions, by question place
+     too; a fresh review, given the engine and told to find the next tell.
+   - Phase 2d: the screen, to the lock's criteria (7 is withdrawn), after phase 2c-iii has
+     changed the lock. Check: `clinic_day_assert` and the craft gate.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
 7. **Staff-console leftovers.** `deltaPct` in
