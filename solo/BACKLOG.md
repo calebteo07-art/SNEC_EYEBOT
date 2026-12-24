@@ -566,7 +566,8 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The door's place in the waiting room is not drawn.
      - How a day is named (a seed from the date and the student, and what "Another day"
        adds) is not decided.
-   - Phase 2c: **what the engine owes the lock**, test first. An allowance for each decision
+   - Phase 2c: **what the engine owes the lock**, test first. **In hand** since 2026-12-24
+     08:40 UTC; another run may take it after 11:40 UTC. An allowance for each decision
      (`clamp(5 × ceil((10 + 0.4 × words) / 5), 30, 120)` seconds over the done step and the
      three options); "Not sure" moves the clock and is never a critical step missed, and
      `summary` tells it from a wrong answer; a patient's options avoid the steps its earlier
