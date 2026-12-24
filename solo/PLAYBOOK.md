@@ -75,6 +75,10 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   on 2026-12-24 my know-nothing student scored 46% and the reviewer's, who also used
   whether a step is named (it is on screen), 70%. And a reason for leaving one pair out is
   a rule: run it over every pair, the old ones too, before the reviewer does.
+- Ask what a number is for before spending phases on it. Five runs went to making the
+  clinic's score hard to game before I asked whether it need be kept: on 2026-12-24 the
+  answer was no, and a criterion said so in a paragraph. And "the answer is always X" is
+  counted by every way a question can be set before it is written: my rule covered 55%.
 - A gate piped into `head` or `tail` reports the pipe's exit status. Read the gate's own.
 - If persisted client state changes shape, bump `PERSIST_SCHEMA_VERSION`.
 - In the cloud `/opt/pw-browsers` holds another Chromium build than this repo's Playwright

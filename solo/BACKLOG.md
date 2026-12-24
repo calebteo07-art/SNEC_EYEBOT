@@ -628,34 +628,40 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - `listed` in the harness (section 1) cannot fail once the loop above it passes.
      - The harness takes 35 s (16 s before): three students over 4,800 days and every
        question's settings on every plan. Keep the settings of a checklist if it grows.
-   - **Phase 2c-v, before the screen: the two ceilings the review of 2c-iv measured.**
-     *In hand since 2026-12-24 19:50 UTC (the fiftieth cloud run); another run may take it
-     after 22:50 UTC.*
-     Neither moved in 2c-iv.
-     (a) *The form is a tell.* Whether a step is named is on screen. A student who keeps
-     "how often was this sentence the answer" apart for the two kinds of question is right
-     70% by day 30 and 91% where no step is named (100% by day 100): 44 questions name no
-     step, and none of their "not yet" steps is ever the answer to such a question. Ways
-     in: ask the openers less often, or as another kind of question ("which of these three
-     comes last"); let an opener stand beside another opener where the ledger reads the
-     two as ordered. Naming a step the ledger reads as unordered with the one asked is
-     not a way in: it would say a thing no source says.
-     (b) *Word order.* A word list fitted to the other twenty checklists is right 93% where
-     no step is named and 77% overall, and the near-neighbour halving made it a little
-     better where a step is named (67% to 70%). Much of this is knowledge that carries
-     from one procedure to the next, which is the point of the training; decide what share
-     of it is a tell before chasing it.
-     (c) Nine steps are only ever the answer (seven wipes before a test, the visual field's
-     first two): a wipe is never `done` and nothing is read as before it.
-     (d) (named step, answer) remembered as a pair: 81% by day 30, 95% by day 100. That is
-     the 146 questions learnt by rote; more questions is the only way in.
-     (e) Small ones the weighting opened, 38% to 43% each: the option most like the named
-     step, the most-seen option where a step is named, the odd one out where none is.
-     Check: the per-form "often" student and the fitted word list are played in the
-     harness, and each is under 55% by day 30; a fresh review told to find the next tell.
-     If two more phases do not get there, the screen ships with a practice label and no
-     score kept, and the score waits.
-   - Phase 2d: the screen, to the lock's criteria as amended, after phase 2c-v. Check: `clinic_day_assert` and the craft gate.
+   - Phase 2c-v (2026-12-24): **the ceilings are played, and the score is not kept.** The
+     logic test now plays three more students and holds each on both sides: "apart" (the
+     "often" memory kept apart by whether a step is named) 72% by day 30, 95% where no
+     step is named and 63% where one is; "pair" (which sentence was the answer beside each
+     step named) 81%; "fitted" (never played, a word list from the other twenty checklists)
+     74%, 88% and 68%. Four other ways of setting the questions, measured on a scratch
+     engine, left "apart" at 63% to 81% and "fitted" at 68% to 78% (journal). The check I
+     had set (each under 55%) is not met and I stopped chasing it by the draw: a right
+     answer cannot tell a student who knows the order from one who remembers the key or
+     how visits tend to go. The lock's criterion 11 is the consequence: no score outlives
+     the day (the steps missed may be kept, never a count). What it left:
+     - From its review: "apart" where no step is named is a pure tell (the answers and the
+       "not yet" steps of such questions are apart but for one sentence), and so are the
+       nine steps that are only ever the answer. With one "done" and one "not yet" beside
+       the answer the three students are at 53% to 65%: that form is the hardest to game,
+       and it is a quarter of the questions. A draw that leans to it is worth measuring
+       if a score is ever wanted.
+     - "About 60 in 100" by category (the lock, `Facing`'s comment) is played in no test.
+       The blind word list's "wash" matches nothing: the sentence is "Perform hand
+       hygiene."
+     - (c) Nine steps are only ever the answer (seven wipes before a test, the visual
+       field's first two): a wipe is never `done` and nothing is read as before it.
+     - (e) Small ones the weighting opened, 38% to 43% each: the option most like the named
+       step, the most-seen option where a step is named, the odd one out where none is.
+     - A kept score, if ever wanted, needs more questions than 146 or another kind of
+       question, and the lock amended first (criterion 11). "Which of these three comes
+       last" for the closing steps is one; a question on what a finding in the case means
+       for the next step is another, and needs a source for each.
+     - The harness takes about 50 s on the cloud box.
+   - Phase 2d: the screen, to the lock's criteria as amended (criterion 11 among them).
+     Mock the flow first (the verdict's key straight to the next patient against the sheet
+     coming back) and the door in the waiting room, and give both to a critic. Then the
+     page, `clinic_day_assert` and the craft gate. Check: `clinic_day_assert` holds
+     criteria 2 to 6, 8 and 11 against a pinned seed, and the craft gate passes.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
 7. **Staff-console leftovers.** `deltaPct` in

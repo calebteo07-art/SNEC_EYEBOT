@@ -2,6 +2,87 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-24: the ceilings played, and a score that is not kept (fiftieth cloud run)
+
+- **Orient:** CI green at `b48e9bd` (run 51636197451, which covers `546cfcd`). No note from
+  Caleb. A Thursday, `competition` ten commits ahead: no sync. I pushed an "in hand" line
+  first (`643ab51`) and fetched before the build and the push.
+- **Item:** backlog item 6, a day in the clinic, phase 2c-v: the two ceilings. Its check
+  was each of two students under 55% by day 30.
+- **Measured first** (a scratch copy of the engine with switches, 100 students over 32
+  days, scored on days 28 to 32; "apart" keeps the how-often memory by whether a step is
+  named, "pair" remembers the answer beside each step named, "fitted" has a word list from
+  the other twenty checklists and has never played; chance 33%):
+  - As it stands: "apart" 73% (95% no step named, 64% one named), "pair" 81%, "fitted"
+    74% (88%, 68%). The review's numbers of the last run, made again.
+  - The openers never asked, so that every question names a step: "apart" 63%, "pair"
+    82%, "fitted" 69%. And the pooled "often" goes from 46% to 63%: its 46% had been the
+    two forms spoiling each other's memory.
+  - Any step with two "not yet" steps asked with no step named half the time: 70%, 66%,
+    76%. A quarter of the time: 69%, 71%, 75%. Every time: 81%, 63%, 78%.
+  - Both (no openers, half with no step named): 68%, 74%, 71%.
+- **Decided: stop closing these by the draw, and do not keep the score.** Nothing came
+  near 55%, and the backlog's own stop (two more phases, then practice with no score) would
+  have spent another run to arrive here. A right answer in this game cannot tell a student
+  who knows the order from one who remembers the key or how visits tend to go. That
+  matters only if the number is kept, sent or compared. So it is not: the lock has a
+  criterion 11, and the screen is next.
+- **Shipped:** `8336b63`. No dependency, no screen, the engine's code untouched (its header
+  only).
+  - *The harness* plays the three students in section 2c and holds each on both sides,
+    and counts the four ways a question comes out (no step named and the answer the first
+    of the three, 30%; a step named and the answer the first 26%, the middle 25%, the
+    last 19%). One literal is spelled out for the fitted list ("identity" early,
+    "disinfect" late); my first guess at it, "greet", is in no other checklist twice, and
+    the assertion said so.
+  - *The lock*: criterion 11 (no score outlives the day; nothing sent, shown to staff,
+    paid in Lumens or compared; the steps missed may be kept, never a count), criterion 10
+    and "Out of scope" brought in line, "Known and left" rewritten to the numbers held.
+- **The review** (a fresh subagent: the diff, six claims as claims, its own probe over the
+  real engine). The students are sound (memory written after scoring, the fit never sees
+  its own checklist, every figure made again to the decimal) and the decision is "the
+  right, conservative one". Then what I had not seen, all of it in my prose:
+  - **My explanation covered 55% of questions.** I had written "the answer is the middle
+    of the three, or the first where no step is named". True of those forms and silent on
+    two more. And on the middle form the three students are at 53% to 65%: the form I
+    cited as the giveaway is the hardest to game. Now all four are stated and counted.
+  - **"Apart" knows nothing of order.** I had lumped it with "fitted" as "what the game
+    teaches". Where no step is named it goes by the answers and the "not yet" steps being
+    two sets (but for one sentence the two eye-drop checklists share, which my "never"
+    had missed). Reworded everywhere to what a hit cannot tell apart.
+  - **"146 facts learnt by rote" was the wrong count and too kind.** "Pair" holds 214
+    keys; at day 30 the key had been met in 78% of questions, and it is right 96% there
+    and 29% where not. It is an answer key filling up, and I say that now.
+  - **A list of steps I had no source for.** The lock said how an appointment goes
+    "(identity, hands, explain, position, measure, record, clean)". Explaining comes
+    before hand hygiene in 12 of 16 checklists, and recording and cleaning sit mid-visit
+    on average. Cut.
+  - **Criterion 11 as first written** could not be tested (an exit by "every way" in an
+    open list), asked the fitted list to be beaten while calling it legitimate, named a
+    strip that does not say "Practice day", and banned keeping a student's own misses.
+    Rewritten: no score, misses may be kept, a kept score needs the lock amended.
+  - "Wash hands" is in no checklist: the sentence is "Perform hand hygiene." (17 times).
+    Three places quoted it, all older than this run; corrected. With sentences shared
+    word for word left out of the fit, "fitted" is 69% (its measure; one clause says so).
+  - Its judgement: ship after those fixes. All made.
+- **Test first:** the new assertions hold measured numbers, so they could not be seen red
+  on the old code. Ten planted faults after the last test edit instead, all
+  caught. Six by the new assertions (the memory not kept apart, 46%; the fitted list read
+  the wrong way, 20%, or fitted on all 21, 79%; the pair remembered or looked up without
+  its step, 33%; the "done" options counted as "not yet"). Four in the engine (no step
+  named where no stand fits, the two weights flattened, the openers not asked) by older
+  checks that stop the run before the new ones are reached, so what the new bounds would
+  say of an engine change is known only from the scratch engine above.
+- **Numbers:** pytest 3,150 passed. Logic harnesses 66 of 66. Typecheck, slop detector (34
+  sources) and build clean. The harness prints what it did, and: "apart" 72.3% (no step
+  named 94.9%, one named 62.7%), "pair" 80.8%, "fitted" 73.9% (87.7%, 68.0%). It takes
+  about 50 s on this box (35 s in the last entry).
+- **CI:** the run on `8336b63` was a few minutes in when I pushed this entry, which
+  cancels it: the run on this entry's commit covers both. I watched that one to its
+  result before ending the run; it is the next run's first read all the same, and a red
+  one is that run's item.
+- Next: item 6 phase 2d, the screen: mock the flow and the door, a critic, then the page.
+
 ## 2026-12-24: the ledger carried through, a weighted draw, and two ceilings it did not move (forty-ninth cloud run)
 
 - **Orient:** CI green at `015da66`. No note from Caleb. A Thursday, `competition` ten
