@@ -518,8 +518,8 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The Humphrey visual field and three others have exactly four or five questions: one
        sentence edited in the database and the checklist is no longer booked. Nothing says
        so to anyone. A count of what dropped, for staff, belongs with the screen.
-     - The pick is by case, so Dilation is in most days. Pick the procedure first.
-     - `pickPatients` and `planDay` draw from the same seed; give each its own stream.
+     - Done 2026-12-24 (`c5eaa4f`): the procedure is picked first, and the pick and the plan
+       have a stream each.
      - A miss on a 20-minute case costs twice the clock of one on a 10-minute case.
    - Phase 2a (2026-12-24, `d44aa29`): **a question names one step as done.** `Decision.after`
      is a step the ledger lists as done at the step asked. A "done" option stands only
@@ -590,22 +590,39 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The commonest pair of wrong options for a question is shown 43% of the time (38%
        before); six questions have one pair above 60% that were under 35%. A student who
        plays several days meets the same pairs. Three options all shown: 29% (26% before).
-   - **Phase 2c-iii, before the screen: the order is the tell.** (In hand, 2026-12-24
-     13:40 UTC, the forty-eighth cloud run.) Questions come in the
-     checklist's order, every "done" option is before `after`, and the answer is before
-     every "not yet". With the verdict's step numbers a student who knows no eye care picks
-     the lowest remembered number past the last answer: 61% of later questions (53% before
-     2c-ii), 97% of fourth questions (92% before). Without numbers, "pick what was 'not
-     yet' before" is right 50% (41% before). A table learned from numbers and roles: 65%
-     (69% before); the ceiling has not moved. This is the lock's to decide, with concepts
-     and a critic: a verdict with no numbers and no tags on the options not chosen; a
-     patient's questions out of checklist order; two questions a patient and eight
-     patients; or a patient's questions drawn from parts of the checklist that share no
-     steps. Check: over 2,000 days no strategy of a student who knows nothing but remembers
-     every verdict is right more than 45% of the time on later questions, by question place
-     too; a fresh review, given the engine and told to find the next tell.
-   - Phase 2d: the screen, to the lock's criteria (7 is withdrawn), after phase 2c-iii has
-     changed the lock. Check: `clinic_day_assert` and the craft gate.
+   - Phase 2c-iii (2026-12-24, `c5eaa4f`): **a patient is asked one question; eight
+     patients a day on eight checklists.** In-day memory of verdicts is at chance (34%
+     against 33%, under 38% at every place in the day; it was 68% on a patient's later
+     questions). `pickPatients` draws the procedure and then its case, `planDay` has its
+     own stream, the visual field is booked again, and the fresh-first draw is gone. The
+     lock is amended (criterion 7 rewritten, "The flow", "Known and left"). What it left:
+     - `Visit.decisions` is a list of one, `Facing.index` is always 0 and a
+       `PatientResult`'s counts are 0 or 1. Collapse them with the screen if it reads
+       simpler; the clock and the summary are untouched and tested as they are.
+     - A wrong answer costs the patient's whole visit again (a pure guesser ends 74 minutes
+       over a 111-minute day), and a critical step missed marks a patient on one press.
+       Try a flat cost when the screen exists.
+     - Eight decisions a day, where there were sixteen. A checklist comes back about every
+       2.4 days. `PATIENTS` could be 12 on a laptop; decide with the screen.
+     - The two checklists with no case (endothelial cell count, I-Care) are never booked:
+       132 of the 146 questions are met on real days. A case each is content I cannot add.
+     - The lock's flow (the verdict's key goes to the next patient, the strip opens the
+       sheet) is unmocked.
+   - **Phase 2c-iv, before the screen: a score that means eye care.** From the review of
+     2c-iii, on its own seeds. (a) 21% of wrong options are steps the ledger never asks, so
+     over many days "has this sentence ever been the answer" is right 44% and "how often"
+     56% by day 30 (62% in the end). (b) The answer is the earliest of the three 57% of the
+     time, because two "not yet" is the commonest form. (c) With no step named (31% of
+     questions) the answer is the opener, and words alone ("greet" before "record") are
+     right 76% there; on two-"done" questions "sounds latest" is right 89%. (d) Only the
+     last stand's "done" steps are offered: 145 of the 276 the ledger lists. (e) 162 of
+     353 sentences ever reach a screen. Ways in: read more steps into the ledger as
+     questions (by hand, reviewed); draw the stand instead of taking the nearest; prefer
+     wrong options that are themselves asked; ask "which comes last" where two are done.
+     Check: over 30 simulated days the student who remembers only which sentences were
+     answers stays under 45%, and the word-list student under 45% on questions with no
+     step named; a fresh review told to find the next tell.
+   - Phase 2d: the screen, to the lock's criteria as amended, after phase 2c-iv. Check: `clinic_day_assert` and the craft gate.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
 7. **Staff-console leftovers.** `deltaPct` in

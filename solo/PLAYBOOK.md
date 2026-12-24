@@ -64,12 +64,14 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 
 ## Lessons
 
-- A fairness number pooled over everything can be two tilts cancelling. On 2026-12-24 mine
-  was 32% against 35%, and by the question's place it was -18 and +18. Before a balance is
-  claimed, split it by everything the student can see (the question's place, the checklist)
-  and play the student who remembers roles and numbers, not only "seen". And read what an
-  earlier run passed over: the rule that shipped was one it had tried and judged by another
-  number.
+- Measure every design before building any. On 2026-12-24 a switchable scratch copy of the
+  engine ranked eight designs in a minute and showed that no wording could fix what only
+  structure could. And two generators made from one seed are one generator: the pick's
+  first roll was the plan's. A test of evenness that plans one patient alone cannot see
+  it. Test a draw through the calls a screen will make, and size a statistic against the
+  fault planted before trusting its bound (my chi-square read 166 under a bound of 173).
+- A fairness number pooled over everything can be two tilts cancelling (32% against 35%
+  was -18 and +18 by the question's place). Split a balance by everything a student sees.
 - A gate piped into `head` or `tail` reports the pipe's exit status. Read the gate's own.
 - If persisted client state changes shape, bump `PERSIST_SCHEMA_VERSION`.
 - In the cloud `/opt/pw-browsers` holds another Chromium build than this repo's Playwright

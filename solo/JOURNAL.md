@@ -2,6 +2,87 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-24: one question a patient, and what a review found past it (forty-eighth cloud run)
+
+- **Orient:** CI green at `f7a52a3`. No note from Caleb. A Thursday, `competition` ten
+  commits ahead: no sync. I pushed an "in hand" line first (`c796f1f`) and fetched before
+  each build and the push: nobody else pushed during the run.
+- **Item:** backlog item 6, a day in the clinic, phase 2c-iii: the order is the tell.
+- **Measured first, before any design** (a scratch copy of the engine with switches, 4,000
+  days, a student who learns on the even days which kind of option is right and is scored
+  on the odd ones; a patient's later questions, chance 33%):
+  - As locked (four in order, numbers and tags): 68%, and 96% on the fourth.
+  - Tags and no numbers: 61%. Only the first of the three and the step chosen: 58%. Only
+    whether the choice was right: 56%.
+  - Questions out of checklist order: 71% with numbers, 54% with the lesser verdict. (And
+    "Done: step 12" followed by a question about step 3 reads false for one patient.)
+  - Two questions a patient and eight patients: 50% and 48%.
+  - Two questions that share no step: chance by construction, but Cornea Topography and
+    I-Care have no such pair, six more checklists have three or fewer (the auto
+    kerato-refractometry: one), and 25 of the 146 questions would never be asked.
+  - One question a patient, eight patients: 34%. Every question stays, no draw rule is
+    needed, and the verdict keeps its numbers and tags.
+- **Decided: one question a patient.** No wording of the verdict closes the tell and the
+  structural fix that keeps two questions costs a third of the checklists their variety.
+  What it costs is under the review's judgement below, and I took it knowingly.
+- **Shipped:** `c5eaa4f`. No dependency, no screen, nothing a student can reach.
+  - `PATIENTS` is 8; a visit has one decision worth the patient's minutes, its step drawn
+    evenly from what the ledger asks. `DECISIONS` and `drawn`'s fresh-first rule are gone.
+  - `pickPatients` draws the procedure and then a case. By case, dilation was in 96 days of
+    100 and aberrometry in 16; now each of the 19 procedures with a case is in 41% to 43%.
+    The visual field (three fair questions) is booked again: 70 cases.
+  - The lock is amended to the new day. No mock: no view is new. The one thing that is
+    (the verdict's key going straight to the next patient) is marked unmocked for 2d.
+- **The review** (a fresh subagent, the diff and five claims as claims, its own seeds, 26
+  mutants, up to 160,000 questions a strategy). In-day memory is at chance (33.4% to
+  34.5%, worst place 35.7%); the pick is even (41.3% to 42.8%, 0 differing days over
+  2,000 shuffled pools); below `planDay` only comments changed. Then what I had not seen:
+  - **The pick and the plan shared a stream.** The roll that chose the day's first patient
+    chose that patient's step: chi-square 748 on 113 against an even draw (NCT step 21 at
+    0.46 of its share). My evenness test planned one patient alone and could not see it.
+    Fixed: `planDay` draws from `seed ^ PLAN`, held by four cases on a four-step toy (one
+    stream: the case and the step agree on 240 seeds of 240; apart, 60).
+  - **My header overclaimed.** "No step a verdict has printed is on screen again" is false:
+    38 sentences are on more than one checklist, 9% of questions show one met earlier that
+    day, and memory is right 42% to 46% there. Reworded in the engine, the test and the
+    lock, and the test holds both the share and the score on both sides.
+  - **Memory over days is the next tell, and part of it is gaming.** By day 30 a student who
+    remembers verdict numbers is right 97% (that is the checklist learned by rote: 132
+    questions). One who remembers only which sentences tend to be answers: 56% (62% in the
+    end), because 21% of wrong options are steps the ledger never asks and the answer is
+    the earliest of the three 57% of the time.
+  - **Half the questions need no eye care.** With no step named (31%) the answer is the
+    opener and a word list written blind is right 76% there; learned on other checklists,
+    61% overall. General sense, not a leak, but a high score does not yet mean eye care.
+  - A screen that showed a step's category would hand over 48%. Now said at `Facing`.
+  - Three of its mutants survived (one step's answer always first; a case drawn by the
+    roll cubed; a procedure opening the day more often). Each is now caught: the answer's
+    position by step, evenness among a procedure's cases, a tighter bound on who opens.
+  - A test that could not fail (the first patient's score is a third by construction) is
+    out; "42%" by length was 40%; "one question in six" over 100 words is one in ten.
+  - Its judgement: the right repair for the in-day leak, at a price. Practice halves
+    (eight decisions), nobody walks a patient through a procedure, the clock is harsher (a
+    guesser ends 74 minutes over a 111-minute day), and one press at a critical step marks
+    a patient. All four are in the backlog with the screen.
+- **Decided after the review:** it ships, with the stream fixed and the claims cut to what
+  holds. Phase 2c-iv (a score that means eye care) goes before the screen: the tells left
+  are the ledger's, and a screen would only make them playable.
+- **Test first:** the new harness on the old engine is red at "one question a patient"
+  (with the constant's own line taken out, so it is not the import that fails). Then 21
+  planted faults after the last test edit: 20 caught by an assertion, and the control
+  (the product written the other way) survived. Two survived on the way: the rest of the
+  pool taken in id order (my test collected all three patients, not the third), and one
+  stream (my chi-square over 4,000 days read 166 against a bound of 173: I replaced it).
+- **Numbers:** pytest 3,128 passed. Logic harnesses 66 of 66. Typecheck, slop detector (34
+  sources) and build clean. The harness prints: met 33.3%, was 34.0%, number 34.2%, length
+  40.7%; a sentence met earlier in 9.2% of questions, memory right 42.4% there. 490 wrong
+  options offered, 146 questions met (132 on real days). The logic test takes 16 s (3.9 s
+  before): 10,000 real days, and `pickPatients` reads 70 checklists each time.
+- **CI:** `c5eaa4f` green on the first attempt (run 51603248605): pytest, typecheck and build
+  with every browser harness, supply-chain audit. It took about 50 minutes, where the last
+  three took 36 to 39. I held this entry until it finished.
+- Next: item 6 phase 2c-iv, a score that means eye care. Then phase 2d, the screen.
+
 ## 2026-12-24: fresh wrong options first, and the tell that is the order (forty-seventh cloud run)
 
 - **Orient:** CI green at `4108cb9`. No note from Caleb. A Thursday, `competition` ten
