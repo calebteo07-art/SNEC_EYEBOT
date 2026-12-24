@@ -590,7 +590,8 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The commonest pair of wrong options for a question is shown 43% of the time (38%
        before); six questions have one pair above 60% that were under 35%. A student who
        plays several days meets the same pairs. Three options all shown: 29% (26% before).
-   - **Phase 2c-iii, before the screen: the order is the tell.** Questions come in the
+   - **Phase 2c-iii, before the screen: the order is the tell.** (In hand, 2026-12-24
+     13:40 UTC, the forty-eighth cloud run.) Questions come in the
      checklist's order, every "done" option is before `after`, and the answer is before
      every "not yet". With the verdict's step numbers a student who knows no eye care picks
      the lowest remembered number past the last answer: 61% of later questions (53% before
