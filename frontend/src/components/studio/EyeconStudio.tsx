@@ -16,7 +16,7 @@ import { useIdlePause } from "@/components/craft/useIdlePause.ts";
 import { commitAvatar, useAvatar, useSaveAvatar, type AvatarResponse } from "@/hooks/useAvatar";
 import { cue } from "@/lib/feedback.ts";
 import { isSoundOn, setSoundOn, subscribeSound } from "@/lib/sound.ts";
-import { BURST, CHEER_IMG, DOTS, IRIS_IMG, SPLIT } from "./art.tsx";
+import { BURST, BURST_EDGE, CHEER_IMG, DOTS, IRIS_IMG, PAPER, SPLIT } from "./art.tsx";
 import { Roster, type LoadMode } from "./Roster.tsx";
 import { Stage } from "./Stage.tsx";
 import { StudioBar } from "./StudioBar.tsx";
@@ -544,9 +544,10 @@ function Studio({ data, welcome }: { data: AvatarResponse | undefined; welcome: 
       />
       <div className={s.saved ? "ps-iris is-cheer" : "ps-iris"} aria-hidden="true" ref={irisRef}>
         <img className="ps-iris__img" src={s.saved ? CHEER_IMG : IRIS_IMG} alt="" width={512} height={512} />
-        <div className="ps-bubble" ref={bubbleRef}>
+        <div className="ps-bubble" ref={bubbleRef} style={PAPER}>
           {BURST}
           <p className={cx("ps-bubble__line", rolling && "ps-bubble__line--dots")}>{rolling ? DOTS : s.line}</p>
+          {BURST_EDGE}
         </div>
       </div>
       <StudioBar s={s} loading={loading} ready={ready} look={look} />

@@ -480,13 +480,13 @@
   bottom: 34px;
   width: min(330px, calc(100% - var(--cut) - 190px));
   min-height: 112px;
+  --say: var(--ct-size-19);
+  container-type: inline-size;
   display: grid;
-  place-items: center;
-  padding: 26px 40px 30px 52px;
 }
-.ps-bubble__burst { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.ps-bubble__face {
-  fill: var(--ct-white);
+.ps-bubble__burst { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ps-bubble__edge {
+  fill: none;
   stroke: var(--ink);
   stroke-width: 3;
   stroke-linejoin: round;
@@ -496,15 +496,19 @@
 .ps-bubble { pointer-events: auto; } /* Iris lets taps through; her line is a surface you can see */
 .ps-bubble__line {
   position: relative;
-  margin: -0.35em -0.6em; /* the white box breathes past the words without moving them */
-  padding: 0.35em 0.6em; /* 0.6em clears 8px at the phone's 14px line */
-  background: var(--ct-white); /* the burst's own white, under the words */
+  display: grid;
+  place-items: center;
+  /* Sized from the bubble, whose width slides with the screen: any line keeps to two rows inside the
+     burst's points, from a 320px phone up. --say is the size's cap, 12px the floor. */
+  padding: 1.75em 12cqi 2.15em 13cqi;
+  background: var(--ct-white); /* the paper: her line fills the bubble, cut to the burst (art.tsx, PAPER) */
+  clip-path: var(--burst);
   color: var(--ct-ink-950);
-  font: 700 var(--ct-size-19) / 1.25 var(--ct-font-text);
+  font: 700 clamp(var(--ct-size-12), 6.2cqi, var(--say)) / 1.24 var(--ct-font-text);
   text-align: center;
   text-wrap: balance;
 }
-.ps-bubble__line--dots { display: flex; gap: 10px; }
+.ps-bubble__line--dots { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .ps-bubble__line--dots i,
 .ps-strip__dots i {
   width: 16px;
@@ -564,7 +568,8 @@
 .ps-head__title {
   grid-area: t;
   color: var(--ct-white);
-  font: 700 var(--ct-size-44) / 1 var(--ct-font-display);
+  /* Shrinks with the deck, so it never runs under the 83 LOOKS readout on a tall, narrow screen. */
+  font: 700 min(var(--ct-size-44), 10cqi - 15px) / 1 var(--ct-font-display);
   letter-spacing: 0.02em;
   text-transform: uppercase;
   -webkit-text-stroke: 7px var(--ink);
@@ -707,6 +712,13 @@
 .ps-tab__mark svg { width: 15px; height: 15px; }
 .ps-tab__mark--wear { background: var(--ct-success-700); color: var(--ct-white); }
 .ps-tab__mark--p1 { background: var(--ct-brand-200); color: var(--ink); }
+/* A 1440 laptop's deck: a tab is 145px inside, so its parts close up and the count keeps its edge. */
+@container deck (max-width: 699px) {
+  .ps-tab__face { padding: 0 4px; }
+  .ps-tab__in { gap: 6px; }
+  .ps-tab__ico { width: 26px; height: 26px; }
+  .ps-tab__n { padding: 4px 5px; }
+}
 /* Below a laptop's deck the tabs stay on one row: the glyph goes, the count sits under the name. */
 @container deck (max-width: 639px) {
   .ps-tab__face { padding: 0 4px; }
@@ -1157,10 +1169,9 @@
   .ps { --feet: calc(var(--H) * 0.57); --hero: min(calc(var(--H) * 0.47), 34vw); --deck-bottom: 112px; }
   .ps-banner__text { font-size: var(--fit, calc(var(--ct-size-16) * 3.25)); }
   .ps-iris__img { width: 172px; bottom: -30px; }
-  .ps-bubble { left: 140px; bottom: 26px; width: min(300px, calc(100% - var(--cut) - 160px)); min-height: 104px; padding: 20px 46px 24px 48px; }
-  .ps-bubble__line { font-size: var(--ct-size-16); }
+  .ps-bubble { left: 140px; bottom: 26px; width: min(300px, calc(100% - var(--cut) - 160px)); min-height: 104px; --say: var(--ct-size-16); }
   .ps-deck { gap: 14px; padding-top: 18px; }
-  .ps-head__title { font-size: var(--ct-size-32); }
+  .ps-head__title { font-size: min(var(--ct-size-32), 10cqi - 15px); }
   .ps-rule { margin-top: 6px; }
   .ps-readout__n { font-size: var(--ct-size-24); }
   .ps-tab__face { height: 50px; }
@@ -1181,8 +1192,7 @@
   .ps-banner { padding: 10px 30px 10px 44px; box-shadow: inset 0 0 0 2px var(--ct-brand-600), 0 0 0 3px var(--ink), 0 8px 0 3px var(--ink); }
   .ps-banner__text { font-size: var(--fit, calc(var(--ct-size-16) * 2.5)); -webkit-text-stroke-width: 6px; text-shadow: 0 4px 0 var(--ct-brand-700); }
   .ps-iris__img { width: 120px; left: -16px; bottom: -22px; }
-  .ps-bubble { left: 100px; bottom: 12px; width: min(300px, calc(100% - var(--cut) - 120px)); min-height: 80px; padding: 14px 40px 18px 42px; }
-  .ps-bubble__line { font-size: var(--ct-size-14); }
+  .ps-bubble { left: 100px; bottom: 12px; width: min(300px, calc(100% - var(--cut) - 120px)); min-height: 80px; --say: var(--ct-size-14); }
   .ps-wearing { top: 12px; padding: 5px 12px 5px 5px; gap: 9px; }
   .ps-wearing__slot { width: 44px; height: 44px; }
   .ps-wearing__name { font-size: var(--ct-size-16); }
@@ -1210,7 +1220,7 @@
 @media (max-width: 1150px) and (min-width: 951px) and (orientation: landscape) {
   .ps { --st: 0.46; }
   .ps-iris__img { width: 140px; left: -18px; bottom: -26px; }
-  .ps-bubble { left: 108px; bottom: 24px; width: min(250px, calc(100% - var(--cut) * 0.88 - 120px)); padding: 18px 32px 22px 36px; }
+  .ps-bubble { left: 108px; bottom: 24px; width: min(250px, calc(100% - var(--cut) * 0.88 - 120px)); }
   .ps-dice { font-size: var(--ct-size-16); }
   .ps-go { font-size: calc(var(--ct-size-16) * 1.3125); }
   .ps-go .gm-key__face { padding: 0 18px; }
@@ -1226,8 +1236,7 @@
   .ps-banner { padding: 16px 48px 16px 68px; }
   .ps-banner__text { font-size: var(--fit, calc(var(--ct-size-16) * 5.25)); -webkit-text-stroke-width: 8px; text-shadow: 0 6px 0 var(--ct-brand-700); }
   .ps-iris__img { width: 248px; bottom: -40px; }
-  .ps-bubble { left: 200px; bottom: 40px; width: min(380px, calc(100% - var(--cut) - 220px)); min-height: 136px; }
-  .ps-bubble__line { font-size: var(--ct-size-24); }
+  .ps-bubble { left: 200px; bottom: 40px; width: min(380px, calc(100% - var(--cut) - 220px)); min-height: 136px; --say: var(--ct-size-24); }
 }
 
 /* ═══ Upright (tablet, then phone): the stage on top, then the roster; the keys in a fixed bar. ═══ */
@@ -1277,6 +1286,7 @@
   .ps-iris__img { left: auto; right: -30px; bottom: auto; top: 316px; width: 190px; }
   .ps-bubble { left: auto; right: 14px; bottom: auto; top: 188px; width: 280px; }
   .ps-bubble__burst { transform: scaleX(-1); }
+  .ps-bubble__line { clip-path: var(--burst-flip); }
   .ps-wearing { right: 18px; }
 
   .ps-roster {
@@ -1395,8 +1405,7 @@
   /* Iris pops in at the stage's bottom-right; her burst sits above her, beside the look. */
   .ps-iris { inset: 0 0 auto auto; top: calc(var(--stage-h) - var(--lean) - var(--iris-w) + 4px); width: 0; height: 0; }
   .ps-iris__img { right: -14px; top: 0; width: var(--iris-w); }
-  .ps-bubble { right: 6px; top: auto; bottom: -8px; width: min(206px, calc(72vw - var(--hero) / 2 - 12px)); min-height: 0; padding: 16px 22px 22px 20px; }
-  .ps-bubble__line { font-size: var(--ct-size-14); line-height: 1.22; }
+  .ps-bubble { right: 6px; top: auto; bottom: -8px; width: min(206px, calc(72vw - var(--hero) / 2 - 12px)); min-height: 0; }
   .ps-bubble__line--dots i { width: 12px; height: 12px; }
   .ps-wearing { top: 8px; right: auto; left: 108px; gap: 7px; padding: 4px 10px 4px 4px; border-radius: 12px; }
   .ps-wearing__slot { width: 34px; height: 34px; border-radius: 8px; }
@@ -1467,8 +1476,7 @@
    leaves Iris's burst room to keep to two lines. */
 @media (max-width: 340px) and (orientation: portrait) {
   .ps { --hero: min(calc(var(--stage-h) - 110px), 36vw); }
-  .ps-bubble { right: 4px; width: calc(72vw - var(--hero) / 2 - 8px); padding: 12px 14px 18px 18px; }
-  .ps-bubble__line { font-size: calc(var(--ct-size-16) * 0.8125); }
+  .ps-bubble { right: 4px; width: calc(72vw - var(--hero) / 2 - 8px); }
   .ps-dice__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ps-dice .gm-key__face { min-width: 54px; padding: 0; }
 }
@@ -1552,8 +1560,8 @@
     gap: 2px;
   }
   .ps-iris__img { position: static; flex: none; width: 50px; margin: 6px -4px 0 -6px; }
-  .ps-bubble { position: relative; inset: auto; flex: 1; width: auto; min-width: 0; min-height: 50px; padding: 7px 30px 9px 32px; }
-  .ps-bubble__line { font-size: var(--ct-size-14); line-height: 1.2; }
+  .ps-bubble { position: relative; inset: auto; flex: 1; width: auto; min-width: 0; min-height: 54px; --say: calc(var(--ct-size-16) * 0.8125); }
+  .ps-bubble__line { padding: 7px 30px 9px 32px; line-height: 1.15; }
   .ps-bubble__line--dots i { width: 10px; height: 10px; }
   .ps[data-error] .ps-iris { visibility: hidden; }
   .ps-alertslot { position: fixed; z-index: calc(var(--ct-z-base) + 21); left: var(--say-l); right: var(--keys-w); bottom: 5px; }
@@ -1584,7 +1592,7 @@
   .ps-tabs { flex-direction: column; gap: 6px; padding: 0; min-height: 0; }
   .ps-tab { flex: 1 1 0; min-height: 0; padding: 3px 3px 7px; }
   .ps-tab__face { height: 100%; padding: 2px; }
-  .ps-tab__in { flex-direction: column; gap: 2px; }
+  .ps-tab__in { flex-direction: column; gap: 1px; }
   .ps-tab__ico { display: grid; width: 22px; height: 22px; }
   .ps-tab__ico svg { width: 14px; height: 14px; }
   .ps-tab__name { font-size: var(--ct-size-14); }

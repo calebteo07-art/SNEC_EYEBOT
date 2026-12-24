@@ -571,8 +571,9 @@ Under reduced motion it is one static frame: LOCKED IN, the cheer, the door clos
      "almond eye", "slant"; "late for class").
 
    The harness renders every line (the 83, the six shared lines, and the swap line with the
-   longest name) in the 390 px and 1366 px bubbles and the 667 px bar; each takes at most two
-   rows.
+   longest name) in the bubble at every size it checks, 320 px to 1920 px; each takes at most two
+   rows and stays inside the burst's outline. The bubble's white is one shape with the burst: the
+   line's own box, clipped to the drawn points (`PAPER` in `art.tsx`).
 5. **Material.** The Studio's CSS has no raw colour literal, no `blur()`, no `backdrop-filter`,
    no blurred box-shadow or drop-shadow, no sunburst or halftone, and no 3D-transformed grid.
 6. **The gate's repeat case.** After a save, reloading `/homepage` does not send the student back

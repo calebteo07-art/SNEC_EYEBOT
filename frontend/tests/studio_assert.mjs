@@ -11,7 +11,10 @@
      failed save one alert, the same node across a tab switch; the key reads "Try again"
      focus       after every key action focus is on a control, never on <body>
      editing     opens on Outfits, Lab coat worn, the WEARING plate when something else is tried on
-     viewports   nothing past the right edge, the gold key in view, no control label wraps
+     viewports   nothing past the right edge, the gold key in view, no control label wraps, each
+                 tab's count inside its tab, the heading clear of the 83 LOOKS readout
+     the bubble  its white is exactly the burst's shape, and every line Iris has fits inside it
+                 in two rows at most
      phones      a full row of slots above the bottom bar
      images      every <img> carries width and height (no layout shift)
      focus ring  a picked slot looks different when keyboard-focused
@@ -368,10 +371,15 @@ for (const [edit, dest] of [[false, "/checkin"], [true, "/homepage"]]) {
 
 // ── 10–12. Viewports: nothing off-screen, the key in view, labels on one line, images sized ─
 const SIZES = [
-  [1280, 580], [1366, 625], [1440, 900], [1920, 960],
-  [390, 664], [360, 640], [320, 640], [667, 375], [667, 320],
+  [960, 700], [960, 760], [1024, 768], [1194, 834], [1280, 580], [1280, 900], [1366, 625], [1440, 900], [1920, 960], [1920, 1080],
+  [820, 1180], [430, 932], [390, 664], [390, 844], [360, 640], [360, 800], [344, 882], [320, 640],
+  [844, 390], [740, 360], [667, 375], [667, 320],
 ];
-const PHONE_TOUCH = (w, h) => w <= 667;
+const PHONE_TOUCH = (w, h) => w <= 667 || h <= 520 || h > w;
+/* Everything Iris can say: each look's line, the screen's own, and the swap with its longest name. */
+const LONGEST = Object.values(NAMES).reduce((a, b) => (b.length > a.length ? b : a)).toLowerCase();
+const ALL_LINES = [...new Set([...Object.values(LINES), ...Object.values(SAY)]
+  .filter((l) => typeof l === "string").map((l) => l.replace("{old}", LONGEST)))];
 for (const edit of [false, true]) {
   for (const [w, h] of SIZES) {
     const tag = `${edit ? "editing" : "first login"} ${w}x${h}`;
@@ -422,6 +430,63 @@ for (const edit of [false, true]) {
       return bad.length === 0 ? true : bad.slice(0, 3).join("; ");
     });
 
+    if (edit) {
+      await check(`viewport ${tag} — each tab's glyph, name and count fit inside the tab`, async () => {
+        const bad = await page.evaluate(() => [...document.querySelectorAll(".ps-tab")].flatMap((t) => {
+          const i = t.querySelector(".ps-tab__in"), f = t.querySelector(".ps-tab__face");
+          const over = Math.max(i.scrollWidth - i.clientWidth, f.scrollWidth - f.clientWidth, f.scrollHeight - f.clientHeight);
+          return over > 0 ? [`${t.querySelector(".ps-tab__name").textContent} is cut by ${over}px`] : [];
+        }));
+        return bad.length === 0 ? true : bad.join("; ");
+      });
+      await check(`viewport ${tag} — the heading stops clear of the 83 LOOKS readout`, async () => {
+        const gap = await page.evaluate(() => {
+          const r = document.createRange(); r.selectNodeContents(document.querySelector(".ps-head__title"));
+          const a = r.getBoundingClientRect(), b = document.querySelector(".ps-readout")?.getBoundingClientRect();
+          return !b?.width || b.top >= a.bottom ? 99 : Math.round(b.left - a.right);
+        });
+        return gap >= 8 ? true : `${gap}px between them`;
+      });
+      // The burst is drawn by an SVG and her line's white is a clipped box: they must be one shape.
+      await check(`viewport ${tag} — the bubble's white is exactly the burst, never a box past its outline`, async () => {
+        const r = await page.evaluate(() => {
+          const line = document.querySelector(".ps-bubble__line"), edge = document.querySelector(".ps-bubble__edge");
+          const inv = edge.getScreenCTM().inverse(), b = edge.getBoundingClientRect();
+          const inBurst = (x, y) => edge.isPointInFill(new DOMPoint(x, y).matrixTransform(inv));
+          const out = { in: 0, out: 0, bad: [] };
+          for (let y = b.top + 1; y < b.bottom; y += 3) for (let x = b.left + 1; x < b.right; x += 3) {
+            if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+            const here = inBurst(x, y);
+            // Within 2px of the outline either answer is right: the ink stroke covers it.
+            if ([[-2, 0], [2, 0], [0, -2], [0, 2]].some(([dx, dy]) => inBurst(x + dx, y + dy) !== here)) continue;
+            out[here ? "in" : "out"] += 1;
+            if ((document.elementFromPoint(x, y) === line) !== here) out.bad.push(`${Math.round(x)},${Math.round(y)} ${here ? "no paper" : "paper outside"}`);
+          }
+          return out;
+        });
+        if (r.in < 100 || r.out < 20) return `sampled too little: ${r.in} in, ${r.out} out`;
+        return r.bad.length === 0 ? true : `${r.bad.length} of ${r.in + r.out} points: ${r.bad.slice(0, 3).join("; ")}`;
+      });
+      await check(`viewport ${tag} — all ${ALL_LINES.length} of Iris's lines stay inside the burst, in two rows at most`, async () => {
+        const bad = await page.evaluate((lines) => {
+          const line = document.querySelector(".ps-bubble__line"), edge = document.querySelector(".ps-bubble__edge");
+          const was = line.firstChild.data, out = [];
+          for (const l of lines) {
+            line.firstChild.data = l;
+            const inv = edge.getScreenCTM().inverse(), rg = document.createRange();
+            rg.selectNodeContents(line);
+            // Each row's letters: the line box less the leading above the capitals and below the feet.
+            const cut = [...rg.getClientRects()].some((q) => [q.left, q.right].some((x) => [q.top + q.height * 0.22, q.bottom - q.height * 0.22]
+              .some((y) => !edge.isPointInFill(new DOMPoint(x, y).matrixTransform(inv)))));
+            const rows = new Set([...rg.getClientRects()].map((q) => Math.round(q.top))).size;
+            if (cut || rows > 2) out.push(rows > 2 ? `${l} (${rows} rows)` : l);
+          }
+          line.firstChild.data = was;
+          return out;
+        }, ALL_LINES);
+        return bad.length === 0 ? true : `${bad.length} do not fit: ${bad.slice(0, 3).map((l) => `"${l}"`).join(", ")}`;
+      });
+    }
     if (!edit) {
       await check(`images ${tag} — every <img> in main.ps has width and height`, async () => {
         const bad = await page.evaluate(() => [...document.querySelectorAll("main.ps img")]

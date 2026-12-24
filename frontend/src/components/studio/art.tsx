@@ -84,25 +84,39 @@ export const I = {
 /** Iris's "thinking" bubble during a roll. */
 export const DOTS = <><i /><i /><i /></>;
 
-/* The comic burst: a spiky ellipse with a tail that points down-left at Iris. */
-const BURST_POINTS = (() => {
+/* The comic burst: a spiky ellipse with a tail that points down-left at Iris. Three layers from
+   one set of points: the lip behind, the paper (her line's own white box, clipped to the burst, so
+   the white can never leave the shape whatever she says), and the ink outline on top. */
+const BURST_AT = (() => {
   const n = 15;
   const jit = [0.0, 0.05, -0.03, 0.04, -0.02, 0.06, 0.0, -0.04, 0.03, 0.05, -0.02, 0.02, 0.04, -0.03, 0.01];
-  const pts: string[] = [];
+  const pts: [number, number][] = [];
   for (let i = 0; i < n * 2; i++) {
     const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2;
     const r = i % 2 === 0 ? 1 + (jit[(i / 2) % n] ?? 0) : 0.86;
     let x = 100 + 100 * r * Math.cos(a);
     let y = 50 + 50 * r * Math.sin(a);
     if (i === 21) { x = -6; y = 112; } // the tail
-    pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    pts.push([x, y]);
   }
-  return pts.join(" ");
+  return pts;
 })();
+const BURST_POINTS = BURST_AT.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+const BURST_BOX = "-8 -8 216 124";
+const burstClip = (flip: boolean) => `polygon(${BURST_AT.map(([x, y]) => {
+  const px = ((x + 8) / 216) * 100;
+  return `${(flip ? 100 - px : px).toFixed(2)}% ${(((y + 8) / 124) * 100).toFixed(2)}%`;
+}).join(", ")})`;
+/** The paper's clip, and its mirror for the sizes where Iris stands on the right. */
+export const PAPER = { "--burst": burstClip(false), "--burst-flip": burstClip(true) } as CSSProperties;
 export const BURST = (
-  <svg className="ps-bubble__burst" viewBox="-8 -8 216 124" preserveAspectRatio="none" aria-hidden="true">
+  <svg className="ps-bubble__burst" viewBox={BURST_BOX} preserveAspectRatio="none" aria-hidden="true">
     <polygon className="ps-bubble__lip" points={BURST_POINTS} transform="translate(4 7)" />
-    <polygon className="ps-bubble__face" points={BURST_POINTS} />
+  </svg>
+);
+export const BURST_EDGE = (
+  <svg className="ps-bubble__burst" viewBox={BURST_BOX} preserveAspectRatio="none" aria-hidden="true">
+    <polygon className="ps-bubble__edge" points={BURST_POINTS} />
   </svg>
 );
 
