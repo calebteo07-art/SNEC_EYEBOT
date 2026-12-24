@@ -657,7 +657,7 @@ journal. Epics ship one phase per run, and every phase works on its own.
        last" for the closing steps is one; a question on what a finding in the case means
        for the next step is another, and needs a source for each.
      - The harness takes about 50 s on the cloud box.
-   - Phase 2d: the screen, to the lock's criteria as amended (criterion 11 among them).
+   - Phase 2d (in hand, 2026-12-24 22:40 UTC, the fifty-first cloud run): the screen, to the lock's criteria as amended (criterion 11 among them).
      Mock the flow first (the verdict's key straight to the next patient against the sheet
      coming back) and the door in the waiting room, and give both to a critic. Then the
      page, `clinic_day_assert` and the craft gate. Check: `clinic_day_assert` holds
