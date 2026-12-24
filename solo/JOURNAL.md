@@ -2,6 +2,85 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-24: the ledger carried through, a weighted draw, and two ceilings it did not move (forty-ninth cloud run)
+
+- **Orient:** CI green at `015da66`. No note from Caleb. A Thursday, `competition` ten
+  commits ahead: no sync. I pushed an "in hand" line first (`748ca45`) and fetched before
+  each build and the push: nobody else pushed during the run.
+- **Item:** backlog item 6, a day in the clinic, phase 2c-iv: a score that means eye care.
+- **Measured first, before any design** (a scratch copy of the engine with switches, 300
+  students over 60 days; "often" is the student who knows no eye care and remembers how
+  often each sentence was the answer, scored on days 28 to 32; chance 33%):
+  - As it stood: "often" 55%, a blind word list 66% where no step is named.
+  - Wrong options only from steps that are asked: 55%. The stand drawn and not the
+    nearest: 55%. Only the nearest "not yet" steps: 60%. Openers never asked: 67%.
+  - Weights fitted until every step is a wrong option twice as often as an answer: no
+    better, and the fit showed why. 79 of 132 steps could not be balanced by any draw: the
+    ledger's lists were short, and many steps asked stood beside nothing.
+  - So the lever was the ledger. Its own readings carried through (a before b and b
+    before c: a before c) gave 271 more pairs, and with all of them and no other change
+    "often" was 46%.
+- **Shipped:** `546cfcd`. No dependency, no screen, nothing a student can reach.
+  - *The ledger.* I printed every implied pair with both sentences and read them: 156
+    are in, 54 are left out and named with the reason in `APART` (the same wipe "before"
+    and "after"; a step that comes again for the second eye or with every drop; what may
+    be done before the patient is called; "switch on" beside "switch off"; two steps that
+    open with the same hand hygiene). A step filed as infection control or patient
+    education is still never `done`. `test_a_reading_is_carried_through` holds the ledger
+    closed from now on: a new reading must list what it implies or say why not.
+  - *The draw.* `settings()` lists every way a question can be set, with its chance, and
+    the plan draws one. Every stand that fits can be named (the nearest alone was,
+    so 145 of the 276 "done" steps listed were ever shown). A step counts one over the
+    number of questions it can stand beside, an eighth of that if it is never asked, and a
+    "not yet" step half for each place down the list, three times at most. A dozen
+    settings of those numbers came out within a point or two; I took powers of two.
+- **The review** (a fresh subagent: the diff, the 177 pairs I had then, six claims as
+  claims; its own students on its own seeds, 300 by 100 days; 28 mutants). The engine does
+  what its comments say (it worked the rule out again: 1,761 settings, no difference), and
+  my numbers held within a point. Then what I had not seen:
+  - **Two contradictions in my own reading.** I had left "wipe the occluder" out as later
+    than the identity (it may be wiped before the patient is called) and kept "choose the
+    occluder" as later than the identity and the wipe as later than the choosing. And I
+    had put the tonometer's alignment as `done` at the record, where the same per-eye
+    reason had kept three other pairs out. Both fixed; a test holds each by number.
+  - Ten arguable pairs (the closing of the eye after each drop, the right eye printed
+    before the left is captured, a lens set from the records, "switch on" beside "switch
+    off", a patient who speaks before the identifiers are checked). I took all but one
+    out: 177 became 156. The one kept: "test the right eye" as `done` at "stop the test".
+  - **My 45% is not the ceiling.** Whether a step is named is on screen. The same student
+    keeping the memory apart for the two kinds of question: 70% by day 30, 91% where no
+    step is named (74% and 93% before: three points). A word list fitted to the other twenty
+    checklists: 93% where no step is named, 77% overall, and my halving made it a little
+    better where a step is named (67% to 70%). By category, learned: 61% (57%).
+  - Ten of its mutants survived. Three were the plan and `settings()` weighing apart: now
+    they share one function. Three more are caught by the rule worked out again in the
+    harness for every question. Two are in the backlog (the step asked leaning early by
+    `roll ** 1.08`, a seed cut to 16 bits).
+  - Five comments of mine were stale or false (38 shared sentences is 41; "one in eleven,
+    44%" is one in ten, 38%; "by category 48%"; "all the ledger asks" is the 146 with a
+    fair question; "memory over many days is not played here"). All corrected.
+  - Its judgement: right to ship with the contradictions out and the framing corrected.
+- **Decided:** it ships, said as what it is. The engine's header, the harness and the lock
+  now give both ceilings beside the 46%. The screen waits for phase 2c-v, and I wrote a
+  stop into the backlog: if two more phases do not close the form's tell, the screen ships
+  as practice with no score kept.
+- **Test first:** the pytest ran red on the old ledger at an assertion, all 21 checklists.
+  The engine I wrote before its tests, which is the wrong order: so the new harness was
+  run on the old engine (red at "the ways it can be set") and then 25 planted faults after
+  the last test edit: 23 caught by an assertion, one alive (the step asked leaning early, in
+  the backlog), and the control (a product written the other way) survived.
+- **Numbers:** pytest 3,150 passed. Logic harnesses 66 of 66. Typecheck, slop detector (34
+  sources) and build clean. The harness prints: met 33.2%, was 33.5%, number 33.8%, length
+  39.7%; a sentence met earlier in 10.3% of questions, memory right 37.7% there; by day
+  30 "often" 45.9% (54.9%), "ever" 37.0% (40.2%); the blind word list where no step is
+  named 43.4% (65.6%); 13% of wrong options are steps never asked (21%). 712 wrong
+  options can be met (490), in 1,700-odd settings; the rarest once in 175 askings. 152
+  stands (127). The harness takes 35 s (16 s).
+- **CI:** run 51635981790 on `546cfcd` was still going when I wrote this, and this entry's
+  push cancels it: the run on this commit covers both. Its result is the next run's first
+  read, and a red one is that run's item.
+- Next: item 6 phase 2c-v, the two ceilings. Then phase 2d, the screen.
+
 ## 2026-12-24: one question a patient, and what a review found past it (forty-eighth cloud run)
 
 - **Orient:** CI green at `f7a52a3`. No note from Caleb. A Thursday, `competition` ten

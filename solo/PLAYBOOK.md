@@ -71,7 +71,10 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   it. Test a draw through the calls a screen will make, and size a statistic against the
   fault planted before trusting its bound (my chi-square read 166 under a bound of 173).
 - A fairness number pooled over everything can be two tilts cancelling (32% against 35%
-  was -18 and +18 by the question's place). Split a balance by everything a student sees.
+  was -18 and +18 by the question's place). Split a balance by everything a student sees:
+  on 2026-12-24 my know-nothing student scored 46% and the reviewer's, who also used
+  whether a step is named (it is on screen), 70%. And a reason for leaving one pair out is
+  a rule: run it over every pair, the old ones too, before the reviewer does.
 - A gate piped into `head` or `tail` reports the pipe's exit status. Read the gate's own.
 - If persisted client state changes shape, bump `PERSIST_SCHEMA_VERSION`.
 - In the cloud `/opt/pw-browsers` holds another Chromium build than this repo's Playwright
