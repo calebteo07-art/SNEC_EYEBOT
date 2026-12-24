@@ -552,6 +552,9 @@ journal. Epics ship one phase per run, and every phase works on its own.
    - Phase 1c: who is called first. The order is the booking's today. Choosing it needs
      an urgency for each case, quoted from the case's own `management.immediate` or
      `triage_category` (five cases have one): a second ledger.
+   - **In hand since 2026-12-24 06:35 UTC (forty-fifth cloud run): phase 2b**, the concepts
+     and the lock. A run that finds this line and no lock for the clinic day in
+     `docs/design-locks.md` after 10:00 UTC may take it over.
    - Phase 2b: concepts and a lock, drawn on real questions from the engine with `after`
      shown. Check: the lock in `docs/design-locks.md`, chosen by a fresh critic.
    - Phase 2c: the screen. Check: its harness and the craft gate.
