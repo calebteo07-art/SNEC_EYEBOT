@@ -2,6 +2,85 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-24: the clinic day asks only from a ledger read by hand (forty-third cloud run)
+
+- **Orient:** CI green at `01393b8`. No note from Caleb. A Thursday, `competition` ten
+  commits ahead: no sync. I fetched after picking, before the builds and before the push:
+  nobody else pushed during the run.
+- **Item:** backlog item 6, a day in the clinic, phase 1b: the ledger of what may be asked.
+- **Shipped:** `8339169`. No dependency, no screen, nothing a student can reach.
+  - `frontend/src/components/clinic/asks.json`: for each of the 21 checklists, the steps
+    that may be a question, the steps that may stand beside each as "not yet" or "done",
+    the sentence of every step named, and a note of what is left out and why. I printed
+    all 388 steps and read them. 150 questions, 713 options, 185 steps named.
+  - `day.ts` asks only from it. `candidates` and `askable` take the procedure's name; a
+    named step stands only where the checklist in hand has that number, says the ledger's
+    words there (capitals and spacing aside) and says them once, and a step beside a
+    question only on the side of it where the ledger read it. A question left with fewer
+    than two beside it is not asked. The category rule, `phase` and the phase file are gone.
+  - `tests/cases/test_clinic_asks.py` (68 tests) holds every quote to the snapshot, the
+    order, the floors, and by number what the review took out.
+- **Decided, and why.**
+  - *Explicit lists, not a better rule.* The last review showed that a rule over categories
+    cannot read a sentence. Every pair is written down, so every pair can be read.
+  - *The words are in the ledger, not a hash of them.* 47.7 kB, 9.6 kB gzipped, in the
+    clinic route's own chunk when there is one. A reader of the ledger sees what the
+    student would, and a diff shows a changed reading.
+  - *A changed sentence drops out in the engine, not only in the test.* The pytest holds
+    the snapshot; the live checklists are the database's, which I never touch. So the
+    engine compares the words itself.
+  - *Phases went.* With the pairs written by hand the engine needs no phase, which is also
+    how the Humphrey visual field (no procedure phase) can be asked. I deleted
+    `_clinic_phases.json` and `test_clinic_day_phases.py`: they held a file nothing reads now.
+  - *Two critical, two others.* Critical-first asked the lens meter the same four steps
+    every time and never a measuring step of tonometry. Now the lens meter's one other step
+    is always asked with three of its four critical ones, and tonometry asks 12, 15 or 16
+    on more than a third of days.
+  - *Rows of a list that are whole sentences may stand beside a step and are never asked*
+    (the interview's questions, the fall-risk score sheet). They have no place among
+    themselves, and against "identify the patient" or "record the summary" they plainly do.
+  - *Not done:* the pick by procedure, separate seed streams, the cost of a miss on a long
+    case. In the backlog under phase 1b. The ledger and its review were the phase.
+- **The review** (a fresh subagent, given the files and the invariants, told to print every
+  question and read it). I took out everything it called must-remove and most of what it
+  called arguable:
+  - Tonometry's "take around three readings" (17) beside "press the measurement switch"
+    (16): the same act, and step 20 says it again with a condition. 17 is never shown now.
+  - Six critical questions that turned on one word: a wipe "before the start" with the
+    same wipe "after the procedure" beside it. No twin stands beside its twin.
+  - "Record the readings" as not yet due while the second eye is tested, and a test of
+    "each eye" as done while one eye may be to come.
+  - Interview questions and score-sheet rows as questions; two Humphrey headings; a
+    standard ("ensure the sharpest image"); hand hygiene with a second half that holds
+    during the drop; "comfortable after" beside a step the operator does alone.
+  - Preparation (wiping, drawing up drops) with "identify the patient" as done: a machine
+    may be wiped before the patient is called.
+  - 39 places where my `about` was false ("introducing is never done"), stale notes in
+    `left`, "393 steps" for 388, "critical first" for an order that decides nothing.
+  - Six engine mutants and ten ledger mutants of its own that passed my tests. The six are
+    caught now. The ten are content: the pytest's docstring says it holds floors and not
+    fairness, and the entries the review took out are pinned by number.
+  - Kept, and listed in the backlog as arguable: "remove glasses if worn", a row of two
+    checks, a step that names its choices, a manner of listening.
+  - Its sharpest point is not fixed and cannot be here: a "done" option is fair only if the
+    screen says where the student is. That is phase 2's first constraint, in the backlog.
+- **Test first:** the pytest failed on the missing ledger, then caught one of my own
+  entries ("remove glasses", filed as patient education, offered as done). The logic test
+  failed on the old engine at its import. I wrote the engine before its test, against the
+  playbook, and ran the test on the old engine afterwards to see it fail. Mutations, in a
+  scratch copy so the reviewer's files stayed still: 90 planted faults, 87 caught, three
+  controls survived as they should (a memo never filled, two fills whose order decides
+  nothing, a reordered `words`). Four survived the first run and each got a test.
+- **Numbers:** pytest 3,128 passed (was 3,062: 68 new, 2 gone with the phase file). Logic
+  harnesses 66 of 66. Typecheck, slop detector (34 sources) and build clean. The logic
+  test took 7.6 s until sentences were normalised once each, and 1.2 s after. A probe page
+  showed the production build takes `import ... with { type: "json" }`; it was deleted
+  before the real build. No browser harness ran: no route imports the engine.
+- **CI:** `8339169` green on the first attempt (run 51497069411): pytest, typecheck and build
+  with every browser harness, supply-chain audit. I held this entry until it finished.
+- Next: item 6 phase 2: concepts for the screen, a lock, then the screen. Its first
+  question is how the screen says where the student is without printing `facing().done`.
+
 ## 2026-12-24: the clinic day's engine, and a question rule that is not fair yet (forty-second cloud run)
 
 - **Orient:** CI green at `af505af`. No note from Caleb. A Thursday, `competition` ten

@@ -204,3 +204,8 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   printed every candidate and found list fragments, steps that recur and a checklist with no
   procedure phase. Before a rule picks content, print all it can pick and read it. And time
   a new logic test: mine took 37 s (words made again for every question) until I looked.
+- A ledger's `about` and a test's docstring are claims like any comment: on 2026-12-24 mine
+  said "introducing is never done" and 39 entries did it. Write them from what the test
+  holds, after the test. A hand reading gets a reviewer who prints every pair: mine found a
+  wipe "before" set against the same wipe "after" on six critical questions. And a probe
+  build leaves `.next/types` naming the probe page: typecheck is red until a clean build.
