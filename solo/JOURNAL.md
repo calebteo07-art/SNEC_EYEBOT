@@ -2,6 +2,66 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-24: an allowance by the words, "not sure" apart, and a rule I took out (forty-sixth cloud run)
+
+- **Orient:** CI green at `ca172db`. No note from Caleb. A Thursday, `competition` ten
+  commits ahead: no sync. I pushed an "in hand" line first (`fba61c0`) and fetched before
+  the build and the push: nobody else pushed during the run.
+- **Item:** backlog item 6, a day in the clinic, phase 2c: what the engine owed the lock.
+- **Shipped:** `a2744e3`. No dependency, no screen, nothing a student can reach.
+  - `Decision.allowance` and `allowanceFor(words)`: 10 s and 0.4 s a word over the three
+    options and the step named, in fives, 30 to 120, in whole-number arithmetic.
+    `planDay(patients, seed, timed)` replaces the flat `ALLOWANCE`; `Day.timed`.
+  - "Not sure" costs the clock what a wrong answer costs and is never in `missedCritical`.
+    `Summary` has `wrong`, `unsure`, `slow` and `lost` (seconds by cause, adding up to
+    `over`); `PatientResult.unsure`.
+- **Built and taken out: options a patient has not been shown** (the lock's criterion 7).
+  - What I built: a step the patient is asked later is kept out of the options, and steps
+    not yet shown are drawn first. I tried "unseen first" alone before it: three options
+    all shown stayed at 27%, because the pools are small and fresh steps spent early leave
+    none later. Keeping the answers unseen took it from 26.1% to 8.1%, and questions that
+    ask a step already shown from 45% to 13.5% (1,000 days, 12,000 later questions).
+  - A third rule, a farther stand where the nearest proves nothing unseen, never fired in
+    249,000 questions. I cut it before the review.
+  - **The review** (a fresh subagent, given the diff and the invariants, 2,000 days, about
+    40 mutants of its own) verified my numbers and found what I had not measured: the one
+    option a patient had not seen was the right answer 92% of the time (58% before). A
+    student who knows nothing and picks what is new scored 67% on later questions (46%
+    before); by the numbers alone 39% (51% before); by both 73% (64% before). I had
+    closed a leak that needs a memory for numbers and opened one that needs nothing.
+    It also found 26 ledger options never offered any more, and the commonest pair of wrong
+    options shown 54% of the time (38% before).
+  - **Decided:** out. The plain draw is back, byte for byte the old plan apart from the
+    allowance (the review compared 16,000 decisions: 0 differ). Criterion 7 is withdrawn in
+    the lock with these numbers, and the backlog has phase 2c-ii: a draw under which an
+    option's being seen says nothing about its being right. The plain draw is tilted too
+    (58% against a chance of 33%), so that item is real work and not a tidy-up.
+  - Why not keep it as the lesser harm: remembering that step 9 came before step 11 from a
+    verdict a minute ago is the thing the game teaches. Picking the unfamiliar sentence
+    is not.
+- **What else the review found, and what I did.** Nothing false in the allowance (0
+  mismatches in 32,000 questions, four counted by hand) or in "not sure" (22,786 fuzzed
+  answers). Mutants of the parts I kept that survived, each now with a test: a tab or a
+  line break as a word break, a blank sentence counted as one word, an untimed day taking
+  any seconds, and a word count capped at the real data's most (no real question passes
+  166 words, 80 s: the way to 120 s went through no plan). Left, in the backlog: a blank
+  step can still be offered (from phase 1b).
+- **Test first:** I drafted the engine, stashed it and ran the new tests on the old one:
+  red, but at the import, which proves little. So the proof is the mutations, in the tree
+  with the original written back: 25 planted faults, 24 caught by an assertion, the control
+  (the clamp's two ends in the other order) survived as it should. One survived on the way
+  (stray spaces counted as words: my test sat four words from a boundary) and one of my
+  new tests claimed a 45 s it could not reach; both now sit on the boundary word.
+- **Numbers:** pytest 3,128 passed (nothing under `tests/` moved). Logic harnesses 66 of
+  66. Typecheck, slop detector (34 sources) and build clean. The logic test takes 1.0 s.
+  Allowances over 32,000 real questions: 30 s 28.7%, 35 s 24.8%, 40 s 19.8%, 45 to 80 s
+  26.7%; words 13 to 166, median 62. No browser harness ran: no route imports the engine.
+- **CI:** `a2744e3` green on the first attempt (run 51550554129): pytest, typecheck and build
+  with every browser harness, supply-chain audit. My push cancelled the run on `fba61c0`
+  (the backlog line), and this run covers both. I held this entry until it finished.
+- Next: item 6 phase 2d, the screen, to the lock (its first build goes to a critic); or
+  phase 2c-ii first if the screen's verdict keeps the step numbers.
+
 ## 2026-12-24: the clinic day's lock, "The day sheet" (forty-fifth cloud run)
 
 - **Orient:** CI green at `bad49c5`. No note from Caleb. A Thursday, `competition` ten

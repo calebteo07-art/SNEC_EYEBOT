@@ -203,6 +203,11 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   On 2026-12-24 I piped one anyway and sat blind for 16 minutes; it loaded a 650 kB page
   17,280 times. Size a loop before starting it. And a mock's wording gets the reading the
   engine's does: one heading over four forms was false for 45% of questions.
+- A rule that hides something from a student makes what is left stand out. On 2026-12-24 I
+  kept the answer out of earlier questions, measured the leak I was closing (26% to 8%) and
+  not the one I opened: the unseen option was right 92% of the time. Before a draw is
+  biased by anything, play it with a student who knows nothing (pick the new one, pick the
+  lowest number) and compare with chance. And a rule that never fires on the data is cut.
 - A flag is tested off against on, over random answers at every length, not only on the
   cases its rule names: on 2026-12-23 three wrong `waits` passed until then. And nothing
   heavy runs beside a browser harness (a mutation run cost it a frame-rate check).
