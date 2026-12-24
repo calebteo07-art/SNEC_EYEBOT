@@ -552,12 +552,29 @@ journal. Epics ship one phase per run, and every phase works on its own.
    - Phase 1c: who is called first. The order is the booking's today. Choosing it needs
      an urgency for each case, quoted from the case's own `management.immediate` or
      `triage_category` (five cases have one): a second ledger.
-   - **In hand since 2026-12-24 06:35 UTC (forty-fifth cloud run): phase 2b**, the concepts
-     and the lock. A run that finds this line and no lock for the clinic day in
-     `docs/design-locks.md` after 10:00 UTC may take it over.
-   - Phase 2b: concepts and a lock, drawn on real questions from the engine with `after`
-     shown. Check: the lock in `docs/design-locks.md`, chosen by a fresh critic.
-   - Phase 2c: the screen. Check: its harness and the craft gate.
+   - Phase 2b (2026-12-24): **the lock, "The day sheet"** in `docs/design-locks.md`, chosen
+     by a fresh critic from three concepts and a measured merge. The route is `/cases/day`.
+     The mocks are `.tmp/clinic-concepts/mock.html` on the box that made them, not in the
+     repo: the lock is what to build from. What it left:
+     - The merge was mocked and measured by me after the review; no critic has read it.
+       The phase that builds the screen gives its first build to one.
+     - "Partway through the checklist." and "Nothing is done yet." are mine, and the second
+       rests on the step asked being the checklist's first. Read both over every question
+       with no step named before they ship.
+     - The allowance's 0.4 s a word and 10 s to decide are the critic's numbers, unmeasured
+       on a student.
+     - The door's place in the waiting room is not drawn.
+     - How a day is named (a seed from the date and the student, and what "Another day"
+       adds) is not decided.
+   - Phase 2c: **what the engine owes the lock**, test first. An allowance for each decision
+     (`clamp(5 × ceil((10 + 0.4 × words) / 5), 30, 120)` seconds over the done step and the
+     three options); "Not sure" moves the clock and is never a critical step missed, and
+     `summary` tells it from a wrong answer; a patient's options avoid the steps its earlier
+     questions showed where the ledger has others (the critic counted 188 of 720 later
+     questions with all three options already shown and numbered).
+     Check: `clinic_day_logic.mjs` fails on each first; mutations; a fresh review.
+   - Phase 2d: the screen, to the lock's ten criteria. Check: `clinic_day_assert` and the
+     craft gate.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
 7. **Staff-console leftovers.** `deltaPct` in

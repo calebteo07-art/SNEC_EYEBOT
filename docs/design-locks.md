@@ -2601,6 +2601,134 @@ nothing new is drawn, so there were no concepts.
   - A round of nine right and the tenth missed now ends without the second try's small
     repair. "Another round" on the day of the miss asks it where any patient is asked.
 
+## A day in the clinic (`/cases/day`), "The day sheet" (`solo`) — LOCKED on `solo` 2026-12-24
+This lock is Claude's, on the `solo` branch only. It was chosen from three concepts mocked on
+real questions from the engine (the patient in the chair with a clipboard; the appointment
+sheet with the question on a rail; a dark LED queue board with a countdown ring) and
+critiqued by an independent reviewer, who read 52 questions under the mocks' words. The
+reviewer found none of the three fit to lock as drawn: the wording all three shared was
+false for 45% of questions. It ranked the sheet first and asked for a merge, which I then
+mocked and measured. This is the brief for that merge. No screen is built yet.
+
+**Job.** Run a practice clinic: four booked patients, four questions each about the order of
+that patient's procedure, against a clinic clock. I see what a wrong or slow answer costs
+the patients booked behind, and I leave knowing which steps I put in the wrong place.
+
+**The engine is the law.** `frontend/src/components/clinic/day.ts` plans the day, keeps the
+clock and scores it; `asks.json` is the ledger of what may be asked. The screen prints a
+step's own sentence, whole, and adds only frame words about order. It prints one step from
+before the step asked (`Facing.after`) and never reads `patient.steps` for another. It says
+nothing about why a step matters: the checklists do not.
+
+**What it is.** A light screen in the waiting hall's colours, entered from the waiting room.
+Three views, one at a time on a phone:
+- **The sheet**: the day as an appointment page. A row a patient: the booked time, the name,
+  the procedure and its minutes, and one state in words ("Booked.", "Due now.", "Waiting 6
+  min.", "Next in. Called 6 min late.", "3 of 4 right · 5 min over"). It opens the day,
+  comes back between patients and is the summary's middle. Its one gold key is OPEN THE
+  CLINIC, then CALL THE NEXT PATIENT.
+- **The question**: a status strip pinned on top, at most 56 px: the clinic time, "6 min
+  late" or "on time", "1 waiting" or "nobody waiting", "Patient 2 of 4", and the time bar.
+  Under it one box that scrolls: the patient's name, age and procedure with "question 3 of
+  4"; the state line; the heading; three options; "Not sure". Nothing is pinned at the foot.
+- **The verdict** takes the question's place, never under it: a heading, one sentence of
+  reason, one of cost, then the steps shown (the three options and the done step) as one
+  list in the checklist's order with their step numbers and a tag in words each. NEXT, the
+  gold key, is pinned at the foot ("Back to the sheet" after a patient's last question).
+- From 900 px wide the sheet stays beside the question, and the current row is marked.
+
+**The words are fixed, by the question's form.** Read over every form before any is changed.
+- *The state line is always there.* With a step named: "Done." and the step's sentence
+  beside a tick, then "Other steps may lie between." With none named: "Nothing is done
+  yet." when the step asked is the checklist's first, else "Partway through the checklist."
+  An empty place there reads as "nothing has been done".
+- *The heading.* No "done" option among the three: "None of these three is done yet. Which
+  comes first?" Any "done" option: "Which of these is still to do, and comes first?" The
+  first is needed because without it a student cannot tell whether an option is done; the
+  second because "still to do" over a done step is false.
+- *Never* "next", "just done", "first to do" or "comes next". The step named is a fact and
+  not the step before: 2.95 steps lie between on average. The right answer is "first of
+  these three".
+- *The verdict.* "Right: first of these three." / "Not yet due." with "Step 9 comes before
+  step 11." / "Done already." with "Step 1 comes before step 7, which is done." / "Not
+  sure." with "Step 9 is the first of these three." The numbers are the list's, on screen.
+  Under the list's title: "Other steps may lie between them."
+- *The cost.* "The clinic clock moves 3 min." / "Wrong answer: the clinic clock moves 6
+  min." / "Slow: the clinic clock moves 6 min." It is the game's rule and is said as one,
+  never as "the step is done again".
+- *"Critical step missed"*, said in the verdict when it happens, on the sheet's row and in
+  the summary. Never "not safe" beside a patient's name: the checklist marks a step
+  critical, and the station grades steps performed, not their order. Whether a step is
+  critical is not shown before the answer.
+- *"Due now."* under one minute of waiting. Clinic time is always minutes ("09:27", "6 min");
+  real seconds are never printed.
+
+**Time.** A question's allowance grows with what there is to read: `clamp(5 × ceil((10 +
+0.4 × words) / 5), 30, 120)` real seconds, where `words` counts the done step and the three
+options. A flat 30 s cannot be read in at 200 words a minute for 17% of questions. The clock
+starts when the question is drawn and stops while the tab is hidden. It is a bar that
+drains, with no numbers; "10 seconds left" is said once, as text and politely to a screen
+reader. A slow answer costs clinic time and never a critical step. The sheet offers "Timed"
+and "No timer" before the day opens, remembered on the device; the summary says which.
+
+**"Not sure" costs the time and never the patient.** It moves the clock as a wrong answer
+does, it is never a critical step missed, and the verdict and the summary show it as "Not
+sure", not as a wrong answer. A guess at a critical step risks the patient; asking does not.
+That is the game's rule, and what makes not guessing worth choosing.
+
+**The summary.** The strip is no longer live: "Practice day · timed" or "· no timer". One
+sentence for the day ("The clinic closed 12 minutes late." or "on time"); right out of 16;
+critical steps missed as a count with the patients named; the minutes over, split into
+wrong answers and slow ones; the sheet with every row filled; then every miss in full: the
+procedure, the done step, the first of the three, what I chose and whether it was not yet
+due, done already or "Not sure". A count on a heading equals the rows under it. One gold
+key, "Another day". A link from a miss to its deck or its case is a later phase.
+
+**The door.** A secondary key in the waiting room, never gold: CALL IN stays that screen's
+one primary key and its criterion 1 stands. Where it goes is mocked on the live page in the
+phase that builds it. The Patients tab stays lit on `/cases/day`.
+
+**Floors, from the foundation.** Text on solid plates. State is never colour alone: every
+tag is a mark and a word. Options are buttons; keys 1, 2 and 3 choose, and 0 or N is "Not
+sure". In reading order: the patient, the state line, the heading, the options, then the
+strip. After an answer the focus is on the verdict's heading, then NEXT. Under reduced
+motion the bar moves in steps and a row's time changes with no slide. 44 px targets on a
+coarse pointer. No new dependency, no generated art, no request while a day is played.
+
+**Acceptance criteria.**
+1. Every sentence on screen that is not a step's own `action` is one of the frame strings
+   above; a logic test holds the heading, the state line and the verdict to the question's
+   form over every question of 200 days.
+2. No step from before the step asked is on screen but `after`, in the question or the
+   verdict (the "done" options aside).
+3. The strip is 56 px or less. NEXT is on screen without a scroll at 390x700 and 320x568
+   for every question of 30 days; at 390x844 nine questions in ten need no scroll (the mock:
+   442 of 480), and at 390x700 at least 250 px of options are in view at rest.
+4. No sideways overflow at 320 px; a step's sentence is never cut or clamped.
+5. The allowance is the rule above for every question, the clock does not run in a hidden
+   tab, and "No timer" plans the day with no allowance.
+6. "Not sure" on a critical step leaves the patient with no critical step missed.
+7. A patient's question does not show three options all shown, with their numbers, in that
+   patient's earlier verdicts, where the ledger has another (26% did in the mock's days).
+8. The summary's counts equal `summary(state)`, and it lists every miss.
+9. Keyboard only, start to summary; a screen-reader pass gives the state line before the
+   options and the verdict's reason without the list.
+10. The craft gate passes on the route at all four sizes; a `clinic_day_assert` harness
+    holds 2 to 6 and 8 against a pinned seed.
+
+**What the engine owes this lock, before the screen** (criteria 5, 6 and 7): an allowance
+for each decision, "Not sure" apart from a wrong answer in `summary`, and options that avoid
+the steps a patient's earlier questions showed.
+
+**Dropped, with why.** The patient's drawing (it taught nothing and cost the fold). The dark
+board (130 words read badly on dark, and its red and green carried state alone). The
+countdown ring and "0:19" (a second clock beside the clinic's, and pressure a tired reader
+does not need). The full sheet above a question on a phone (250 px: 54% of questions needed
+a scroll, against 8% without it).
+
+**Out of scope.** Lumens, a stored day, the League, Iris, who is called first (phase 1c),
+the debrief from the case's notes (phase 3).
+
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
 five rounds of questions and three rounds of looks:
