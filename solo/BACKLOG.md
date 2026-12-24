@@ -566,15 +566,27 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The door's place in the waiting room is not drawn.
      - How a day is named (a seed from the date and the student, and what "Another day"
        adds) is not decided.
-   - Phase 2c: **what the engine owes the lock**, test first. **In hand** since 2026-12-24
-     08:40 UTC; another run may take it after 11:40 UTC. An allowance for each decision
-     (`clamp(5 × ceil((10 + 0.4 × words) / 5), 30, 120)` seconds over the done step and the
-     three options); "Not sure" moves the clock and is never a critical step missed, and
-     `summary` tells it from a wrong answer; a patient's options avoid the steps its earlier
-     questions showed where the ledger has others (the critic counted 188 of 720 later
-     questions with all three options already shown and numbered).
-     Check: `clinic_day_logic.mjs` fails on each first; mutations; a fresh review.
-   - Phase 2d: the screen, to the lock's ten criteria. Check: `clinic_day_assert` and the
+   - Phase 2c (2026-12-24): **two of the three things the engine owed the lock.**
+     `Decision.allowance` (`allowanceFor`: 10 s and 0.4 s a word, in fives, 30 to 120) with
+     `planDay(…, timed)`; "Not sure" moves the clock as a wrong answer does, is never a
+     critical step missed, and `summary` counts it apart (`unsure`, `wrong`, `slow`, `lost`).
+     The third was built and withdrawn (next line). What it left:
+     - `answer` wants a finite number of seconds on a day with no timer too.
+     - No real question has more than 166 words, so no allowance is over 80 s today.
+     - A step whose sentence is blank can still be offered if the ledger's words are blank
+       too (`read`, from phase 1b; the real checklists have none).
+   - Phase 2c-ii: **a draw under which "seen before" says nothing about "right".** The
+     lock's criterion 7 is withdrawn. Keeping a step asked later out of sight and drawing
+     unseen steps first took "three options all shown" from 26% to 8% of a patient's later
+     questions, and made the one unseen option right 92% of the time (58% on the plain
+     draw, where chance is 33%): 67% by picking what is new, knowing nothing (46% plain).
+     It also left 26 ledger options never offered. The plain draw is itself tilted (58%,
+     and 51% by the numbers alone), because few steps stand beside each question. Ways in:
+     match the wrong options' seen-ness to the answer's; ask a patient's questions so the
+     pools do not overlap; more readings in the ledger; or a verdict that shows no numbers
+     (a lock decision). Check: over 2,000 days, P(right | seen) and P(right | unseen) within
+     five points of each other, and no ledger option never offered; a fresh review.
+   - Phase 2d: the screen, to the lock's criteria (7 is withdrawn). Check: `clinic_day_assert` and the
      craft gate.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 

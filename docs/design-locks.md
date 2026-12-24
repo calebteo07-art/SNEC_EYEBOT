@@ -2679,7 +2679,7 @@ That is the game's rule, and what makes not guessing worth choosing.
 **The summary.** The strip is no longer live: "Practice day · timed" or "· no timer". One
 sentence for the day ("The clinic closed 12 minutes late." or "on time"); right out of 16;
 critical steps missed as a count with the patients named; the minutes over, split into
-wrong answers and slow ones; the sheet with every row filled; then every miss in full: the
+wrong answers, "Not sure" and slow ones (`Summary.lost`); the sheet with every row filled; then every miss in full: the
 procedure, the done step, the first of the three, what I chose and whether it was not yet
 due, done already or "Not sure". A count on a heading equals the rows under it. One gold
 key, "Another day". A link from a miss to its deck or its case is a later phase.
@@ -2708,17 +2708,26 @@ coarse pointer. No new dependency, no generated art, no request while a day is p
 5. The allowance is the rule above for every question, the clock does not run in a hidden
    tab, and "No timer" plans the day with no allowance.
 6. "Not sure" on a critical step leaves the patient with no critical step missed.
-7. A patient's question does not show three options all shown, with their numbers, in that
-   patient's earlier verdicts, where the ledger has another (26% did in the mock's days).
+7. *Withdrawn 2026-12-24, criterion 7.* It read: a patient's question does not show three
+   options all shown, with their numbers, in that patient's earlier verdicts, where the
+   ledger has another (26% do). Phase 2c built it (a step asked later kept out of sight,
+   unseen steps drawn first) and took it out before it shipped: all-three fell to 8%, and
+   the one option a patient had not seen became the right answer 92 times in 100 (58
+   before), so a student who knows nothing scored 67% by picking what is new (46% before).
+   The plain draw stays. What replaces this criterion is a rule under which an option's
+   being seen says nothing about its being right; it is open in the backlog, and the screen
+   is not held to it.
 8. The summary's counts equal `summary(state)`, and it lists every miss.
 9. Keyboard only, start to summary; a screen-reader pass gives the state line before the
    options and the verdict's reason without the list.
 10. The craft gate passes on the route at all four sizes; a `clinic_day_assert` harness
     holds 2 to 6 and 8 against a pinned seed.
 
-**What the engine owes this lock, before the screen** (criteria 5, 6 and 7): an allowance
-for each decision, "Not sure" apart from a wrong answer in `summary`, and options that avoid
-the steps a patient's earlier questions showed.
+**What the engine owed this lock, before the screen** (criteria 5 and 6), paid on
+2026-12-24 with phase 2c: `Decision.allowance` and `allowanceFor`, with `planDay(…, timed)`;
+and "Not sure" apart from a wrong answer in `summary` (`unsure`, `lost`) and never in
+`missedCritical`. The clock that stops in a hidden tab is the screen's. Criterion 7 was
+withdrawn (see it).
 
 **Dropped, with why.** The patient's drawing (it taught nothing and cost the fold). The dark
 board (130 words read badly on dark, and its red and green carried state alone). The

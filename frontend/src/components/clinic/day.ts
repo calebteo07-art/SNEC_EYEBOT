@@ -28,13 +28,22 @@
  *     say is "this is done; of these three, which is still to do and comes first", and never
  *     "you have just done this, what is next". The stand taken is the nearest to the step
  *     asked that fits.
+ *   - The draw takes no account of what a patient's earlier questions showed. I tried it
+ *     (keep a step asked later out of sight, draw unseen steps first) and it made the option
+ *     a patient has not seen the right one 92 times in 100: a tell that needs no knowledge
+ *     (solo/JOURNAL.md, 2026-12-24, forty-sixth run). Until a rule leaves seen and unseen
+ *     options equally likely to be right, a plain draw is the fairer one.
  *   - The clock is the clinic's, in seconds. A patient answered right and in time takes
  *     exactly the minutes the case gives (`estimated_minutes`), so a perfect day ends on time
- *     and nobody waits. A wrong answer costs the step again, a slow one too, and the patients
- *     booked behind wait that long.
+ *     and nobody waits. A wrong answer costs the step again, "not sure" and a slow answer
+ *     too, and the patients booked behind wait that long.
+ *   - "In time" is the question's own allowance: real seconds that grow with the words
+ *     there are to read (`allowanceFor`). A day planned with no timer has none.
  *   - Scoring borrows two ideas from the station (tools/cases/station_score.py): every
- *     decision counts the same, and a critical step missed marks the patient not safe. The
- *     station grades steps performed, not their order: this is the game's rule, not its.
+ *     decision counts the same, and a critical step missed marks the patient. The station
+ *     grades steps performed, not their order: this is the game's rule, not its. A critical
+ *     step is missed by a wrong choice and never by "not sure": a guess risks the patient,
+ *     and saying so does not.
  *
  * Every sentence a student reads is a step's own `action`; the engine deals in step numbers.
  * A checklist's order is the order its steps are given in. frontend/tests/clinic_day_logic.mjs holds
@@ -50,13 +59,14 @@ export interface Patient { id: string; name: string; procedure: string; minutes:
 export type Why = "next" | "later" | "done";
 export interface Option { step: number; why: Why }
 /** A question: the step that is next, the step the screen names as done (null where the
- *  ledger has none behind it), the options in the order shown, and the clinic seconds it takes
- *  when answered right and in time. */
-export interface Decision { step: number; after: number | null; options: Option[]; share: number }
+ *  ledger has none behind it), the options in the order shown, the clinic seconds it takes
+ *  when answered right and in time, and the real seconds that is "in time" (null on a day
+ *  with no timer). */
+export interface Decision { step: number; after: number | null; options: Option[]; share: number; allowance: number | null }
 /** A patient's place in the day: `booked` is the clinic second they are due. */
 export interface Visit { patient: Patient; booked: number; decisions: Decision[] }
-/** `allowance` is the real seconds a question may take before it is slow; null is no limit. */
-export interface Day { seed: number; allowance: number | null; visits: Visit[] }
+/** `timed` is whether the day's questions have an allowance. */
+export interface Day { seed: number; timed: boolean; visits: Visit[] }
 
 /** The options a question has, the next step among them. */
 export const CHOICES = 3;
@@ -64,8 +74,17 @@ export const CHOICES = 3;
 export const DECISIONS = 4;
 /** The patients a day books. */
 export const PATIENTS = 4;
-/** The real seconds a question may take. */
-export const ALLOWANCE = 30;
+
+/** The real seconds a question may take before it is slow, by the words it shows (the step
+ *  named as done and the three options): ten seconds to decide and 0.4 s a word, rounded up
+ *  to five seconds, never under 30 or over 120. A flat 30 s could not be read in at 200
+ *  words a minute for one question in six. The numbers are the lock's, unmeasured on a
+ *  student. (In whole numbers, so that no rounding of 0.4 moves a step.) */
+export function allowanceFor(words: number): number {
+  if (!Number.isInteger(words) || words < 0) throw new RangeError(`a question shows a whole number of words, not ${words}`);
+  return Math.min(120, Math.max(30, 5 * Math.ceil((50 + 2 * words) / 25)));
+}
+const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 /** The ledger: for each checklist, the steps that may be asked, the steps that may stand
  *  beside each, and the sentence of every step named. */
@@ -183,7 +202,7 @@ export function pickPatients(pool: readonly Patient[], seed: number, count = PAT
    stand proves one, the last such stand named as `after`; else two "not yet", with the last
    of the step's "done" named where it has any; else (a step the ledger reads nothing as
    after) two "done" of the last stand that proves two. */
-function decisionsFor(patient: Patient, roll: () => number, ledger: Ledger): Decision[] {
+function decisionsFor(patient: Patient, roll: () => number, ledger: Ledger, timed: boolean): Decision[] {
   const { steps } = patient;
   if (!Number.isInteger(patient.minutes) || patient.minutes <= 0) throw new RangeError(`${patient.id} is booked for ${patient.minutes} minutes`);
   const seen = new Set<number>();
@@ -200,6 +219,7 @@ function decisionsFor(patient: Patient, roll: () => number, ledger: Ledger): Dec
     .slice(0, DECISIONS)
     .sort((a, b) => can.indexOf(a) - can.indexOf(b));
   const share = (patient.minutes * 60) / chosen.length;
+  const action = new Map(steps.map((s) => [s.number, s.action]));
   return chosen.map(({ step, later, done, stands }) => {
     const notYet = shuffled(later, roll).map((s): Option => ({ step: s.number, why: "later" }));
     let after: Step | null = done.length > 0 ? done[done.length - 1] : null;
@@ -210,25 +230,29 @@ function decisionsFor(patient: Patient, roll: () => number, ledger: Ledger): Dec
       after = stand.after;
       beside = [...notYet.slice(0, 1), ...proved].slice(0, CHOICES - 1);
     }
-    return { step: step.number, after: after?.number ?? null, share, options: shuffled<Option>([{ step: step.number, why: "next" }, ...beside], roll) };
+    const options = shuffled<Option>([{ step: step.number, why: "next" }, ...beside], roll);
+    const read = [...options.map((o) => o.step), ...(after ? [after.number] : [])];
+    const allowance = timed ? allowanceFor(read.reduce((n, at) => n + wordsIn(action.get(at)!), 0)) : null;
+    return { step: step.number, after: after?.number ?? null, share, allowance, options };
   });
 }
 
 /** The day: the patients in the order given, each booked for the second the one before is
- *  due to leave. */
-export function planDay(patients: readonly Patient[], seed: number, allowance: number | null = ALLOWANCE, ledger: Ledger = LEDGER): Day {
+ *  due to leave. `timed` false is the day with no timer: no question has an allowance. */
+export function planDay(patients: readonly Patient[], seed: number, timed = true, ledger: Ledger = LEDGER): Day {
   const roll = dice(seed);
   if (new Set(patients.map((p) => p.id)).size !== patients.length) throw new RangeError("a patient is booked twice in one day");
   let booked = 0;
   const visits = patients.map((patient) => {
-    const visit: Visit = { patient, booked, decisions: decisionsFor(patient, roll, ledger) };
+    const visit: Visit = { patient, booked, decisions: decisionsFor(patient, roll, ledger, timed) };
     booked += patient.minutes * 60;
     return visit;
   });
-  return { seed, allowance, visits };
+  return { seed, timed, visits };
 }
 
-/** One answer: the step chosen (null is "not sure"), and what it cost in clinic seconds. */
+/** One answer: the step chosen (null is "not sure"), whether it took longer than the
+ *  question's allowance, and what it cost in clinic seconds. */
 export interface Answer { chosen: number | null; right: boolean; slow: boolean; cost: number }
 /** A day being played: the plan and the answers so far. Never changed, only made again. */
 export interface State { day: Day; answers: Answer[] }
@@ -267,14 +291,16 @@ export function facing(state: State): Facing | null {
 }
 
 /** Answer the question in front: a step among its options, or null for "not sure". `seconds`
- *  is the real time the answer took. After the day has ended a press changes nothing. */
+ *  is the real time the answer took. The question's share of clinic time is spent once, once
+ *  more for an answer that is not right ("not sure" among them) and once more for a slow one.
+ *  After the day has ended a press changes nothing. */
 export function answer(state: State, chosen: number | null, seconds: number): State {
   const f = facing(state);
   if (!f) return state;
   if (chosen !== null && !f.decision.options.some((o) => o.step === chosen)) throw new RangeError(`step ${chosen} is not an option of this question`);
   if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError(`an answer takes zero seconds or more, not ${seconds}`);
   const right = chosen === f.decision.step;
-  const slow = state.day.allowance !== null && seconds > state.day.allowance;
+  const slow = f.decision.allowance !== null && seconds > f.decision.allowance;
   const cost = f.decision.share * (1 + (right ? 0 : 1) + (slow ? 1 : 0));
   return { day: state.day, answers: [...state.answers, { chosen, right, slow, cost }] };
 }
@@ -287,39 +313,49 @@ export function waiting(state: State): { patient: Patient; since: number }[] {
   return state.day.visits.slice(f.visit + 1).filter((v) => v.booked <= now).map((v) => ({ patient: v.patient, since: now - v.booked }));
 }
 
-/** A wrong answer: the step that was next, the step the screen had named as done, the step
- *  chosen (null for "not sure"), and whether that one was not due yet or done already. */
+/** An answer that was not right: the step that was next, the step the screen had named as
+ *  done, the step chosen (null for "not sure"), and whether that one was not due yet or done
+ *  already. */
 export interface Miss { patient: Patient; step: Step; after: Step | null; chosen: Step | null; why: "later" | "done" | "not-sure" }
-/** A patient answered for, in whole or in part. `waited` is the seconds between the booking
- *  and the chair; `safe` is no critical step missed. */
-export interface PatientResult { patient: Patient; asked: number; right: number; missedCritical: Step[]; safe: boolean; took: number; waited: number }
-/** The day so far. `safe` counts the patients with no critical step missed so far, the one in
- *  the chair among them; an empty day is finished. `over` is how late
- *  the day ended, and stays 0 until it has. */
-export interface Summary { finished: boolean; asked: number; right: number; safe: number; over: number; patients: PatientResult[]; misses: Miss[] }
+/** A patient answered for, in whole or in part. `unsure` counts the "not sure" answers, which
+ *  are not right and not wrong. `waited` is the seconds between the booking and the chair;
+ *  `missedCritical` is the critical steps a wrong choice was made at (never "not sure"), and
+ *  `safe` is that there are none. */
+export interface PatientResult { patient: Patient; asked: number; right: number; unsure: number; missedCritical: Step[]; safe: boolean; took: number; waited: number }
+/** The clinic seconds lost so far, by cause: an answer both wrong and slow is in two. */
+export interface Lost { wrong: number; unsure: number; slow: number }
+/** The day so far. Every answer is right, wrong or "not sure" (`unsure`), and `slow` counts
+ *  the slow ones of any kind. `safe` counts the patients with no critical step missed so far,
+ *  the one in the chair among them; an empty day is finished. `lost` adds up to what the
+ *  clock is ahead of a perfect day. `over` is how late the day ended, and stays 0 until it has:
+ *  it is then `lost`'s sum. `misses` are the wrong answers and the "not sure", in order. */
+export interface Summary { finished: boolean; asked: number; right: number; wrong: number; unsure: number; slow: number; safe: number; over: number; lost: Lost; patients: PatientResult[]; misses: Miss[] }
 
 export function summary(state: State): Summary {
   const { day, answers } = state;
   const patients: PatientResult[] = [];
   const misses: Miss[] = [];
+  const lost: Lost = { wrong: 0, unsure: 0, slow: 0 };
   let n = 0;
   let now = 0;
   for (const visit of day.visits) {
     if (n >= answers.length) break;
     const { patient } = visit;
-    const result: PatientResult = { patient, asked: 0, right: 0, missedCritical: [], safe: true, took: 0, waited: now - visit.booked };
+    const result: PatientResult = { patient, asked: 0, right: 0, unsure: 0, missedCritical: [], safe: true, took: 0, waited: now - visit.booked };
     for (const decision of visit.decisions) {
       if (n >= answers.length) break;
       const a = answers[n];
       n += 1;
       result.asked += 1;
       result.took += a.cost;
+      if (a.slow) lost.slow += decision.share;
       if (a.right) { result.right += 1; continue; }
+      if (a.chosen === null) { result.unsure += 1; lost.unsure += decision.share; } else lost.wrong += decision.share;
       const step = patient.steps.find((s) => s.number === decision.step)!;
       const chosen = a.chosen === null ? null : patient.steps.find((s) => s.number === a.chosen)!;
       const why = a.chosen === null ? "not-sure" : (decision.options.find((o) => o.step === a.chosen)!.why as "later" | "done");
       misses.push({ patient, step, after: patient.steps.find((s) => s.number === decision.after) ?? null, chosen, why });
-      if (step.critical) result.missedCritical.push(step);
+      if (step.critical && chosen) result.missedCritical.push(step);
     }
     result.safe = result.missedCritical.length === 0;
     now += result.took;
@@ -331,8 +367,12 @@ export function summary(state: State): Summary {
     finished,
     asked: answers.length,
     right: answers.filter((a) => a.right).length,
+    wrong: answers.filter((a) => !a.right && a.chosen !== null).length,
+    unsure: answers.filter((a) => a.chosen === null).length,
+    slow: answers.filter((a) => a.slow).length,
     safe: patients.filter((p) => p.safe).length,
     over: finished ? now - due : 0,
+    lost,
     patients,
     misses,
   };
