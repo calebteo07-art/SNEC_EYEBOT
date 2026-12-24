@@ -2882,10 +2882,19 @@ The mocks and the review added these:
 - New art.
 - The shell's HUD plate on other screens (this lock gives the HUD a plate only here).
 
-## 404, error and empty states, "After hours" — PROPOSED 2026-12-23
-Not approved yet: nothing here is built, and nothing gets built until I say yes. I formed it over
-four rounds of questions; the mock went through one fresh adversarial review (6/10), and every
-blocker and should-fix it raised is fixed in the mock or settled below.
+## 404, error and empty states, "After hours" — BUILT 2026-12-24
+Built under my general go-ahead of 2026-12-24 ("continue everything … take full autonomy"). I
+was shown the mock and have not commented on it, so this is **not my sign-off on the drawing**: the
+look stays open to my changes until I say otherwise. I formed it over four rounds of
+questions; the mock went through one fresh adversarial review (6/10), and every blocker and
+should-fix it raised is fixed. It ships only once a second reviewer scores the built screens 8/10
+or higher: SCORE_TBD.
+
+**Where it lives.** `frontend/src/components/lost/` (`lostModel.ts` holds every word and rule),
+`frontend/src/styles/lost.css`, `src/app/not-found.tsx`, the three `error.tsx` boundaries and
+`src/app/(lost)/`. The gates are `lost_logic.mjs`, `lost_assert.mjs` and seven craft-gate states.
+**To take it out**, revert its one feature commit: no table, endpoint, image or stored setting
+came with it.
 
 World map line (`docs/competition/roadmap.md`, row E): "Iris lost in the corridors". The clinic
 after closing: one dark corridor, one lamp, and a door for every place in the app.
@@ -2935,16 +2944,24 @@ from the art already in the app: no new image and no paid call.
   same five links for a pointer, hidden from the keyboard and screen readers so nothing is read
   twice. Pointing at a key or a door swings that door open. It stands outside the shell, so it has
   no HUD or tab bar: the keys are the way back. *Signed out:* only Home's door is lit, and the one
-  key is SIGN IN. An unknown `/admin/…` link gets the staff note.
+  key is SIGN IN. An unknown `/admin/…` link gets the staff note, for staff; anyone else
+  gets the corridor, like any other wrong link. A signed-out visitor to an unknown link under
+  `/homepage/` or `/cases/` is still sent to sign in first: `src/proxy.ts` does that before any page
+  is chosen, and I left it alone.
 - *Crash:* the boundary sits inside the shell, so the HUD and tabs keep working. The screen never
   shows the error's own message; it shows a short code, and the console logs the same code with the
   full error. RELOAD reloads the page, which also clears a stale chunk after a deploy.
 - *Failed load:* the sentence comes from `apiErrorMessage()`: what failed, then "Reload the page to
   try again."
+- *Which door, decided by what the server said:* a patient the tiers have not opened (403) is a lit
+  door marked Locked, with "Back to patients", because no reload would change it. The leaderboard
+  answers 200 with nobody in it when it cannot read the cohort; with no multiplier ladder in the
+  body that is a failed read, so the League's door is dark. The streak sheet says it is loading
+  until the read has really failed.
 - *Unknown is never zero:* while the pool has failed, the waiting room's LED board reads dashes for
   waiting and seen, not 0.
 
-**States covered.** (The streak sheet and the root crash reuse a piece and are not mocked.) 404 signed in and out; student crash; staff 404 and crash; root crash; waiting
+**States covered.** 404 signed in and out; student crash; staff 404 and crash; root crash; waiting
 room failed and empty; League failed and empty; consult failed and patient not found; quests,
 check-in, decks and streak sheet failed; offline on, off, and outside the shell; reduced motion.
 
@@ -2974,7 +2991,9 @@ check-in, decks and streak sheet failed; offline on, off, and outside the shell;
   beside it is already that deck. "The review mix still plays" stays.
 - *The League:* the error plate and the empty plate become its door card, in the League's own violet.
 - *Check-in:* when the question fails, Iris says "The gates are dark. Try a reload." instead of
-  asking which gate.
+  asking which gate. On a phone with no gates up (loading, or failed) her bubble takes its own room in
+  the column, because it used to reach up over the board; and each stop on the line is 4 to 8 px
+  taller, because the foot of every "IR 7" sign was cut off.
 - *The game shell:* the streak pill gives way to the signal pill while offline.
 
 **Unchanged.** The Tutor's failed reply on the board; the waiting room's own "no match" notes for a

@@ -46,7 +46,7 @@ for (const w of [inside, outside, unknown]) assert.match(w.line, /doesn’t exis
 const failed = Object.entries(NOTES).filter(([, n]) => n.kind === "failed");
 const empty = Object.entries(NOTES).filter(([, n]) => n.kind === "empty");
 assert.deepStrictEqual(failed.map(([k]) => k).sort(), ["casesFailed", "checkinFailed", "consultFailed", "decksFailed", "leagueFailed", "questsFailed", "streakFailed"]);
-assert.deepStrictEqual(empty.map(([k]) => k).sort(), ["casesEmpty", "consultMissing", "leagueEmpty"]);
+assert.deepStrictEqual(empty.map(([k]) => k).sort(), ["casesEmpty", "consultLocked", "consultMissing", "leagueEmpty"]);
 for (const [name, n] of failed) {
   assert.match(n.line, /^Couldn’t (load|open) /, `${name} names what failed`);
   assert.ok(n.line.endsWith(RELOAD_INSTRUCTION), `${name} ends with the reload`);

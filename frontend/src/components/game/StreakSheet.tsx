@@ -8,7 +8,9 @@ import { NOTES } from "@/components/lost/lostModel.ts";
 import type { StreakDetail } from "@/hooks/useProgress";
 import { WeekRow } from "./WeekRow.tsx";
 
-export function StreakSheet({ open, onClose, detail }: { open: boolean; onClose: () => void; detail: StreakDetail | undefined }) {
+export function StreakSheet({ open, onClose, detail, loading }: {
+  open: boolean; onClose: () => void; detail: StreakDetail | undefined; loading: boolean;
+}) {
   return (
     <Sheet open={open} onClose={onClose} title="Your streak" variant="sheet">
       {!open ? null : detail ? (
@@ -36,6 +38,8 @@ export function StreakSheet({ open, onClose, detail }: { open: boolean; onClose:
             Check in every weekday to keep your streak. Saturday and Sunday are rest days and never break it.
           </p>
         </div>
+      ) : loading ? (
+        <p className="gm-menu__sub" role="status">Loading your streak…</p>
       ) : (
         <DoorSlip note={NOTES.streakFailed} as="h3" reload="blue" data-testid="streak-failed" />
       )}

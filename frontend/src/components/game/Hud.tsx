@@ -32,7 +32,7 @@ const fmt = (n: number) => n.toLocaleString("en-SG");
 export function Hud() {
   const { user } = useAuth();
   const { data: avatar } = useAvatar();
-  const { data: progress, isError } = useProgress();
+  const { data: progress, isError, isPending } = useProgress();
   const { data: home } = useHome();
   const [sheet, setSheet] = useState<"account" | "streak" | null>(null);
 
@@ -158,7 +158,7 @@ export function Hud() {
       </div>
 
       <AccountSheet open={sheet === "account"} onClose={() => setSheet(null)} />
-      <StreakSheet open={sheet === "streak"} onClose={() => setSheet(null)} detail={detail} />
+      <StreakSheet open={sheet === "streak"} onClose={() => setSheet(null)} detail={detail} loading={isPending} />
     </header>
   );
 }

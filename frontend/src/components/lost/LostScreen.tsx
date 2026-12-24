@@ -11,15 +11,17 @@ import { lostWords, PLACES, type Room } from "./lostModel.ts";
 
 const never = () => () => {};
 
-/** False on the server and in the first client render, true from then on: who is signed in is
- *  read from this browser, which the server's HTML cannot know. */
-export function useInBrowser(): boolean {
-  return useSyncExternalStore(never, () => true, () => false);
+/** Who is signed in, or undefined until it is known: the server's HTML cannot know, and a
+ *  browser with the cookie but no saved user has to ask first. Null is signed out. */
+export function useWho() {
+  const { user, loading } = useAuth();
+  const inBrowser = useSyncExternalStore(never, () => true, () => false);
+  return !inBrowser || (loading && !user) ? undefined : user;
 }
 
 export function LostScreen() {
-  const { user } = useAuth();
-  const words = lostWords(useInBrowser() ? !!user : null);
+  const who = useWho();
+  const words = lostWords(who === undefined ? null : !!who);
   const [open, setOpen] = useState<Room | null>(null);
   const root = useRef<HTMLElement>(null);
   useIdlePause(root);

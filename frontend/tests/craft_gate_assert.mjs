@@ -214,21 +214,22 @@ CRAFT_STATES.push(
 );
 /* "After hours" (docs/design-locks.md, "404, error and empty states"): the 404, the crash, a door
    card failed and empty, a slip and the staff note. lost_assert drives every other failure; these
-   are one of each piece. Breaking a read is what the audit is of, so `expects` names the console
-   lines that breakage itself writes, and any other error still fails. */
+   are one of each piece. Breaking a read is what the audit is of, so `expects` names what that
+   breakage itself logs: the path that was broken on purpose, or the crash's own lines. An error
+   from anywhere else still fails. */
 const down = (r) => r.fulfill(J({ detail: "down" }, 500));
 const shows = (id) => (page) => page.waitForSelector(`[data-testid="${id}"]`, { timeout: 30000 });
 CRAFT_STATES.push(
-  { route: "/no/such/room", state: "404", enter: shows("lost"), expects: /status of 404/ },
+  { route: "/no/such/room", state: "404", enter: shows("lost"), expects: /\/no\/such\/room$/ },
   {
     route: "/homepage", state: "crash", enter: shows("crash"), expects: /^\[EyeBot [0-9A-F]{6}\]|^TypeError/,
     setup: (ctx) => ctx.route("**/api/home", (r) => r.fulfill(J({ quests: [null], chest: null, boost: null, league: null }))),
   },
-  { route: "/cases", state: "failed", enter: shows("cases-failed"), expects: /status of 500/, setup: (ctx) => ctx.route("**/api/cases", down) },
+  { route: "/cases", state: "failed", enter: shows("cases-failed"), expects: /\/api\/cases$/, setup: (ctx) => ctx.route("**/api/cases", down) },
   { route: "/cases", state: "empty", enter: shows("cases-empty"), setup: (ctx) => ctx.route("**/api/cases", (r) => r.fulfill(J({ cases: [] }))) },
-  { route: "/leaderboard", state: "failed", enter: shows("league-failed"), expects: /status of 500/, setup: (ctx) => ctx.route("**/api/leaderboard**", down) },
-  { route: "/checkin", state: "failed", enter: shows("checkin-failed"), expects: /status of 500/, setup: (ctx) => ctx.route("**/api/checkin/question", down) },
-  { route: "/admin/no-such-page", state: "staff 404", user: admin, enter: shows("staff-note"), expects: /status of 404/ },
+  { route: "/leaderboard", state: "failed", enter: shows("league-failed"), expects: /\/api\/leaderboard$/, setup: (ctx) => ctx.route("**/api/leaderboard**", down) },
+  { route: "/checkin", state: "failed", enter: shows("checkin-failed"), expects: /\/api\/checkin\/question$/, setup: (ctx) => ctx.route("**/api/checkin/question", down) },
+  { route: "/admin/no-such-page", state: "staff 404", user: admin, enter: shows("staff-note"), expects: /\/admin\/no-such-page$/ },
 );
 /* The staff room (docs/design-locks.md, "The staff room", 2026-12-16): every /admin route, as an
    admin so Accounts and Audit render, waiting until the room has read its data. */
@@ -295,7 +296,7 @@ for (const { route, state, enter, init, setup, user, vps, expects } of SCREENS) 
     if (setup) await setup(ctx);
     const page = await ctx.newPage();
     const errors = [];
-    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    page.on("console", (m) => { if (m.type() === "error") errors.push(/^Failed to load resource/.test(m.text()) ? `${m.text()} ${m.location().url}` : m.text()); });
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.goto(base + route, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);

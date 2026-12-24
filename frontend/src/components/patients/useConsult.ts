@@ -81,7 +81,7 @@ export function useConsult(caseId: string) {
 
   // ── The station (the typed station's state, kept in the same shape). ──
   const [station, setStation] = useState<StationData | null>(null);
-  const [loadError, setLoadError] = useState<"missing" | "api" | null>(null);
+  const [loadError, setLoadError] = useState<"missing" | "locked" | "api" | null>(null);
   const store = typeof window === "undefined" ? null : window.sessionStorage;
   const resumed = useRef(readSnapshot(caseId, store)).current;
   const wasResumed = useRef(hasProgress(resumed)).current;
@@ -196,7 +196,7 @@ export function useConsult(caseId: string) {
     fetch(`/api/cases/${caseId}/station`, { credentials: "include" })
       .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<StationData>; })
       .then((d) => { if (on) setStation(d); })
-      .catch((e: Error) => { if (on) setLoadError(e.message === "404" ? "missing" : "api"); });
+      .catch((e: Error) => { if (on) setLoadError(e.message === "404" ? "missing" : e.message === "403" ? "locked" : "api"); });
     return () => { on = false; };
   }, [caseId]);
 

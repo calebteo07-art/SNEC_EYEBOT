@@ -78,13 +78,13 @@ export function TalkScreen() {
       <div className="pt-doc" data-testid="consult-error">
         <div className="lc-hang">
           <Rods />
-          {c.loadError === "missing" ? (
-            <DoorCard note={NOTES.consultMissing} as="h1" data-testid="consult-missing">
-              <GameKey tone="gold" size="lg" href="/cases">Back to patients</GameKey>
-            </DoorCard>
-          ) : (
+          {c.loadError === "api" ? (
             <DoorCard note={NOTES.consultFailed} as="h1" data-testid="consult-failed">
               <GameKey href="/cases">Back to patients</GameKey>
+            </DoorCard>
+          ) : (
+            <DoorCard note={c.loadError === "locked" ? NOTES.consultLocked : NOTES.consultMissing} as="h1" data-testid={`consult-${c.loadError}`}>
+              <GameKey tone="gold" size="lg" href="/cases">Back to patients</GameKey>
             </DoorCard>
           )}
         </div>

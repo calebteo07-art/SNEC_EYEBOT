@@ -38,6 +38,8 @@ const b = await chromium.launch();
 async function boot(size, { user = student, setup, extra } = {}) {
   const [width, height, touch] = SIZES[size];
   const ctx = await seededContext(b, base, user, { width, height }, { reducedMotion: "reduce", ...touch, ...extra });
+  // mockApis answers /auth/me with the student whoever asks; signed out, the server says 401.
+  if (!user) await ctx.route("**/api/auth/me", (r) => r.fulfill(J({ detail: "Not signed in" }, 401)));
   if (setup) await setup(ctx);
   const page = await ctx.newPage();
   page.logs = [];
@@ -209,17 +211,20 @@ try {
     { id: "cases-failed", path: "/cases", api: ["**/api/cases", down()], says: /patients/, golds: 1 },
     { id: "cases-empty", path: "/cases", api: ["**/api/cases", (r) => r.fulfill(J({ cases: [] }))], empty: true, golds: 0 },
     { id: "league-failed", path: "/leaderboard", api: ["**/api/leaderboard**", down()], says: /board/, golds: 1 },
+    // The server's own fallback when it cannot read the cohort: 200, nobody, and no ladder.
+    { id: "league-failed", name: "league-outage", path: "/leaderboard", api: ["**/api/leaderboard**", (r) => r.fulfill(J({ entries: [], you_hidden: false, roles: [], division: 1, division_name: "Ember", division_multiplier: 1, division_multipliers: [], pool_size: 0, promote_count: 0 }))], says: /board/, golds: 1 },
     { id: "league-empty", path: "/leaderboard", api: ["**/api/leaderboard**", (r) => r.fulfill(J(EMPTY_LEAGUE))], empty: true, golds: 1 },
     { id: "consult-failed", path: "/cases/C001/talk", api: ["**/api/cases/C001/station", down()], says: /consult room/, golds: 1 },
     { id: "consult-missing", path: "/cases/C404/talk", api: ["**/api/cases/C404/station", down(404)], empty: true, golds: 1 },
+    { id: "consult-locked", path: "/cases/C004/talk", api: ["**/api/cases/C004/station", down(403)], empty: true, golds: 1 },
     { id: "quests-failed", path: "/homepage", api: ["**/api/home", down()], says: /quests/, golds: 1, slip: true },
     { id: "checkin-failed", path: "/checkin", api: ["**/api/checkin/question", down()], says: /question/, golds: 1, slip: true },
-    { id: "flash-topics-failed", path: "/flashcards", api: ["**/api/flashcards/topics", down()], says: /decks/, golds: 1, slip: true, below: ["phone", "small phone", "sideways 740", "sideways 667"] },
+    { id: "flash-topics-failed", path: "/flashcards", api: ["**/api/flashcards/topics", down()], says: /decks/, golds: 1, slip: true, below: ["phone", "small phone"] },
   ];
   for (const st of STATES) for (const size of ["laptop", "phone", "small phone", "sideways 740", "sideways 667"]) {
     const { ctx, page } = await boot(size, { setup: (x) => x.route(...st.api) });
     await go(page, st.path);
-    const at = `${st.id} ${size}`;
+    const at = `${st.name ?? st.id} ${size}`;
     try { await ready(page, T(st.id)); } catch { bad(`${at}: never appeared (${(await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 160)})`); await ctx.close(); continue; }
     const s = await look(page, T(st.id));
     check(s.golds === st.golds, `${at}: ${st.golds} gold key${st.golds === 1 ? "" : "s"} on screen`, String(s.golds));
@@ -273,6 +278,29 @@ try {
       const s = await look(page, T("streak-failed"));
       check(/streak/.test(s.text) && s.keyInView && s.keys.some((k) => /reload/i.test(k)), "the streak sheet says the streak did not load, with a reload in view", s.text);
     }, () => bad("the streak sheet never said its streak did not load"));
+    await ctx.close();
+  }
+
+  {
+    // Still loading is not failed.
+    const { ctx, page } = await boot("phone", { setup: (x) => x.route("**/api/progress", () => {}) });
+    await go(page, "/homepage");
+    await page.waitForSelector(T("hud-streak"), { timeout: 30000 });
+    await page.locator(T("hud-streak")).click({ force: true });
+    await page.getByText("Loading your streak").waitFor({ timeout: 8000 }).catch(() => {});
+    check((await page.getByText("Loading your streak").count()) === 1 && (await page.locator(T("streak-failed")).count()) === 0, "a streak still loading is not called a failure");
+    await ctx.close();
+  }
+  {
+    // A valid cookie with no saved user: nobody is told to sign in while the answer is coming.
+    const { ctx, page } = await boot("laptop", { setup: async (x) => {
+      await x.addInitScript(() => localStorage.removeItem("eyebot_user_v1"));
+      await x.route("**/api/auth/me", async (r) => { await new Promise((t) => setTimeout(t, 2500)); await r.fulfill(J(student)).catch(() => {}); });
+    } });
+    await go(page, "/no/such/room");
+    await ready(page, T("lost"));
+    check(!/sign in/i.test(await page.locator(T("lost")).innerText()), "404: nobody is told to sign in before we know they are out");
+    await page.waitForSelector(`${T("lost")}[data-doors]`, { timeout: 10000 }).then(() => ok("404: and the five doors light once we know"), () => bad("404: the doors never lit for a signed-in student with no saved user"));
     await ctx.close();
   }
 

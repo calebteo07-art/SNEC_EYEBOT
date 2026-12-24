@@ -5,8 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { useAuth } from "@/screens/AuthContext";
-import { LostScreen, useInBrowser } from "./LostScreen.tsx";
+import { LostScreen, useWho } from "./LostScreen.tsx";
 import { useCrashCode } from "./PowerCut.tsx";
 import { isStaffRole, STAFF_404, STAFF_CRASH } from "./lostModel.ts";
 
@@ -42,9 +41,9 @@ export function StaffCrash({ error }: { error: unknown }) {
 /** An unknown /admin link. Staff get the note in their own room; anyone else gets the corridor,
  *  like any other wrong link. Until the browser knows who it is, the wall and nothing on it. */
 export function StaffMissing() {
-  const { user } = useAuth();
-  if (!useInBrowser()) return <div className="sr"><div className="sr-wall" /></div>;
-  if (!isStaffRole(user?.role)) return <LostScreen />;
+  const who = useWho();
+  if (who === undefined) return <div className="sr"><div className="sr-wall" /></div>;
+  if (!isStaffRole(who?.role)) return <LostScreen />;
   return (
     <StaffRoom>
       <Note words={STAFF_404}><Link className="sr-btn sr-btn--primary" href="/admin">Back to Today</Link></Note>

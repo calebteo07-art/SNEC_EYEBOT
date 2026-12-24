@@ -90,6 +90,9 @@ export const NOTES = {
     "Nobody is on the board yet. The first Lumen anyone earns this week starts the race. It could be yours."),
   consultMissing: empty("consult", "Consult room", "Vacant", "Nobody in here",
     "This patient isn’t in your set, or the link is wrong. Your other patients are still waiting."),
+  // A link to a patient the tiers have not opened yet: a reload would never change it.
+  consultLocked: empty("consult", "Consult room", "Locked", "Not yet!",
+    "This patient isn’t unlocked yet. Their ticket in the waiting room says what to pass first."),
 } satisfies Record<string, Note>;
 
 // ── The crash, and the staff room's plain versions ──

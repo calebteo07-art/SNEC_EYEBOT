@@ -40,7 +40,7 @@ at `86b8686`, when Home, the Tutor and the first version of the voice consult we
 | S1 | Eyecon Studio | Tile grid | Iris's wardrobe: a mirror and hanging outfits | 2 | | Planned: propose a mock first |
 | S2 | Sign-in and first-run tour | Iris photo and a form | Iris's front door: you knock, Iris peeks through the peephole | 2 | | Planned: propose a mock first |
 | A | Staff console | Basic admin | Staff room: calm, data first, in the craft system | 3 | | Planned: propose a mock first |
-| E | 404, error and empty states | Plain pages | Iris lost in the corridors: small illustrated scenes | 3 | | Planned: propose a mock first |
+| E | 404, error and empty states | Plain pages | Iris lost in the corridors, "After hours": a dark clinic corridor where the door tells the truth | 3 | Caleb | **Built** (2026-12-24, look still open to my changes) |
 | | Cleanup | | Delete the legacy code the lanes freed on `competition`; a full harness sweep | 3 | Caleb | Planned (mine) |
 | G | Grounded sources in the Tutor | | Inside Iris's classroom, within the Tutor lock | | | **Open** |
 | T | Adaptive tutor: next activity, revision, readiness | | Home's quest board, within the Home lock | | | **Open** (flashcard hints wait for F) |
@@ -228,15 +228,17 @@ Two places, so two lanes: S1 (Studio) and S2 (sign-in and the first-run tour).
 - **The place:** a staff room: same brand, calm, no game decoration or hype copy, data first,
   laptop first, a full layout redesign in the craft system. It does not join the game shell.
 
-## Lane E: 404, error and empty states, Iris lost in the corridors (wave 3, planned)
+## Lane E: 404, error and empty states, Iris lost in the corridors (wave 3, built)
 
-- **Owns:** `frontend/src/app/not-found.tsx`, `frontend/src/screens/ErrorBoundary.tsx`,
-  `frontend/src/screens/OfflineBanner.tsx`, `frontend/src/aurora/components/ApiErrorNotice.tsx`,
-  `frontend/src/aurora/lib/apiError.ts`.
-- **The place:** Iris lost in the corridors, as small illustrated scenes.
-- **Brief:** a signed-in student who hits a bad URL is redirected to Home today; give them a
-  real not-found page. Error and empty states use the craft `EmptyState` and `ErrorState`.
-  When a screen lane needs an empty or error state, it uses these; it does not edit them.
+- **Owns:** `frontend/src/components/lost/`, `frontend/src/styles/lost.css`,
+  `frontend/src/app/not-found.tsx`, `global-error.tsx`, the `error.tsx` of each route group,
+  `frontend/src/app/(lost)/`, `frontend/src/screens/ErrorBoundary.tsx`,
+  `frontend/src/aurora/components/ApiErrorNotice.tsx`, `frontend/src/aurora/lib/apiError.ts`,
+  `lost_logic.mjs`, `lost_assert.mjs`.
+- **The place:** the clinic after closing: one dark corridor, one lamp, a door for every place.
+- **Brief:** when a screen lane needs a failed or empty state, it adds a note to `NOTES` in
+  `lostModel.ts` and shows it in a `DoorCard` (the screen's main read, with Iris) or a `DoorSlip`
+  (one part of a screen she already stands in); it does not draw its own.
 - **Watch:** an API error must say so and offer a reload, never fail silently (a past bug
   showed 0 XP with no message).
 
