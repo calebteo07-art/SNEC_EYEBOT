@@ -36,8 +36,10 @@ LEDGER = ROOT / "frontend" / "src" / "components" / "clinic" / "asks.json"
 CHECKLISTS = {c["procedure_name"]: c["steps"] for c in json.loads(SNAPSHOT.read_text(encoding="utf-8"))}
 ENTRIES = json.loads(LEDGER.read_text(encoding="utf-8"))["checklists"]
 
-# The engine's own numbers (day.ts: CHOICES, DECISIONS), spelled here so a ledger that
-# cannot fill a question or a patient fails in this file too.
+# BESIDE is the engine's (day.ts: CHOICES less the answer), spelled here so a ledger that
+# cannot fill a question fails in this file too. QUESTIONS is this file's floor: a patient
+# is asked one step, drawn, and a checklist read at fewer than four gives nearly the same
+# question every time it is booked.
 BESIDE = 2
 QUESTIONS = 4
 
@@ -81,7 +83,7 @@ def test_later_is_after_and_done_is_before(entry):
     order = [s["step_number"] for s in CHECKLISTS[entry["procedure"]]]
     asked = [ask["step"] for ask in entry["asks"]]
     assert asked == sorted(set(asked), key=order.index), "each step asked once, in the checklist's order"
-    assert len(asked) >= QUESTIONS, "a patient's full number of questions"
+    assert len(asked) >= QUESTIONS, "enough steps asked that a patient's question changes from day to day"
     for ask in entry["asks"]:
         at = order.index(ask["step"])
         beside = ask["later"] + ask["done"]

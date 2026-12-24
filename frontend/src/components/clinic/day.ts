@@ -1,7 +1,7 @@
 /* A day in the clinic: the engine. No screen, no network, no words of its own.
  *
  * A day is a list of booked patients. Each is a case with the checklist the station grades
- * it against. For each patient the engine asks a few times "what comes next?" and runs a
+ * it against. For each patient the engine asks once "what comes next?" and runs a
  * clinic clock on the answers.
  *
  *   - What is asked is the ledger's (asks.json), and nothing else. I read every sentence of
@@ -28,26 +28,37 @@
  *     say is "this is done; of these three, which is still to do and comes first", and never
  *     "you have just done this, what is next". The stand taken is the nearest to the step
  *     asked that fits.
- *   - A step has been shown to a patient's student once it was an option or the step named
- *     as done in one of that patient's earlier questions (a verdict prints all four, with
- *     their numbers). A wrong option that has been shown is drawn only when no step of its
- *     kind that has not been shown is left. A plain draw repeats wrong options, and the right
- *     answer was then the unfamiliar one twice as often as the familiar: a student who knew
- *     nothing and picked what was new scored 46%. The right answer is kept out of nothing: a
- *     step asked later may be shown before it is asked (by a patient's fourth question it
- *     nearly always has been). Hiding it as well made the one fresh option right 92 times in
- *     100. What this buys is measured on the real checklists, not proved, and it is partial:
- *     all later questions together, shown and fresh options are right about as often (32%
- *     and 35%), but a second question still favours the fresh option and a fourth the shown
- *     one, so by "shown" and the question's place a student who knows nothing scores 40%.
- *     And it does nothing about the larger tell, which is the order itself: every "done"
- *     option comes before `after`, and the answer before every "not yet", so a student who
- *     remembers step numbers from the verdicts can find the lowest one past `after`. That is
- *     the verdict's and the lock's to settle before a student sees this
- *     (solo/JOURNAL.md, 2026-12-24, forty-sixth and forty-seventh runs).
+ *   - A patient is asked one question, and a day's patients are on different checklists
+ *     where the pool has that many. So what a verdict prints of one checklist (its steps,
+ *     their numbers, what each was) is not asked about again that day. Four questions a
+ *     patient were tried first: a checklist is too short to give four questions twelve
+ *     different steps (19 of 20 were), the questions came in the checklist's order, and a
+ *     student who knew no eye care and remembered the verdicts was right on 68% of a
+ *     patient's later questions and 96% of the fourth. With a verdict that names only the
+ *     first of the three and the step chosen that was 58%; with the questions out of order
+ *     as well, 54%; with two questions a patient, 48%. Two questions that share no step
+ *     would have closed it, and two checklists have no such pair and six more have three or
+ *     fewer. With one question the same student is right 34% of the time, and chance is 33%
+ *     (solo/JOURNAL.md, 2026-12-24, forty-sixth to forty-eighth runs).
+ *   - What that does not close, each measured by the review of this change and none of it
+ *     the draw's: (1) 38 sentences are on more than one checklist ("Wash hands"; fifteen
+ *     shared by biometry and the OCT), so about one question in eleven shows a sentence a
+ *     verdict printed earlier that day, and on those memory is right about 44%. That is
+ *     mostly knowledge that carries. (2) The right answer is the longest of the three more
+ *     often than a third of the time: by length alone, 40%. (3) Over many days a student
+ *     who remembers only which sentences tend to be the answer reaches about 56% by day 30,
+ *     because a fifth of the wrong options are steps the ledger never asks and the answer
+ *     is the earliest of the three 57% of the time. (4) Where no step is named the answer
+ *     is the checklist's opener among later steps, and plain sense of how any appointment
+ *     goes ("greet" before "record") is right three times in four. The last two are the
+ *     ledger's to mend, before a student's score is taken to mean eye care.
+ *   - The step asked is drawn from all the ledger asks of the checklist, each as likely
+ *     as another, and the wrong options are drawn from what may stand beside it. The plan
+ *     draws from its own stream and not the one that picked the patients: from one stream
+ *     the day's first patient was asked some steps half as often as others.
  *   - The clock is the clinic's, in seconds. A patient answered right and in time takes
  *     exactly the minutes the case gives (`estimated_minutes`), so a perfect day ends on time
- *     and nobody waits. A wrong answer costs the step again, "not sure" and a slow answer
+ *     and nobody waits. A wrong answer costs the patient's minutes again, "not sure" and a slow answer
  *     too, and the patients booked behind wait that long.
  *   - "In time" is the question's own allowance: real seconds that grow with the words
  *     there are to read (`allowanceFor`). A day planned with no timer has none.
@@ -75,22 +86,21 @@ export interface Option { step: number; why: Why }
  *  when answered right and in time, and the real seconds that is "in time" (null on a day
  *  with no timer). */
 export interface Decision { step: number; after: number | null; options: Option[]; share: number; allowance: number | null }
-/** A patient's place in the day: `booked` is the clinic second they are due. */
+/** A patient's place in the day: `booked` is the clinic second they are due. `decisions`
+ *  holds the patient's one question (the clock and the summary count by question). */
 export interface Visit { patient: Patient; booked: number; decisions: Decision[] }
 /** `timed` is whether the day's questions have an allowance. */
 export interface Day { seed: number; timed: boolean; visits: Visit[] }
 
 /** The options a question has, the next step among them. */
 export const CHOICES = 3;
-/** The questions a patient is asked, where the checklist has that many to ask. */
-export const DECISIONS = 4;
-/** The patients a day books. */
-export const PATIENTS = 4;
+/** The patients a day books, one question each. */
+export const PATIENTS = 8;
 
 /** The real seconds a question may take before it is slow, by the words it shows (the step
  *  named as done and the three options): ten seconds to decide and 0.4 s a word, rounded up
  *  to five seconds, never under 30 or over 120. A flat 30 s could not be read in at 200
- *  words a minute for one question in six. The numbers are the lock's, unmeasured on a
+ *  words a minute for one question in ten. The numbers are the lock's, unmeasured on a
  *  student. (In whole numbers, so that no rounding of 0.4 moves a step.) */
 export function allowanceFor(words: number): number {
   if (!Number.isInteger(words) || words < 0) throw new RangeError(`a question shows a whole number of words, not ${words}`);
@@ -196,26 +206,27 @@ function shuffled<T>(items: readonly T[], roll: () => number): T[] {
   return out;
 }
 
-/** The day's patients: a different procedure each where there are enough, then others. Only
- *  cases with a patient's full number of questions, and (ids being different) the same
- *  whatever order they come in. */
+/** The day's patients: a different procedure each where there are enough, then others. The
+ *  procedures are drawn first and then a case of each, so a procedure with many cases is
+ *  booked no more often than one with a single case. Only cases the ledger has a question
+ *  for, and (ids being different) the same whatever order they come in. */
 export function pickPatients(pool: readonly Patient[], seed: number, count = PATIENTS, ledger: Ledger = LEDGER): Patient[] {
   const roll = dice(seed);
-  const able = pool.filter((p) => askable(p.procedure, p.steps, ledger).length >= DECISIONS).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const order = shuffled(able, roll);
-  const firsts = order.filter((p, i) => order.findIndex((o) => o.procedure === p.procedure) === i);
-  return [...firsts, ...order.filter((p) => !firsts.includes(p))].slice(0, count);
+  const able = pool.filter((p) => askable(p.procedure, p.steps, ledger).length > 0).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const kinds = shuffled([...new Set(able.map((p) => p.procedure))].sort(), roll);
+  const firsts = kinds.map((kind) => {
+    const of = able.filter((p) => p.procedure === kind);
+    return of[Math.floor(roll() * of.length)];
+  });
+  return [...firsts, ...shuffled(able.filter((p) => !firsts.includes(p)), roll)].slice(0, count);
 }
 
-/* A patient's questions: half of them critical steps and half not, drawn, where the ledger
-   has that many of each. Where one kind runs short the other fills its places (only one
-   kind can have any left over, so the order of the two fills decides nothing). The chosen
-   are asked in the checklist's order. Beside each: one "not yet" and one "done" where a
-   stand proves one, the last such stand named as `after`; else two "not yet", with the last
-   of the step's "done" named where it has any; else (a step the ledger reads nothing as
-   after) two "done" of the last stand that proves two. Each kind is drawn, and of what is
-   drawn the steps this patient has not been shown come first. */
-function decisionsFor(patient: Patient, roll: () => number, ledger: Ledger, timed: boolean): Decision[] {
+/* A patient's question: one step of those the ledger asks, each as likely as another.
+   Beside it: one "not yet" and one "done" where a stand proves one, the last such stand
+   named as `after`; else two "not yet", with the last of the step's "done" named where it
+   has any; else (a step the ledger reads nothing as after) two "done" of the last stand
+   that proves two. Each kind is drawn. */
+function decisionFor(patient: Patient, roll: () => number, ledger: Ledger, timed: boolean): Decision {
   const { steps } = patient;
   if (!Number.isInteger(patient.minutes) || patient.minutes <= 0) throw new RangeError(`${patient.id} is booked for ${patient.minutes} minutes`);
   const seen = new Set<number>();
@@ -225,46 +236,34 @@ function decisionsFor(patient: Patient, roll: () => number, ledger: Ledger, time
   }
   const can = read(patient.procedure, steps, ledger).filter((a) => a.fair);
   if (can.length === 0) throw new RangeError(`${patient.id} has nothing to ask: the ledger allows no question on its checklist as it stands`);
-  const critical = shuffled(can.filter((a) => a.step.critical), roll);
-  const others = shuffled(can.filter((a) => !a.step.critical), roll);
-  const half = DECISIONS / 2;
-  const chosen = [...critical.slice(0, half), ...others.slice(0, half), ...critical.slice(half), ...others.slice(half)]
-    .slice(0, DECISIONS)
-    .sort((a, b) => can.indexOf(a) - can.indexOf(b));
-  const share = (patient.minutes * 60) / chosen.length;
+  const { step, later, done, stands } = can[Math.floor(roll() * can.length)];
+  const drawn = (list: readonly Step[], why: Why) => shuffled(list, roll).map((s): Option => ({ step: s.number, why }));
+  const notYet = drawn(later, "later");
+  let after: Step | null = done.length > 0 ? done[done.length - 1] : null;
+  let beside = notYet.slice(0, CHOICES - 1);
+  const stand = (notYet.length > 0 ? stands : stands.filter((s) => s.done.length >= CHOICES - 1)).at(-1);
+  if (stand) {
+    after = stand.after;
+    beside = [...notYet.slice(0, 1), ...drawn(stand.done, "done")].slice(0, CHOICES - 1);
+  }
+  const options = shuffled<Option>([{ step: step.number, why: "next" }, ...beside], roll);
   const action = new Map(steps.map((s) => [s.number, s.action]));
-  const shown = new Set<number>();
-  const drawn = (list: readonly Step[], why: Why) => {
-    const order = shuffled(list, roll).map((s): Option => ({ step: s.number, why }));
-    return [...order.filter((o) => !shown.has(o.step)), ...order.filter((o) => shown.has(o.step))];
-  };
-  return chosen.map(({ step, later, done, stands }) => {
-    const notYet = drawn(later, "later");
-    let after: Step | null = done.length > 0 ? done[done.length - 1] : null;
-    let beside = notYet.slice(0, CHOICES - 1);
-    const stand = (notYet.length > 0 ? stands : stands.filter((s) => s.done.length >= CHOICES - 1)).at(-1);
-    if (stand) {
-      const proved = drawn(stand.done, "done");
-      after = stand.after;
-      beside = [...notYet.slice(0, 1), ...proved].slice(0, CHOICES - 1);
-    }
-    const options = shuffled<Option>([{ step: step.number, why: "next" }, ...beside], roll);
-    for (const o of options) shown.add(o.step);
-    if (after) shown.add(after.number);
-    const read = [...options.map((o) => o.step), ...(after ? [after.number] : [])];
-    const allowance = timed ? allowanceFor(read.reduce((n, at) => n + wordsIn(action.get(at)!), 0)) : null;
-    return { step: step.number, after: after?.number ?? null, share, allowance, options };
-  });
+  const shown = [...options.map((o) => o.step), ...(after ? [after.number] : [])];
+  const allowance = timed ? allowanceFor(shown.reduce((n, at) => n + wordsIn(action.get(at)!), 0)) : null;
+  return { step: step.number, after: after?.number ?? null, share: patient.minutes * 60, allowance, options };
 }
+
+/* What sets the plan's stream apart from the pick's, which is the seed's own. */
+const PLAN = 0x9e3779b9;
 
 /** The day: the patients in the order given, each booked for the second the one before is
  *  due to leave. `timed` false is the day with no timer: no question has an allowance. */
 export function planDay(patients: readonly Patient[], seed: number, timed = true, ledger: Ledger = LEDGER): Day {
-  const roll = dice(seed);
+  const roll = dice(seed ^ PLAN);
   if (new Set(patients.map((p) => p.id)).size !== patients.length) throw new RangeError("a patient is booked twice in one day");
   let booked = 0;
   const visits = patients.map((patient) => {
-    const visit: Visit = { patient, booked, decisions: decisionsFor(patient, roll, ledger, timed) };
+    const visit: Visit = { patient, booked, decisions: [decisionFor(patient, roll, ledger, timed)] };
     booked += patient.minutes * 60;
     return visit;
   });
@@ -300,7 +299,9 @@ function at(day: Day, n: number): { visit: number; index: number } | null {
 /** The question in front of the student, or null once the day has ended. `after` is the one
  *  step a screen names as done (the decision's, as the checklist has it). A screen prints no
  *  other step from before the one asked: a "done" option is among them, and so are steps the
- *  ledger never shows. Nothing here stops one that reads `patient.steps` for itself. */
+ *  ledger never shows. Nor a step's `category` or `critical` before the answer: by category
+ *  alone a student who knows nothing is right 48 times in 100. Nothing here stops a screen
+ *  that reads `patient.steps` for itself. */
 export interface Facing { visit: number; index: number; patient: Patient; decision: Decision; after: Step | null }
 export function facing(state: State): Facing | null {
   const where = at(state.day, state.answers.length);
@@ -311,7 +312,7 @@ export function facing(state: State): Facing | null {
 }
 
 /** Answer the question in front: a step among its options, or null for "not sure". `seconds`
- *  is the real time the answer took. The question's share of clinic time is spent once, once
+ *  is the real time the answer took. The patient's minutes are spent once, once
  *  more for an answer that is not right ("not sure" among them) and once more for a slow one.
  *  After the day has ended a press changes nothing. */
 export function answer(state: State, chosen: number | null, seconds: number): State {
@@ -337,7 +338,7 @@ export function waiting(state: State): { patient: Patient; since: number }[] {
  *  done, the step chosen (null for "not sure"), and whether that one was not due yet or done
  *  already. */
 export interface Miss { patient: Patient; step: Step; after: Step | null; chosen: Step | null; why: "later" | "done" | "not-sure" }
-/** A patient answered for, in whole or in part. `unsure` counts the "not sure" answers, which
+/** A patient answered for. `unsure` counts the "not sure" answers, which
  *  are not right and not wrong. `waited` is the seconds between the booking and the chair;
  *  `missedCritical` is the critical steps a wrong choice was made at (never "not sure"), and
  *  `safe` is that there are none. */

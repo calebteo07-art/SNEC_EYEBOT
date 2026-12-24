@@ -2610,8 +2610,13 @@ reviewer found none of the three fit to lock as drawn: the wording all three sha
 false for 45% of questions. It ranked the sheet first and asked for a merge, which I then
 mocked and measured. This is the brief for that merge. No screen is built yet.
 
-**Job.** Run a practice clinic: four booked patients, four questions each about the order of
-that patient's procedure, against a clinic clock. I see what a wrong or slow answer costs
+*Amended 2026-12-24, after the engine was measured against a student who remembers verdicts
+(backlog item 6, phase 2c-iii): the day is eight patients with one question each, not four
+with four. Everything below is written to that. What changed and why is under criterion 7
+and "Dropped"; what the change has not yet had drawn is under "The flow".*
+
+**Job.** Run a practice clinic: eight booked patients on eight different procedures, one
+question each about the order of that patient's procedure, against a clinic clock. I see what a wrong or slow answer costs
 the patients booked behind, and I leave knowing which steps I put in the wrong place.
 
 **The engine is the law.** `frontend/src/components/clinic/day.ts` plans the day, keeps the
@@ -2624,17 +2629,27 @@ nothing about why a step matters: the checklists do not.
 Three views, one at a time on a phone:
 - **The sheet**: the day as an appointment page. A row a patient: the booked time, the name,
   the procedure and its minutes, and one state in words ("Booked.", "Due now.", "Waiting 6
-  min.", "Next in. Called 6 min late.", "3 of 4 right · 5 min over"). It opens the day,
-  comes back between patients and is the summary's middle. Its one gold key is OPEN THE
-  CLINIC, then CALL THE NEXT PATIENT.
+  min.", "Next in. Called 6 min late.", and once answered what the answer was and what it
+  cost: "Right.", "Right, slow · 15 min over", "Not yet due · 15 min over", "Done already ·
+  15 min over", "Not sure · 15 min over"). It opens the day and is the summary's middle.
+  Its one gold key is OPEN THE CLINIC.
 - **The question**: a status strip pinned on top, at most 56 px: the clinic time, "6 min
-  late" or "on time", "1 waiting" or "nobody waiting", "Patient 2 of 4", and the time bar.
-  Under it one box that scrolls: the patient's name, age and procedure with "question 3 of
-  4"; the state line; the heading; three options; "Not sure". Nothing is pinned at the foot.
+  late" or "on time", "1 waiting" or "nobody waiting", "Patient 2 of 8", and the time bar.
+  Under it one box that scrolls: the patient's name, age and procedure, with the booked
+  time and "Called 6 min late." where they were; the state line; the heading; three
+  options; "Not sure". Nothing is pinned at the foot.
 - **The verdict** takes the question's place, never under it: a heading, one sentence of
   reason, one of cost, then the steps shown (the three options and the done step) as one
-  list in the checklist's order with their step numbers and a tag in words each. NEXT, the
-  gold key, is pinned at the foot ("Back to the sheet" after a patient's last question).
+  list in the checklist's order with their step numbers and a tag in words each. The gold
+  key, CALL THE NEXT PATIENT, is pinned at the foot ("Close the clinic" after the last).
+  The numbers and the tags stay: with one question a patient and eight procedures a day,
+  what a verdict prints of a procedure is not asked about again that day (criterion 7).
+- **The flow** *(amended, not yet drawn)*. With four questions a patient the sheet came back
+  between patients. With one it would come back after every answer and double the presses,
+  so on a phone the verdict's key goes straight to the next patient's question, the strip
+  carries what the sheet would have said, and a press on the strip opens the sheet. This is
+  mine and unmocked: the phase that builds the screen mocks it against the sheet coming
+  back every time, and gives both to its critic.
 - From 900 px wide the sheet stays beside the question, and the current row is marked.
 
 **The words are fixed, by the question's form.** Read over every form before any is changed.
@@ -2653,9 +2668,10 @@ Three views, one at a time on a phone:
   step 11." / "Done already." with "Step 1 comes before step 7, which is done." / "Not
   sure." with "Step 9 is the first of these three." The numbers are the list's, on screen.
   Under the list's title: "Other steps may lie between them."
-- *The cost.* "The clinic clock moves 3 min." / "Wrong answer: the clinic clock moves 6
-  min." / "Slow: the clinic clock moves 6 min." It is the game's rule and is said as one,
-  never as "the step is done again".
+- *The cost.* "The clinic clock moves 15 min." / "Wrong answer: the clinic clock moves 30
+  min." / "Slow: the clinic clock moves 30 min." A question is worth its patient's whole
+  visit, and a wrong, unsure or slow answer costs the visit's minutes again. It is the
+  game's rule and is said as one, never as "the procedure is done again".
 - *"Critical step missed"*, said in the verdict when it happens, on the sheet's row and in
   the summary. Never "not safe" beside a patient's name: the checklist marks a step
   critical, and the station grades steps performed, not their order. Whether a step is
@@ -2677,7 +2693,7 @@ sure", not as a wrong answer. A guess at a critical step risks the patient; aski
 That is the game's rule, and what makes not guessing worth choosing.
 
 **The summary.** The strip is no longer live: "Practice day · timed" or "· no timer". One
-sentence for the day ("The clinic closed 12 minutes late." or "on time"); right out of 16;
+sentence for the day ("The clinic closed 12 minutes late." or "on time"); right out of 8;
 critical steps missed as a count with the patients named; the minutes over, split into
 wrong answers, "Not sure" and slow ones (`Summary.lost`); the sheet with every row filled; then every miss in full: the
 procedure, the done step, the first of the three, what I chose and whether it was not yet
@@ -2708,23 +2724,24 @@ coarse pointer. No new dependency, no generated art, no request while a day is p
 5. The allowance is the rule above for every question, the clock does not run in a hidden
    tab, and "No timer" plans the day with no allowance.
 6. "Not sure" on a critical step leaves the patient with no critical step missed.
-7. *Withdrawn 2026-12-24, criterion 7.* It read: a patient's question does not show three
-   options all shown, with their numbers, in that patient's earlier verdicts, where the
-   ledger has another (26% do). Phase 2c built it (a step asked later kept out of sight,
-   unseen steps drawn first) and took it out before it shipped: all-three fell to 8%, and
-   the one option a patient had not seen became the right answer 92 times in 100 (58
-   before), so a student who knows nothing scored 67% by picking what is new (46% before).
-   *Amended later on 2026-12-24.* The draw now takes a wrong option the patient has not been
-   shown before one that has, and hides the answer from nothing. All later questions
-   together, a shown option is right 32% of the time and a fresh one 35% (24% and 47% under
-   the plain draw). It is not closed: by a question's place among the patient's four the
-   tilt remains (40% for a student who knows nothing, 46% before), and the review found the
-   larger tell untouched. Because the verdict prints step numbers and questions come in the
-   checklist's order, the lowest remembered number past the last answer is right on 61% of
-   later questions and 97% of fourth ones. **The verdict as locked above ("the steps shown
-   … with their step numbers and a tag in words each") is therefore open again**, and so
-   is four questions a patient in checklist order: backlog item 6, phase 2c-iii, decides
-   both before a screen is built.
+7. *Rewritten 2026-12-24.* What a verdict prints of a procedure is not asked about again
+   that day: a patient is asked one question, and a day's patients are on different
+   procedures (the engine's `pickPatients`; the screen books no day another way, and plans
+   it from the same seed). The logic test holds what
+   that buys over 4,000 days: a student who knows no eye care and remembers every verdict
+   of the day is right 33% to 34% of the time whatever they go by (whether a sentence was
+   met, what it was, its number), and under 40% at every place in the day. Chance is 33%.
+   *How it got here.* First this read "no question shows three options all shown in that
+   patient's earlier verdicts". Keeping the answers out of sight made the one unseen option
+   right 92 times in 100; taking fresh wrong options first evened "shown" against "fresh"
+   only when pooled. Then the whole of it was measured: with four questions a patient, in
+   checklist order, a student going by remembered numbers was right on 68% of a patient's
+   later questions and 96% of the fourth. A verdict with no numbers left 61%, one that
+   named only the first of the three and the step chosen 58%, questions out of checklist
+   order 54% to 71%, two questions a patient 48% to 50%. Two questions that share no step
+   would have closed it, and 2 of the 21 checklists have no such pair and 6 more have
+   three or fewer. One question a patient closes it on every checklist and keeps the
+   verdict whole.
 8. The summary's counts equal `summary(state)`, and it lists every miss.
 9. Keyboard only, start to summary; a screen-reader pass gives the state line before the
    options and the verdict's reason without the list.
@@ -2735,13 +2752,33 @@ coarse pointer. No new dependency, no generated art, no request while a day is p
 2026-12-24 with phase 2c: `Decision.allowance` and `allowanceFor`, with `planDay(…, timed)`;
 and "Not sure" apart from a wrong answer in `summary` (`unsure`, `lost`) and never in
 `missedCritical`. The clock that stops in a hidden tab is the screen's. Criterion 7 was
-withdrawn (see it).
+paid with phase 2c-iii: `PATIENTS` is 8, a patient has one `Decision`, and `pickPatients`
+draws the procedure before the case.
 
-**Dropped, with why.** The patient's drawing (it taught nothing and cost the fold). The dark
+**Dropped, with why.** Four questions a patient (criterion 7: what one verdict printed
+answered the next question, and no wording of the verdict stopped it). The patient's drawing (it taught nothing and cost the fold). The dark
 board (130 words read badly on dark, and its red and green carried state alone). The
 countdown ring and "0:19" (a second clock beside the clinic's, and pressure a tired reader
 does not need). The full sheet above a question on a phone (250 px: 54% of questions needed
 a scroll, against 8% without it).
+
+**Known and left**, from the review of that change (the engine's header has the numbers).
+None is the draw's, and the third and fourth are the ledger's to mend before a score here
+is taken to mean eye care (backlog item 6, phase 2c-iv, before the screen).
+- Sentences two procedures share ("Wash hands") can be met twice in a day: about one
+  question in eleven, where memory is right about 43 times in 100. Mostly knowledge that
+  carries.
+- The right answer is less often the shortest of the three: by length alone, 40 in 100.
+- Over many days, remembering only which sentences tend to be the answer reaches about 56
+  in 100 by day 30: a fifth of the wrong options are steps the ledger never asks, and the
+  answer is the earliest of the three 57 times in 100.
+- With no step named the answer is the earliest of three steps still to do, and plain sense
+  of how an appointment goes is right three times in four there.
+- The screen never shows a step's category, or that it is critical, before the answer: by
+  category alone a student who knows nothing is right 48 times in 100.
+- A wrong answer now costs the patient's whole visit again, up to 20 minutes, and a pure
+  guesser ends 74 minutes over a 111-minute day. It is a scoring rule and is said as one.
+  Whether it should be a flat cost is the screen phase's to try on a student's eye.
 
 **Out of scope.** Lumens, a stored day, the League, Iris, who is called first (phase 1c),
 the debrief from the case's notes (phase 3).
