@@ -521,18 +521,40 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The pick is by case, so Dilation is in most days. Pick the procedure first.
      - `pickPatients` and `planDay` draw from the same seed; give each its own stream.
      - A miss on a 20-minute case costs twice the clock of one on a 10-minute case.
-   - **In hand since 2026-12-24 04:35 UTC (forty-fourth cloud run): phase 2a, the engine
-     says where the student is.** A "done" option only beside a step the screen can name as
-     done and the ledger reads as after it. The concepts and the lock wait for it: a run
-     that finds this line and no phase 2a commit after 08:00 UTC may take it over.
-   - Phase 2's first constraint, from the review: a "done" option is fair only if the
-     screen says where the student is in the procedure. `facing().done` lists every step
-     before the one asked, the option itself and steps the ledger never shows among them:
-     the screen must not print it whole. Settle this in the concepts.
+   - Phase 2a (2026-12-24, `d44aa29`): **a question names one step as done.** `Decision.after`
+     is a step the ledger lists as done at the step asked. A "done" option stands only
+     beside an `after` the ledger reads as coming after it (a stand); where nothing proves
+     one, both wrong options are "not yet". 146 of the 150 are asked. `Facing.done` is gone.
+     What it left, for the lock and for whoever reads the ledger next:
+     - **The wording is the lock's first decision.** `after` is a fact and not the step
+       just before: 2.95 steps lie between it and the step asked on average, and the
+       fall-risk score (22) is asked after "history of falls" (16) with four assessments
+       unmade. The screen may say "this is done; of these, which is still to do and comes
+       first". It may not say "you have just done this, what is next".
+     - Sentences that read oddly as "done": I-Care 12 (a list of presses), Amsler 6 (a
+       manner), History 19 and 23 (one question of a block), PFAER 16 (a piece of a list),
+       NCT 7 ("if worn"), Distance 6 (an occluder can be picked up before the patient is
+       identified). The ledger let them stand beside a step; naming one as done is a new
+       use. Read each, and give the ledger a list of what may be named if any fails.
+     - **The Humphrey visual field's two cases are not booked**: its cleaning (13) has
+       nothing read as after it and one proved step behind it. I-Care 12 (the measurement
+       itself, critical), Cornea Topography 7 and Amsler 11 are not asked. Each comes back
+       with one more reading in the ledger (a relation among I-Care 6, 7 and 8; a `later`
+       for Humphrey 13), read by hand and reviewed. Never by loosening the engine.
+     - Cornea Topography and I-Care have exactly four questions now: the same four every
+       time, and one edited sentence unbooks them.
+     - 53% of questions are two "not yet": the earliest of three wins. More readings
+       between "done" steps (more stands) is what makes more of them two-sided.
+     - A screen can still read `patient.steps` and print every step before the one asked.
+       Nothing in the engine stops it: the lock must.
+     - Every seed plans another day than before this change. Harmless while no day is
+       stored; the first stored day pins the dice.
    - Phase 1c: who is called first. The order is the booking's today. Choosing it needs
      an urgency for each case, quoted from the case's own `management.immediate` or
      `triage_category` (five cases have one): a second ledger.
-   - Phase 2: concepts, a lock, then the screen. Check: its harness and the craft gate.
+   - Phase 2b: concepts and a lock, drawn on real questions from the engine with `after`
+     shown. Check: the lock in `docs/design-locks.md`, chosen by a fresh critic.
+   - Phase 2c: the screen. Check: its harness and the craft gate.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
 7. **Staff-console leftovers.** `deltaPct` in

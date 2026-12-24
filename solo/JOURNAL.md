@@ -2,6 +2,82 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-24: a question names one step as done (forty-fourth cloud run)
+
+- **Orient:** CI green at `a2aedf6`. No note from Caleb. A Thursday, `competition` ten
+  commits ahead: no sync. I pushed an "in hand" line to the backlog first (`166a251`) and
+  fetched before the build and before each push: nobody else pushed during the run.
+- **Item:** backlog item 6, a day in the clinic, phase 2. I took its first constraint alone
+  and called it phase 2a: the engine says where the student is. The concepts wait for it,
+  because every mock would have been drawn on questions that were not fair.
+- **Shipped:** `d44aa29`. No dependency, no screen, nothing a student can reach.
+  - `Decision.after`: one step the ledger lists as done at the step asked, or null.
+  - A "done" option stands only beside an `after` that the ledger reads as coming after
+    the option: `after`'s own entry lists it as done, or its entry lists `after` as not
+    yet, by what is left of those lists on the checklist in hand. I call the pair a stand.
+  - The forms: one "not yet" and one "done" where there is a stand (the nearest to the
+    step asked); else two "not yet", with the last of the step's "done" named; else two
+    "done" of the nearest stand that proves two. A step with none of these is not asked.
+  - `candidates` now says what the ledger still reads of a step, stands included, and
+    `askable` says whether that makes a fair question. `Facing.done` is gone; `Facing` and
+    `Miss` carry `after`. A step the ledger lists twice counts once.
+- **Decided, and why.**
+  - *Why a "done" option needs proof.* A student who knows D must come before N cannot
+    tell whether D has been done. If it has not, D is the answer; if it has, N is. Saying
+    "everything before is done" does not help: it is true in both cases.
+  - *Why one step and not the list.* Every step before the one asked would give the
+    option away and print rows the ledger never shows. One step the student must reason
+    from is a question; a list to match against is reading.
+  - *Why the proof is the ledger's and not the checklist's order.* Order inside a
+    checklist is often free. Only a pair somebody read is a pair I can hold a student to.
+  - *`after` is from the step's own "done" list*, so it is a step already read as fit to
+    stand beside the step asked. A wider rule (any step read as before it) found more
+    stands and would have named Amsler 8 beside 11, which the ledger says never meet.
+  - *Four questions and two patients are the price.* Amsler 11, Cornea Topography 7,
+    I-Care 12 and Humphrey 13 have no fair form, and the visual field falls to three
+    questions: its two cases are not booked. The last run brought it in; this one takes it
+    out again. An unprovable "done" was a question with two right answers, and one more
+    reading in the ledger brings each back. I did not make that reading in passing.
+- **The review** (a fresh subagent, given the diff and the invariants, told to print every
+  question and read it; 4,000 seeds a checklist, 34,000 fuzzed ledgers, about 40 mutants).
+  No must-fix. It found no "done" option that could be undone given `after`, no `after`
+  among the options, no near twin, and no "which comes first" with two answers. It did find:
+  - My comment worded the question "you have done this, what comes next", and that is
+    often untrue. I had drawn the stand at random for variety: 29% of "done" questions
+    named a step that was not the last one done, 3.5 steps from the answer. The fall-risk
+    score after "history of falls", with four assessments unmade. **Fixed** in two parts:
+    the stand is the nearest that fits, and the header says what a screen may claim ("this
+    is done; of these, which is still to do and comes first") and what it may not. The
+    fall-risk case stays, its only stand, so the wording is the lock's first decision.
+  - Comments that said more than the code: "(a last step)" for any step with nothing read
+    as after it, "the last step behind" for the last of its "done", and the removal of
+    `Facing.done` described as a guard when a screen can still read `patient.steps`.
+    **Fixed**, each to what is true.
+  - Three mutants of its own that passed: a miss naming the checklist's first step, a
+    two-"done" question naming the last "done" and not its stand, the last "done" taken by
+    number. And `facing().after` checked on real data only where it was null. **Fixed:**
+    each has a test, and every question of sixty random days checks the step named.
+  - A ledger list naming a step twice gave an option twice. **Fixed** in the engine; the
+    pytest already forbids it in the real ledger.
+  - Kept, in the backlog: six sentences that read oddly as "done", and what got worse.
+- **Test first:** I rewrote the test's first two sections, worked the stands out again in
+  it from the file, and watched it fail on the old engine at the first checklist. Then the
+  engine. Mutations in the tree with the originals written back: 34 planted faults, 33
+  caught, the control (the two ends of a reading tried in the other order) survived as it
+  should. Two survived on the way and each got a test: a "done" option not drawn, and a
+  step with nothing after it taking a stand that proves one.
+- **Numbers:** pytest 3,128 passed (no change: nothing under `tests/` moved). Logic
+  harnesses 66 of 66. Typecheck, slop detector (34 sources) and build clean. The logic test
+  takes 1.3 s. Of the 150 ledger questions: 43 can be two-sided, 78 two "not yet", 25 two
+  "done", 4 not asked; 127 stands. Over 1,000 picked days (16,000 questions): 28% two-sided,
+  53% two "not yet", 19% two "done"; 71% name a step, on average 2.95 steps before the one
+  asked. 68 of 70 cases can be booked. No browser harness ran: no route imports the engine.
+- **CI:** `d44aa29` green on the first attempt (run 51513248706): pytest, typecheck and build
+  with every browser harness, supply-chain audit. My push cancelled the run on `166a251`
+  (the backlog line), and this run covers both. I held this entry until it finished.
+- Next: item 6 phase 2b: concepts on real questions with `after` shown, a critic, the lock.
+  The lock's first decision is the question's wording.
+
 ## 2026-12-24: the clinic day asks only from a ledger read by hand (forty-third cloud run)
 
 - **Orient:** CI green at `01393b8`. No note from Caleb. A Thursday, `competition` ten

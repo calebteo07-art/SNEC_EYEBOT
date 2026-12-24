@@ -67,7 +67,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 - Never `next start` under the standalone build; `scripts/start-harness.sh` serves it, on
   `HARNESS_PORT=3177` (3000 is shared on the laptop).
 - A gate piped into `head` or `tail` reports the pipe's exit status. Read the gate's own.
-- Run pytest from the clone root, so Python imports this clone and not another checkout.
 - If persisted client state changes shape, bump `PERSIST_SCHEMA_VERSION`.
 - In the cloud `/opt/pw-browsers` holds another Chromium build than this repo's Playwright
   asks for. Symlink its `chromium-*`, `chromium_headless_shell-*` and `ffmpeg-*` folders into
@@ -100,7 +99,7 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   harness that waits for the root never sees them. Ask the route, and record the frame the
   element is added in.
 - In the cloud the system Python is 3.13 and its pip can't install the requirements. Make a
-  venv with `python3.12 -m venv <scratch>/venv` and run pytest with that venv's python.
+  venv with `python3.12 -m venv <scratch>/venv` and run pytest with that venv's python, from the clone root.
   Start it and `npm ci` first, each in its own command.
 - Next 16 prints no sizes from `next build`: `node frontend/scripts/solo_baseline.mjs` does.
 - A layout check that flakes may be right. Before touching its wait, record every commit with
@@ -147,9 +146,14 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   Find the case in the data where the rule has a choice (short sight, two views) first. A
   claim that something "is in the backlog" is true only if the backlog is in the commit.
   And a pattern found twice in a file is a "no match" too: anchor it to the line before.
-- A mutation script rewrites the files it mutates and writes the originals back at the end.
-  Never edit those files while it runs (my edit would be undone), and never start the full
-  pytest beside it. A mutant that a correct ledger hides is a rule with no test of its own.
+- A mutation script rewrites its files and writes them back at the end: never edit them
+  while it runs, never start pytest beside it. A mutant a correct ledger hides is a rule
+  with no test of its own.
+- A field is not yet a sentence. On 2026-12-24 I wrote "you have done this, what comes
+  next" over a step that is done, and the reviewer measured 3.5 steps between it and the
+  answer. Before a comment words what a screen will say, print the cases and read the
+  sentence over each. And an item that will outlast the next hourly start gets an "in hand"
+  line pushed to the backlog first, with a time after which another run may take it.
 - To see a harness fail on the old build, stash `src/` for the build only and pop it before
   the harness runs: the harness imports `src/`, and with the old module it agrees with the
   old screen. And a bound with a cap (`min(10, n + 3)`) can fail only below the cap: on
