@@ -64,8 +64,12 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
 
 ## Lessons
 
-- Never `next start` under the standalone build; `scripts/start-harness.sh` serves it, on
-  `HARNESS_PORT=3177` (3000 is shared on the laptop).
+- A fairness number pooled over everything can be two tilts cancelling. On 2026-12-24 mine
+  was 32% against 35%, and by the question's place it was -18 and +18. Before a balance is
+  claimed, split it by everything the student can see (the question's place, the checklist)
+  and play the student who remembers roles and numbers, not only "seen". And read what an
+  earlier run passed over: the rule that shipped was one it had tried and judged by another
+  number.
 - A gate piped into `head` or `tail` reports the pipe's exit status. Read the gate's own.
 - If persisted client state changes shape, bump `PERSIST_SCHEMA_VERSION`.
 - In the cloud `/opt/pw-browsers` holds another Chromium build than this repo's Playwright

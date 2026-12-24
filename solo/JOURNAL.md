@@ -2,6 +2,66 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-24: fresh wrong options first, and the tell that is the order (forty-seventh cloud run)
+
+- **Orient:** CI green at `4108cb9`. No note from Caleb. A Thursday, `competition` ten
+  commits ahead: no sync. I pushed an "in hand" line first (`20ff2fe`) and fetched before
+  each build and the push: nobody else pushed during the run.
+- **Item:** backlog item 6, a day in the clinic, phase 2c-ii: a draw under which "seen
+  before" says nothing about "right". I took it before the screen because the lock's
+  verdict prints step numbers.
+- **Shipped:** `358f12b`. No dependency, no screen, nothing a student can reach.
+  `drawn` in `day.ts`: each kind of wrong option is drawn as before, and of what is drawn
+  the steps this patient has not been shown (as an option or as the step named done) come
+  first. The answer is hidden from nothing. A patient's first question is the old one.
+- **What I tried on the way, with the numbers** (2,000 days, 24,000 later questions).
+  - *No option shown twice to a patient.* Impossible: I counted every set of four
+    questions on every checklist, and on 19 of 20 not one set has twelve different steps
+    to show (Aberrometry: 3 sets of 35).
+  - *Wrong options as familiar as the answer* (shown beside a shown answer, fresh beside a
+    fresh one): 27% and 42%, and three options all shown went from 26% to 43%.
+  - *Weights by how many wrong options are shown*, and every fair form of question instead
+    of the one the engine takes: a dozen settings, all within a point or two of the plain
+    rule. I kept the rule with no numbers in it.
+  - *Fresh first* (what shipped): a shown option right 31.8%, a fresh one 35.1% (24.4% and
+    47.1% before); the best choice by "shown" alone 35.6% (46.1%). The forty-sixth run had
+    tried this first, judged it only by "three options all shown", and passed it over.
+- **The review** (a fresh subagent, given the diff and the claims as claims, 5,000 days on
+  its own seeds, 24 mutants of its own). The rule holds (0 violations in 102,175 option
+  groups rebuilt from the ledger), the first question is unchanged in all 20,000, and
+  nothing else in a plan moved. Then what I had not measured:
+  - **My balance was a cancellation.** Shown minus fresh is -18 points on a patient's
+    second question, -8.5 on the third, +18 on the fourth; by checklist from -50 to +27.
+    A student knows which question it is: by "shown" and place, 40.1% (46.3% before).
+  - **The larger tell is the order, and I did not move it.** Every "done" is before
+    `after`, the answer before every "not yet", and questions come in checklist order.
+    "The lowest remembered number past the last answer" is right 61% of later questions
+    (53% before) and 97% of fourth ones (92%). "Pick what was 'not yet' before" 50% (41%).
+    A table learned from numbers and roles 65% (69%): the ceiling is where it was.
+  - The commonest pair of wrong options for a question: 43% of the time (38%). Two
+    options never offered (I had found them; its reason for one was better than mine).
+  - Tests that could not fail (`best >= 1/3`, two counts), and one mutant alive: a roll
+    more a question, since no plan was written out.
+- **Decided: it ships, said as what it is.** At every kind of student the review played,
+  the best simple strategy is level or lower than before: by "shown" 46 to 36 (40 with the
+  place), by roles 57 to 52, by numbers 63 to 61, learned 69 to 65. The costs are the
+  repeated pairs and two options. What I had written was false, so the harness's heading
+  and the engine's comment now say "partial"; the harness holds the tilt by place under
+  42% so a change that worsens it is seen, and one plan is written out. The lock's verdict
+  (numbers and tags) is open again, and phase 2c-iii comes before the screen: the screen as
+  locked would hand a student 61%.
+- **Test first:** the new tests ran red on the old engine at an assertion (step 6 beside a
+  question that had two fresh steps). Then 13 planted faults after the last test edit, 13
+  caught by an assertion, and the control (the same order by a stable sort) survived.
+- **Numbers:** pytest 3,128 passed. Logic harnesses 66 of 66. Typecheck, slop detector (34
+  sources) and build clean. The logic test takes 3.9 s (1.0 s before: 2,000 days). No
+  browser harness ran: no route imports the engine.
+- **CI:** `358f12b` green on the first attempt (run 51570609860): pytest, typecheck and build
+  with every browser harness, supply-chain audit. My push cancelled the run on `20ff2fe`
+  (the backlog line), and this run covers both. I held this entry until it finished.
+- Next: item 6 phase 2c-iii, the order as a tell: concepts for the verdict and for how a
+  patient's questions are chosen, a critic, and the lock amended. Then phase 2d, the screen.
+
 ## 2026-12-24: an allowance by the words, "not sure" apart, and a rule I took out (forty-sixth cloud run)
 
 - **Orient:** CI green at `ca172db`. No note from Caleb. A Thursday, `competition` ten
