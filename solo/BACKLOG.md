@@ -689,6 +689,8 @@ journal. Epics ship one phase per run, and every phase works on its own.
      Held by `clinic_kept_logic.mjs` and `clinic_day_assert` section 7. What it left:
      - No key on the screen forgets what is kept. A line on the sheet with a quiet key
        ("Forget them"), said done only once the device is read back. Concepts and a critic.
+       **In hand since 2026-12-25 04:45 UTC** (the fifty-third cloud run); another run may
+       take it after 08:00 UTC.
      - A step whose sentence has changed, or whose procedure left the pool, stays on the
        device unasked for ever. Drop a miss the ledger no longer asks of the checklist in
        hand, at the student's own next write.
