@@ -2931,11 +2931,46 @@ plays it. An independent reviewer read the build, and what it found is in here.
   which step is still owed is right every time. That is the practice, and the day's score
   is not kept. A student who remembers which procedure they missed can also tell from the
   sheet which patient will ask it.
-- *Left.* No key on the screen forgets what is kept (clearing the site's data does). A
+- *Left.* A key that forgets what is kept came with phase 2f, below. A
   step whose sentence has since changed, or whose procedure has left the pool, stays on the
   device unasked. A student who plays daily and never misses writes nothing, and their
   empty place is no place: nothing is lost by it. A link from a miss to its deck is still
   a later phase.
+
+**Built (phase 2f, 2026-12-25): a key that forgets what is kept.** Three concepts were
+mocked on the built sheet (a quiet key under the header's sentence, asked again in place; a
+link at the sentence's end that forgets at one press, with Undo; a section under the
+patients) and read by an independent critic, who chose the third with the first's question.
+The words are in `words.ts`, the rule is `forget` in `kept.ts`, and `clinic_day_assert`
+section 8 plays it.
+- *Where.* A section under the sheet's last row, before the day opens: the heading "Kept
+  on this device", "Steps you missed, to be asked again another day." and one plain
+  outlined key, "Forget my missed steps". It is drawn only where the device holds a step
+  for this student. Under the rows it costs the fold nothing (in the header it added a
+  line where the header is already longest), a thumb scrolling the page does not cross it,
+  and it is far from the gold key. It is never gold and never red.
+- *Never which, never how many.* A step or a procedure named there would be the answer to
+  one of today's questions.
+- *Asked once more, in place.* "Forget the steps kept for you on this device?", and where
+  today's day asks a kept step, "Today will be planned again without them." Two keys:
+  "Keep them" comes up at the resting key's place, as wide as it, and takes the focus;
+  "Forget them" is beside it or under it, so no point of the resting key is over it. A
+  second Enter keeps. A pointer's press on either waits a quarter of a second, as on a new
+  view, and "Forget them" never counts the second click of one gesture, however slow (the
+  first build let a double click half a second apart forget: the reviewer found it).
+  Opening the clinic with the question up keeps them.
+- *What goes.* This student's record, the mark with it. Every other student's record is
+  as it was, the first of them at the head; where there is none, the device's entry
+  itself is removed.
+- *What is said after.* Only once the device has been read back and holds no step of the
+  student's: "Forgotten. No step of yours is kept on this device.", with "Today was
+  planned again without them." where it was. The sentence takes the focus and stays under
+  its heading until the clinic opens; the sheet above it is the seed's own day. Where the
+  device did not take the change, or cannot be read: "This device could not forget them.
+  Your missed steps may still be kept.", as an alert, with the key there to try again.
+- *Dropped, with why.* Undo: "forgotten" over a copy still held is false, and on a shared
+  phone the next student could press it. A dialog, a toast, a count, a pointer to the
+  section from the header.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over

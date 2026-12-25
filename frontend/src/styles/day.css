@@ -255,6 +255,33 @@
 .cd-miss__h { margin: 0; font: 700 var(--ct-size-16) / 1.3 var(--ct-font-display); }
 .cd-miss__line { margin: 0; overflow-wrap: anywhere; }
 
+/* ── Under the sheet's rows, where the device holds a step missed: what is kept, and a
+      plain key that forgets it. Outlined and never gold: the one gold key opens the clinic.
+      "Keep them" comes up where the resting key was. ── */
+.cd-kept { display: grid; gap: var(--ct-space-2); }
+.cd-kept .cd-h3 { margin: 0; }
+.cd-kept [tabindex="-1"]:focus { outline: none; }
+.cd-kept [tabindex="-1"]:focus-visible { outline: 3px solid var(--gm-ring); outline-offset: 3px; }
+.cd-kept__failed { color: var(--ct-danger-700); font-weight: 600; }
+.cd-kept__keys { display: flex; flex-wrap: wrap; gap: var(--ct-space-3); }
+.cd-kept__key {
+  min-height: var(--ct-target);
+  padding: 0 var(--ct-space-3);
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-surface);
+  color: var(--ct-text);
+  font: 600 var(--ct-size-14) / 1 var(--ct-font-text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.cd-kept__key:focus-visible { outline: 3px solid var(--gm-ring); outline-offset: 3px; }
+/* "Keep them" is as wide as the resting key it takes the place of: the resting label,
+   unseen and with no height, sets its width, so a second press where the first was is
+   never on "Forget them". */
+.cd-kept__key--keep { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; }
+.cd-kept__key--keep::after { content: attr(data-wide); height: 0; overflow: hidden; visibility: hidden; }
+
 /* ── The sheet beside a question. On a phone it is behind the strip's key: one view at a
       time. From 900px it stays, and the key is gone. ── */
 .cd-side {

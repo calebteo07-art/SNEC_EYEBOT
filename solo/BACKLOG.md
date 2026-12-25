@@ -687,10 +687,6 @@ journal. Epics ship one phase per run, and every phase works on its own.
      bring it back from another day on, half a day at most, until a right answer on another
      day. The lock's "Built (phase 2e)" has the rules, the words and what a reviewer found.
      Held by `clinic_kept_logic.mjs` and `clinic_day_assert` section 7. What it left:
-     - No key on the screen forgets what is kept. A line on the sheet with a quiet key
-       ("Forget them"), said done only once the device is read back. Concepts and a critic.
-       **In hand since 2026-12-25 04:45 UTC** (the fifty-third cloud run); another run may
-       take it after 08:00 UTC.
      - A step whose sentence has changed, or whose procedure left the pool, stays on the
        device unasked for ever. Drop a miss the ledger no longer asks of the checklist in
        hand, at the student's own next write.
@@ -707,6 +703,32 @@ journal. Epics ship one phase per run, and every phase works on its own.
        order tried; weakest first needs a count, which criterion 11 does not allow.
      - The sheet has two more lines above the first row: at 320x568 one patient's name is
        above the key at rest.
+   - Phase 2f (2026-12-25): **a key that forgets what is kept.** Under the sheet's rows,
+     where the device holds a step of the student's: "Kept on this device", one plain key,
+     the question asked once more in place ("Keep them" at the resting key's place and as
+     wide as it), and "Forgotten" only once the device is read back. `forget` in `kept.ts`
+     takes the student's record and mark off the device and leaves every other record.
+     The lock's "Built (phase 2f)" has the rules; `clinic_day_assert` section 8 and
+     `clinic_kept_logic.mjs` hold them. What it left, from its review:
+     - "Steps you missed, to be asked again another day." (and the header's sentence) is
+       not true of a kept step whose procedure has left the pool or whose sentence has
+       changed: it is never asked. The item above (drop such a miss at the next write)
+       makes the sentence true.
+     - A record of `{who, missed: []}` (the last owed step let go) or one holding only
+       steps the ledger no longer asks shows no section, and the mark stays on the device
+       with no key to take it off. `put` with nothing kept should write what `forget`
+       writes; its tests in section 4 of the logic test hold today's shape and change with
+       it, said as a change of rule.
+     - On a laptop the three keys are 24 px tall (`--ct-target` under a fine pointer), as
+       the timer's two are.
+     - "Forgotten" is decided from one read of the device and the sheet planned from the
+       next: another tab writing between the two is untested.
+     - A comment in `DayScreen.tsx` from phase 2d says a held key does not repeat. On a
+       button a held Enter does: at the forget key it goes between asking and keeping, and
+       never forgets (focus is on "Keep them"). Reword the comment.
+     - Whether the screen is mounted again when the signed-in student changes is unread;
+       what came of a forgetting is keyed to the student's mark, so it is not shown to the
+       next one either way. No harness signs a second student in.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
 7. **Staff-console leftovers.** `deltaPct` in

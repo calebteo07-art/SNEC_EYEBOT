@@ -283,7 +283,20 @@ assert.equal(W.backLine("yesterday", true, false), "You missed this step yesterd
 assert.equal(W.backLine("3 days ago", false, false), "You missed this step 3 days ago.");
 assert.equal(W.backLine("before", true, false), "You missed this step on an earlier day.");
 assert.equal(W.KEPT_MISSES, "These steps are kept on this device, to be asked again another day.");
-for (const text of [W.KEEPS, W.backToday(1), W.backToday(2), W.KEPT_MISSES, ...["yesterday", "3 days ago", "before"].flatMap((since) => [true, false].flatMap((right) => [true, false].map((written) => W.backLine(since, right, written))))]) {
+/* The key that forgets what is kept: every sentence and label, and that today is said to
+   be planned again only where it is. */
+assert.equal(W.KEPT_TITLE, "Kept on this device");
+assert.equal(W.KEPT_REST, "Steps you missed, to be asked again another day.");
+assert.equal(W.FORGET_KEY, "Forget my missed steps");
+assert.equal(W.forgetAsk(true), "Forget the steps kept for you on this device? Today will be planned again without them.");
+assert.equal(W.forgetAsk(false), "Forget the steps kept for you on this device?");
+assert.equal(W.KEEP_KEY, "Keep them");
+assert.equal(W.FORGET_YES, "Forget them");
+assert.equal(W.forgotLine(true), "Forgotten. No step of yours is kept on this device. Today was planned again without them.");
+assert.equal(W.forgotLine(false), "Forgotten. No step of yours is kept on this device.");
+assert.equal(W.FORGET_FAILED, "This device could not forget them. Your missed steps may still be kept.");
+assert.notEqual(W.FORGET_KEY, W.FORGET_YES, "the resting key and the key that forgets are told apart by their words");
+for (const text of [W.KEPT_TITLE, W.KEPT_REST, W.FORGET_KEY, W.forgetAsk(true), W.forgetAsk(false), W.KEEP_KEY, W.FORGET_YES, W.forgotLine(true), W.forgotLine(false), W.FORGET_FAILED, W.KEEPS, W.backToday(1), W.backToday(2), W.KEPT_MISSES, ...["yesterday", "3 days ago", "before"].flatMap((since) => [true, false].flatMap((right) => [true, false].map((written) => W.backLine(since, right, written))))]) {
   assert.ok(!BANNED.test(text), `"${text}" says what the lock forbids`);
   assert.ok(!/score|\bcount\b/i.test(text) && !/\d/.test(text.replace(/\d+ days ago/, "")), `"${text}" gives a number that is not a day`);
 }

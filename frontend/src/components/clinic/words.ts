@@ -63,6 +63,18 @@ export function rules(patients: number, timed: boolean): string {
  *  before anything is written. */
 export const KEEPS = "A step you miss is kept on this device, to be asked again another day.";
 export const backToday = (asked: number) => (asked === 1 ? "One of today's questions is a step you missed on an earlier day." : "Some of today's questions are steps you missed on an earlier day.");
+/** Under the sheet's rows, where the device holds a step of this student's: what is kept,
+ *  and a key that forgets it. Never which steps or how many. Asked once more in place;
+ *  `back` is whether today's day asks a kept step, and so is planned again without it.
+ *  `forgotLine` is said only once the device, read back, holds no step of the student's. */
+export const KEPT_TITLE = "Kept on this device";
+export const KEPT_REST = "Steps you missed, to be asked again another day.";
+export const FORGET_KEY = "Forget my missed steps";
+export const forgetAsk = (back: boolean) => `Forget the steps kept for you on this device?${back ? " Today will be planned again without them." : ""}`;
+export const KEEP_KEY = "Keep them";
+export const FORGET_YES = "Forget them";
+export const forgotLine = (back: boolean) => `Forgotten. No step of yours is kept on this device.${back ? " Today was planned again without them." : ""}`;
+export const FORGET_FAILED = "This device could not forget them. Your missed steps may still be kept.";
 export const practiceLine = (timed: boolean) => `${PRACTICE} · ${timed ? "timed" : "no timer"}`;
 
 /* ── The question ── */

@@ -84,6 +84,14 @@ export function put(raw: string | null, who: string, missed: readonly Miss[], le
   return JSON.stringify({ who, missed, ...(others.length > 0 ? { others } : {}) });
 }
 
+/** The device's record once this student's misses are forgotten: nothing of theirs, the mark
+ *  too. Every other student's misses are as they were read and in their order, the first of
+ *  them at the head. Null where nobody else has a miss kept: the entry itself is removed. */
+export function forget(raw: string | null, who: string, ledger: Ledger = LEDGER): string | null {
+  const [head, ...others] = records(raw, ledger).filter((r) => r.who !== who && r.missed.length > 0).slice(0, STUDENTS);
+  return head ? JSON.stringify({ ...head, ...(others.length > 0 ? { others } : {}) }) : null;
+}
+
 /** The misses owed today: every miss of another day, the oldest first. */
 export function owed(missed: readonly Miss[], today: string): Miss[] {
   return missed.filter((m) => m.day !== today).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));

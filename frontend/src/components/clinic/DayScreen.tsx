@@ -14,7 +14,8 @@
  * no request from then on. No Lumens, no streak, no League. The device keeps the timer
  * choice and the steps missed (kept.ts: a procedure, a step and a day each, no count and no
  * score). A step missed on another day is asked again where its procedure can be booked;
- * that a question was one is said after its answer. The day is named by its seed: the date, a mark of the student and how many
+ * that a question was one is said after its answer. Under the sheet's rows a key forgets the
+ * student's kept steps, asked once more in place. The day is named by its seed: the date, a mark of the student and how many
  * days have been played since the screen opened, so today's first day is the same day after
  * a reload and "Another day" is another. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -29,7 +30,7 @@ import {
   PATIENTS, answer, askable, clock, facing, open, pickPatients, planDay, seedOf, summary,
   type Day, type Patient, type State,
 } from "./day.ts";
-import { KEPT_KEY, asksBack, dayOf, holds, keep, mostBack, owed, put, readKept, since, whoOf, type Miss } from "./kept.ts";
+import { KEPT_KEY, asksBack, dayOf, forget, holds, keep, mostBack, owed, put, readKept, since, whoOf, type Miss } from "./kept.ts";
 import * as W from "./words.ts";
 
 /** A patient of the pool: the engine's, and the age the screen prints. */
@@ -44,6 +45,7 @@ type View = "sheet" | "question" | "verdict" | "summary";
 const store = {
   get: (k: string): string | null | undefined => { try { return localStorage.getItem(k); } catch { return undefined; } },
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* read back below */ } },
+  remove: (k: string) => { try { localStorage.removeItem(k); } catch { /* read back below */ } },
 };
 
 /* The real seconds a question has been on screen, counted only while the tab is shown.
@@ -121,6 +123,13 @@ export function DayScreen() {
   /* A mark of the student, for the seed and for the misses kept: the same every time, and not their id. */
   const who = user ? whoOf(user.studentId) : "";
   const head = useRef<HTMLHeadingElement>(null);
+  /* The key that forgets what is kept: at rest, asked once more, and what came of it. `again`
+     is whether the day forgotten from asked a kept step, and so was planned again. */
+  const [forgetting, setForgot] = useState<{ at: "rest" | "asked" | "done" | "failed"; again: boolean; who: string }>({ at: "rest", again: false, who });
+  /* What came of it is said to the student it was done for, and to nobody after them. */
+  const forgot = forgetting.who === who ? forgetting : { at: "rest" as const, again: false, who };
+  const [reads, setReads] = useState(0); // the device is read again after a forgetting
+  const keptFocus = useRef<HTMLElement>(null);
 
   useEffect(() => {
     try { if (localStorage.getItem(TIMER_KEY) === "off") setTimed(false); } catch { /* no storage */ }
@@ -145,13 +154,15 @@ export function DayScreen() {
   /* How many patients: as many as I have procedures with questions, eight at most, so no
      two are on one procedure (criterion 7). */
   const patients = useMemo(() => (pool ? Math.min(PATIENTS, new Set(pool.filter((p) => askable(p.procedure, p.steps).length > 0).map((p) => p.procedure)).size) : 0), [pool]);
-  /* The device is read once for a day (a new seed is a new read, the timer choice is not):
-     `back` is the steps missed on another day that this pool can be asked, half the day at
-     most, and their procedures are booked. */
+  /* The device is read once for a day (a new seed is a new read, the timer choice is not),
+     and again after a forgetting: `onDevice` is every step it holds for me, and `back` the ones
+     missed on another day that this pool can be asked, half the day at most. Their
+     procedures are booked. */
+  const onDevice = useMemo<Miss[]>(() => (pool && who ? readKept(store.get(KEPT_KEY) ?? null, who) : []), [pool, who, seed, reads]);
   const back = useMemo<Miss[]>(() => {
-    if (!pool || !who || patients === 0) return [];
-    return asksBack(owed(readKept(store.get(KEPT_KEY) ?? null, who), dayOf(Date.now())), pool, mostBack(patients));
-  }, [pool, who, patients, seed]);
+    if (!pool || patients === 0) return [];
+    return asksBack(owed(onDevice, dayOf(Date.now())), pool, mostBack(patients));
+  }, [pool, patients, onDevice]);
   const day = useMemo<Day | null>(() => {
     if (!pool || patients === 0) return null;
     return planDay(pickPatients(pool, seed, patients, undefined, back.map((b) => b.procedure)), seed, timed, undefined, back);
@@ -186,6 +197,7 @@ export function DayScreen() {
   const openClinic = (e: { detail: number }) => {
     if (!day || !steady(e)) return;
     setState(open(day));
+    setForgot({ at: "rest", again: false, who }); // opening the clinic while asked keeps them
     setWrote([]);
     setCalled(0);
     setView("question");
@@ -232,6 +244,39 @@ export function DayScreen() {
     setRound((n) => n + 1);
     setView("sheet");
   };
+
+  /* Forgetting. The question's keys come up where the resting key was: "Keep them" is as
+     wide as it (day.css), so no point of the resting key is over "Forget them". A pointer's
+     press on them waits as a new view's does, and "Forget them" never counts the second
+     click of one gesture (`detail` above 1), however slow. Only my record goes
+     (kept.ts's `forget`); then the device is read back, and "forgotten" is said only where
+     it holds no step of mine. The sheet is planned again from that read. */
+  const askForget = (e: { detail: number }) => {
+    if (!steady(e)) return;
+    changed.current = performance.now();
+    setForgot({ at: "asked", again: back.length > 0, who });
+  };
+  const keepThem = (e: { detail: number }) => { if (steady(e)) setForgot({ at: "rest", again: false, who }); };
+  const forgetThem = (e: { detail: number }) => {
+    if (!steady(e) || e.detail > 1 || !who) return;
+    const raw = store.get(KEPT_KEY);
+    if (raw !== undefined) {
+      const next = forget(raw, who);
+      if (next === null) store.remove(KEPT_KEY); else store.set(KEPT_KEY, next);
+    }
+    const now = store.get(KEPT_KEY);
+    setForgot({ at: now !== undefined && readKept(now, who).length === 0 ? "done" : "failed", again: back.length > 0, who });
+    setReads((n) => n + 1);
+  };
+  /* Focus follows: to "Keep them" when asked, to the sentence that says what came of it,
+     and back to the resting key when the steps are kept. */
+  const forgotAt = useRef(forgot.at);
+  useEffect(() => {
+    if (forgotAt.current === forgot.at) return;
+    const from = forgotAt.current;
+    forgotAt.current = forgot.at;
+    if (forgot.at !== "rest" || from === "asked") keptFocus.current?.focus();
+  }, [forgot.at]);
 
   /* Keys 1, 2 and 3 choose; 0 or N is "Not sure". */
   useEffect(() => {
@@ -294,6 +339,29 @@ export function DayScreen() {
             ))}
           </div>
           <Sheet state={before} chair={null} />
+          {onDevice.length > 0 || forgot.at === "done" || forgot.at === "failed" ? (
+            <section className="cd-kept" aria-labelledby="cd-kept-h" data-testid="day-kept-box" data-at={forgot.at}>
+              <h2 className="cd-h3" id="cd-kept-h">{W.KEPT_TITLE}</h2>
+              {forgot.at === "done" ? (
+                <p className="cd-rules" role="status" tabIndex={-1} ref={keptFocus as React.RefObject<HTMLParagraphElement>} data-testid="day-forgotten">{W.forgotLine(forgot.again)}</p>
+              ) : forgot.at === "asked" ? (
+                <>
+                  <p key="ask" className="cd-rules" id="cd-forget-ask" data-testid="day-forget-ask">{W.forgetAsk(forgot.again)}</p>
+                  <div className="cd-kept__keys" role="group" aria-labelledby="cd-forget-ask">
+                    <button type="button" className="cd-kept__key cd-kept__key--keep" data-wide={W.FORGET_KEY} ref={keptFocus as React.RefObject<HTMLButtonElement>} onClick={keepThem} data-testid="day-forget-no">{W.KEEP_KEY}</button>
+                    <button type="button" className="cd-kept__key" onClick={forgetThem} data-testid="day-forget-yes">{W.FORGET_YES}</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {forgot.at === "failed" ? <p key="failed" className="cd-rules cd-kept__failed" role="alert" data-testid="day-forget-failed">{W.FORGET_FAILED}</p> : <p key="rest" className="cd-rules">{W.KEPT_REST}</p>}
+                  <div className="cd-kept__keys">
+                    <button type="button" className="cd-kept__key" ref={keptFocus as React.RefObject<HTMLButtonElement>} onClick={askForget} data-testid="day-forget">{W.FORGET_KEY}</button>
+                  </div>
+                </>
+              )}
+            </section>
+          ) : null}
         </div>
         <div className="cd-foot">
           <GameKey tone="gold" size="lg" pulse onClick={openClinic} data-testid="day-open">{W.OPEN_KEY}</GameKey>

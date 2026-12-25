@@ -12,7 +12,8 @@
  *    miss of another day and never of today's; nothing else moves.
  * 3. `owed`: the misses of another day, the oldest first. `since`, in the screen's words.
  * 4. A shared device: a record a student, eight at most, mine never over another's, and
- *    an empty-handed student takes nobody's place.
+ *    an empty-handed student takes nobody's place. `forget` takes mine off the device, the
+ *    mark with it, and leaves every other record as it was.
  * 5. `asksBack`: of the misses owed, the ones this pool can be asked, one a procedure, the
  *    oldest, and `mostBack` of them at most: half a day.
  * 6. The plan: a patient on an owed procedure is asked the owed step, set as any question
@@ -33,7 +34,7 @@
  * Run: node --experimental-strip-types frontend/tests/clinic_kept_logic.mjs */
 import assert from "node:assert";
 import { LEDGER, PATIENTS, askable, pickPatients, planDay, settings } from "../src/components/clinic/day.ts";
-import { KEPT_KEY, STUDENTS, asksBack, dayOf, holds, keep, mostBack, owed, put, readKept, since, whoOf } from "../src/components/clinic/kept.ts";
+import { KEPT_KEY, STUDENTS, asksBack, dayOf, forget, holds, keep, mostBack, owed, put, readKept, since, whoOf } from "../src/components/clinic/kept.ts";
 import { pool } from "./_clinic_pool.mjs";
 
 const POOL = pool();
@@ -156,6 +157,40 @@ const missOf = (i) => [{ procedure: NCT, step: asked(NCT)[i % asked(NCT).length]
   /* Whatever was beside the others' misses is not carried. */
   const dirty = JSON.stringify({ who: mark(0), missed: missOf(0), score: 3, others: [{ who: mark(1), missed: [{ ...missOf(1)[0], count: 9 }], right: 4 }] });
   assert.deepEqual(JSON.parse(put(dirty, ME, one)), { who: ME, missed: one, others: [{ who: mark(0), missed: missOf(0) }, { who: mark(1), missed: missOf(1) }] });
+
+  /* `forget`: what the device holds once a student has asked it to forget their misses.
+     Nothing of theirs, the mark too; everyone else's as it was, in the order it was. */
+  assert.equal(forget(put(null, ME, three), ME), null, "alone on the device: nothing is left to hold, and the screen removes the entry");
+  assert.equal(forget(null, ME), null);
+  assert.equal(forget("{not json", ME), null, "what cannot be read is nobody's, and goes");
+  const mineFirst = put(raw, ME, three); // me, then students 7, 6, … 1 (0 was pushed out)
+  const without = forget(mineFirst, ME);
+  assert.ok(!without.includes(ME), "my mark is not on the device");
+  assert.deepEqual(readKept(without, ME), []);
+  assert.deepEqual(JSON.parse(without), { who: mark(7), missed: missOf(7), others: [6, 5, 4, 3, 2, 1].map((i) => ({ who: mark(i), missed: missOf(i) })) }, "the one who answered before me is first again, the rest in their order");
+  /* Mine in the middle: the head stays the head, and the two sides close up. */
+  const middle = forget(raw, mark(4));
+  assert.deepEqual(JSON.parse(middle), { who: mark(7), missed: missOf(7), others: [6, 5, 3, 2, 1, 0].map((i) => ({ who: mark(i), missed: missOf(i) })) });
+  /* One other student: a record with no `others` at all. */
+  assert.deepEqual(JSON.parse(forget(put(put(null, mark(1), missOf(1)), ME, one), ME)), { who: mark(1), missed: missOf(1) });
+  /* A student who was never here: the others are as they were, and written as this file writes. */
+  assert.deepEqual(JSON.parse(forget(raw, ME)), JSON.parse(raw));
+  assert.deepEqual(JSON.parse(forget(dirty, ME)), { who: mark(0), missed: missOf(0), others: [{ who: mark(1), missed: missOf(1) }] }, "and nothing but misses is carried");
+  /* An empty-handed record at the head (a student whose last owed step was let go) is no
+     record: it is not promoted, and with nobody else nothing is held. */
+  const hollow = put(put(null, mark(1), missOf(1)), mark(2), []);
+  assert.deepEqual(JSON.parse(forget(hollow, ME)), { who: mark(1), missed: missOf(1) });
+  assert.equal(forget(put(null, mark(2), []), ME), null);
+  /* Forgotten, the student is as one who never played: nothing owed, and room for a miss. */
+  assert.deepEqual(owed(readKept(without, ME), D3), []);
+  assert.deepEqual(readKept(put(without, ME, one), ME), one);
+  /* Never more than the device holds: from a record written by hand with twenty. */
+  const left = JSON.parse(forget(crowd, mark(0)));
+  assert.equal(1 + left.others.length, STUDENTS);
+  assert.equal(left.who, mark(1));
+  const strangers = JSON.parse(forget(crowd, ME));
+  assert.equal(1 + strangers.others.length, STUDENTS, "and from one I was never in");
+  assert.equal(strangers.who, mark(0));
 }
 
 /* ── 5 · of the misses owed, the ones this pool can be asked ── */

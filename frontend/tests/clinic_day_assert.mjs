@@ -22,6 +22,9 @@
  *     only that the day has such questions, a question never says it is one, its verdict
  *     does, a right answer lets it go and any other keeps it, another student's record is
  *     untouched, and where the device takes no write nothing is said to be kept;
+ *   - a key under the sheet forgets what is kept: asked once more in place, only this
+ *     student's record goes, "forgotten" is said once the device is read back, the day is
+ *     planned again, and a double tap or a device that takes no change forgets nothing;
  *   - the clock: an answer after the allowance is slow and one before it is not, the time
  *     a tab is hidden does not count, "10 seconds left" is said once and politely, and a
  *     day with no timer has no bar and no slow answer (criterion 5);
@@ -684,6 +687,174 @@ for (const [width, height, touch] of [[390, 844, true], [1440, 900, false]]) {
   await page.waitForSelector(`${T("clinic-day")}[data-view="sheet"]`);
   check(await page.locator(T("day-back-today")).count() === 0, "and the next day played that night does not ask it again");
   await ctx.close();
+}
+
+/* ── 8 · a key under the sheet forgets what is kept ── */
+{
+  const ago = (n) => sgtToday(Date.now() - n * 86_400_000);
+  const own = planOf(SEED, true);
+  const inDay = own.visits.map((v) => v.patient.procedure);
+  const Y = POOL.find((p) => !inDay.includes(p.procedure));
+  const yStep = askable(Y.procedure, Y.steps)[0].number;
+  const theirs = { who: seedOf("S999").toString(36), missed: [{ procedure: Y.procedure, step: yStep, day: ago(5) }] };
+  const mine = [{ procedure: Y.procedure, step: yStep, day: ago(2) }];
+  const seeded = JSON.stringify({ who: ME, missed: mine, others: [theirs] });
+  const at = (page) => page.getAttribute(T("day-kept-box"), "data-at");
+  const kept = (page) => page.evaluate((k) => localStorage.getItem(k), KEPT_KEY);
+
+  /* Nothing kept: no section, and no key. */
+  {
+    const { ctx, page } = await start(390, 844);
+    check(await page.locator(T("day-kept-box")).count() === 0 && await page.locator(T("day-forget")).count() === 0, "with nothing kept the sheet has no key that forgets");
+    await ctx.close();
+  }
+  {
+    /* Written once and then reloaded, not seeded by an init script: the last step here
+       reloads, and an init script would write the record back. */
+    const { ctx, page, requests } = await start(390, 844);
+    await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEPT_KEY, seeded]);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(T("day-kept-box"));
+    check((await rowsOnScreen(page)).some((r) => r.includes(Y.procedure)), "a step kept from another day: its procedure is booked, as section 7 holds");
+    const box = flat(await page.textContent(T("day-kept-box")));
+    check(box === "Kept on this device" + "Steps you missed, to be asked again another day." + "Forget my missed steps", "under the rows: what is kept and one key, with no step, procedure or number named", box);
+    const key = await page.locator(T("day-forget")).boundingBox();
+    const lastRow = await page.locator(T("day-row")).last().boundingBox();
+    check(key.height >= 44 && key.y >= lastRow.y + lastRow.height && key.x >= 0 && key.x + key.width <= 390, "the key is a thumb tall and under the last patient", JSON.stringify(key));
+    check(await page.locator(".gm-key--gold").count() === 1 && !(await page.locator(T("day-forget")).evaluate((el) => el.matches(".gm-key--gold, .gm-key--gold *, .gm-key, .gm-key *"))), "it is a plain key: OPEN THE CLINIC is still the one gold key");
+    const sheetTop = await page.locator(T("day-sheet")).boundingBox();
+    check(await page.evaluate(() => document.querySelector('[data-testid="day-kept-box"]').compareDocumentPosition(document.querySelector('[data-testid="day-sheet"]')) & Node.DOCUMENT_POSITION_PRECEDING) > 0 && sheetTop.y < key.y, "and the section is after the sheet, never over it");
+
+    /* Two presses in one frame: the second lands where "Keep them" comes up, and is not counted. */
+    await settle(page);
+    await page.locator(T("day-forget")).scrollIntoViewIfNeeded();
+    const rest = await page.locator(T("day-forget")).boundingBox();
+    await page.evaluate(() => { const k = document.querySelector('[data-testid="day-forget"]'); k.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+    await page.waitForSelector(T("day-forget-yes"));
+    await page.evaluate(() => { for (const id of ["day-forget-no", "day-forget-yes"]) document.querySelector(`[data-testid="${id}"]`).dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 })); });
+    await page.waitForTimeout(50);
+    check(await at(page) === "asked" && await kept(page) === seeded, "a second tap straight after the first neither keeps nor forgets: the question stays, the device is as it was");
+    check(await text(page, "day-forget-ask") === "Forget the steps kept for you on this device? Today will be planned again without them.", "the question says whose, where, and that today changes", await text(page, "day-forget-ask"));
+    const no = await page.locator(T("day-forget-no")).boundingBox();
+    const yes = await page.locator(T("day-forget-yes")).boundingBox();
+    check(await text(page, "day-forget-no") === "Keep them" && await text(page, "day-forget-yes") === "Forget them" && Math.abs(no.x - rest.x) < 1 && yes.x >= no.x + no.width + 12 && Math.abs(yes.y - no.y) < 1 && no.height >= 44 && yes.height >= 44, "\"Keep them\" is at the resting key's edge, \"Forget them\" beside it and 12px clear, each a thumb tall", JSON.stringify([rest, no, yes]));
+    /* Where the finger was when it pressed the resting key: whatever is drawn there now, it
+       is not the key that forgets. */
+    const under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[data-testid]")?.dataset.testid ?? null, [rest.x + rest.width / 2, rest.y + rest.height / 2]);
+    check(under !== "day-forget-yes" && rest.y >= 0 && rest.y + rest.height <= 844, "and \"Forget them\" is not under the finger that pressed the resting key", String(under));
+    check(await focused(page) === "day-forget-no", "focus is on \"Keep them\"", String(await focused(page)));
+
+    await tap(page, T("day-forget-no"));
+    await page.waitForSelector(T("day-forget"));
+    check(await at(page) === "rest" && await kept(page) === seeded && await focused(page) === "day-forget", "\"Keep them\" changes nothing on the device, and focus is back on the key");
+
+    const sent = requests.length;
+    await tap(page, T("day-forget"));
+    await tap(page, T("day-forget-yes"));
+    await page.waitForSelector(T("day-forgotten"));
+    check(await text(page, "day-forgotten") === "Forgotten. No step of yours is kept on this device. Today was planned again without them.", "then it says so, and that today was planned again", await text(page, "day-forgotten"));
+    check(await kept(page) === JSON.stringify(theirs), "the device holds the other student's record alone, to the byte, and my mark nowhere", String(await kept(page)));
+    check(JSON.stringify(await rowsOnScreen(page)) === JSON.stringify(rowsWanted(open(own), null)) && await page.locator(T("day-back-today")).count() === 0, "the sheet is the seed's own day, and no longer says it asks again");
+    check(await focused(page) === "day-forgotten" && await page.getAttribute(T("day-forgotten"), "role") === "status" && await page.locator(T("day-forget")).count() === 0 && flat(await page.textContent(`${T("day-kept-box")} h2`)) === "Kept on this device", "focus is on the sentence, under its heading, and the key is gone");
+    check(requests.length === sent, "and nothing was sent", requests.slice(sent).join(" "));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(T("day-sheet"));
+    check(await page.locator(T("day-kept-box")).count() === 0 && await kept(page) === JSON.stringify(theirs), "after a reload the section is gone: nothing of mine is kept");
+    await ctx.close();
+  }
+  /* Opening the clinic with the question up keeps them. */
+  {
+    const { ctx, page } = await start(390, 844, { storage: { [KEPT_KEY]: seeded } });
+    await tap(page, T("day-forget"));
+    await page.waitForSelector(T("day-forget-yes"));
+    await openClinic(page);
+    check(await kept(page) === seeded, "the clinic opened with the question up: nothing is forgotten");
+    /* And the question is not up when the sheet comes back: a day of misses, then "Another day". */
+    const back = [mine[0]];
+    const day = planDay(pickPatients(POOL, SEED, PATIENTS, undefined, [Y.procedure]), SEED, true, undefined, back);
+    const notes = notesFor();
+    let state = open(day), called = 0;
+    for (let i = 0; i < day.visits.length; i += 1) {
+      state = await play(page, state, called, "wrong", "press", notes);
+      called = clock(state);
+      await tap(page, T("day-next"));
+    }
+    await page.waitForSelector(`${T("clinic-day")}[data-view="summary"]`);
+    await tap(page, T("day-again"), false, { force: true });
+    await page.waitForSelector(T("day-kept-box"));
+    check(await at(page) === "rest" && await page.locator(T("day-forget")).count() === 1 && await page.locator(T("day-forget-yes")).count() === 0, "after that day the sheet comes back with the key at rest, the question gone", String(await at(page)));
+    await ctx.close();
+  }
+  /* A laptop, by keyboard alone, a student alone on the device whose one miss is today's:
+     nothing of today is planned from it, so no sentence says today changes, and the entry
+     itself goes. */
+  {
+    const today = JSON.stringify({ who: ME, missed: [{ procedure: Y.procedure, step: yStep, day: sgtToday() }] });
+    const { ctx, page } = await start(1440, 900, { touch: false, storage: { [KEPT_KEY]: today } });
+    check(JSON.stringify(await rowsOnScreen(page)) === JSON.stringify(rowsWanted(open(own), null)) && await page.locator(T("day-forget")).count() === 1, "a miss of today is not asked today, and can be forgotten");
+    /* A slow double click, on the resting key's right end. Here the question is as long as
+       the resting sentence and the keys do not move down, so this is where "Forget them"
+       could come up under the pointer. No point of the resting key may be on it, and the
+       second click of one gesture (the browser counts it: `detail` 2) never forgets. */
+    await page.locator(T("day-forget")).scrollIntoViewIfNeeded();
+    await settle(page);
+    const rest = await page.locator(T("day-forget")).boundingBox();
+    const edge = [rest.x + rest.width - 6, rest.y + rest.height / 2];
+    await page.mouse.click(...edge);
+    await page.waitForSelector(T("day-forget-yes"));
+    await page.waitForTimeout(350);
+    const hits = await page.evaluate(([x, y, w, h]) => {
+      const out = [];
+      for (let i = 0; i <= 12; i += 1) for (let j = 0; j <= 4; j += 1) out.push(document.elementFromPoint(x + 1 + ((w - 2) * i) / 12, y + 1 + ((h - 2) * j) / 4)?.closest("[data-testid]")?.dataset.testid ?? null);
+      return [...new Set(out)];
+    }, [rest.x, rest.y, rest.width, rest.height]);
+    check(!hits.includes("day-forget-yes") && hits.includes("day-forget-no"), "no point of the resting key is on \"Forget them\" once the question is up", JSON.stringify(hits));
+    await page.mouse.click(...edge, { clickCount: 2 });
+    await page.waitForTimeout(50);
+    check(await kept(page) === today && await page.locator(T("day-forgotten")).count() === 0, "a slow second click where the first was forgets nothing");
+    if (await page.locator(T("day-forget-yes")).count() === 0) { await page.click(T("day-forget")); await page.waitForSelector(T("day-forget-yes")); await page.waitForTimeout(350); }
+    await page.locator(T("day-forget-yes")).evaluate((el) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 })));
+    await page.waitForTimeout(50);
+    check(await kept(page) === today && await at(page) === "asked", "and the second click of a double click on \"Forget them\" itself is not counted");
+    check(await page.locator(`${T("day-kept-box")} [role="group"][aria-labelledby="cd-forget-ask"]`).count() === 1 && await page.locator("#cd-forget-ask").count() === 1, "the two keys are a group named by the question");
+    await page.focus(T("day-forget-no"));
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(T("day-forget"));
+    check(await focused(page) === "day-forget" && await kept(page) === today, "by keyboard \"Keep them\" puts focus back on the key");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(T("day-forget-yes"));
+    check(await focused(page) === "day-forget-no", "Enter on the key asks, with focus on \"Keep them\": a second Enter keeps");
+    check(await text(page, "day-forget-ask") === "Forget the steps kept for you on this device?", "the question does not say today changes where it will not", await text(page, "day-forget-ask"));
+    await page.keyboard.press("Tab");
+    check(await focused(page) === "day-forget-yes", "Tab goes from \"Keep them\" to \"Forget them\"");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(T("day-forgotten"));
+    check(await text(page, "day-forgotten") === "Forgotten. No step of yours is kept on this device." && await kept(page) === null, "by keyboard: forgotten, and the device has no entry at all", String(await kept(page)));
+    await ctx.close();
+  }
+  /* A device that takes no change: it is not said to be forgotten. */
+  {
+    const { ctx, page } = await start(390, 844, { storage: { [KEPT_KEY]: seeded } });
+    await page.evaluate(() => { Storage.prototype.setItem = () => {}; Storage.prototype.removeItem = () => {}; });
+    await tap(page, T("day-forget"));
+    await tap(page, T("day-forget-yes"));
+    await page.waitForSelector(T("day-forget-failed"));
+    check(await text(page, "day-forget-failed") === "This device could not forget them. Your missed steps may still be kept." && await page.getAttribute(T("day-forget-failed"), "role") === "alert", "where the device takes no change the screen says so", await text(page, "day-forget-failed"));
+    check(await page.locator(T("day-forgotten")).count() === 0 && await kept(page) === seeded && await focused(page) === "day-forget" && (await rowsOnScreen(page)).some((r) => r.includes(Y.procedure)), "nothing is said to be forgotten, the key is there to try again, and the day still asks the step");
+    await ctx.close();
+  }
+  /* Alone on a device that will not remove its entry, and a device that throws on every
+     read: neither is said to be forgotten. */
+  for (const [name, breakIt] of [["will not remove", () => { Storage.prototype.removeItem = () => {}; }], ["throws on a read", () => { Storage.prototype.getItem = () => { throw new Error("no storage"); }; }], ["throws on a change", () => { Storage.prototype.removeItem = () => { throw new Error("no storage"); }; Storage.prototype.setItem = () => { throw new Error("no storage"); }; }]]) {
+    const alone = JSON.stringify({ who: ME, missed: mine });
+    const { ctx, page } = await start(390, 844, { storage: { [KEPT_KEY]: alone } });
+    await page.evaluate(breakIt);
+    await tap(page, T("day-forget"));
+    await tap(page, T("day-forget-yes"));
+    await page.waitForSelector(`${T("day-forget-failed")}, ${T("day-forgotten")}`);
+    check(await page.locator(T("day-forgotten")).count() === 0 && await page.locator(T("day-forget-failed")).count() === 1 && await page.locator(T("day-forget")).count() === 1, `a device that ${name}: not forgotten, said so, and the key is there`);
+    await ctx.close();
+  }
 }
 
 await b.close();
