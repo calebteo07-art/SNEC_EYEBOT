@@ -2,6 +2,8 @@
  * Imported by visual_sweep.mjs and any future capture harness.
  */
 
+import { pool as clinicPool } from "./_clinic_pool.mjs";
+
 export const J = (body, status = 200) => ({
   status,
   contentType: "application/json",
@@ -211,6 +213,8 @@ export async function mockApis(ctx, user) {
   await ctx.route("**/api/cases", (r) => r.fulfill(J(cases)));
   // The waiting room's clinic signs, best effort (an unanswered call is a console error).
   await ctx.route("**/api/cases/topics", (r) => r.fulfill(J({ topics: [] })));
+  // The practice day's pool (/cases/day): the real cases and checklists, as staff get them.
+  await ctx.route("**/api/cases/day", (r) => r.fulfill(J({ patients: clinicPool() })));
   await ctx.route("**/api/cases/C001", (r) => r.fulfill(J(cases.cases[0])));
   await ctx.route("**/api/cases/C001/checklist", (r) => r.fulfill(J({ checklist: { steps: ["History of presenting complaint", "Visual acuity", "IOP measurement"] } })));
   await ctx.route("**/api/cases/C001/station", (r) => r.fulfill(J({

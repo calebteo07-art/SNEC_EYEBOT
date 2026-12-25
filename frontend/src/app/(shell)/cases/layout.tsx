@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import "@/styles/patients.css";
 
-/* Metadata, and this route's stylesheet: the patients' figure and the consult room, for the waiting
-   room here and the consult under it. The waiting room's own file is its page's import.
-   The page below is a client component and cannot export metadata (rule 2). */
+/* Metadata only: the page below is a client component and cannot export it (rule 2). No
+   stylesheet here: this layout also wraps the practice day (/cases/day), which draws none of
+   the patients' figure. The waiting room's page and the consult room's layout import it. */
 export const metadata: Metadata = {
   title: "Virtual patients",
   description: "The clinic waiting room: pick your next virtual patient, see how far through the clinic you are, and call them into the consult room.",

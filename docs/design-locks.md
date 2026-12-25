@@ -2618,6 +2618,12 @@ and "Dropped"; what the change has not yet had drawn is under "The flow".*
 *Amended again 2026-12-24 (phase 2c-v): the day is practice and its score is not kept.
 That was only out of scope; it is now criterion 11, and "Known and left" says why.*
 
+*Amended 2026-12-24 (phase 2d), with the screen built: "As built" at the end of this lock
+lists every place the screen departs from the words below, and why. Where the two differ,
+"As built" is the lock. The screen is `components/clinic/DayScreen.tsx`, its words
+`components/clinic/words.ts`, and `tests/clinic_words_logic.mjs` and
+`tests/clinic_day_assert.mjs` hold them.*
+
 **Job.** Run a practice clinic: eight booked patients on eight different procedures, one
 question each about the order of that patient's procedure, against a clinic clock. I see what a wrong or slow answer costs
 the patients booked behind, and I leave knowing which steps I put in the wrong place.
@@ -2749,7 +2755,8 @@ coarse pointer. No new dependency, no generated art, no request while a day is p
 9. Keyboard only, start to summary; a screen-reader pass gives the state line before the
    options and the verdict's reason without the list.
 10. The craft gate passes on the route at all four sizes; a `clinic_day_assert` harness
-    holds 2 to 6, 8 and 11 against a pinned seed.
+    holds 2 to 6, 8 and 11 against a pinned seed. *(Met 2026-12-24: it holds 9 too, and
+    the fold over every question of 30 days at 390x844, 390x700 and 320x568.)*
 11. *Added 2026-12-24.* No score outlives the day. The screen sends no result anywhere,
     shows none to staff, pays no Lumens for answers, feeds no streak or League, and sets
     no day beside another day or another student. The sheet before the day opens and the
@@ -2803,6 +2810,73 @@ remembers the key, and that is why criterion 11 stands.
 
 **Out of scope.** Lumens for answers, a stored score and the League (criterion 11), Iris, who is called first (phase 1c),
 the debrief from the case's notes (phase 3).
+
+**As built (2026-12-24, phase 2d).** The flow and the door were mocked on the built screen
+and read by an independent critic; the build was then read by an independent reviewer. What
+changed from the words above, each with its reason:
+- *The flow is the verdict's key straight to the next patient.* Against the sheet coming
+  back every time, the critic found the same gold key in the same place on two views in a
+  row (a tired student taps through the sheet) and one more press a patient. What the
+  sheet showed that the direct flow did not, the cost landing on the patients behind, is
+  now on the strip: over a question "late" is how late this patient was called, and over
+  the verdict it is how late the clinic now runs. On a phone the strip has a key, "The day
+  sheet" / "Back to the patient"; the question's clock runs while the sheet is over it.
+- *The door is a white plate on the waiting room's wall*, "A day in the clinic · a practice
+  day" with a chevron: a link, quieter than any key. A sign on the rod read as one more
+  clinic filter, and a blue key beside the search competed with CALL IN and cut the
+  search's placeholder. On a phone the plate takes the row the hall's first label peeked
+  into; the hall is one scroll down, as it was.
+- *"Earlier steps may be done."* for "Partway through the checklist." Read over the 26
+  questions that have no step named and are not the checklist's first, the old line said
+  steps were done that the ledger would not call done (a wipe that may come before the
+  patient is called; a first step that is no act).
+- *The verdict's heading is what the answer was* ("Right.", "Not yet due.", "Done already.",
+  "Not sure.") *and the reason is by the form.* "Right: first of these three." was false
+  for the 43 questions in 100 that show a done option: the done option comes before the
+  answer. No option done: "Step 9 is the first of these three." One done and one not yet:
+  "Step 4 is done, and step 9 comes before step 11." Two done: "Steps 4 and 8 are done. Step
+  17 is the one still to do." A right answer and "Not sure" are both told it.
+- *The cost names both numbers*: "Wrong answer: the clinic clock moves 30 min, 15 min
+  over." The verdict's 30 beside the row's "15 min over" read as a contradiction. New
+  forms the lock had not written: "Not sure: …", "Wrong answer, and slow: …", "Not sure,
+  and slow: …", and a row's "Not yet due, slow · 30 min over".
+- *"In the chair."* (and "Called 6 min late.") for "Next in.": with the direct flow the
+  sheet is only ever seen with a patient's question up.
+- *The list's tags are "Done", "Still to do, first" and "Not yet due"*, each with a mark,
+  and "Your answer" with a tick or a cross. "Done" is ink and not green: beside "Your
+  answer" green read as "your answer: correct". "First still to do", the first build's
+  tag, was one word from the banned "first to do". Once answered, the step asked carries
+  "Critical step" where the checklist marks it so, so that "Critical step missed." names
+  its step; on a right answer too, and never before the answer.
+- *"Practice day" and "No score is kept."* on the sheet ("Nothing here is scored or kept"
+  was contradicted by the summary's "2 of 8 right"), with one sentence of the rules.
+  The summary's headings: "N of M right.", "Minutes over: …", "N steps out of place", and
+  for each miss "Still to do, first of the three" and "You chose: …".
+- *A day has as many patients as the student has procedures unlocked, eight at most*, so
+  criterion 7 holds for every student: a new OA student has seven procedures and a new OT
+  student four. The pool is `GET /api/cases/day`, which gives what the case routes give
+  (the role pool and the tier gate). A pool with nobody says "No patient can be booked
+  yet." and offers the waiting room; a pool that cannot be read is an error.
+- *On a phone the shell's HUD is not drawn* (the day pays no Lumens and feeds no streak,
+  and a streak countdown over a practice day read as pressure), *and the number keys'
+  hints are hidden* ("1, 2, 3" beside a question about order read as the order). The step
+  named as done is set a size down there, whole.
+- *"10 seconds left" is on screen from ten seconds to seven.* It is the one place real
+  seconds are printed. Past the allowance the bar is empty and nothing more is said.
+- *A pointer's press counts once a view has been up a quarter of a second.* A view's key
+  sits where the last view's did, and the second tap of a double tap closed the summary
+  before it was read.
+- *The day's name* is the date in Singapore, a mark of the student and how many days have
+  been played since the screen opened: the same first day after a reload, another with
+  "Another day". `?seed=` pins one. Nothing of it is stored.
+- *The strip is in a darker teal than the wall, the sheet is paper.* The time bar is 6 px.
+
+**Known and left from the build**, for the next phase (the backlog has each):
+- On the smallest phone (320x568) a question with a long step named shows its heading and
+  the first option at rest, and the rest by a scroll; the sheet's rows end at the fold
+  with no cue that it scrolls.
+- The door's plate hides the hall's first label on a phone until a scroll.
+- A wrong answer still costs the whole visit again; a flat cost is untried.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over

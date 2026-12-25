@@ -1,0 +1,401 @@
+"use client";
+/* A day in the clinic (/cases/day), "The day sheet" (docs/design-locks.md, `solo`). A
+ * practice clinic: the patients I have unlocked, booked one after another, one question each
+ * about the order of that patient's procedure, against the clinic's clock.
+ *
+ * The engine is the law (day.ts plans the day, keeps the clock and scores it) and every
+ * sentence that is not a step's own comes from words.ts. This file holds where the student
+ * is (the sheet, a question, its verdict, the summary), runs the question's real-time
+ * allowance, and draws. It prints one step from before the one asked, the engine's `after`,
+ * and never reads the checklist for another. It never shows whether a step is critical, or
+ * its category, before the answer.
+ *
+ * Nothing leaves the device and nothing is kept but the timer choice (criterion 11): one
+ * read of the pool when the screen opens, and no request from then on. No Lumens, no streak,
+ * no League. The day is named by its seed: the date, a mark of the student and how many
+ * days have been played since the screen opened, so today's first day is the same day after
+ * a reload and "Another day" is another. */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertGlyph, CheckGlyph, CrossGlyph } from "@/components/craft/glyphs.tsx";
+import { EmptyState, ErrorState } from "@/components/craft/States.tsx";
+import { GameKey } from "@/components/game/GameKey.tsx";
+import { motionOk } from "@/components/game/motion.ts";
+import { apiErrorMessage } from "@/aurora/lib/apiError";
+import { cue } from "@/lib/feedback.ts";
+import { useAuth } from "@/screens/AuthContext";
+import {
+  PATIENTS, answer, askable, clock, facing, open, pickPatients, planDay, seedOf, summary,
+  type Day, type Patient, type State,
+} from "./day.ts";
+import * as W from "./words.ts";
+
+/** A patient of the pool: the engine's, and the age the screen prints. */
+interface Booked extends Patient { age: number }
+/** Where the timer choice is kept: the one thing this screen writes to the device. */
+export const TIMER_KEY = "eyebot_clinic_timer";
+
+type View = "sheet" | "question" | "verdict" | "summary";
+
+const dayName = (now: number) => new Date(now + 8 * 3_600_000).toISOString().slice(0, 10);
+/* A mark of the student for the seed: the same every time, and not their id. */
+const markOf = (id: string) => seedOf(id).toString(36);
+
+/* The real seconds a question has been on screen, counted only while the tab is shown.
+   `left` is what remains of the allowance (null on a day with no timer), read four times a
+   second; `spent` is asked at the press. */
+function useAllowance(key: string, allowance: number | null, running: boolean) {
+  const spentMs = useRef(0);
+  const since = useRef<number | null>(null);
+  const [left, setLeft] = useState<number | null>(allowance);
+  const spent = useCallback(() => (spentMs.current + (since.current === null ? 0 : performance.now() - since.current)) / 1000, []);
+  useEffect(() => {
+    spentMs.current = 0;
+    since.current = running && document.visibilityState === "visible" ? performance.now() : null;
+    setLeft(allowance);
+    if (!running) return undefined;
+    const seen = () => {
+      if (document.visibilityState === "visible") {
+        if (since.current === null) since.current = performance.now();
+      } else if (since.current !== null) {
+        spentMs.current += performance.now() - since.current;
+        since.current = null;
+      }
+    };
+    document.addEventListener("visibilitychange", seen);
+    const tick = allowance === null ? 0 : window.setInterval(() => setLeft(Math.max(0, allowance - spent())), 250);
+    return () => { document.removeEventListener("visibilitychange", seen); window.clearInterval(tick); };
+  }, [key, allowance, running, spent]);
+  return { left, spent };
+}
+
+/* A mark and a word for what an answer was: never colour alone. */
+function Mark({ what }: { what: string }) {
+  if (what.startsWith("Right")) return <CheckGlyph className="cd-mark cd-mark--right" />;
+  if (what.startsWith(W.NOT_SURE)) return <i className="cd-mark cd-mark--unsure" aria-hidden="true" />;
+  if (what.startsWith("Not yet due") || what.startsWith("Done already")) return <CrossGlyph className="cd-mark cd-mark--wrong" />;
+  return null;
+}
+
+/* The day as an appointment page: a row a patient. */
+function Sheet({ state, chair }: { state: State; chair: number | null }) {
+  return (
+    <ol className="cd-sheet" data-testid="day-sheet" aria-label={W.SHEET_KEY}>
+      {state.day.visits.map((visit, i) => {
+        const words = W.rowState(state, i, chair);
+        const critical = W.rowCritical(state, i);
+        return (
+          <li key={visit.patient.id} className="cd-row" data-testid="day-row" aria-current={i === chair ? "true" : undefined}>
+            <span className="cd-row__time">{W.timeOf(visit.booked)}</span>
+            <span className="cd-row__who">
+              <b>{visit.patient.name}</b>
+              <span>{visit.patient.procedure} · {visit.patient.minutes} min</span>
+            </span>
+            <span className="cd-row__state" data-testid="day-row-state"><Mark what={words} />{words}</span>
+            {critical ? <span className="cd-row__critical" data-testid="day-row-critical"><AlertGlyph className="cd-mark" />{W.CRITICAL}</span> : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function DayScreen() {
+  const { user } = useAuth();
+  const [pool, setPool] = useState<Booked[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [timed, setTimed] = useState(true);
+  const [round, setRound] = useState(0); // days played since the screen opened
+  const [state, setState] = useState<State | null>(null); // null until the clinic is opened
+  const [view, setView] = useState<View>("sheet");
+  const [called, setCalled] = useState(0); // the clinic second the patient in the chair was called
+  const [peek, setPeek] = useState(false); // the sheet, opened from the strip on a phone
+  const head = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    try { if (localStorage.getItem(TIMER_KEY) === "off") setTimed(false); } catch { /* no storage */ }
+  }, []);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/cases/day", { credentials: "include" })
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then((data: { patients?: Booked[] }) => { if (live) setPool(data.patients ?? []); })
+      .catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, []);
+
+  /* The day's name. A seed in the address pins it (the harness's, and a way to play one day
+     again); else the date, the student and the round. */
+  const seed = useMemo(() => {
+    const pinned = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("seed");
+    const base = pinned !== null && /^\d{1,10}$/.test(pinned) ? Number(pinned) >>> 0 : seedOf(`${dayName(Date.now())}:${user ? markOf(user.studentId) : ""}`);
+    return (base + round) >>> 0;
+  }, [user, round]);
+
+  /* The plan: as many patients as I have procedures with questions, eight at most, so no
+     two are on one procedure (criterion 7). */
+  const day = useMemo<Day | null>(() => {
+    if (!pool) return null;
+    const kinds = new Set(pool.filter((p) => askable(p.procedure, p.steps).length > 0).map((p) => p.procedure)).size;
+    if (kinds === 0) return null;
+    return planDay(pickPatients(pool, seed, Math.min(PATIENTS, kinds)), seed, timed);
+  }, [pool, seed, timed]);
+  const ages = useMemo(() => new Map((pool ?? []).map((p) => [p.id, p.age])), [pool]);
+
+  const at = state ? (view === "verdict" ? state.answers.length - 1 : state.answers.length) : 0;
+  const asking = view === "question" && state !== null;
+  const f = asking ? facing(state) : null;
+  const { left, spent } = useAllowance(`${seed}:${at}`, f?.decision.allowance ?? null, asking);
+
+  /* Focus follows the view: the question's heading, the verdict's, the summary's. */
+  const stage = `${view}:${at}:${seed}`;
+  const first = useRef(true);
+  const changed = useRef(0);
+  useEffect(() => { changed.current = performance.now(); }, [stage]);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (!peek) head.current?.focus();
+  }, [stage, peek]);
+  /* A view's keys and options sit where the last view's did, so the second tap of a double
+     tap would land on the next one: a pointer's press counts only once a view has been up
+     a quarter of a second. A key press is not held back (`detail` is 0 for one): the focus
+     has moved to a heading by then, and a held key does not repeat. */
+  const SETTLE_MS = 250;
+  const steady = (e?: { detail: number }) => !e || e.detail === 0 || performance.now() - changed.current >= SETTLE_MS;
+
+  const chooseTimer = (next: boolean) => {
+    setTimed(next);
+    try { if (next) localStorage.removeItem(TIMER_KEY); else localStorage.setItem(TIMER_KEY, "off"); } catch { /* no storage */ }
+  };
+  const openClinic = (e: { detail: number }) => {
+    if (!day || !steady(e)) return;
+    setState(open(day));
+    setCalled(0);
+    setView("question");
+  };
+  const choose = useCallback((chosen: number | null) => {
+    /* Not while the sheet is over the question (a phone): the options are not on screen. */
+    if (view !== "question" || !state || (peek && head.current?.offsetParent === null)) return;
+    const next = answer(state, chosen, spent());
+    if (next === state) return;
+    cue(next.answers[next.answers.length - 1].right ? "correct" : "miss");
+    setState(next);
+    setView("verdict");
+  }, [view, state, peek, spent]);
+  const callNext = (e: { detail: number }) => {
+    if (!state || !steady(e)) return;
+    setPeek(false);
+    if (!facing(state)) { setView("summary"); return; }
+    setCalled(clock(state));
+    setView("question");
+  };
+  const another = (e: { detail: number }) => {
+    if (!steady(e)) return;
+    setState(null);
+    setRound((n) => n + 1);
+    setView("sheet");
+  };
+
+  /* Keys 1, 2 and 3 choose; 0 or N is "Not sure". */
+  useEffect(() => {
+    if (!asking || !f) return undefined;
+    const press = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const i = ["1", "2", "3"].indexOf(e.key);
+      if (i >= 0) { e.preventDefault(); choose(f.decision.options[i].step); } else if (e.key === "0" || e.key.toLowerCase() === "n") { e.preventDefault(); choose(null); }
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [asking, f, choose]);
+
+  if (failed) {
+    return (
+      <div className="cd" data-testid="clinic-day">
+        <ErrorState title="The clinic didn’t open" action={<GameKey onClick={() => window.location.reload()}>Reload</GameKey>}>
+          {apiErrorMessage("Couldn’t load the day’s patients")}
+        </ErrorState>
+      </div>
+    );
+  }
+  if (!pool) return <div className="cd" data-testid="clinic-day"><p className="cd-note" role="status">Booking the day…</p></div>;
+  if (!day) {
+    return (
+      <div className="cd" data-testid="clinic-day" data-view="nobody">
+        <h1 className="gm-sr">{W.TITLE}</h1>
+        <EmptyState title={W.NOBODY} action={<GameKey href="/cases">The waiting room</GameKey>}>{W.NOBODY_WHY}</EmptyState>
+      </div>
+    );
+  }
+
+  /* ── The sheet, before the clinic opens ── */
+  if (!state || view === "sheet") {
+    const before = open(day);
+    return (
+      <div className="cd cd--page" data-testid="clinic-day" data-view="sheet" data-seed={seed} data-timed={timed}>
+        <div className="cd-page">
+          <header className="cd-top">
+            <h1 className="cd-h1" ref={head} tabIndex={-1}>{W.TITLE}</h1>
+            <p className="cd-practice" data-testid="day-practice"><b>{W.PRACTICE}</b> {W.KEPT}</p>
+            <p className="cd-rules" data-testid="day-rules">{W.rules(day.visits.length, timed)}</p>
+          </header>
+          <div className="cd-timer" role="radiogroup" aria-label="Timer" data-testid="day-timer">
+            {[true, false].map((on) => (
+              <button
+                key={String(on)} type="button" role="radio" aria-checked={timed === on} tabIndex={timed === on ? 0 : -1}
+                className="cd-timer__opt" data-value={on ? "timed" : "untimed"}
+                onClick={() => chooseTimer(on)}
+                onKeyDown={(e) => {
+                  if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+                  e.preventDefault();
+                  chooseTimer(!on);
+                  (e.currentTarget.parentElement?.querySelector(`[data-value="${on ? "untimed" : "timed"}"]`) as HTMLElement | null)?.focus();
+                }}
+              >
+                <i className="cd-timer__dot" aria-hidden="true" />{on ? W.TIMED : W.UNTIMED}
+              </button>
+            ))}
+          </div>
+          <Sheet state={before} chair={null} />
+        </div>
+        <div className="cd-foot">
+          <GameKey tone="gold" size="lg" pulse onClick={openClinic} data-testid="day-open">{W.OPEN_KEY}</GameKey>
+        </div>
+      </div>
+    );
+  }
+
+  /* ── The summary ── */
+  if (view === "summary") {
+    const s = summary(state);
+    return (
+      <div className="cd cd--page" data-testid="clinic-day" data-view="summary" data-seed={seed} data-timed={state.day.timed}>
+        <div className="cd-page">
+          <header className="cd-top">
+            <p className="cd-strip cd-strip--still" data-testid="day-strip">{W.practiceLine(state.day.timed)}</p>
+            <h1 className="cd-h1" ref={head} tabIndex={-1} data-testid="day-closed">{W.closedLine(s)}</h1>
+            <ul className="cd-sum" data-testid="day-sum">
+              <li data-testid="day-right">{W.rightLine(s)}</li>
+              <li data-testid="day-critical">{s.safe === s.patients.length ? null : <AlertGlyph className="cd-mark" />}{W.criticalLine(s)}</li>
+              {s.over > 0 ? <li data-testid="day-lost">{W.lostLine(s, state.day.timed)}</li> : null}
+            </ul>
+          </header>
+          <Sheet state={state} chair={null} />
+          <section className="cd-misses" aria-labelledby="cd-misses-h">
+            <h2 className="cd-h2" id="cd-misses-h" data-testid="day-misses-title">{W.missesTitle(s)}</h2>
+            {s.misses.map((m) => (
+              <article key={m.patient.id} className="cd-miss" data-testid="day-miss">
+                <h3 className="cd-miss__h">{m.patient.procedure}</h3>
+                {m.after ? <p className="cd-miss__line"><span className="cd-tag cd-tag--done"><CheckGlyph className="cd-mark" />{W.DONE}</span> <span className="cd-n">{m.after.number}</span> {m.after.action}</p> : null}
+                <p className="cd-miss__line"><span className="cd-tag cd-tag--first"><i className="cd-dot" aria-hidden="true" />{W.MISS_FIRST}</span> <span className="cd-n">{m.step.number}</span> {m.step.action}</p>
+                <p className="cd-miss__line">
+                  <span className="cd-tag cd-tag--chose"><Mark what={W.missWhy(m.why)} />{W.MISS_CHOSE}: {W.missWhy(m.why)}</span>
+                  {m.chosen ? <> <span className="cd-n">{m.chosen.number}</span> {m.chosen.action}</> : null}
+                </p>
+              </article>
+            ))}
+          </section>
+        </div>
+        <div className="cd-foot">
+          <GameKey tone="gold" size="lg" onClick={another} data-testid="day-again">{W.AGAIN_KEY}</GameKey>
+        </div>
+      </div>
+    );
+  }
+
+  /* ── A question or its verdict, under the strip ── */
+  const visit = state.day.visits[at];
+  const [decision] = visit.decisions;
+  const { patient } = visit;
+  const s = W.strip(state, at, called);
+  const strip = (
+    <div className="cd-strip" data-testid="day-strip">
+      <p className="cd-strip__words">
+        <b data-testid="day-time">{s.time}</b>
+        <span data-testid="day-late">{s.late}</span>
+        <span data-testid="day-waiting">{s.waiting}</span>
+        <span data-testid="day-place">{s.place}</span>
+      </p>
+      <button type="button" className="cd-strip__sheet" aria-expanded={peek} onClick={() => setPeek((p) => !p)} data-testid="day-peek">
+        {peek ? W.BACK_KEY : W.SHEET_KEY}
+      </button>
+      {asking && decision.allowance !== null && left !== null ? (
+        <span className="cd-bar" data-testid="day-bar" aria-hidden="true">
+          <i style={{ transform: `scaleX(${(motionOk() ? left : Math.ceil((left / decision.allowance) * 10) * decision.allowance / 10) / decision.allowance})` }} />
+        </span>
+      ) : null}
+    </div>
+  );
+  /* Said once, while it is true enough: from ten seconds left to seven. */
+  const ten = asking && left !== null && left <= 10 && left > 7;
+  const side = <aside className="cd-side" data-open={peek}><Sheet state={state} chair={at} /></aside>;
+
+  let box;
+  if (view === "question") {
+    const after = patient.steps.find((x) => x.number === decision.after) ?? null;
+    box = (
+      <div className="cd-box" data-testid="day-question">
+        <p className="cd-who" id="cd-who" data-testid="day-who"><b>{W.patientLine({ ...patient, age: ages.get(patient.id) ?? 0 })}</b> <span>{W.calledLine(visit, called)}</span></p>
+        <div className="cd-state" id="cd-state" data-testid="day-state">
+          {after ? (
+            <>
+              <p className="cd-state__done"><span className="cd-tag cd-tag--done"><CheckGlyph className="cd-mark" />{W.DONE}</span> {after.action}</p>
+              <p className="cd-state__note">{W.BETWEEN}</p>
+            </>
+          ) : <p className="cd-state__none">{W.stateLine(patient, decision)}</p>}
+        </div>
+        <h2 className="cd-ask" ref={head} tabIndex={-1} aria-describedby="cd-who cd-state" data-testid="day-ask">{W.heading(decision)}</h2>
+        <div className="cd-opts" role="group" aria-label="Answers">
+          {decision.options.map((o, i) => (
+            <button key={o.step} type="button" className="cd-opt" data-testid="day-opt" data-step={o.step} onClick={(e) => { if (steady(e)) choose(o.step); }}>
+              <kbd className="cd-opt__key" aria-hidden="true">{i + 1}</kbd>
+              <span>{patient.steps.find((x) => x.number === o.step)!.action}</span>
+            </button>
+          ))}
+          <button type="button" className="cd-opt cd-opt--unsure" data-testid="day-unsure" onClick={(e) => { if (steady(e)) choose(null); }}>{W.NOT_SURE}</button>
+        </div>
+        <p className="cd-ten" role="status" data-testid="day-ten">{ten ? W.TEN_LEFT : ""}</p>
+      </div>
+    );
+  } else {
+    const a = state.answers[at];
+    const v = W.verdict(patient, decision, a);
+    const last = facing(state) === null;
+    box = (
+      <>
+        <div className="cd-box" data-testid="day-verdict" data-outcome={W.outcome(decision, a)}>
+          <p className="cd-who"><b>{W.patientLine({ ...patient, age: ages.get(patient.id) ?? 0 })}</b></p>
+          <h2 className="cd-verdict" ref={head} tabIndex={-1} aria-describedby={v.critical ? "cd-critical cd-reason cd-cost" : "cd-reason cd-cost"} data-testid="day-verdict-h"><Mark what={v.heading} />{v.heading}</h2>
+          {v.critical ? <p className="cd-critical" id="cd-critical" data-testid="day-verdict-critical"><AlertGlyph className="cd-mark" />{v.critical}</p> : null}
+          <p className="cd-reason" id="cd-reason" data-testid="day-reason">{v.reason}</p>
+          <p className="cd-cost" id="cd-cost" data-testid="day-cost">{v.cost}</p>
+          <h3 className="cd-h3">{W.LIST_TITLE}</h3>
+          <p className="cd-listnote">{W.LIST_NOTE}</p>
+          <ol className="cd-list" data-testid="day-list">
+            {W.shown(patient, decision, a).map((r) => (
+              <li key={r.step.number} className="cd-step" data-tag={r.tag} data-chosen={r.chosen || undefined}>
+                <span className="cd-n">{r.step.number}</span>
+                <span className="cd-step__text">{r.step.action}</span>
+                <span className="cd-step__tags">
+                  <span className={`cd-tag cd-tag--${r.tag === "Done" ? "done" : r.tag === "Not yet due" ? "later" : "first"}`}>{r.tag === "Done" ? <CheckGlyph className="cd-mark" /> : <i className="cd-dot" aria-hidden="true" />}{r.tag}</span>
+                  {r.critical ? <span className="cd-tag cd-tag--critical"><AlertGlyph className="cd-mark" />{W.CRITICAL_TAG}</span> : null}
+                  {r.chosen ? <span className="cd-tag cd-tag--chose">{a.right ? <CheckGlyph className="cd-mark cd-mark--right" /> : <CrossGlyph className="cd-mark cd-mark--wrong" />}{W.YOURS}</span> : null}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="cd-foot">
+          <GameKey tone="gold" size="lg" onClick={callNext} data-testid="day-next">{last ? W.CLOSE_KEY : W.NEXT_KEY}</GameKey>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div className="cd cd--live" data-testid="clinic-day" data-view={view} data-seed={seed} data-timed={state.day.timed} data-at={at} data-peek={peek || undefined}>
+      <h1 className="gm-sr">{W.TITLE}</h1>
+      <div className="cd-main">{box}</div>
+      {strip}
+      {side}
+    </div>
+  );
+}

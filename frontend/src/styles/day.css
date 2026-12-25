@@ -1,0 +1,315 @@
+/* A day in the clinic, "The day sheet" (docs/design-locks.md, locked on `solo` 2026-12-24).
+ * A light screen in the waiting hall's colours: the day as an appointment page on paper, a
+ * dark status strip pinned over the question, and the verdict in the question's place with
+ * its one gold key at the foot. Every colour is a --ct- token or an oklab mix of them (and
+ * the shell's focus ring); gold is the one key on each view. State is never colour alone:
+ * every tag is a mark and a word.
+ *
+ * Nothing here loops (the shell's gold key bounces on the sheet, by its own rules). The only
+ * thing of this file's that moves is the time bar, by transform, and under either
+ * reduced-motion signal it moves in steps (DayScreen.tsx sets the steps; the rule at the end
+ * takes the glide away). Tiers are the shell's own, and from 900px the sheet stays beside
+ * the question. */
+
+.gm[data-screen="day"] {
+  --cd-wall: color-mix(in oklab, color-mix(in oklab, var(--ct-success-100) 46%, var(--ct-brand-100)) 72%, var(--ct-white));
+  --cd-teal: color-mix(in oklab, color-mix(in oklab, var(--ct-success-700) 52%, var(--ct-brand-800)) 92%, var(--ct-ink-950));
+  --cd-rule: color-mix(in oklab, var(--ct-ink-300) 70%, var(--cd-wall));
+  height: 100dvh;
+  min-height: 0;
+  background: var(--cd-wall);
+}
+.gm[data-screen="day"] .gm-main { display: grid; min-height: 0; }
+.gm-scene[data-scene="sheet"] .gm-scene__art { background: var(--cd-wall); }
+
+.cd {
+  display: grid;
+  width: 100%;
+  max-width: var(--ct-max-wide);
+  min-width: 0;
+  min-height: 0;
+  margin-inline: auto;
+  color: var(--ct-text);
+  font: 400 var(--ct-size-16) / 1.4 var(--ct-font-text);
+}
+.cd-note { margin: var(--ct-space-6) auto; padding: var(--ct-space-2) var(--ct-space-4); border-radius: var(--ct-radius-md); background: var(--ct-surface); }
+.cd-mark { flex: none; width: 1.15em; height: 1.15em; }
+.cd-mark--right { color: var(--ct-success-700); }
+.cd-mark--wrong { color: var(--ct-danger-700); }
+.cd-mark--unsure { display: inline-grid; place-items: center; color: var(--ct-warning-900); font-style: normal; font-weight: 700; }
+.cd-mark--unsure::before { content: "?"; }
+
+/* ── A page: the sheet before the clinic opens, and the summary. It scrolls; the key is
+      pinned under it. ── */
+.cd--page { grid-template-rows: minmax(0, 1fr) auto; gap: var(--ct-space-2); max-width: var(--ct-max-reading); }
+.cd-page {
+  display: grid;
+  align-content: start;
+  gap: var(--ct-space-3);
+  min-height: 0;
+  padding: var(--ct-space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-paper);
+}
+.cd-top { display: grid; gap: var(--ct-space-2); }
+.cd-h1 { margin: 0; font: 700 var(--ct-size-24) / 1.2 var(--ct-font-display); }
+.cd-h1:focus, .cd-ask:focus, .cd-verdict:focus { outline: none; }
+.cd-h1:focus-visible, .cd-ask:focus-visible, .cd-verdict:focus-visible { outline: 3px solid var(--gm-ring); outline-offset: 3px; }
+.cd-h2 { margin: 0; font: 700 var(--ct-size-19) / 1.25 var(--ct-font-display); }
+.cd-h3 { margin: var(--ct-space-2) 0 0; font: 700 var(--ct-size-14) / 1.3 var(--ct-font-display); color: var(--ct-text-muted); }
+.cd-practice, .cd-rules { margin: 0; }
+.cd-practice b {
+  display: inline-block;
+  margin-inline-end: var(--ct-space-1);
+  padding: 1px var(--ct-space-2);
+  border-radius: var(--ct-radius-sm);
+  background: var(--cd-teal);
+  color: var(--ct-white);
+  font-weight: 700;
+}
+.cd-rules { color: var(--ct-text-muted); font-size: var(--ct-size-14); }
+
+/* Timed or no timer: two radios side by side, the chosen one with a filled dot. */
+.cd-timer { display: flex; gap: var(--ct-space-2); }
+.cd-timer__opt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  min-height: var(--ct-target);
+  padding: 0 var(--ct-space-3);
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-surface);
+  color: var(--ct-text);
+  font: 600 var(--ct-size-16) / 1 var(--ct-font-text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.cd-timer__dot { width: 14px; height: 14px; border: 2px solid var(--ct-ink-500); border-radius: 50%; }
+.cd-timer__opt[aria-checked="true"] { border-color: var(--cd-teal); }
+.cd-timer__opt[aria-checked="true"] .cd-timer__dot { border-color: var(--cd-teal); background: var(--cd-teal); box-shadow: inset 0 0 0 2px var(--ct-surface); }
+
+/* ── The sheet: a ruled row a patient. The time, who and what for, then the state. ── */
+.cd-sheet { display: grid; margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--cd-teal); }
+.cd-row {
+  display: grid;
+  grid-template-columns: 3.4em minmax(0, 1fr);
+  column-gap: var(--ct-space-2);
+  padding: var(--ct-space-2) var(--ct-space-1);
+  border-bottom: 1px solid var(--cd-rule);
+}
+.cd-row__time { grid-row: 1 / span 3; font: 700 var(--ct-size-16) / 1.4 var(--ct-font-code); font-variant-numeric: tabular-nums; }
+.cd-row__who { display: grid; min-width: 0; }
+.cd-row__who span { color: var(--ct-text-muted); font-size: var(--ct-size-14); overflow-wrap: anywhere; }
+.cd-row__state, .cd-row__critical { display: flex; align-items: center; gap: var(--ct-space-1); grid-column: 2; font-size: var(--ct-size-14); font-weight: 600; }
+.cd-row__critical { color: var(--ct-danger-700); }
+.cd-row[aria-current="true"] { background: var(--ct-accent-soft); box-shadow: inset 4px 0 0 var(--ct-accent-text); }
+
+/* ── A question or its verdict: the strip on top, one box that scrolls, the key at the
+      foot. In the page's order the box comes first, so it is read first. ── */
+.cd--live { grid-template-rows: auto minmax(0, 1fr); gap: var(--ct-space-2); }
+.cd-strip {
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--ct-space-2);
+  row-gap: 2px;
+  max-height: 56px;
+  padding: 2px var(--ct-space-3);
+  overflow: hidden;
+  border-radius: var(--ct-radius-md);
+  background: var(--cd-teal);
+  color: var(--ct-white);
+  font: 600 var(--ct-size-14) / 1.25 var(--ct-font-text);
+}
+.cd-strip--still { display: block; max-height: none; margin: 0; padding: var(--ct-space-1) var(--ct-space-3); }
+.cd-strip__words { display: flex; flex-wrap: wrap; column-gap: var(--ct-space-3); margin: 0; min-width: 0; }
+.cd-strip__words b { font: 700 var(--ct-size-16) / 1.2 var(--ct-font-code); font-variant-numeric: tabular-nums; }
+.cd-strip__sheet {
+  min-height: var(--ct-target);
+  padding: 0 var(--ct-space-3);
+  border: 2px solid color-mix(in oklab, var(--ct-white) 60%, var(--cd-teal));
+  border-radius: var(--ct-radius-md);
+  background: transparent;
+  color: var(--ct-white);
+  font: 600 var(--ct-size-14) / 1 var(--ct-font-text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.cd-strip :focus-visible { outline-color: var(--ct-white); outline-offset: -3px; }
+.cd-bar { grid-column: 1 / -1; display: block; height: 6px; border-radius: 3px; background: color-mix(in oklab, var(--ct-white) 28%, var(--cd-teal)); overflow: hidden; }
+.cd-bar i { display: block; height: 100%; background: var(--ct-white); transform-origin: left center; transition: transform 250ms linear; }
+
+.cd-main { grid-row: 2; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--ct-space-2); min-width: 0; min-height: 0; }
+.cd-box {
+  display: grid;
+  align-content: start;
+  gap: var(--ct-space-2);
+  min-height: 0;
+  padding: var(--ct-space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-paper);
+}
+.cd-who { display: flex; flex-wrap: wrap; column-gap: var(--ct-space-2); margin: 0; font-size: var(--ct-size-14); }
+.cd-who span { color: var(--ct-text-muted); }
+.cd-state { display: grid; gap: 2px; padding: var(--ct-space-2) var(--ct-space-3); border-radius: var(--ct-radius-md); background: var(--ct-paper-sunk); }
+.cd-state p { margin: 0; }
+.cd-state__note { color: var(--ct-text-muted); font-size: var(--ct-size-14); }
+.cd-state__none { font-weight: 600; }
+.cd-ask, .cd-verdict { margin: 0; font: 700 var(--ct-size-19) / 1.25 var(--ct-font-display); }
+.cd-verdict { display: flex; align-items: center; gap: var(--ct-space-2); font-size: var(--ct-size-24); }
+
+.cd-opts { display: grid; gap: var(--ct-space-2); }
+.cd-opt {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ct-space-2);
+  min-height: 48px;
+  padding: var(--ct-space-2) var(--ct-space-3);
+  /* A frame that can be seen: on a phone, with the key hints gone, it is what says "press". */
+  border: 2px solid var(--ct-ink-500);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-surface);
+  color: var(--ct-text);
+  font: 400 var(--ct-size-16) / 1.35 var(--ct-font-text);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.cd-opt__key {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-sm);
+  color: var(--ct-text-muted);
+  font: 700 var(--ct-size-14) / 1 var(--ct-font-code);
+}
+/* "Not sure": quieter than a step (a dashed frame and no fill), so it is never taken for one. */
+.cd-opt--unsure { display: flex; justify-content: center; align-items: center; min-height: var(--ct-target); border-style: dashed; background: transparent; font-weight: 600; }
+@media (hover: hover) and (pointer: fine) {
+  .cd-opt:hover, .cd-timer__opt:hover { border-color: var(--ct-accent-text); }
+  .cd-strip__sheet:hover { border-color: var(--ct-white); }
+}
+/* Takes no room until it speaks: it is the box's last line, so nothing moves when it does. */
+.cd-ten:empty { margin-top: calc(-1 * var(--ct-space-2)); }
+.cd-ten { margin: 0; color: var(--ct-text-muted); font-size: var(--ct-size-14); font-weight: 600; }
+
+/* The verdict: what it was, why, what it cost, then the steps shown as one list. */
+.cd-reason, .cd-cost, .cd-listnote, .cd-critical { margin: 0; }
+.cd-cost, .cd-listnote { color: var(--ct-text-muted); font-size: var(--ct-size-14); }
+.cd-critical { display: flex; align-items: center; gap: var(--ct-space-1); color: var(--ct-danger-700); font-weight: 700; }
+.cd-list { display: grid; gap: var(--ct-space-2); margin: 0; padding: 0; list-style: none; }
+.cd-step {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr);
+  column-gap: var(--ct-space-2);
+  row-gap: var(--ct-space-1);
+  padding: var(--ct-space-2) var(--ct-space-3);
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-surface);
+}
+.cd-step[data-chosen] { border-color: var(--ct-ink-700); }
+.cd-step__text { overflow-wrap: anywhere; }
+.cd-step__tags { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--ct-space-1); }
+.cd-n { font: 700 var(--ct-size-16) / 1.4 var(--ct-font-code); font-variant-numeric: tabular-nums; }
+.cd-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px var(--ct-space-2);
+  border-radius: var(--ct-radius-sm);
+  font: 700 var(--ct-size-14) / 1.4 var(--ct-font-text);
+  white-space: nowrap;
+}
+/* "Done" is a fact about the step and not a judgement of an answer, so it is ink and not
+   the green of a right answer: beside "Your answer" green read as "your answer: correct". */
+.cd-tag--done { background: var(--ct-ink-100); color: var(--ct-ink-800); }
+.cd-tag--critical { background: var(--ct-danger-50); color: var(--ct-danger-700); }
+.cd-dot { width: 9px; height: 9px; border: 2px solid currentColor; border-radius: 50%; }
+.cd-tag--first .cd-dot { background: currentColor; }
+.cd-tag--first { background: var(--ct-accent-soft); color: var(--ct-accent-text); }
+.cd-tag--later { box-shadow: inset 0 0 0 1px var(--ct-ink-300); color: var(--ct-ink-800); }
+.cd-tag--chose { box-shadow: inset 0 0 0 2px var(--ct-ink-700); color: var(--ct-text); }
+
+.cd-foot { display: grid; justify-items: center; padding-bottom: var(--ct-space-1); }
+
+/* The summary. */
+.cd-sum { display: grid; gap: var(--ct-space-1); margin: 0; padding: 0; list-style: none; }
+.cd-sum li { display: flex; align-items: start; gap: var(--ct-space-1); }
+.cd-sum .cd-mark { margin-top: 0.15em; }
+.cd-misses { display: grid; gap: var(--ct-space-2); }
+.cd-miss { display: grid; gap: var(--ct-space-1); padding: var(--ct-space-2) var(--ct-space-3); border: 2px solid var(--ct-line); border-radius: var(--ct-radius-md); background: var(--ct-surface); }
+.cd-miss__h { margin: 0; font: 700 var(--ct-size-16) / 1.3 var(--ct-font-display); }
+.cd-miss__line { margin: 0; overflow-wrap: anywhere; }
+
+/* ── The sheet beside a question. On a phone it is behind the strip's key: one view at a
+      time. From 900px it stays, and the key is gone. ── */
+.cd-side {
+  display: none;
+  grid-row: 2;
+  min-height: 0;
+  padding: var(--ct-space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 2px solid var(--ct-line);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-paper);
+}
+.cd[data-peek] .cd-side { display: block; }
+.cd[data-peek] .cd-main { display: none; }
+@media (min-width: 900px) {
+  .cd--live { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); column-gap: var(--ct-space-3); }
+  .cd-strip { grid-column: 1 / -1; }
+  .cd-strip__sheet { display: none; }
+  .cd-side, .cd[data-peek] .cd-side { display: block; grid-column: 1; }
+  .cd-main, .cd[data-peek] .cd-main { display: grid; grid-column: 2; }
+}
+
+/* On a phone the number keys' hints are gone: beside a question about order "1, 2, 3" read
+   as the order. And the shell's HUD (the profile, the Lumens, the streak) is not drawn: the
+   day pays no Lumens and feeds no streak, and the room is the question's. */
+@media (pointer: coarse) {
+  .cd-opt { grid-template-columns: minmax(0, 1fr); }
+  .cd-opt__key { display: none; }
+}
+@media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
+  .gm[data-screen="day"] .gm-hud { display: none; }
+  .gm[data-screen="day"] .gm-main { padding-top: var(--ct-space-2); }
+}
+/* On a phone the step named as done is set a size down: it is where I am, and the three
+   options under it are what I read to choose. Its sentence is whole all the same. */
+@media (max-width: 700px) {
+  .cd--live { gap: var(--ct-space-1); }
+  .cd-box { gap: 6px; padding: var(--ct-space-1) var(--ct-space-3) var(--ct-space-2); }
+  .cd-who { line-height: 1.25; }
+  .cd-state { padding: var(--ct-space-1) var(--ct-space-2); }
+  .cd-state p { font-size: var(--ct-size-14); line-height: 1.3; }
+  .cd-state .cd-tag { font-size: var(--ct-size-12); }
+  .cd-opt { padding: var(--ct-space-1) var(--ct-space-3); line-height: 1.3; }
+}
+/* The strip on a phone: its words a size down, so that three lines of them fit in its 56px
+   beside the longer of the key's two labels ("Back to the patient"). */
+@media (max-width: 700px) {
+  .cd-strip { padding-inline: var(--ct-space-2); font-size: var(--ct-size-12); line-height: 1.2; }
+  .cd-strip__words { column-gap: var(--ct-space-2); }
+  .cd-strip__words b { font-size: var(--ct-size-14); }
+  .cd-strip__sheet { padding: 0 var(--ct-space-2); font-size: var(--ct-size-12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cd-bar i { transition: none; }
+}
+html[data-motion="reduce"] .cd-bar i { transition: none; }

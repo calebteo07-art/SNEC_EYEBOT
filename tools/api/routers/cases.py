@@ -1,6 +1,7 @@
 """Case simulation endpoints."""
 import asyncio
 import json
+import time
 import logging
 import os
 
@@ -474,6 +475,117 @@ async def get_cases(topic_set: str | None = None, current_user: CurrentUser = De
     # rather than an empty region (ricoe C2). Difficulty locks still gate entry — the
     # station/chat/submit endpoints fail closed on a locked case (_check_case_access).
     return CasesResponse(cases=cases)
+
+
+class DayStep(BaseModel):
+    number: int
+    action: str
+    critical: bool
+    category: str
+
+
+class DayPatient(BaseModel):
+    id: str
+    name: str
+    age: int
+    procedure: str
+    minutes: int
+    steps: list[DayStep]
+
+
+class DayPoolResponse(BaseModel):
+    patients: list[DayPatient]
+
+
+# Checklist names the database did not have, and when that was last seen (monotonic
+# seconds). The lookup caches what it finds and not what it misses, and a few cases name a
+# checklist nobody has written: without this every read of the pool asks for them again. A
+# per-worker read cache like the lookup's own; a checklist added later is found in ten minutes.
+_DAY_MISSING: dict[str, float] = {}
+_DAY_MISSING_FOR = 600.0
+_DAY_TIMEOUT = 8.0
+
+
+async def _day_checklist(name: str) -> list[DayStep] | None:
+    """A checklist's steps by its exact name, or None where the database has none by that
+    name. The lookup is the blocking Supabase client (cached per worker once read), so it
+    runs in a thread under a timeout. Its partial-match fallback is refused: the clinic
+    day's ledger reads a checklist by name. A read that fails or times out raises: "could
+    not be read" is not "has none", and the screen says which."""
+    seen = _DAY_MISSING.get(name)
+    if seen is not None and time.monotonic() - seen < _DAY_MISSING_FOR:
+        return None
+    cl = await asyncio.wait_for(asyncio.to_thread(get_checklist_by_name, name), timeout=_DAY_TIMEOUT)
+    if not cl or cl.get("procedure_name") != name:
+        _DAY_MISSING[name] = time.monotonic()
+        return None
+    raw = cl.get("steps") or {}
+    steps = raw.get("steps", []) if isinstance(raw, dict) else []
+    try:
+        return [DayStep(number=int(s["step_number"]), action=str(s["action"]),
+                        critical=bool(s.get("critical", False)), category=str(s.get("category", "")))
+                for s in steps] or None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+@router.get("/api/cases/day", response_model=DayPoolResponse)
+@limiter.limit("30/minute")
+async def get_day_pool(request: Request, current_user: CurrentUser = Depends(get_current_user)):
+    """The pool a practice day in the clinic books from (/cases/day): every case this
+    student may open that names a checklist the database has, with that checklist's steps.
+
+    It gives nothing the case routes would refuse. The role pool and the tier gate are the
+    rule `_check_case_access` and the case list apply (the same census, worked out once for
+    the whole list; tests/cases/test_clinic_day_pool.py holds it to the list's own locks);
+    staff see every pool, as there.
+    Of a case it carries the patient's name and age, the procedure and the minutes: no
+    history, no findings, no rubric. The day itself is planned and played on the device and
+    nothing comes back (docs/design-locks.md, "A day in the clinic", criterion 11)."""
+    staff = current_user["role"] in ("trainer", "admin")
+    role = current_user["student_role"] or "OA"
+
+    mine = []
+    for case_id in list_available_cases():
+        c = _case_cache.get(case_id)
+        if c is None:
+            try:
+                c = load_case(case_id)
+                _case_cache[c["case_id"]] = c
+            except Exception:
+                continue
+        if staff or case_visible(role, c.get("role", "any") or "any"):
+            mine.append(c)
+
+    if staff:
+        unlocked = mine
+    else:
+        try:
+            progress = await get_case_progress(current_user["sub"])
+        except Exception:
+            progress = {}
+        tagged = [(c, c.get("topic_set") or resolve_set(role, c.get("topic", ""))) for c in mine]
+        census = build_census((sk, c.get("difficulty", "beginner"), c["case_id"] in progress) for c, sk in tagged)
+        unlocked = [c for c, sk in tagged if not evaluate(c.get("difficulty", "beginner"), sk, census)[0]]
+
+    named = [c for c in unlocked if c.get("checklist_procedure")]
+    names = sorted({c["checklist_procedure"] for c in named})
+    try:
+        found = dict(zip(names, await asyncio.gather(*(_day_checklist(n) for n in names))))
+    except Exception:
+        # Not an empty pool: the student would be told they have nothing unlocked.
+        raise HTTPException(status_code=503, detail="The day's checklists could not be read. Try again in a moment.")
+
+    patients = []
+    for c in named:
+        steps = found[c["checklist_procedure"]]
+        if steps is None:
+            continue
+        info = _patient_info(c["patient"])
+        patients.append(DayPatient(id=c["case_id"], name=info.name, age=info.age,
+                                   procedure=c["checklist_procedure"],
+                                   minutes=int(c["estimated_minutes"]), steps=steps))
+    return DayPoolResponse(patients=patients)
 
 
 @router.get("/api/cases/topics", response_model=CaseTopicsResponse)

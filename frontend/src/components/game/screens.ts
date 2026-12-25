@@ -12,6 +12,7 @@ export const GAME_SCREENS: Record<string, GameScreen> = {
   "/chat": { scene: "classroom", screen: "tutor" },
   "/flashcards": { scene: "theatre", screen: "flashcards" },
   "/cases": { scene: "waiting", screen: "cases" },
+  "/cases/day": { scene: "sheet", screen: "day" },
   "/leaderboard": { scene: "night", screen: "league" },
   "/vision": { scene: "dim", screen: "vision" },
 };

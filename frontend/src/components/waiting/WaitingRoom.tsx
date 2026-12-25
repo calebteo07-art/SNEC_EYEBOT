@@ -8,6 +8,7 @@
  * Reads GET /api/cases and, best effort, /api/cases/topics, unchanged. The rules (numbers,
  * rows, picks, tallies, counts, where a call goes) are queue.ts; the lens and the search are
  * caseFilter's. */
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ALL_LENS, filterCases, toggleRegion, toggleTopic, type ApiTopic, type Lens, type RegionId } from "@/aurora/lib/caseFilter";
 import { apiErrorMessage } from "@/aurora/lib/apiError";
@@ -191,6 +192,12 @@ export function WaitingRoom() {
           <span className="wr-door__sign">Consult room</span>
           <span className="wr-door__leaf"><i className="wr-door__port" /><i className="wr-door__handle" /></span>
         </div>
+        {/* The door to the practice day (/cases/day, docs/design-locks.md, `solo`): a plate
+            on the wall, never gold. CALL IN stays this room's one primary key. */}
+        <Link href="/cases/day" className="wr-day" data-testid="day-door">
+          <span><b>A day in the clinic</b> <small>a practice day</small></span>
+          <i className="wr-day__go" aria-hidden="true" />
+        </Link>
       </div>
       <div className="wr-hall" role="group" aria-label="Patients waiting" data-testid="hall">
         {sideways ? chart : null}

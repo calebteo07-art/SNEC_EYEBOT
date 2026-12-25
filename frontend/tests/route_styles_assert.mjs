@@ -39,7 +39,7 @@ const check = (cond, msg) => { if (cond) console.log("PASS:", msg); else { faile
 
 /* A screen's root class. The consult room opens on its briefing card (.pt-doc); its room
    (.pt) is drawn only once the consult starts, and stands for the stylesheet below. */
-const ROOTS = ["hl", "tu", "fc", "wr", "pt", "du", "ci", "sr", "vs"];
+const ROOTS = ["hl", "tu", "fc", "wr", "pt", "du", "ci", "sr", "vs", "cd"];
 /* The old shell's rail and the studio's own root: drawn on /studio and nowhere else. */
 const OLD_SHELL = ["aurora-rail", "studio-wrap"];
 const WATCHED = [...ROOTS, "pt-doc", "du-cer", ...OLD_SHELL];
@@ -82,15 +82,16 @@ const hasRules = (page, cls) => page.evaluate((c) => window.__ruled(c), cls);
 
 /* ── 1 · hard loads ── */
 const LOADS = [
-  { route: "/homepage", user: student, draws: ["hl"], never: ["tu", "fc", "wr", "pt", "du", "ci", "sr", "vs"] },
-  { route: "/chat", user: student, draws: ["tu"], never: ["hl", "fc", "wr", "pt", "du", "ci", "sr", "vs"] },
-  { route: "/flashcards", user: student, draws: ["fc"], never: ["hl", "tu", "wr", "pt", "du", "ci", "sr", "vs"] },
-  { route: "/cases", user: student, draws: ["wr"], never: ["hl", "tu", "fc", "du", "ci", "sr", "vs"] },
-  { route: "/cases/C001/talk", user: student, draws: ["pt-doc"], never: ["hl", "tu", "fc", "wr", "du", "ci", "sr", "vs"] },
-  { route: "/leaderboard", user: student, draws: ["du"], never: ["hl", "tu", "fc", "wr", "pt", "ci", "sr", "vs"] },
-  { route: "/vision", user: student, draws: ["vs"], never: ["hl", "tu", "fc", "wr", "pt", "du", "ci", "sr"] },
-  { route: "/checkin", user: student, checkedIn: false, draws: ["ci"], never: ["hl", "tu", "fc", "wr", "pt", "du", "sr", "vs"] },
-  { route: "/admin", user: admin, draws: ["sr"], never: ["hl", "tu", "fc", "wr", "pt", "du", "ci", "vs"] },
+  { route: "/homepage", user: student, draws: ["hl"], never: ["tu", "fc", "wr", "pt", "du", "ci", "sr", "vs", "cd"] },
+  { route: "/chat", user: student, draws: ["tu"], never: ["hl", "fc", "wr", "pt", "du", "ci", "sr", "vs", "cd"] },
+  { route: "/flashcards", user: student, draws: ["fc"], never: ["hl", "tu", "wr", "pt", "du", "ci", "sr", "vs", "cd"] },
+  { route: "/cases", user: student, draws: ["wr"], never: ["hl", "tu", "fc", "du", "ci", "sr", "vs", "cd"] },
+  { route: "/cases/C001/talk", user: student, draws: ["pt-doc"], never: ["hl", "tu", "fc", "wr", "du", "ci", "sr", "vs", "cd"] },
+  { route: "/leaderboard", user: student, draws: ["du"], never: ["hl", "tu", "fc", "wr", "pt", "ci", "sr", "vs", "cd"] },
+  { route: "/vision", user: student, draws: ["vs"], never: ["hl", "tu", "fc", "wr", "pt", "du", "ci", "sr", "cd"] },
+  { route: "/cases/day", user: student, draws: ["cd"], never: ["hl", "tu", "fc", "wr", "du", "ci", "sr", "vs"] },
+  { route: "/checkin", user: student, checkedIn: false, draws: ["ci"], never: ["hl", "tu", "fc", "wr", "pt", "du", "sr", "vs", "cd"] },
+  { route: "/admin", user: admin, draws: ["sr"], never: ["hl", "tu", "fc", "wr", "pt", "du", "ci", "vs", "cd"] },
   { route: "/studio", user: student, draws: OLD_SHELL, never: ROOTS },
 ];
 for (const l of LOADS) {
