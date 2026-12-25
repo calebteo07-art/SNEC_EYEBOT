@@ -80,6 +80,12 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   answer was no, and a criterion said so in a paragraph. And "the answer is always X" is
   counted by every way a question can be set before it is written: my rule covered 55%.
 - A gate piped into `head` or `tail` reports the pipe's exit status. Read the gate's own.
+- A day read when a screen is planned is not the day of a press: on 2026-12-25 a sheet left
+  open overnight dated its misses yesterday. Anything written with a date takes the date at
+  the press, and the harness moves the page's clock (`page.clock.setSystemTime`) to see it.
+  And play any rule that brings work back with the student who fails everything: mine met
+  8 steps of 132 in sixty days until the reviewer did. Assert a guess before quoting it:
+  "right every time" measured 58%.
 - If persisted client state changes shape, bump `PERSIST_SCHEMA_VERSION`.
 - In the cloud `/opt/pw-browsers` holds another Chromium build than this repo's Playwright
   asks for. Symlink its `chromium-*`, `chromium_headless_shell-*` and `ffmpeg-*` folders into
@@ -179,8 +185,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   the harness runs: the harness imports `src/`, and with the old module it agrees with the
   old screen. And a bound with a cap (`min(10, n + 3)`) can fail only below the cap: on
   2026-12-23 my loop ran n = 6, 7, 8, 10 and three of the four could not fail.
-- A content ledger: let the reviewer read the quotes against the files. Mine passed every
-  mechanical check and six citations still said less than I had drawn from them.
 - Start any browser gate (the craft gate too) after the review's fixes, never beside the
   review: twice on 2026-12-22 a must-fix needed a rebuild and the run in flight was thrown
   away. A quote lengthened to its full stop brings new words: read each of them for

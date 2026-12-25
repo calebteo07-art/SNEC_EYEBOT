@@ -2,6 +2,77 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-25: a step missed is asked again another day (fifty-second cloud run)
+
+- **Orient:** CI green at `2776557` (run 51696849646); the run on the last journal commit
+  was still going when I began, and my "in hand" push (`0d8e23c`) cancelled it. No note from
+  Caleb. A Friday, `competition` ten commits ahead: no sync. I fetched before every build
+  and the push: nobody else pushed during the run.
+- **Item:** backlog item 6, a day in the clinic, phase 2e: keep which steps were missed on
+  the device and bring them back (criterion 11 allowed it). Its check was a new logic test
+  red first, and `clinic_day_assert` holding the device's record to the byte.
+- **Shipped:** `9ad83ee`. No dependency, no stylesheet rule, no request.
+  - *The store*, `components/clinic/kept.ts`: for a step answered wrong or "Not sure", the
+    procedure, the step's number and the day in Singapore. A record a student under a mark
+    made from the id, eight students a device, as the vision drill does. No count, no score.
+  - *The engine*: `planDay(..., back)` asks an owed step of the patient on its procedure
+    and spends the step's roll all the same, so every other patient is asked what the seed
+    alone would ask. `pickPatients(..., first)` books an owed procedure the seed would have
+    left out, and then draws the day's order again. With nothing owed both are the seed's
+    own (the reviewer compared 20,000 seeds with the code before).
+  - *The screen*: the device is read once a day planned and again at every press; the
+    write is the press's. The sheet says a missed step is kept, before anything is written,
+    and that today has questions from an earlier day, never which. The verdict of such a
+    question says when it was missed and what becomes of it. The summary says the misses
+    are kept, where the device holds every one.
+- **Measured before deciding.**
+  - I had written that a student who remembers which sentence was the answer is right on
+    every question asked again, and asserted 100%. The test said 143 of 245. Most such
+    questions show a second sentence that was once an answer they missed, and only the
+    order tells them apart. The claim is now what was measured: a little over half.
+  - The place of a patient brought in: left where the cut put them it is always the last
+    (400 of 400 days). Drawn again: 39 49 46 56 39 57 50 64, chi-square 10.8 on 7.
+- **The review** (a fresh subagent: the diff, nine claims as claims, its own probes and 27
+  mutants). What I had not seen:
+  - **A miss was dated by the day the sheet was planned.** A sheet left open overnight,
+    or a day played across midnight, wrote yesterday's date; "Another day" a minute later
+    asked it back as "from yesterday", and a right answer let it go. The day is now the
+    press's. The harness moves the page's clock a day on and reads the device.
+  - **A day could be nothing but repeats.** With no bound a student who says "Not sure"
+    every time met the same eight steps every day: 8 of 132 in sixty days. Half a day at
+    most is asked again now (`mostBack`): that student meets 107 steps, and what is owed
+    past four waits, oldest first. This is the change I would most have regretted not making.
+  - **"It will not be brought back" could be said with the step still on the device**
+    (another tab re-dating it; a device that cannot be read). The sentence now follows a
+    read-back of what the device holds, and says "it is no longer kept": the day can still
+    draw the step by chance.
+  - Words: "Asked again from 3 days ago. It will be asked again another day." read as a
+    second penalty under the cost and said "asked again" twice: now "You missed this step
+    3 days ago. It stays kept, to be asked again another day." The summary's "and asked
+    again" promised what an edited sentence or a full device would break: "to be asked".
+    The sheet said "No score is kept." and nothing of the misses until after the first
+    write: it says so first now. Four comments and the lock's numbers (one run's, quoted
+    as constants) reworded.
+  - Left, in the backlog: no key forgets what is kept; an empty record's head; a second tab
+    and a signed-out screen are untested.
+- **Test first:** the logic test ran red (no module), then green. Planted faults after the
+  last test edit: 39 in the store, the engine and the words, 38 caught, and the one that
+  must survive (a comment) did. Two survivors on the way each got a test (a mark twice in
+  one record; a record past the ninth). In the screen, one build with two faults: the plan's
+  day used at the press, and "kept" said without the read-back. Four checks failed, each by
+  name. My first harness run had one red check that was the test's own (the order of two
+  writes).
+- **Numbers:** pytest 3,163 passed. Logic harnesses 68 of 68 (one new, 7 s).
+  `clinic_day_assert` 198 checks (147 before), three runs running. Craft gate, route
+  styles and the waiting room pass on the final build; the other browser harnesses are
+  CI's. Typecheck, slop detector and build clean. Asked again over sixty days: a student
+  who remembers nothing is right 37.7% of 236; one who remembers every missed answer 53.7%
+  of 229, a second such sentence on screen in 80%.
+- **CI:** run 51711280356 on `9ad83ee` is green, every browser harness with it, watched to
+  its end. The run on my "in hand" push (51704597633) was green too.
+- Next: a key that forgets what is kept, on the sheet (concepts and a critic first). Then
+  phase 3, the debrief, or a link from a miss to its deck.
+
 ## 2026-12-24: the clinic day has a screen (fifty-first cloud run)
 
 - **Orient:** CI green at `0a1b756` (run 51659649127). No note from Caleb. A Thursday,

@@ -680,9 +680,31 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The screen writes six lines of its own (loading, the two error lines, "Reload",
        "The waiting room", the radio group's "Timer" and the options' "Answers"). Move them
        to `words.ts` if a seventh appears.
-     - (in hand, 2026-12-25 01:50 UTC, the fifty-second cloud run; another run may take it
-       after 04:30 UTC) Keep which steps were missed on the device (criterion 11 allows it)
-       and bring them back, as the vision drill does. Then a link from a miss to its deck.
+     - A link from a miss to its deck.
+   - Phase 2e (2026-12-25): **a step missed is asked again another day.**
+     `components/clinic/kept.ts` keeps a procedure, a step and a day on the device for
+     every answer that is not right; `planDay(..., back)` and `pickPatients(..., first)`
+     bring it back from another day on, half a day at most, until a right answer on another
+     day. The lock's "Built (phase 2e)" has the rules, the words and what a reviewer found.
+     Held by `clinic_kept_logic.mjs` and `clinic_day_assert` section 7. What it left:
+     - No key on the screen forgets what is kept. A line on the sheet with a quiet key
+       ("Forget them"), said done only once the device is read back. Concepts and a critic.
+     - A step whose sentence has changed, or whose procedure left the pool, stays on the
+       device unasked for ever. Drop a miss the ledger no longer asks of the checklist in
+       hand, at the student's own next write.
+     - `put(raw, who, [])` leaves `{who, missed: []}` at the head of the record: it says
+       that student just cleared their last owed step. Promote the next record instead.
+     - Untested in a browser: a second tab writing mid-day (the fresh read at each press),
+       a screen with no user, the summary where one miss of several was not written.
+     - The mark is the id's 32-bit hash: anyone with the id can make it. The vision drill's
+       is the same. If a device's record ever needs to be private from a classmate with a
+       class list, both need a salt kept server-side, which is a request the day does not
+       make today.
+     - For a student who misses nearly everything, what is owed grows to every step they
+       have met (107 after sixty days) and a miss can wait weeks. Oldest first is the only
+       order tried; weakest first needs a count, which criterion 11 does not allow.
+     - The sheet has two more lines above the first row: at 320x568 one patient's name is
+       above the key at rest.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
 7. **Staff-console leftovers.** `deltaPct` in
