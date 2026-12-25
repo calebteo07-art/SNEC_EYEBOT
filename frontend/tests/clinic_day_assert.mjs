@@ -25,6 +25,10 @@
  *   - a key under the sheet forgets what is kept: asked once more in place, only this
  *     student's record goes, "forgotten" is said once the device is read back, the day is
  *     planned again, and a double tap or a device that takes no change forgets nothing;
+ *   - what is kept on: a student whose last owed step is let go leaves no mark on the device
+ *     (and no entry where nobody else has a miss), and is not told so where the device did
+ *     not remove it; a kept step the pool cannot be asked today (its sentence edited) is
+ *     kept through the student's answers;
  *   - the clock: an answer after the allowance is slow and one before it is not, the time
  *     a tab is hidden does not count, "10 seconds left" is said once and politely, and a
  *     day with no timer has no bar and no slow answer (criterion 5);
@@ -647,7 +651,9 @@ for (const [width, height, touch] of [[390, 844, true], [1440, 900, false]]) {
   const day = planDay(pickPatients(POOL, SEED, PATIENTS, undefined, [X.procedure]), SEED, true, undefined, [{ procedure: X.procedure, step: xStep }]);
   check(JSON.stringify(day.visits.map((v) => v.patient.id)) === JSON.stringify(own.visits.map((v) => v.patient.id)) && day.visits[1].decisions[0].step === xStep, "a procedure the seed books anyway: the seed's own patients, and the owed step asked");
   check(await text(page, "day-back-today") === "One of today's questions is a step you missed on an earlier day.", "one owed: the sheet says one");
-  await page.evaluate(() => { Storage.prototype.setItem = () => {}; });
+  /* Every write: letting go of the last step removes the entry (kept.ts's `put`), so a
+     device that only dropped `setItem` would take this one. */
+  await page.evaluate(() => { Storage.prototype.setItem = () => {}; Storage.prototype.removeItem = () => {}; });
   await openClinic(page);
   const notes = notesFor();
   let state = open(day), called = 0;
@@ -853,6 +859,62 @@ for (const [width, height, touch] of [[390, 844, true], [1440, 900, false]]) {
     await tap(page, T("day-forget-yes"));
     await page.waitForSelector(`${T("day-forget-failed")}, ${T("day-forgotten")}`);
     check(await page.locator(T("day-forgotten")).count() === 0 && await page.locator(T("day-forget-failed")).count() === 1 && await page.locator(T("day-forget")).count() === 1, `a device that ${name}: not forgotten, said so, and the key is there`);
+    await ctx.close();
+  }
+}
+
+/* ── 9 · what is kept on ── */
+{
+  const ago = (n) => sgtToday(Date.now() - n * 86_400_000);
+  const kept = (page) => page.evaluate((k) => localStorage.getItem(k), KEPT_KEY);
+  const own = planOf(SEED, true);
+  /* X is the first patient the seed books, owed a step the seed does not ask of them. */
+  const X = own.visits[0].patient;
+  const xStep = askable(X.procedure, X.steps).map((q) => q.number).find((n) => n !== own.visits[0].decisions[0].step);
+  const xMiss = { procedure: X.procedure, step: xStep, day: ago(1) };
+  const theirs = { who: seedOf("S999").toString(36), missed: [{ procedure: X.procedure, step: xStep, day: ago(5) }] };
+  const owing = planDay(pickPatients(POOL, SEED, PATIENTS, undefined, [X.procedure]), SEED, true, undefined, [xMiss]);
+  check(xStep !== undefined && owing.visits[0].patient.id === X.id && owing.visits[0].decisions[0].step === xStep, "the example: the first patient is asked the owed step");
+
+  /* The last owed step let go. Alone on the device: no entry at all. Beside another
+     student: theirs at the head, as it was, and my mark nowhere. */
+  for (const [name, others, want] of [["alone on the device", [], null], ["beside another student", [theirs], JSON.stringify(theirs)]]) {
+    const { ctx, page } = await start(390, 844, { storage: { [KEPT_KEY]: JSON.stringify({ who: ME, missed: [xMiss], ...(others.length ? { others } : {}) }) } });
+    await openClinic(page);
+    await play(page, open(owing), 0, "right", "press", notesFor());
+    const now = await kept(page);
+    check(now === want, `the last owed step let go, ${name}: no mark of mine is left${want === null ? ", and no entry" : ", and theirs is at the head as it was"}`, String(now));
+    check(await text(page, "day-back") === "You missed this step yesterday. Right this time: it is no longer kept.", `and the verdict says it is no longer kept (${name})`, await text(page, "day-back"));
+    await ctx.close();
+  }
+
+  /* A sentence of X's checklist edited since the miss: the step is no longer asked. */
+  const edited = POOL.map((p) => (p.procedure === X.procedure ? { ...p, steps: p.steps.map((s) => (s.number === xStep ? { ...s, action: `${s.action} (edited)` } : s)) } : p));
+  check(!askable(X.procedure, edited.find((p) => p.procedure === X.procedure).steps).some((s) => s.number === xStep), "the example: with its sentence edited the step is not asked of the checklist");
+  {
+    /* A device that writes and will not remove: the entry is still there, and the verdict
+       says when the step was missed and nothing of what is kept. */
+    const seeded = JSON.stringify({ who: ME, missed: [xMiss] });
+    const { ctx, page } = await start(390, 844, { storage: { [KEPT_KEY]: seeded } });
+    await page.evaluate(() => { Storage.prototype.removeItem = () => {}; });
+    await openClinic(page);
+    await play(page, open(owing), 0, "right", "press", notesFor());
+    check(await kept(page) === seeded && await text(page, "day-back") === "You missed this step yesterday.", "where the device will not remove its entry, the step is not said to be let go", `${await kept(page)} | ${await text(page, "day-back")}`);
+    await ctx.close();
+  }
+  {
+    /* A kept step the pool cannot be asked today, its sentence edited since: the day is the
+       seed's own, the section is as ever, and my answers leave the step where it was. */
+    const day = planOf(SEED, true, edited);
+    const { ctx, page } = await start(390, 844, { from: edited, storage: { [KEPT_KEY]: JSON.stringify({ who: ME, missed: [xMiss], others: [theirs] }) } });
+    check(JSON.stringify(await rowsOnScreen(page)) === JSON.stringify(rowsWanted(open(day), null)) && await page.locator(T("day-back-today")).count() === 0, "a kept step whose sentence was edited: the day is the seed's own, and asks nothing again");
+    check(flat(await page.textContent(T("day-kept-box"))) === "Kept on this device" + "Steps you missed, to be asked again another day." + "Forget my missed steps", "the section and its key are there for it");
+    await openClinic(page);
+    let state = await play(page, open(day), 0, "right", "press", notesFor());
+    await tap(page, T("day-next"));
+    state = await play(page, state, clock(state), "wrong", "press", notesFor());
+    const second = day.visits[1];
+    check(await kept(page) === JSON.stringify({ who: ME, missed: [xMiss, { procedure: second.patient.procedure, step: second.decisions[0].step, day: sgtToday() }], others: [theirs] }), "it is kept through a right answer and a miss written beside it, to be asked when its sentence is read again", String(await kept(page)));
     await ctx.close();
   }
 }

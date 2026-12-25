@@ -14,8 +14,9 @@
  * no request from then on. No Lumens, no streak, no League. The device keeps the timer
  * choice and the steps missed (kept.ts: a procedure, a step and a day each, no count and no
  * score). A step missed on another day is asked again where its procedure can be booked;
- * that a question was one is said after its answer. Under the sheet's rows a key forgets the
- * student's kept steps, asked once more in place. The day is named by its seed: the date, a mark of the student and how many
+ * that a question was one is said after its answer. A student with nothing kept leaves no
+ * mark on the device. Under the sheet's rows a key forgets the student's kept steps, asked once more in
+ * place. The day is named by its seed: the date, a mark of the student and how many
  * days have been played since the screen opened, so today's first day is the same day after
  * a reload and "Another day" is another. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -186,7 +187,9 @@ export function DayScreen() {
   /* A view's keys and options sit where the last view's did, so the second tap of a double
      tap would land on the next one: a pointer's press counts only once a view has been up
      a quarter of a second. A key press is not held back (`detail` is 0 for one): the focus
-     has moved to a heading by then, and a held key does not repeat. */
+     has moved to a heading by then. (A key held down on a button does repeat. On the key
+     that forgets it goes between asking and keeping, with focus on "Keep them", and never
+     forgets.) */
   const SETTLE_MS = 250;
   const steady = (e?: { detail: number }) => !e || e.detail === 0 || performance.now() - changed.current >= SETTLE_MS;
 
@@ -223,7 +226,10 @@ export function DayScreen() {
       const step = { procedure: asked.patient.procedure, step: asked.decision.step };
       const held = readKept(raw, who);
       const kept = keep(held, step, right, today);
-      if (JSON.stringify(kept) !== JSON.stringify(held)) store.set(KEPT_KEY, put(raw, who, kept));
+      if (JSON.stringify(kept) !== JSON.stringify(held)) {
+        const next = put(raw, who, kept); // null: nothing is kept, and the record goes, the mark with it
+        if (next === null) store.remove(KEPT_KEY); else store.set(KEPT_KEY, next);
+      }
       const now = store.get(KEPT_KEY);
       ok = now !== undefined && holds(readKept(now, who), step) !== right;
     }

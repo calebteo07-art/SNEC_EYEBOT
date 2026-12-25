@@ -78,9 +78,11 @@ export function readKept(raw: string | null, who: string, ledger: Ledger = LEDGE
 /** The device's record once `missed` is what is kept for this student: mine, and beside it
  *  the other students' misses as they were read, the one whose record changed last first.
  *  `STUDENTS` may hold misses: past that the one whose record changed longest ago goes. A student with nothing
- *  kept takes no place, beside me or as me: my empty record pushes nobody out. */
-export function put(raw: string | null, who: string, missed: readonly Miss[], ledger: Ledger = LEDGER): string {
-  const others = records(raw, ledger).filter((r) => r.who !== who && r.missed.length > 0).slice(0, STUDENTS - (missed.length > 0 ? 1 : 0));
+ *  kept takes no place, beside me or as me. With nothing kept for me it is what `forget`
+ *  gives: no mark of mine with nothing under it, and null where nobody else has a miss. */
+export function put(raw: string | null, who: string, missed: readonly Miss[], ledger: Ledger = LEDGER): string | null {
+  if (missed.length === 0) return forget(raw, who, ledger);
+  const others = records(raw, ledger).filter((r) => r.who !== who && r.missed.length > 0).slice(0, STUDENTS - 1);
   return JSON.stringify({ who, missed, ...(others.length > 0 ? { others } : {}) });
 }
 
@@ -111,6 +113,12 @@ export function keep(missed: readonly Miss[], asked: Asked, right: boolean, toda
  *  bound one who says "Not sure" every time met eight steps of 132 in sixty days. */
 export function mostBack(patients: number): number { return Math.max(1, Math.floor(patients / 2)); }
 
+/* A miss this pool cannot be asked today is kept all the same, and waits. Its procedure may be
+   back in the pool another day, and a step whose sentence was edited is asked again once the
+   ledger has read the new sentence. Dropping what a checklist in hand is not asked would also
+   take steps nobody edited: a full stop added to one sentence un-asks 35 other steps over 354
+   such edits (2026-12-25), since a question needs fair neighbours. The key that forgets is
+   the way to be rid of a step. */
 /** Of the misses given (in the order given: `owed`'s, the oldest first), the ones this pool
  *  can be asked today: a step still asked of a checklist a patient of the pool is on, one a
  *  procedure, since a patient is asked one question, and `most` at most. The rest wait. */

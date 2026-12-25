@@ -2933,7 +2933,8 @@ plays it. An independent reviewer read the build, and what it found is in here.
   sheet which patient will ask it.
 - *Left.* A key that forgets what is kept came with phase 2f, below. A
   step whose sentence has since changed, or whose procedure has left the pool, stays on the
-  device unasked. A student who plays daily and never misses writes nothing, and their
+  device unasked, and is asked when it can be again: phase 2g, below, decided that it is
+  never dropped. A student who plays daily and never misses writes nothing, and their
   empty place is no place: nothing is lost by it. A link from a miss to its deck is still
   a later phase.
 
@@ -2971,6 +2972,26 @@ section 8 plays it.
 - *Dropped, with why.* Undo: "forgotten" over a copy still held is false, and on a shared
   phone the next student could press it. A dialog, a toast, a count, a pointer to the
   section from the header.
+
+**Built (phase 2g, 2026-12-25): nothing kept leaves no mark, and nothing kept is dropped.**
+No new word and nothing new on screen.
+- *No mark with nothing under it.* When a student's last owed step is let go, the device is
+  written as the key that forgets writes it (`put` with nothing kept is `forget`): their
+  record and mark go, the next student's record is at the head, and where nobody else has
+  a miss the entry itself is removed. "It is no longer kept" is still said only after the
+  device is read back, so a device that will not remove its entry is not said to have.
+- *A kept step is never dropped for being unaskable today.* I built that rule first (drop
+  a step the checklist in hand is no longer asked, at the student's next answer) and the
+  reviewer broke it. A sentence that was edited is asked again once the ledger reads the
+  new one, and a question needs fair neighbours: a full stop added to one sentence
+  un-asks 35 other, unedited steps over 354 such edits, on 9 of 19 checklists. A stale
+  page or a ledger a deploy behind would have deleted misses that were owed. So such a
+  step waits on the device, as a step whose procedure is not in today's pool does, and
+  "to be asked again another day" is true of it when its day comes. The key that forgets
+  is the way to be rid of one. Hiding that sentence where nothing held can be asked today
+  was tried with it and dropped too: without the sentence the question's keys came up 28
+  to 47 px lower than the resting key, and a double tap went through to the gold key.
+- Held by `clinic_kept_logic.mjs` (sections 4 and 9) and `clinic_day_assert` section 9.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over

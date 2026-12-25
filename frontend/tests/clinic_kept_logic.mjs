@@ -13,7 +13,8 @@
  * 3. `owed`: the misses of another day, the oldest first. `since`, in the screen's words.
  * 4. A shared device: a record a student, eight at most, mine never over another's, and
  *    an empty-handed student takes nobody's place. `forget` takes mine off the device, the
- *    mark with it, and leaves every other record as it was.
+ *    mark with it, and leaves every other record as it was. `put` with nothing kept writes
+ *    what `forget` writes: a student whose last owed step is let go leaves no mark.
  * 5. `asksBack`: of the misses owed, the ones this pool can be asked, one a procedure, the
  *    oldest, and `mostBack` of them at most: half a day.
  * 6. The plan: a patient on an owed procedure is asked the owed step, set as any question
@@ -30,6 +31,8 @@
  *    procedure is still owed) is right every time, by definition: that is the practice, and
  *    no score is kept of it. And the bound: half a day at most is asked again, so a student
  *    who says "Not sure" every time still meets more than a hundred steps.
+ * 9. Why a kept step the pool cannot be asked today is never dropped: it is asked when its
+ *    sentence is as the ledger has it again, and one sentence edited un-asks other steps.
  *
  * Run: node --experimental-strip-types frontend/tests/clinic_kept_logic.mjs */
 import assert from "node:assert";
@@ -151,7 +154,7 @@ const missOf = (i) => [{ procedure: NCT, step: asked(NCT)[i % asked(NCT).length]
   assert.deepEqual(JSON.parse(put(odd, ME, one)).others, [{ who: mark(0), missed: missOf(0) }, { who: mark(2), missed: missOf(2) }]);
   const crowd = JSON.stringify({ who: mark(0), missed: missOf(0), others: Array.from({ length: 20 }, (_, i) => ({ who: mark(i + 1), missed: missOf(i + 1) })) });
   assert.equal(JSON.parse(put(crowd, ME, one)).others.length, STUDENTS - 1, "eight records at most, mine among them");
-  assert.equal(JSON.parse(put(crowd, ME, [])).others.length, STUDENTS);
+  assert.equal(JSON.parse(put(crowd, ME, [])).others.length, STUDENTS - 1, "and with nothing of mine, eight of theirs: a head and seven");
   assert.deepEqual(readKept(crowd, mark(3)), missOf(3));
   assert.deepEqual(readKept(crowd, mark(15)), [], "a record past the ninth is not read");
   /* Whatever was beside the others' misses is not carried. */
@@ -178,9 +181,22 @@ const missOf = (i) => [{ procedure: NCT, step: asked(NCT)[i % asked(NCT).length]
   assert.deepEqual(JSON.parse(forget(dirty, ME)), { who: mark(0), missed: missOf(0), others: [{ who: mark(1), missed: missOf(1) }] }, "and nothing but misses is carried");
   /* An empty-handed record at the head (a student whose last owed step was let go) is no
      record: it is not promoted, and with nobody else nothing is held. */
-  const hollow = put(put(null, mark(1), missOf(1)), mark(2), []);
+  const hollow = JSON.stringify({ who: mark(2), missed: [], others: [{ who: mark(1), missed: missOf(1) }] });
   assert.deepEqual(JSON.parse(forget(hollow, ME)), { who: mark(1), missed: missOf(1) });
-  assert.equal(forget(put(null, mark(2), []), ME), null);
+  assert.equal(forget(JSON.stringify({ who: mark(2), missed: [] }), ME), null);
+  /* `put` with nothing kept writes what `forget` writes, to the byte: no mark with nothing
+     under it, the next record at the head, and no entry at all where nobody else has a miss.
+     (Until 2026-12-25 it wrote `{who, missed: []}` at the head: a mark no key took off.) */
+  assert.equal(put(null, ME, []), null, "nothing kept and nobody else: no entry");
+  assert.equal(put(put(null, ME, one), ME, []), null, "the last owed step let go: the entry goes");
+  assert.equal(put(JSON.stringify({ who: ME, missed: [] }), ME, []), null);
+  for (const [name, r] of Object.entries({ raw, mineFirst, crowd, dirty, hollow, twice, odd, messy })) {
+    for (const w of [ME, mark(0), mark(1), mark(4), mark(7)]) assert.equal(put(r, w, []), forget(r, w), `nothing kept for a student of "${name}" is that student forgotten`);
+  }
+  const letGo = put(mineFirst, ME, keep(one, q(NCT, nctA), true, D3));
+  assert.ok(!letGo.includes(ME), "my mark is not on the device once nothing of mine is");
+  assert.deepEqual(JSON.parse(letGo), { who: mark(7), missed: missOf(7), others: [6, 5, 4, 3, 2, 1].map((i) => ({ who: mark(i), missed: missOf(i) })) }, "and the one who answered before me is first again");
+  assert.deepEqual(readKept(put(letGo, ME, one), ME), one, "with room for a miss after");
   /* Forgotten, the student is as one who never played: nothing owed, and room for a miss. */
   assert.deepEqual(owed(readKept(without, ME), D3), []);
   assert.deepEqual(readKept(put(without, ME, one), ME), one);
@@ -362,5 +378,25 @@ const lost = term(false, true);
 assert.equal(lost.most, 4);
 assert.equal(lost.back, 59 * 4, "from the second day on, four asked again and four new");
 assert.ok(lost.met.size >= 100, `a student who says "Not sure" every time still meets ${lost.met.size} different steps in sixty days`);
+
+/* ── 9 · a kept step the pool cannot be asked today waits, and is never dropped ── */
+{
+  const reword = (n) => POOL.map((p) => (p.procedure === NCT ? { ...p, steps: p.steps.map((s) => (s.number === n ? { ...s, action: `${s.action}.` } : s)) } : p));
+  const press = (raw, step, right, today) => put(raw, ME, keep(readKept(raw, ME), step, right, today));
+  const held = put(null, ME, one);
+  /* The sentence edited: not asked today, kept through my answers, and asked again the day
+     the sentence is as the ledger has it. */
+  assert.deepEqual(asksBack(owed(readKept(held, ME), D3), reword(nctA)), [], "the example: a kept step whose sentence was edited is not asked");
+  const after = press(press(held, q(HIST, histA), true, D3), q(NCT, nctC), false, D3);
+  assert.deepEqual(readKept(after, ME), [one[0], { procedure: NCT, step: nctC, day: D3 }], "it is kept through a right answer and a miss beside it");
+  assert.deepEqual(asksBack(owed(readKept(after, ME), D3), POOL), one, "and asked again once the sentence is the ledger's");
+  /* One sentence edited can un-ask a step nobody edited (a question needs fair neighbours):
+     a rule that dropped what today's checklist is not asked would take those too. */
+  const everywhere = [...new Set(POOL.map((p) => p.procedure))].reduce((sum, name) => {
+    const steps = stepsOf(name), was = askable(name, steps).map((s) => s.number);
+    return sum + steps.reduce((n, e) => { const now = askable(name, steps.map((s) => (s.number === e.number ? { ...s, action: `${s.action}.` } : s))).map((s) => s.number); return n + was.filter((x) => x !== e.number && !now.includes(x)).length; }, 0);
+  }, 0);
+  assert.ok(everywhere > 0, `a full stop added to one sentence un-asks other steps too: ${everywhere} over the pool's checklists`);
+}
 
 console.log(`clinic kept logic: all assertions passed (asked again, a student who remembers nothing is right ${(100 * blankBack).toFixed(1)}% of ${blank.back}, with ${blank.kept} kept after sixty days; one who remembers every missed answer ${(100 * recallsBack).toFixed(1)}% of ${recalls.back}, two such on screen in ${(100 * recalls.two / recalls.back).toFixed(0)}%; "Not sure" every time: ${lost.met.size} steps met, ${lost.kept} kept; the owed patient's place over ${pulled} days: ${places.join(" ")}, chi-square ${chi.toFixed(1)})`);
