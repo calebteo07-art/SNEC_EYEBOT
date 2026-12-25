@@ -52,6 +52,7 @@ assert.equal(W.CRITICAL_TAG, "Critical step");
 const BANNED = /\bnext\b|just done|first (still )?to do|comes next/i;
 const forms = { "none named, first": 0, "none named, later": 0, "named, no done option": 0, "named, one done": 0, "named, two done": 0 };
 const outcomes = { Right: 0, "Not yet due": 0, "Done already": 0, "Not sure": 0 };
+const runs = { open: 0, folded: 0, none: 0 };
 let questions = 0, criticals = 0;
 for (let seed = 1; seed <= DAYS; seed += 1) {
   const day = planDay(pickPatients(POOL, seed), seed, seed % 2 === 0);
@@ -149,6 +150,39 @@ for (let seed = 1; seed <= DAYS; seed += 1) {
           assert.equal(row.chosen, row.step.number === chosen);
           assert.equal(row.critical, row.step.number === decision.step && asked.critical, "only the step asked is marked critical, where the checklist marks it");
         }
+
+        /* The stretch (phase 3, the summary's debrief): every row of the checklist from the
+           first step the question showed to the last, in its order, none twice and none
+           left out. The rows the question showed carry the list's own facts; the step asked
+           says "of the three" in full, because here undone rows the question never showed
+           stand above it. What lies between is a run, folded only when it is long. */
+        const parts = W.stretch(patient, decision, a);
+        const numbers = parts.flatMap((p) => (p.kind === "step" ? [p.step.number] : p.steps.map((x) => x.number)));
+        const [lo, hi] = [place.get(want[0]), place.get(want[want.length - 1])];
+        assert.deepEqual(numbers, patient.steps.slice(lo, hi + 1).map((x) => x.number), "the checklist's rows from the first shown to the last, in its order");
+        assert.deepEqual(parts.filter((p) => p.kind === "step").map((p) => p.step.number), want, "the marked rows are the steps the question showed");
+        assert.ok(parts[0].kind === "step" && parts[parts.length - 1].kind === "step", "a stretch begins and ends on a step the question showed");
+        parts.forEach((p, i) => {
+          if (p.kind === "step") {
+            /* The step the question named is told apart from an option that was done: the
+               card no longer prints it on a line of its own. */
+            const tag = p.step.number === decision.step ? "Still to do, first of the three" : p.step.number === decision.after ? "Named as done" : done.includes(p.step.number) ? "Done" : "Not yet due";
+            assert.equal(p.tag, tag);
+            assert.equal(p.chosen, p.step.number === chosen);
+            assert.equal(p.critical, p.step.number === decision.step && asked.critical);
+            return;
+          }
+          assert.ok(p.steps.length > 0 && parts[i - 1].kind === "step" && parts[i + 1].kind === "step", "a run is never empty and lies between two marked rows");
+          assert.ok(p.steps.every((x) => !want.includes(x.number)), "no row of a run was in the question");
+          assert.equal(p.folded, p.steps.length > 3, "a run of more than three rows is folded");
+          const [x, y] = [p.steps[0].number, p.steps[p.steps.length - 1].number];
+          assert.equal(W.runLabel(p.steps), p.steps.length === 1 ? `Step ${x}` : `Steps ${x} to ${y}`);
+          runs[p.folded ? "folded" : "open"] += 1;
+        });
+        assert.equal(W.stretchTitle(parts), `Steps ${want[0]} to ${want[want.length - 1]} of the checklist, in its order`);
+        assert.equal(W.stretchNote(parts), `${decision.after === null ? "The marked steps were the question's three options." : "The marked steps were in the question: its three options, and the step it named as done."} The others lie between them in the checklist, and the question said nothing of them.`);
+        assert.equal(parts.filter((p) => p.kind === "step" && p.tag !== "Named as done").length, 3, "three options, whatever else is marked");
+        if (parts.every((p) => p.kind === "step")) runs.none += 1;
         const firstToDo = list.findIndex((r) => r.tag === "Still to do, first");
         assert.ok(list.slice(0, firstToDo).every((r) => r.tag === "Done") && list.slice(firstToDo + 1).every((r) => r.tag === "Not yet due"), "the list reads done, then the answer, then not yet");
         /* Every number a reason names is on the list. */
@@ -265,6 +299,25 @@ for (let seed = 1; seed <= DAYS; seed += 1) {
 }
 assert.equal(W.MISS_FIRST, "Still to do, first of the three");
 for (const text of [W.rules(8, true), W.rules(8, false), W.LIST_TITLE, W.LIST_NOTE, W.MISS_FIRST, W.MISS_CHOSE, W.YOURS, W.KEPT, W.CRITICAL_TAG, W.BETWEEN]) assert.ok(!BANNED.test(text) && !/first still to do/i.test(text), `"${text}" says what the lock forbids`);
+/* The stretch, spelled out once on a checklist made by hand: 2 was named as done, 5 asked,
+   3 and 9 beside it. 4 is one row and printed; 6 to 8 are three and printed; a fourth folds. */
+{
+  const steps = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ number: n, action: `Act ${n}.`, critical: n === 5, category: "" }));
+  const patient = { id: "x", name: "X", procedure: "P", minutes: 10, steps };
+  const decision = { step: 5, after: 2, options: [{ step: 9, why: "later" }, { step: 5, why: "next" }, { step: 3, why: "done" }], share: 600, allowance: null };
+  const parts = W.stretch(patient, decision, { chosen: 9, right: false, slow: false, cost: 1200 });
+  assert.deepEqual(parts.map((p) => (p.kind === "step" ? `${p.step.number} ${p.tag}${p.critical ? " critical" : ""}${p.chosen ? " chosen" : ""}` : `${W.runLabel(p.steps)}${p.folded ? " folded" : ""}`)),
+    ["2 Named as done", "3 Done", "Step 4", "5 Still to do, first of the three critical", "Steps 6 to 8", "9 Not yet due chosen"]);
+  assert.equal(W.stretchTitle(parts), "Steps 2 to 9 of the checklist, in its order");
+  const far = W.stretch(patient, { ...decision, options: [{ step: 10, why: "later" }, { step: 5, why: "next" }, { step: 3, why: "done" }] }, { chosen: null, right: false, slow: false, cost: 1200 });
+  assert.deepEqual(far.map((p) => (p.kind === "step" ? p.step.number : `${W.runLabel(p.steps)}${p.folded ? " folded" : ""}`)), [2, 3, "Step 4", 5, "Steps 6 to 9 folded", 10]);
+  assert.ok(far.every((p) => p.kind !== "step" || !p.chosen), "\"Not sure\" chose no row");
+  const tight = W.stretch(patient, { ...decision, after: null, options: [{ step: 4, why: "later" }, { step: 5, why: "later" }, { step: 3, why: "next" }], step: 3 }, { chosen: 4, right: false, slow: false, cost: 1200 });
+  assert.equal(W.stretchNote(tight), "The marked steps were the question's three options.", "the others are spoken of only where there are any");
+  assert.equal(W.stretchNote(far), "The marked steps were in the question: its three options, and the step it named as done. The others lie between them in the checklist, and the question said nothing of them.");
+  assert.equal(W.OPEN_RUN, 3);
+}
+for (const text of [W.NAMED, W.STRETCH_NAMED, W.STRETCH_THREE, W.STRETCH_OTHERS, W.stretchTitle([{ kind: "step", step: { number: 2 } }, { kind: "step", step: { number: 9 } }]), W.runLabel([{ number: 4 }]), W.runLabel([{ number: 6 }, { number: 8 }])]) assert.ok(!BANNED.test(text) && !/first still to do|\bwhy\b|because/i.test(text), `"${text}" says what the lock forbids`);
 assert.equal(W.missWhy("later"), "Not yet due");
 assert.equal(W.missWhy("done"), "Done already");
 assert.equal(W.missWhy("not-sure"), "Not sure");
@@ -301,4 +354,7 @@ for (const text of [W.KEPT_TITLE, W.KEPT_REST, W.FORGET_KEY, W.forgetAsk(true), 
   assert.ok(!/score|\bcount\b/i.test(text) && !/\d/.test(text.replace(/\d+ days ago/, "")), `"${text}" gives a number that is not a day`);
 }
 
-console.log(`clinic words: ${questions} questions of ${DAYS} days, each answered every way; forms ${JSON.stringify(forms)}; ${criticals} critical steps missed and said. All hold.`);
+console.log(`clinic words: ${questions} questions of ${DAYS} days, each answered every way; forms ${JSON.stringify(forms)}; ${criticals} critical steps missed and said; runs between marked rows ${JSON.stringify(runs)}. All hold.`);
+/* No real question shows steps with nothing between them (none: 0): that form is held on
+   the checklist made by hand, above. */
+assert.ok(runs.open > 0 && runs.folded > 0, "the days played have runs printed and runs folded");

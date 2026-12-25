@@ -29,7 +29,7 @@ import { cue } from "@/lib/feedback.ts";
 import { useAuth } from "@/screens/AuthContext";
 import {
   PATIENTS, answer, askable, clock, facing, open, pickPatients, planDay, seedOf, summary,
-  type Day, type Patient, type State,
+  type Day, type Patient, type State, type Step,
 } from "./day.ts";
 import { KEPT_KEY, asksBack, dayOf, forget, holds, keep, mostBack, owed, put, readKept, since, whoOf, type Miss } from "./kept.ts";
 import * as W from "./words.ts";
@@ -83,6 +83,42 @@ function Mark({ what }: { what: string }) {
   if (what.startsWith(W.NOT_SURE)) return <i className="cd-mark cd-mark--unsure" aria-hidden="true" />;
   if (what.startsWith("Not yet due") || what.startsWith("Done already")) return <CrossGlyph className="cd-mark cd-mark--wrong" />;
   return null;
+}
+
+/* A step the question showed, with what it was: in the verdict's list, and in a miss's
+   stretch of the checklist on the summary. */
+function ShownRow({ row, right }: { row: { step: Step; tag: string; chosen: boolean; critical: boolean }; right: boolean }) {
+  return (
+    <li className="cd-step" data-tag={row.tag} data-chosen={row.chosen || undefined}>
+      <span className="cd-n">{row.step.number}</span>
+      <span className="cd-step__text">{row.step.action}</span>
+      <span className="cd-step__tags">
+        <span className={`cd-tag cd-tag--${row.tag === "Done" || row.tag === W.NAMED ? "done" : row.tag === "Not yet due" ? "later" : "first"}`}>{row.tag === "Done" || row.tag === W.NAMED ? <CheckGlyph className="cd-mark" /> : <i className="cd-dot" aria-hidden="true" />}{row.tag}</span>
+        {row.critical ? <span className="cd-tag cd-tag--critical"><AlertGlyph className="cd-mark" />{W.CRITICAL_TAG}</span> : null}
+        {row.chosen ? <span className="cd-tag cd-tag--chose">{right ? <CheckGlyph className="cd-mark cd-mark--right" /> : <CrossGlyph className="cd-mark cd-mark--wrong" />}{W.YOURS}</span> : null}
+      </span>
+    </li>
+  );
+}
+/* A row of the checklist the question did not show: its number and its sentence, whole. */
+const plain = (step: Step) => (
+  <li key={step.number} className="cd-step cd-step--plain" data-testid="day-between">
+    <span className="cd-n">{step.number}</span>
+    <span className="cd-step__text">{step.action}</span>
+  </li>
+);
+
+/* A long run of such rows, folded behind its numbers. A button and not <details>: Chromium
+   fetched the italic face when a page with a closed <details> was left, and the day makes no
+   request (criterion 11). The rows are in the page only while it is open. */
+function Fold({ steps }: { steps: Step[] }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <li className="cd-run">
+      <button type="button" className="cd-run__key" aria-expanded={shown} onClick={() => setShown((o) => !o)} data-testid="day-run">{W.runLabel(steps)}</button>
+      {shown ? <ol className="cd-list">{steps.map(plain)}</ol> : null}
+    </li>
+  );
 }
 
 /* The day as an appointment page: a row a patient. */
@@ -379,6 +415,9 @@ export function DayScreen() {
   /* ── The summary ── */
   if (view === "summary") {
     const s = summary(state);
+    /* The question and the answer behind each miss, in the summary's order. A patient is
+       asked one question and the day is over, so the two lists run together. */
+    const missed = state.day.visits.map((v, i) => ({ decision: v.decisions[0], answer: state.answers[i] })).filter((x) => !x.answer.right);
     return (
       <div className="cd cd--page" data-testid="clinic-day" data-view="summary" data-seed={seed} data-timed={state.day.timed}>
         <div className="cd-page">
@@ -392,20 +431,26 @@ export function DayScreen() {
             </ul>
           </header>
           <Sheet state={state} chair={null} />
-          <section className="cd-misses" aria-labelledby="cd-misses-h">
+          <section className="cd-misses" aria-labelledby="cd-misses-h" data-testid="day-misses">
             <h2 className="cd-h2" id="cd-misses-h" data-testid="day-misses-title">{W.missesTitle(s)}</h2>
             {s.misses.length > 0 && state.answers.every((a, i) => a.right || wrote[i]?.ok) ? <p className="cd-listnote" data-testid="day-kept">{W.KEPT_MISSES}</p> : null}
-            {s.misses.map((m) => (
-              <article key={m.patient.id} className="cd-miss" data-testid="day-miss">
-                <h3 className="cd-miss__h">{m.patient.procedure}</h3>
-                {m.after ? <p className="cd-miss__line"><span className="cd-tag cd-tag--done"><CheckGlyph className="cd-mark" />{W.DONE}</span> <span className="cd-n">{m.after.number}</span> {m.after.action}</p> : null}
-                <p className="cd-miss__line"><span className="cd-tag cd-tag--first"><i className="cd-dot" aria-hidden="true" />{W.MISS_FIRST}</span> <span className="cd-n">{m.step.number}</span> {m.step.action}</p>
-                <p className="cd-miss__line">
-                  <span className="cd-tag cd-tag--chose"><Mark what={W.missWhy(m.why)} />{W.MISS_CHOSE}: {W.missWhy(m.why)}</span>
-                  {m.chosen ? <> <span className="cd-n">{m.chosen.number}</span> {m.chosen.action}</> : null}
-                </p>
-              </article>
-            ))}
+            {s.misses.map((m, i) => {
+              const parts = W.stretch(m.patient, missed[i].decision, missed[i].answer);
+              return (
+                <article key={m.patient.id} className="cd-miss" data-testid="day-miss">
+                  <h3 className="cd-miss__h">{m.patient.procedure}</h3>
+                  <p className="cd-miss__line"><span className="cd-tag cd-tag--chose"><Mark what={W.missWhy(m.why)} />{W.MISS_CHOSE}: {W.missWhy(m.why)}</span></p>
+                  <h4 className="cd-h3" data-testid="day-stretch-title">{W.stretchTitle(parts)}</h4>
+                  <p className="cd-listnote" data-testid="day-stretch-note">{W.stretchNote(parts)}</p>
+                  <ol className="cd-list" data-testid="day-stretch">
+                    {parts.map((p) => (p.kind === "step" ? <ShownRow key={p.step.number} row={p} right={false} />
+                      : !p.folded ? p.steps.map(plain) : (
+                        <Fold key={p.steps[0].number} steps={p.steps} />
+                      )))}
+                  </ol>
+                </article>
+              );
+            })}
           </section>
         </div>
         <div className="cd-foot">
@@ -489,17 +534,7 @@ export function DayScreen() {
           <h3 className="cd-h3">{W.LIST_TITLE}</h3>
           <p className="cd-listnote">{W.LIST_NOTE}</p>
           <ol className="cd-list" data-testid="day-list">
-            {W.shown(patient, decision, a).map((r) => (
-              <li key={r.step.number} className="cd-step" data-tag={r.tag} data-chosen={r.chosen || undefined}>
-                <span className="cd-n">{r.step.number}</span>
-                <span className="cd-step__text">{r.step.action}</span>
-                <span className="cd-step__tags">
-                  <span className={`cd-tag cd-tag--${r.tag === "Done" ? "done" : r.tag === "Not yet due" ? "later" : "first"}`}>{r.tag === "Done" ? <CheckGlyph className="cd-mark" /> : <i className="cd-dot" aria-hidden="true" />}{r.tag}</span>
-                  {r.critical ? <span className="cd-tag cd-tag--critical"><AlertGlyph className="cd-mark" />{W.CRITICAL_TAG}</span> : null}
-                  {r.chosen ? <span className="cd-tag cd-tag--chose">{a.right ? <CheckGlyph className="cd-mark cd-mark--right" /> : <CrossGlyph className="cd-mark cd-mark--wrong" />}{W.YOURS}</span> : null}
-                </span>
-              </li>
-            ))}
+            {W.shown(patient, decision, a).map((r) => <ShownRow key={r.step.number} row={r} right={a.right} />)}
           </ol>
         </div>
         <div className="cd-foot">

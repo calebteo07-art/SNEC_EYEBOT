@@ -2621,6 +2621,10 @@ That was only out of scope; it is now criterion 11, and "Known and left" says wh
 *Amended 2026-12-25 (phase 2e): the steps missed are kept on the device and asked again
 another day. "Built (phase 2e)" at the end of this lock has the rules and the words.*
 
+*Amended 2026-12-25 (phase 3): the summary shows each miss in its place in the checklist,
+and never quotes a case. "Built (phase 3)" at the end of this lock has it; it amends "The
+engine is the law" and "The summary" for the summary alone, and criterion 9's last step.*
+
 *Amended 2026-12-24 (phase 2d), with the screen built: "As built" at the end of this lock
 lists every place the screen departs from the words below, and why. Where the two differ,
 "As built" is the lock. The screen is `components/clinic/DayScreen.tsx`, its words
@@ -2813,7 +2817,7 @@ remembers the key, and that is why criterion 11 stands.
   Whether it should be a flat cost is the screen phase's to try on a student's eye.
 
 **Out of scope.** Lumens for answers, a stored score and the League (criterion 11), Iris, who is called first (phase 1c),
-the debrief from the case's notes (phase 3).
+anything quoted from a case's notes ("Built (phase 3)" says why).
 
 **As built (2026-12-24, phase 2d).** The flow and the door were mocked on the built screen
 and read by an independent critic; the build was then read by an independent reviewer. What
@@ -2992,6 +2996,57 @@ No new word and nothing new on screen.
   was tried with it and dropped too: without the sentence the question's keys came up 28
   to 47 px lower than the resting key, and a double tap went through to the gold key.
 - Held by `clinic_kept_logic.mjs` (sections 4 and 9) and `clinic_day_assert` section 9.
+
+**Built (phase 3, 2026-12-25): each miss in its place in the checklist.** The backlog had
+this as "a debrief that explains every miss from the case's own notes". It is not built
+from the case, and that is a decision: a case's `management`, `diagnosis`, `rubric` and the
+marking keys under `investigations` are the graded station's answer key, which the server
+never sends a student (`tools/cases/patient_view.py`, and the pool's own docstring), and
+the patient's side of a case is what a student earns by asking in that station. The
+checklists give no reason for a step either. So the debrief says where, never why, and
+prints only the checklist's own sentences, which a student may read in full at the station.
+- *What it is.* On the summary a miss's card is the procedure, "You chose: Not yet due" (or
+  "Done already", or "Not sure"), and under the heading "Steps 4 to 17 of the checklist, in
+  its order" every row of the checklist from the first step the question showed to the
+  last. This amends "The engine is the law" for the summary alone: there, and only through
+  `stretch` in `words.ts`, the screen reads `patient.steps`. The question and the verdict
+  still print one step from before the step asked and no other (criterion 2 stands).
+- *The marked rows* are the question's three options and the step it named, with a tag
+  each: "Named as done" (the step the question named; an option that was done is "Done", so
+  the two are told apart now that the named step has no line of its own), "Still to do,
+  first of the three" (in full: here rows the question never showed stand above it), "Not
+  yet due", and beside them "Your answer" with a cross, and "Critical step" on the step
+  asked where the checklist marks it.
+- *The rows between* are whole, a size down and with no tag. Up to three in a run are
+  printed; a longer run is folded behind its numbers ("Steps 9 to 12"), a button that
+  opens it in place. The note under the heading says what the marks are and what a row
+  without one is: "The marked steps were in the question: its three options, and the step
+  it named as done. The others lie between them in the checklist, and the question said
+  nothing of them." (or "The marked steps were the question's three options." where none
+  was named). An unmarked row is never said to be done or not done.
+- *Chosen from three concepts* mocked on the built summary and read by an independent
+  critic: the whole checklist behind a disclosure in each card (the checklist page seven
+  times over), a rail of step numbers with a sentence of distance (it taught numbers, and
+  its sentence counted two ways), and the stretch between. Measured first over 2,000
+  guessed days: the rows from the first step shown to the last are 13 at the median, most
+  of a checklist, which is why long runs fold.
+- *Floors.* The fold is a button with `aria-expanded`, 44 px on a coarse pointer, and its
+  rows are in the page only while it is open. It is not `<details>`: Chromium fetched the
+  italic face when a page holding a closed one was left, and the day makes no request
+  (criterion 11; the harness caught it). In the page's order the folds come before
+  "Another day", so Tab from the summary's sentence walks them first (criterion 9: it was
+  one Tab). At 320 px a tag wraps inside its row.
+- *Known and left*, from the build's review (its numbers, over 400 guessed days, not played
+  in a test): a card is about three quarters of its checklist. A kept miss asked again on
+  another day has every step of its question inside the earlier card about 74 times in
+  100, and a day started straight after with "Another day" has about 15 questions in 100
+  wholly inside a card just read (it was under 1). Reading the checklist is the practice,
+  and no score is kept (criterion 11): that is why this is allowed, and a kept score would
+  have to take it back. A day with every answer missed can have fourteen folds before
+  "Another day" for a keyboard. Step numbers run 1 to n with no gap in all 21 checklists
+  and nothing holds that: a gap would make "Steps 9 to 12" name a step that is not there.
+- Held by `clinic_words_logic.mjs` (every setting of 1,600 questions answered every way,
+  and one checklist made by hand) and `clinic_day_assert` section 1 and its keyboard day.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over

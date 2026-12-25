@@ -244,3 +244,41 @@ export const KEPT_MISSES = "These steps are kept on this device, to be asked aga
 export const MISS_FIRST = "Still to do, first of the three";
 export const MISS_CHOSE = "You chose";
 export const missWhy = (why: "later" | "done" | "not-sure") => (why === "later" ? "Not yet due" : why === "done" ? "Done already" : NOT_SURE);
+
+/* ── The summary's debrief: each miss in its place in the checklist ── */
+/** A row of a miss's stretch that the question showed, with what it was. The step asked says
+ *  "of the three" in full: rows the question never showed stand above it here. */
+export interface Marked { kind: "step"; step: Step; tag: "Done" | typeof NAMED | typeof MISS_FIRST | "Not yet due"; chosen: boolean; critical: boolean }
+/** The step the question named as done, told apart from an option that was done. */
+export const NAMED = "Named as done";
+/** The rows between two marked ones, which the question did not show. */
+export interface Run { kind: "run"; steps: Step[]; folded: boolean }
+/** A run of more rows than this is folded behind its label. */
+export const OPEN_RUN = 3;
+/** A miss in its place: every row of the checklist from the first step the question showed
+ *  to the last, in the checklist's order. The checklist's own sentences and nothing about
+ *  why: the checklists give no reason, and a case's notes are its station's marking key. */
+export function stretch(patient: Patient, decision: Decision, answer: Answer): (Marked | Run)[] {
+  const marked = new Map(shown(patient, decision, answer).map((r) => [r.step.number, r]));
+  const at = patient.steps.map((s, i) => (marked.has(s.number) ? i : -1)).filter((i) => i >= 0);
+  const parts: (Marked | Run)[] = [];
+  for (const step of patient.steps.slice(at[0], at[at.length - 1] + 1)) {
+    const row = marked.get(step.number);
+    const last = parts[parts.length - 1];
+    if (row) parts.push({ kind: "step", step, tag: step.number === decision.after ? NAMED : row.tag === "Still to do, first" ? MISS_FIRST : row.tag, chosen: row.chosen, critical: row.critical });
+    else if (last?.kind === "run") { last.steps.push(step); last.folded = last.steps.length > OPEN_RUN; } else parts.push({ kind: "run", steps: [step], folded: false });
+  }
+  return parts;
+}
+const ends = (parts: readonly (Marked | Run)[]) => [parts[0], parts[parts.length - 1]].map((p) => (p as Marked).step.number);
+export const stretchTitle = (parts: readonly (Marked | Run)[]) => `Steps ${ends(parts)[0]} to ${ends(parts)[1]} of the checklist, in its order`;
+export const STRETCH_THREE = "The marked steps were the question's three options.";
+export const STRETCH_NAMED = "The marked steps were in the question: its three options, and the step it named as done.";
+export const STRETCH_OTHERS = "The others lie between them in the checklist, and the question said nothing of them.";
+/** What the marks are, and what a row without one is: neither done nor still to do, as far
+ *  as the question said. */
+export function stretchNote(parts: readonly (Marked | Run)[]): string {
+  const marks = parts.some((p) => p.kind === "step" && p.tag === NAMED) ? STRETCH_NAMED : STRETCH_THREE;
+  return parts.some((p) => p.kind === "run") ? `${marks} ${STRETCH_OTHERS}` : marks;
+}
+export const runLabel = (steps: readonly { number: number }[]) => (steps.length === 1 ? `Step ${steps[0].number}` : `Steps ${steps[0].number} to ${steps[steps.length - 1].number}`);

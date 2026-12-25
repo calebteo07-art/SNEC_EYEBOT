@@ -258,6 +258,78 @@ const notesFor = () => Object.fromEntries(["who", "state", "ask", "options", "st
   check(sum.misses.every((m, i) => misses[i].includes(m.patient.procedure) && misses[i].includes(flat(m.step.action)) && (m.after === null || misses[i].includes(flat(m.after.action))) && (m.chosen ? misses[i].includes(flat(m.chosen.action)) : true) && misses[i].includes(`You chose: ${W.missWhy(m.why)}`)), "every miss in full: the procedure, the step done, the first still to do, what I chose and what that was");
   check(await page.locator(".gm-key--gold").count() === 1 && await text(page, "day-again") === "Another day", "one gold key, \"Another day\"");
 
+  /* The debrief (phase 3): each miss in its place in the checklist. The stretch on screen is
+     the words' over the question and the answer behind the miss: the rows the question
+     showed with their tags, the rows between them whole, a long run folded behind its
+     numbers. Read from the screen as rows of text; a folded run's rows are in the page and
+     not drawn until it is opened. */
+  {
+    const behind = state.day.visits.map((v, i) => ({ patient: v.patient, decision: v.decisions[0], a: state.answers[i] })).filter((x) => !x.a.right);
+    const want = behind.map((x) => W.stretch(x.patient, x.decision, x.a));
+    const cards = page.locator(T("day-miss"));
+    const bad = [];
+    let folded = 0, open = 0;
+    for (let i = 0; i < want.length; i++) {
+      const card = cards.nth(i);
+      if (await card.locator(T("day-stretch-title")).textContent() !== W.stretchTitle(want[i])) bad.push(`card ${i}: title ${await card.locator(T("day-stretch-title")).textContent()}`);
+      const got = await card.locator(`${T("day-stretch")} > li`).evaluateAll((els) => els.map((li) => {
+        const squash = (t) => t.replace(/\s+/g, "");
+        const k = li.querySelector('[data-testid="day-run"]');
+        if (k) return `run:${k.getAttribute("aria-expanded")}:${squash(k.textContent)}:${li.querySelectorAll("li").length}`;
+        return `${li.dataset.testid === "day-between" ? "between" : "step"}:${squash(li.textContent)}`;
+      }));
+      const expect = want[i].flatMap((p) => (p.kind === "step" ? [`step:${squash(`${p.step.number}${p.step.action}${p.tag}${p.critical ? "Critical step" : ""}${p.chosen ? "Your answer" : ""}`)}`]
+        : p.folded ? [`run:false:${squash(W.runLabel(p.steps))}:0`]
+          : p.steps.map((x) => `between:${squash(`${x.number}${x.action}`)}`)));
+      if (JSON.stringify(got) !== JSON.stringify(expect)) bad.push(`card ${i}: ${JSON.stringify(got).slice(0, 300)} for ${JSON.stringify(expect).slice(0, 300)}`);
+      for (const p of want[i]) if (p.kind === "run") { if (p.folded) folded += 1; else open += 1; }
+    }
+    check(bad.length === 0, `every miss is drawn in its place: the checklist from the first step the question showed to the last (${want.length})`, bad.slice(0, 2).join(" || "));
+    check(folded >= 2 && open >= 2 && want.some((w) => w.every((p) => p.kind !== "step" || !p.chosen)), "the day played has runs printed, runs folded, and a \"Not sure\" with no row chosen", `${open} printed, ${folded} folded`);
+    const notesOn = await texts(page, "day-stretch-note");
+    const named = behind.filter((x) => x.decision.after !== null).length;
+    check(named >= 1 && named < want.length && JSON.stringify(notesOn) === JSON.stringify(behind.map((x) => `${x.decision.after === null ? "The marked steps were the question's three options." : "The marked steps were in the question: its three options, and the step it named as done."} The others lie between them in the checklist, and the question said nothing of them.`)), "each stretch says what its marks are and that the question said nothing of the other rows", JSON.stringify(notesOn).slice(0, 200));
+    /* What the words cannot hold: the step the question named is told apart from a done
+       option, the answer chosen has a cross and never a tick, a row between has no tag, the
+       title is a heading under the procedure's, and at the narrowest phone no tag or row
+       reaches past its card. */
+    const drawn = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('[data-testid="day-miss"]')];
+      const out = (el, box) => { const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(); return r.left < b.left - 0.5 || r.right > b.right + 0.5; };
+      return {
+        named: cards.map((c) => c.querySelectorAll('.cd-step[data-tag="Named as done"]').length),
+        crosses: document.querySelectorAll('[data-testid="day-stretch"] .cd-tag--chose .cd-mark--wrong').length,
+        ticks: document.querySelectorAll('[data-testid="day-stretch"] .cd-tag--chose .cd-mark--right').length,
+        tagged: document.querySelectorAll('[data-testid="day-between"] .cd-tag').length,
+        titles: cards.every((c) => c.querySelector('[data-testid="day-stretch-title"]').tagName === "H4" && c.querySelector(".cd-miss__h").tagName === "H3"),
+        out: cards.flatMap((c) => [...c.querySelectorAll(".cd-tag, .cd-step, .cd-run__key")].filter((e) => out(e, c)).map((e) => e.textContent.slice(0, 40))),
+      };
+    });
+    check(JSON.stringify(drawn.named) === JSON.stringify(behind.map((x) => (x.decision.after === null ? 0 : 1))), "the step the question named is marked \"Named as done\", one where there is one", JSON.stringify(drawn.named));
+    check(drawn.crosses === behind.filter((x) => x.a.chosen !== null).length && drawn.ticks === 0 && drawn.tagged === 0 && drawn.titles, "the answer chosen has a cross, a row between has no tag, and the stretch's title is a heading under the procedure's", JSON.stringify(drawn));
+    check(drawn.out.length === 0, "no tag, row or fold reaches past its card at 390 px", drawn.out.join(" | "));
+    await page.setViewportSize({ width: 320, height: 568 });
+    const narrow = await page.evaluate(() => [...document.querySelectorAll('[data-testid="day-miss"]')].flatMap((c) => [...c.querySelectorAll(".cd-tag, .cd-step, .cd-run__key")].filter((e) => { const r = e.getBoundingClientRect(), b = c.getBoundingClientRect(); return r.left < b.left - 0.5 || r.right > b.right + 0.5; }).map((e) => e.textContent.slice(0, 40))));
+    const firsts = await page.locator(`${T("day-stretch")} .cd-tag--first`).count();
+    check(firsts === want.length && narrow.length === 0, "nor at 320 px, where \"Still to do, first of the three\" is wider than a row", narrow.slice(0, 3).join(" | "));
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    /* A folded run: closed at rest, its rows not in the page; a tap opens it and the rows
+       are the run's, whole; nothing moves sideways; Enter on its label closes it again. */
+    const at = want.findIndex((w) => w.some((p) => p.kind === "run" && p.folded));
+    const first = want[at].find((p) => p.kind === "run" && p.folded);
+    const run = cards.nth(at).locator(T("day-run")).first();
+    const rows = run.locator("xpath=..").locator(T("day-between"));
+    const box = await run.boundingBox();
+    check(await rows.count() === 0 && await run.getAttribute("aria-expanded") === "false" && await run.evaluate((e) => e.tagName) === "BUTTON" && box.height >= 44, "a folded run is a button, closed at rest, and a target of 44 px", `${box.height}`);
+    await run.tap();
+    const cut = await rows.evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e.querySelector(".cd-step__text")).textOverflow === "ellipsis").length);
+    check(await run.getAttribute("aria-expanded") === "true" && JSON.stringify((await rows.allTextContents()).map(squash)) === JSON.stringify(first.steps.map((x) => squash(`${x.number}${x.action}`))) && cut === 0 && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "a tap opens it: its rows are the run's, whole, and the page does not scroll sideways", JSON.stringify(await rows.allTextContents()).slice(0, 200));
+    await run.focus();
+    await page.keyboard.press("Enter");
+    check(await rows.count() === 0 && await run.getAttribute("aria-expanded") === "false", "and Enter on its label closes it");
+  }
+
   /* Criterion 11: nothing was sent, and nothing kept but the steps missed. */
   check(requests.length === sent, "no request from the clinic opening to the summary", requests.slice(sent).join(" "));
   const was = JSON.parse(kept);
@@ -274,7 +346,7 @@ const notesFor = () => Object.fromEntries(["who", "state", "ask", "options", "st
   await page.waitForTimeout(SETTLE);
   check(await page.getAttribute(T("clinic-day"), "data-view") === "sheet" && await page.getAttribute(T("clinic-day"), "data-seed") === String(SEED + 1), "a double tap on \"Another day\" is one more day, on its sheet: the second tap does not open the clinic");
   check(JSON.stringify(await rowsOnScreen(page)) === JSON.stringify(rowsWanted(open(planOf(SEED + 1, true)), null)) && await page.locator(T("day-back-today")).count() === 0, "\"Another day\" is the next seed's day, back on the sheet: a step missed today is not asked again today");
-  check(requests.length === sent && await stored(page) === keptNow, "and still nothing sent, and nothing more kept");
+  check(requests.length === sent && await stored(page) === keptNow, "and still nothing sent, and nothing more kept", `${requests.slice(sent).join(" ")} ${await stored(page) === keptNow}`);
 
   /* The timer choice is the one thing written. */
   await page.click(`${T("day-timer")} [data-value="untimed"]`);
@@ -510,8 +582,15 @@ for (const [width, height] of [[390, 844], [390, 700], [320, 568]]) {
   const sum = summary(state);
   check(await text(page, "day-closed") === W.closedLine(sum) && await text(page, "day-right") === W.rightLine(sum), "the keyboard's day ends on its summary", await text(page, "day-closed"));
   check(await focused(page) === "day-closed", "with the focus on the summary's sentence");
-  await page.keyboard.press("Tab");
-  check(await focused(page) === "day-again", "and one Tab from the summary's sentence is \"Another day\"");
+  /* Since the debrief (phase 3) the folded runs of the misses are keys, in the page's order
+     before "Another day": Tab walks them, each once, and nothing else, and then the key. */
+  const folds = await page.locator(T("day-run")).count();
+  const stops = [];
+  for (let i = 0; i <= folds; i += 1) { await page.keyboard.press("Tab"); stops.push(await focused(page)); }
+  check(folds > 0 && JSON.stringify(stops) === JSON.stringify([...Array(folds).fill("day-run"), "day-again"]), "and Tab from the summary's sentence walks the folded runs, then \"Another day\", and nothing else", JSON.stringify(stops));
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Space");
+  check(await page.locator(`${T("day-run")}[aria-expanded="true"]`).count() === 1 && await focused(page) === "day-run", "Space on a folded run opens it, and the focus stays on its label");
   await ctx.close();
 }
 
@@ -689,6 +768,8 @@ for (const [width, height, touch] of [[390, 844, true], [1440, 900, false]]) {
   }
   await go();
   await page.waitForSelector(`${T("clinic-day")}[data-view="summary"]`);
+  /* The miss's folded runs are keys before "Another day" (phase 3): Tab past them. */
+  for (let i = await page.locator(T("day-run")).count(); i > 0; i -= 1) await page.keyboard.press("Tab");
   await go();
   await page.waitForSelector(`${T("clinic-day")}[data-view="sheet"]`);
   check(await page.locator(T("day-back-today")).count() === 0, "and the next day played that night does not ask it again");

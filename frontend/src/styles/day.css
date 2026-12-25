@@ -199,7 +199,7 @@
 /* "Not sure": quieter than a step (a dashed frame and no fill), so it is never taken for one. */
 .cd-opt--unsure { display: flex; justify-content: center; align-items: center; min-height: var(--ct-target); border-style: dashed; background: transparent; font-weight: 600; }
 @media (hover: hover) and (pointer: fine) {
-  .cd-opt:hover, .cd-timer__opt:hover { border-color: var(--ct-accent-text); }
+  .cd-opt:hover, .cd-timer__opt:hover, .cd-run__key:hover { border-color: var(--ct-accent-text); }
   .cd-strip__sheet:hover { border-color: var(--ct-white); }
 }
 /* Takes no room until it speaks: it is the box's last line, so nothing moves when it does. */
@@ -254,6 +254,35 @@
 .cd-miss { display: grid; gap: var(--ct-space-1); padding: var(--ct-space-2) var(--ct-space-3); border: 2px solid var(--ct-line); border-radius: var(--ct-radius-md); background: var(--ct-surface); }
 .cd-miss__h { margin: 0; font: 700 var(--ct-size-16) / 1.3 var(--ct-font-display); }
 .cd-miss__line { margin: 0; overflow-wrap: anywhere; }
+/* A miss in its place: the checklist from the first step the question showed to the last.
+   A row the question did not show is quieter and still whole; a long run of them is folded
+   behind its numbers, with a chevron that turns when it is open. */
+.cd-miss .cd-h3 { margin-top: var(--ct-space-1); }
+.cd-step--plain { border-color: transparent; padding-block: 0; background: transparent; }
+.cd-step--plain .cd-n, .cd-step--plain .cd-step__text { font-size: var(--ct-size-14); }
+.cd-step--plain .cd-n { font-weight: 400; }
+/* "Still to do, first of the three" is wider than a narrow phone's row: here a tag wraps. */
+.cd-miss .cd-tag { white-space: normal; }
+.cd-run { display: grid; gap: var(--ct-space-2); }
+.cd-run__key {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  min-height: var(--ct-target);
+  padding-inline: var(--ct-space-3);
+  border: 2px dashed var(--ct-ink-500);
+  border-radius: var(--ct-radius-md);
+  background: transparent;
+  color: inherit;
+  touch-action: manipulation;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+.cd-run__key::before { content: ""; width: 0.5em; height: 0.5em; border: solid currentColor; border-width: 0 2px 2px 0; rotate: -45deg; }
+.cd-run__key[aria-expanded="true"]::before { rotate: 45deg; }
+.cd-run__key:focus-visible { outline: 3px solid var(--gm-ring); outline-offset: 3px; }
 
 /* ── Under the sheet's rows, where the device holds a step missed: what is kept, and a
       plain key that forgets it. Outlined and never gold: the one gold key opens the clinic.
