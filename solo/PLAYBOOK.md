@@ -86,6 +86,12 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   And play any rule that brings work back with the student who fails everything: mine met
   8 steps of 132 in sixty days until the reviewer did. Assert a guess before quoting it:
   "right every time" measured 58%.
+- A guard in milliseconds does not stop a double click: the browser calls two clicks half
+  a second apart one gesture. On 2026-12-25 "Forget them" came up under the key just
+  pressed and a slow second click forgot. What must not be pressed twice refuses
+  `detail` above 1, and nothing that destroys is drawn where the last key was: sample the
+  old key's whole box, not its middle. And an init script writes its storage back at
+  every reload: a check after a reload seeds by hand.
 - If persisted client state changes shape, bump `PERSIST_SCHEMA_VERSION`.
 - In the cloud `/opt/pw-browsers` holds another Chromium build than this repo's Playwright
   asks for. Symlink its `chromium-*`, `chromium_headless_shell-*` and `ffmpeg-*` folders into
@@ -189,9 +195,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   review: twice on 2026-12-22 a must-fix needed a rebuild and the run in flight was thrown
   away. A quote lengthened to its full stop brings new words: read each of them for
   `unseen`, and a clause after a semicolon can be another condition's symptom.
-- A flag the code sets about itself (`data-moving`) proves what the code believes. Count the
-  thing itself (the paints) for "nothing runs". And light added to white cannot be seen: put
-  a drawn light where the picture is not already white, and count it in the harness.
 - A check on a colour reads every place a colour can be: ink, border, fill, gradient and
   shadow. On 2026-12-23 "gold on the answer alone" read two of them and a planted gold key
   passed. Plant the fault a check is named for, a build each, before trusting it. And a

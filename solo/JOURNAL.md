@@ -2,6 +2,73 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-25: a key that forgets what is kept (fifty-third cloud run)
+
+- **Orient:** CI green at `d2e7d9c` (run 51717106667). No note from Caleb. A Friday,
+  `competition` ten commits ahead: no sync. I pushed an "in hand" line first (`a93722d`)
+  and fetched before every build and the push: nobody else pushed during the run.
+- **Item:** backlog item 6, a day in the clinic, phase 2f: a key on the sheet that forgets
+  the missed steps the device keeps (what phase 2e's review left first). Its check was a
+  logic test red first for `forget`, and `clinic_day_assert` holding the device to the
+  byte after the press.
+- **Shipped:** `618ee90`. No dependency, no request.
+  - *The rule*, `forget` in `components/clinic/kept.ts`: the student's record goes, the
+    mark with it; every other record is as it was read, the first of them at the head;
+    where nobody else has one the entry itself is removed.
+  - *The screen*: a section under the sheet's last row, drawn where the device holds a
+    step for the student. "Kept on this device", one plain key, the question asked once
+    more in place, and "Forgotten" only once the device, read back, holds no step of
+    theirs. The sheet is planned again from that read; "Today was planned again without
+    them." is said only where the day had asked a kept step. A device that takes no
+    change is told so, as an alert, with the key there to try again.
+  - *The words* are in `words.ts`, ten of them, each spelled out in the words test.
+- **Concepts and the critic** (three mocks on the built sheet, a fresh subagent). A quiet
+  key under the header's sentence; a link at the sentence's end that forgets at one press,
+  with Undo; a section under the patients. The critic took the third with the first's
+  question: it costs the fold nothing where the header is longest, a scrolling thumb does
+  not cross it, and "Forgotten" over a copy held for Undo is false (on a shared phone the
+  next student could press it). From its list I took: "Keep them" first, the day's change
+  said in the question and after, two different labels, focus to the result. I dropped
+  its "Nothing else is kept." (the timer choice is) and "on earlier days" (a miss of
+  today is kept too).
+- **The review** (a fresh subagent: the diff and nine claims as claims). What I had not
+  seen:
+  - **A slow double click forgot.** My guard was the quarter second a new view gets. A
+    double click 300 ms apart passed it, and "Forget them" came up under the right two
+    fifths of the resting key. My check had pressed twice inside the guard and probed
+    one point. Now "Keep them" is as wide as the resting key (its label, unseen, sets the
+    width), and "Forget them" never counts the second click of one gesture. I wrote the
+    check first and watched it fail on the build I had called done: thirteen by five
+    points of the resting key, and a second click where the first was.
+  - What came of a forgetting was not keyed to the student: it is now, by the mark.
+  - The failure sentence was the question's own node given a new role; alerts are read
+    on arrival, so each sentence has its own key. The keys had no focus ring of their own.
+  - Tests it showed could not fail, each now a check: the question gone when the sheet
+    comes back after a day; a device that throws on a read, throws on a change, or will
+    not remove its entry; the keys' group and its name; focus after "Keep them" by
+    keyboard.
+  - Left, in the backlog: the sentence "to be asked again another day" over a step whose
+    procedure has left the pool; an empty record's mark with no key to remove it; keys
+    24 px tall on a laptop; another tab between the two reads.
+- **Test first:** the logic test ran red (no `forget`), then green. The browser checks ran
+  against the build before the screen (red at the section's first read; "with nothing
+  kept there is no key" passes there and cannot fail on it). Planted faults: 11 in the
+  rule and the words, all caught, and the one that must survive (a comment) did, run
+  again after the last edit. In the screen, one build with two: `put` with nothing kept
+  in place of `forget` (three checks failed by name, on the bytes), and "Forgotten" said
+  without the read back (caught by the wait for the failure sentence, which is a timeout
+  and not a named check).
+- **Numbers:** pytest 3,163 passed. Logic harnesses 68 of 68. `clinic_day_assert` 233
+  checks (198 before), three runs running on the final source. Craft gate 1,359, route
+  styles 52 and the waiting room 148 pass on the final build; the other browser harnesses
+  are CI's. Typecheck, slop detector and build clean. At 320x568 with the question up the
+  keys end 6 px above the foot's key at the page's end; the page does not scroll sideways
+  at 320, 390 or 1440.
+- **CI:** run 51730921348 on `618ee90` is green, every browser harness with it, watched to
+  its end. The run on my "in hand" push (51725513596) was green too.
+- Next: drop a kept step the ledger no longer asks, and write an empty record as
+  `forget` does (both make the section's sentence true). Then phase 3, the debrief.
+
 ## 2026-12-25: a step missed is asked again another day (fifty-second cloud run)
 
 - **Orient:** CI green at `2776557` (run 51696849646); the run on the last journal commit
