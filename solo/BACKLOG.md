@@ -680,8 +680,9 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The screen writes six lines of its own (loading, the two error lines, "Reload",
        "The waiting room", the radio group's "Timer" and the options' "Answers"). Move them
        to `words.ts` if a seventh appears.
-     - Keep which steps were missed on the device (criterion 11 allows it) and bring them
-       back, as the vision drill does. Then a link from a miss to its deck.
+     - (in hand, 2026-12-25 01:50 UTC, the fifty-second cloud run; another run may take it
+       after 04:30 UTC) Keep which steps were missed on the device (criterion 11 allows it)
+       and bring them back, as the vision drill does. Then a link from a miss to its deck.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
 7. **Staff-console leftovers.** `deltaPct` in
