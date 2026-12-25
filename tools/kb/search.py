@@ -90,12 +90,13 @@ def format_context(chunks: list[dict]) -> str:
 _CHECKLIST_CACHE: dict[str, dict] = {}
 
 
-def get_checklist_by_name(name: str) -> dict | None:
+def read_checklist_by_name(name: str) -> dict | None:
     """Fetch a single checklist from Supabase by procedure name.
 
     Tries exact match first, then falls back to a case-insensitive partial match.
     Returns {procedure_name, steps, total_steps} or None if not found. Successful
-    lookups are cached per worker (see _CHECKLIST_CACHE).
+    lookups are cached per worker (see _CHECKLIST_CACHE). A read that fails raises:
+    for a caller that must tell "could not be read" from "has none".
     """
     if not _SUPABASE_ENABLED or not name:
         return None
@@ -105,23 +106,28 @@ def get_checklist_by_name(name: str) -> dict | None:
         return cached
 
     from tools.kb.supabase_client import get_client
+    client = get_client()
+    # Exact match
+    result = client.table("checklists").select(
+        "procedure_name, steps, total_steps"
+    ).eq("procedure_name", name).limit(1).execute()
+    if result.data:
+        _CHECKLIST_CACHE[name] = result.data[0]
+        return result.data[0]
+    # Fuzzy fallback — match if name is a substring of procedure_name
+    result = client.table("checklists").select(
+        "procedure_name, steps, total_steps"
+    ).ilike("procedure_name", f"%{name}%").limit(1).execute()
+    if result.data:
+        _CHECKLIST_CACHE[name] = result.data[0]
+        return result.data[0]
+    return None
+
+
+def get_checklist_by_name(name: str) -> dict | None:
+    """read_checklist_by_name, with a failed read logged and answered as None."""
     try:
-        client = get_client()
-        # Exact match
-        result = client.table("checklists").select(
-            "procedure_name, steps, total_steps"
-        ).eq("procedure_name", name).limit(1).execute()
-        if result.data:
-            _CHECKLIST_CACHE[name] = result.data[0]
-            return result.data[0]
-        # Fuzzy fallback — match if name is a substring of procedure_name
-        result = client.table("checklists").select(
-            "procedure_name, steps, total_steps"
-        ).ilike("procedure_name", f"%{name}%").limit(1).execute()
-        if result.data:
-            _CHECKLIST_CACHE[name] = result.data[0]
-            return result.data[0]
-        return None
+        return read_checklist_by_name(name)
     except Exception as exc:
         print(f"[get-checklist-error] {exc}", flush=True)
         return None

@@ -34,7 +34,7 @@ from tools.cases.station_score import compute_station_score
 from tools.cases.coaching_truth import strip_false_completion, missed_insight
 from tools.cases.observe_steps import observe
 from tools.cases.action_model_answer import grade_action
-from tools.kb.search import get_checklist_by_name
+from tools.kb.search import get_checklist_by_name, read_checklist_by_name
 
 logger = logging.getLogger("eyebot.cases")
 
@@ -511,11 +511,12 @@ async def _day_checklist(name: str) -> list[DayStep] | None:
     name. The lookup is the blocking Supabase client (cached per worker once read), so it
     runs in a thread under a timeout. Its partial-match fallback is refused: the clinic
     day's ledger reads a checklist by name. A read that fails or times out raises: "could
-    not be read" is not "has none", and the screen says which."""
+    not be read" is not "has none", and the screen says which. Hence the lookup that
+    raises, and not the stations' `get_checklist_by_name`, which answers None for both."""
     seen = _DAY_MISSING.get(name)
     if seen is not None and time.monotonic() - seen < _DAY_MISSING_FOR:
         return None
-    cl = await asyncio.wait_for(asyncio.to_thread(get_checklist_by_name, name), timeout=_DAY_TIMEOUT)
+    cl = await asyncio.wait_for(asyncio.to_thread(read_checklist_by_name, name), timeout=_DAY_TIMEOUT)
     if not cl or cl.get("procedure_name") != name:
         _DAY_MISSING[name] = time.monotonic()
         return None

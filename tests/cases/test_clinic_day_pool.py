@@ -16,6 +16,7 @@ gives nothing the case routes would refuse:
     student they have nothing unlocked.
 """
 import threading
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
@@ -76,7 +77,7 @@ def _get(account="student", student_role="OA", progress=None, calls=None, thread
          patch.dict("tools.api.shared._case_cache", {}, clear=True), \
          patch.dict("tools.api.routers.cases._DAY_MISSING", {}, clear=True), \
          patch("tools.api.routers.cases.get_case_progress", new=read_progress), \
-         patch("tools.api.routers.cases.get_checklist_by_name", side_effect=_lookup(calls, threads)):
+         patch("tools.api.routers.cases.read_checklist_by_name", side_effect=_lookup(calls, threads)):
         client = TestClient(app)
         cookies = {"eyebot_token": create_access_token("stu-day", account, student_role)}
         return client.get("/api/cases/day", cookies=cookies)
@@ -112,7 +113,7 @@ def test_a_case_the_tier_gate_has_unlocked_is_in():
          patch.dict("tools.api.shared._case_cache", {}, clear=True), \
          patch("tools.api.routers.cases.get_case_progress", new=AsyncMock(return_value=done)), \
          patch("tools.api.routers.cases.get_profile", new=AsyncMock(return_value={"role": "OA"})), \
-         patch("tools.api.routers.cases.get_checklist_by_name", side_effect=_lookup([], [])):
+         patch("tools.api.routers.cases.read_checklist_by_name", side_effect=_lookup([], [])):
         client = TestClient(app)
         cookies = {"eyebot_token": create_access_token("stu-day", "student", "OA")}
         listed = {c["case_id"]: c["locked"] for c in client.get("/api/cases", cookies=cookies).json()["cases"]}
@@ -157,7 +158,7 @@ def _with(lookup, progress=None, student_role="OA", missing=None):
          patch.dict("tools.api.shared._case_cache", {}, clear=True), \
          patch.dict("tools.api.routers.cases._DAY_MISSING", missing if missing is not None else {}, clear=True), \
          patch("tools.api.routers.cases.get_case_progress", new=progress_read), \
-         patch("tools.api.routers.cases.get_checklist_by_name", side_effect=lookup):
+         patch("tools.api.routers.cases.read_checklist_by_name", side_effect=lookup):
         client = TestClient(app)
         return client.get("/api/cases/day", cookies={"eyebot_token": create_access_token("stu-day", "student", student_role)})
 
@@ -190,7 +191,7 @@ def test_a_name_the_database_does_not_have_is_not_asked_for_again():
          patch.dict("tools.api.shared._case_cache", {}, clear=True), \
          patch.dict("tools.api.routers.cases._DAY_MISSING", {}, clear=True), \
          patch("tools.api.routers.cases.get_case_progress", new=AsyncMock(return_value={})), \
-         patch("tools.api.routers.cases.get_checklist_by_name", side_effect=_lookup(calls, [])):
+         patch("tools.api.routers.cases.read_checklist_by_name", side_effect=_lookup(calls, [])):
         client = TestClient(app)
         first = client.get("/api/cases/day", cookies=token)
         asked_first = sorted(calls)
@@ -226,3 +227,110 @@ def test_a_progress_read_that_fails_leaves_the_gate_shut():
 def test_a_student_with_no_role_in_the_token_gets_the_first_pool():
     # As `_check_case_access` reads it: no role is OA. Never every pool.
     assert _ids(_with(_lookup([], []), student_role="")) == ["oa_easy", "oa_easy_2"]
+
+
+# The tests above stub the lookup. These go through it to the database's client, because
+# the lookup the stations use turns a failed read into None, which here would mean "the
+# database has no checklist by that name".
+
+class _Database:
+    """The Supabase client as the lookup calls it. `fail` raises at the query."""
+
+    def __init__(self, fail=False):
+        self.fail, self.asked = fail, []
+
+    def table(self, _name):
+        db = self
+
+        class Query:
+            exact = None
+
+            def select(self, *_a):
+                return self
+
+            def eq(self, _column, value):
+                self.exact = value
+                return self
+
+            def ilike(self, *_a):
+                return self
+
+            def limit(self, _n):
+                return self
+
+            def execute(self):
+                if db.fail:
+                    raise RuntimeError("the database is away")
+                db.asked.append(self.exact)
+                row = DB.get(self.exact)
+                return SimpleNamespace(data=[row] if row else [])
+        return Query()
+
+
+def _through_the_lookup(client_of):
+    """One read of the pool with the real lookup over `client_of()`. The response, and
+    the names held as missing when it ended."""
+    from tools.api.routers import cases as router
+    from tools.kb import search
+    with patch("tools.api.routers.cases.list_available_cases", return_value=list(CASES)), \
+         patch("tools.api.routers.cases.load_case", side_effect=lambda cid: CASES[cid]), \
+         patch.dict("tools.api.shared._case_cache", {}, clear=True), \
+         patch.dict("tools.api.routers.cases._DAY_MISSING", {}, clear=True), \
+         patch.dict("tools.kb.search._CHECKLIST_CACHE", {}, clear=True), \
+         patch.object(search, "_SUPABASE_ENABLED", True), \
+         patch("tools.api.routers.cases.get_case_progress", new=AsyncMock(return_value={})), \
+         patch("tools.kb.supabase_client.get_client", side_effect=client_of):
+        client = TestClient(app)
+        cookies = {"eyebot_token": create_access_token("stu-day", "student", "OA")}
+        return client.get("/api/cases/day", cookies=cookies), sorted(router._DAY_MISSING)
+
+
+def test_through_the_lookup_the_pool_is_the_same_and_the_missing_names_are_held():
+    db = _Database()
+    r, held = _through_the_lookup(lambda: db)
+    assert _ids(r) == ["oa_easy", "oa_easy_2"]
+    assert held == ["A procedure nobody wrote down", "Tonometry"]
+
+
+def test_a_query_the_database_fails_is_a_503_and_no_name_is_held_as_missing():
+    r, held = _through_the_lookup(lambda: _Database(fail=True))
+    assert r.status_code == 503 and "could not be read" in r.json()["detail"]
+    assert held == [], "a read that failed was taken for a checklist the database does not have"
+
+
+def test_a_client_that_cannot_be_made_is_a_503_and_no_name_is_held_as_missing():
+    def no_client():
+        raise RuntimeError("no connection")
+    r, held = _through_the_lookup(no_client)
+    assert r.status_code == 503
+    assert held == []
+
+
+def test_after_a_failed_read_the_next_one_serves_the_pool():
+    from tools.kb import search
+    token = {"eyebot_token": create_access_token("stu-day", "student", "OA")}
+    db = _Database(fail=True)
+    with patch("tools.api.routers.cases.list_available_cases", return_value=list(CASES)), \
+         patch("tools.api.routers.cases.load_case", side_effect=lambda cid: CASES[cid]), \
+         patch.dict("tools.api.shared._case_cache", {}, clear=True), \
+         patch.dict("tools.api.routers.cases._DAY_MISSING", {}, clear=True), \
+         patch.dict("tools.kb.search._CHECKLIST_CACHE", {}, clear=True), \
+         patch.object(search, "_SUPABASE_ENABLED", True), \
+         patch("tools.api.routers.cases.get_case_progress", new=AsyncMock(return_value={})), \
+         patch("tools.kb.supabase_client.get_client", return_value=db):
+        client = TestClient(app)
+        first = client.get("/api/cases/day", cookies=token)
+        db.fail = False
+        second = client.get("/api/cases/day", cookies=token)
+    assert first.status_code == 503
+    assert _ids(second) == ["oa_easy", "oa_easy_2"], "the failed read was held against the next one"
+
+
+def test_the_stations_lookup_still_answers_none_when_the_read_fails():
+    # Its other callers (the station, the checklist route) fall back to the case's rubric
+    # on None and log it: that is theirs to keep.
+    from tools.kb import search
+    with patch.dict("tools.kb.search._CHECKLIST_CACHE", {}, clear=True), \
+         patch.object(search, "_SUPABASE_ENABLED", True), \
+         patch("tools.kb.supabase_client.get_client", return_value=_Database(fail=True)):
+        assert search.get_checklist_by_name("Distance Vision") is None
