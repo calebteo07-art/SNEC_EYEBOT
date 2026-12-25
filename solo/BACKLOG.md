@@ -687,11 +687,6 @@ journal. Epics ship one phase per run, and every phase works on its own.
      bring it back from another day on, half a day at most, until a right answer on another
      day. The lock's "Built (phase 2e)" has the rules, the words and what a reviewer found.
      Held by `clinic_kept_logic.mjs` and `clinic_day_assert` section 7. What it left:
-     - A step whose sentence has changed, or whose procedure left the pool, stays on the
-       device unasked for ever. Drop a miss the ledger no longer asks of the checklist in
-       hand, at the student's own next write.
-     - `put(raw, who, [])` leaves `{who, missed: []}` at the head of the record: it says
-       that student just cleared their last owed step. Promote the next record instead.
      - Untested in a browser: a second tab writing mid-day (the fresh read at each press),
        a screen with no user, the summary where one miss of several was not written.
      - The mark is the id's 32-bit hash: anyone with the id can make it. The vision drill's
@@ -710,29 +705,34 @@ journal. Epics ship one phase per run, and every phase works on its own.
      takes the student's record and mark off the device and leaves every other record.
      The lock's "Built (phase 2f)" has the rules; `clinic_day_assert` section 8 and
      `clinic_kept_logic.mjs` hold them. What it left, from its review:
-     - "Steps you missed, to be asked again another day." (and the header's sentence) is
-       not true of a kept step whose procedure has left the pool or whose sentence has
-       changed: it is never asked. The item above (drop such a miss at the next write)
-       makes the sentence true.
-     - A record of `{who, missed: []}` (the last owed step let go) or one holding only
-       steps the ledger no longer asks shows no section, and the mark stays on the device
-       with no key to take it off. `put` with nothing kept should write what `forget`
-       writes; its tests in section 4 of the logic test hold today's shape and change with
-       it, said as a change of rule.
      - On a laptop the three keys are 24 px tall (`--ct-target` under a fine pointer), as
        the timer's two are.
      - "Forgotten" is decided from one read of the device and the sheet planned from the
        next: another tab writing between the two is untested.
-     - A comment in `DayScreen.tsx` from phase 2d says a held key does not repeat. On a
-       button a held Enter does: at the forget key it goes between asking and keeping, and
-       never forgets (focus is on "Keep them"). Reword the comment.
      - Whether the screen is mounted again when the signed-in student changes is unread;
        what came of a forgetting is keyed to the student's mark, so it is not shown to the
        next one either way. No harness signs a second student in.
-   - Phase 2g, **in hand** (a cloud run begun 2026-12-25 07:35 UTC; another run may take it
-     after 10:30 UTC): a kept step the checklist in hand is no longer asked is dropped at
-     the student's next write, and a record with nothing kept is written as `forget`
-     writes it. Check: `clinic_kept_logic.mjs` red first, `clinic_day_assert` on the bytes.
+   - Phase 2g (2026-12-25): **nothing kept leaves no mark; nothing kept is dropped.** `put`
+     with nothing kept writes what `forget` writes, so the last owed step let go takes the
+     record and the mark off the device. **Decided, not to be picked again: a kept step the
+     pool cannot be asked today is never dropped.** An edited sentence is asked again once
+     the ledger reads it, and one edit un-asks other steps (35 over 354 single edits): the
+     drop I built first would have deleted owed misses, and the reviewer showed it. The
+     lock's "Built (phase 2g)" has the numbers. What it left:
+     - A record written before this phase as `{who, missed: []}` is never tidied (nothing
+       changes, so nothing is written) and has no section or key. No device has one: `solo`
+       has never been deployed. If it ever matters, tidy at the press that opens the clinic.
+     - The sentence "Steps you missed, to be asked again another day." is untrue of a step
+       whose procedure never comes back (a case retired, a checklist renamed). Only the key
+       removes it. A wording that promises less ("kept to be asked again") is one option.
+     - `_day_checklist`'s docstring says a failed read raises, and `get_checklist_by_name`
+       swallows the error and returns None: the procedure is then cached as missing for ten
+       minutes and the pool is served without it, with no 503. Read it and fix the
+       docstring or the read (the reviewer's note, unverified by me).
+     - `keepThem` does not restart the quarter second a new view gets: a double tap on
+       "Keep them" lands its second tap on whatever is under it. With the section's
+       sentence always drawn the keys do not move and nothing gold is under them, which
+       `clinic_day_assert` section 8 holds, but the guard is one layout away from mattering.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
 7. **Staff-console leftovers.** `deltaPct` in

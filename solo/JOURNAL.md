@@ -2,6 +2,66 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-25: nothing kept leaves no mark, and a drop I took out (fifty-fourth cloud run)
+
+- **Orient:** CI green at `301dfa9` (run 51735707936). No note from Caleb. A Friday,
+  `competition` ten commits ahead: no sync. I pushed an "in hand" line first (`6179441`)
+  and fetched before every build and the push: nobody else pushed during the run.
+- **Item:** backlog item 6, a day in the clinic, phase 2g, the two things the last review
+  left first: drop a kept step the checklist is no longer asked, and write an empty
+  record as `forget` does. Its check was the logic test red first and `clinic_day_assert`
+  on the device's bytes.
+- **Shipped:** `2295ce5`. Half of what I set out to build, and the half I cut is the
+  finding. No dependency, no request, no new word, nothing new on screen.
+  - *Shipped:* `put` with nothing kept is `forget`. When the last owed step is let go the
+    student's record and mark leave the device, the next record is at the head, and the
+    entry is removed where nobody else has a miss. The screen removes on null and still
+    says "no longer kept" only after reading the device back.
+  - *Built and taken out:* `still`, which dropped a kept step at the student's next answer
+    where the checklist in hand was no longer asked it, and a sheet that hid "to be asked
+    again another day" where nothing held could be asked. Both were green: logic test,
+    253 browser checks, 12 planted faults.
+- **The review** (a fresh subagent: the diff and eight claims as claims) broke both.
+  - **The drop deleted misses that were owed.** My docstring said an edited sentence
+    "could never be asked again". The ledger's own test says it drops out "until it is
+    read again". And a question needs fair neighbours: the reviewer added a full stop to
+    one sentence at a time and 35 kept steps on other, unedited sentences went (354
+    edits, 9 of 19 checklists). I ran the probe myself and got the same 35. A stale page
+    or a ledger one deploy behind would have cost a student their record at one press.
+    I had copied the rule from my own backlog line and never asked whether the step
+    could come back.
+  - **Hiding the sentence moved the keys.** Without it the question's two keys came up 28
+    px lower than the resting key (47 px at 320 wide), and a double tap on "Keep them"
+    opened the clinic. Phase 2f's guarantee was measured with the sentence there.
+  - It could not break `put` as `forget` (a 5,000-case fuzz of its own), the read-back,
+    or the other sentences. It judged my change to one old check fair: "a device that
+    takes no write" stubbed only `setItem`, and the last step let go is now a removal.
+  - From its list I took: a check for a device that writes and will not remove, a test
+    that holds the decision (an edited step waits and is asked again; one edit un-asks
+    others), and the lock's two stale lines. Left, in the backlog: a hollow record from
+    before today is never tidied; the sentence is untrue of a procedure that never
+    returns; `_day_checklist`'s docstring and the read under it disagree; `keepThem` does
+    not restart the guard.
+- **Decided:** a kept step is never dropped for being unaskable today. It waits, as a
+  step whose procedure is out of today's pool does. The backlog says not to pick it again.
+- **Test first:** the logic test ran red twice (no `still`, then `put`'s old shape), then
+  green. The new browser checks ran against the old build: the two "last owed step" checks
+  failed there on the bytes (`{"who":…,"missed":[]}`). The check that an edited step is
+  kept holds behaviour that did not change; it failed on the build with the drop in it.
+  The check for a device that will not remove was never seen failing. Planted faults on
+  the final source: 7 in `put` and `asksBack`, 6 caught, and the one that must survive (a
+  comment) did. On the way one survivor (a dead step on the second procedure read) got a
+  test, which went out with the rule.
+- **Numbers:** pytest 3,163 passed. Logic harnesses 68 of 68. `clinic_day_assert` 243
+  checks (233 before), three runs running on the final build. Craft gate 1,360 lines
+  passing. Typecheck, slop detector (36 sources) and build clean. Route styles and the
+  other browser harnesses are CI's.
+- **CI:** run 51753276132 on `2295ce5` is green, every browser harness with it, watched to
+  its end. The run on my "in hand" push was cancelled by this one, which covers both.
+- Next: phase 3, the end-of-day debrief that explains every miss from the case's own
+  notes (concepts and a critic first). Before it, ten minutes on `_day_checklist`: read
+  whether a failed read is cached as "missing".
+
 ## 2026-12-25: a key that forgets what is kept (fifty-third cloud run)
 
 - **Orient:** CI green at `d2e7d9c` (run 51717106667). No note from Caleb. A Friday,

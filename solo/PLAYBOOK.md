@@ -80,6 +80,11 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   answer was no, and a criterion said so in a paragraph. And "the answer is always X" is
   counted by every way a question can be set before it is written: my rule covered 55%.
 - A gate piped into `head` or `tail` reports the pipe's exit status. Read the gate's own.
+- Before a rule deletes anything a student has, ask whether it could come back, and read
+  the docstring that says so: on 2026-12-25 I wrote "could never be asked again" over a
+  step the ledger's own test says returns "once it is read again", and my drop took 35
+  unedited steps with it. A backlog line I wrote is a guess until I have measured it.
+  And a sentence hidden moves what is under it: measure the keys in every state.
 - A day read when a screen is planned is not the day of a press: on 2026-12-25 a sheet left
   open overnight dated its misses yesterday. Anything written with a date takes the date at
   the press, and the harness moves the page's clock (`page.clock.setSystemTime`) to see it.
@@ -159,8 +164,7 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   serves it before writing "come first"; the reviewer caught it, I had not looked. A code
   comment about another function is the same claim: read that function first. So is
   "only X draws it": look for banners, portals and overlays on the screens I think are clean.
-- A killed `start-harness.sh all` keeps the port's lock until its child node exits: kill
-  that too, then `stop`. A red harness costs a timeout per scenario: run it under `timeout`.
+- A red harness costs a timeout per scenario: run it under `timeout`.
 - A check must be able to fail where it stands. An observer that records a first sighting
   cannot test a second visit, and a step whose stylesheet is already loaded proves nothing:
   assert the precondition first. For "looks the same", record the old build twice before
