@@ -98,6 +98,10 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   old key's whole box, not its middle. And an init script writes its storage back at
   every reload: a check after a reload seeds by hand.
 - If persisted client state changes shape, bump `PERSIST_SCHEMA_VERSION`.
+- A test that stubs a function cannot see what the function does with a failure. On
+  2026-12-25 "a read that fails is a 503" had passed for days on a stub that raised, over
+  a lookup that never raises. Where a docstring promises an error, one test goes a layer
+  below the stub, to the client.
 - In the cloud `/opt/pw-browsers` holds another Chromium build than this repo's Playwright
   asks for. Symlink its `chromium-*`, `chromium_headless_shell-*` and `ffmpeg-*` folders into
   a scratch folder under the numbers the launch error names; `PLAYWRIGHT_BROWSERS_PATH=` it.

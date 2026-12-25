@@ -725,13 +725,9 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The sentence "Steps you missed, to be asked again another day." is untrue of a step
        whose procedure never comes back (a case retired, a checklist renamed). Only the key
        removes it. A wording that promises less ("kept to be asked again") is one option.
-     - **Next, verified by reading on 2026-12-25:** `_day_checklist`'s docstring says a
-       failed read raises, and `get_checklist_by_name` (`tools/kb/search.py`) catches the
-       error and returns None: the procedure is then held as missing for ten minutes and
-       the pool is served without it, with no 503. Fix the read for the day (a failed
-       read is not "has none") without changing the lookup's other callers.
-       Check: a test in `tests/cases/test_clinic_day_pool.py`, red first, where the
-       client throws and the pool answers 503 and nothing is held as missing.
+     - Done 2026-12-25 (`91de0aa`): a checklist read that fails is a 503 for the day and
+       holds nothing as missing. The day calls `read_checklist_by_name`, which raises;
+       the stations keep `get_checklist_by_name`, which answers None.
      - `keepThem` does not restart the quarter second a new view gets: a double tap on
        "Keep them" lands its second tap on whatever is under it. With the section's
        sentence always drawn the keys do not move and nothing gold is under them, which

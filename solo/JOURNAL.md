@@ -2,6 +2,46 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-25: a checklist that could not be read is not a checklist the database lacks (fifty-sixth cloud run)
+
+- **Orient:** CI green at `18b19eb` (run 51782170032). No note from Caleb. A Friday,
+  `competition` ten commits ahead: no sync. The item was small, so I pushed no "in hand"
+  line; I fetched before the push and nobody else had pushed.
+- **Item:** backlog item 6, the line the last two runs left as next: `_day_checklist`'s
+  docstring said a failed read raises, and the lookup under it caught the error and
+  answered None. Its check was a test in `tests/cases/test_clinic_day_pool.py`, red
+  first, where the client throws, the pool answers 503 and nothing is held as missing.
+- **Shipped:** `91de0aa`. No dependency, nothing on screen, no request added.
+  - *What was wrong:* with the database away, the day's pool answered 200 with every
+    patient gone (or some, if the fault was brief), held each procedure as missing for
+    ten minutes on that worker, and the screen told the student they had nothing
+    unlocked. The older tests could not see it: they stub the lookup, and the fault was
+    in the lookup.
+  - *The fix:* `tools/kb/search.py` has two functions now. `read_checklist_by_name`
+    raises on a failed read, and the day calls it. `get_checklist_by_name` wraps it, logs
+    and answers None, so the stations and the checklist route (which fall back to the
+    case's rubric and log that) are as they were.
+- **Decided:** split the lookup and leave the day's partial-match guard in place. An
+  exact-only read for the day would save one query per missing name every ten minutes
+  and would be a second copy of the cache rule: not worth it.
+- **Test first:** five tests go through the real lookup to a stand-in for the database's
+  client. Three ran red on the old code (200 where 503 was owed), then green. The other
+  two hold what did not change (the pool through the lookup, the stations' None) and
+  were seen failing only under planted faults. Planted faults: 4, of which 3 caught, each
+  by the test named for it, and the one that must survive (a comment) did.
+- **One old thing changed, and why:** the four stubs in that file patched
+  `get_checklist_by_name` in the router. The day no longer calls it, so they patch
+  `read_checklist_by_name`. No assertion in them changed.
+- **No review by a subagent:** 25 lines of code moved, no rule new to a student. The
+  mutations and the full suite were the check.
+- **Numbers:** pytest 3,168 passed (3,163 before). No frontend file changed, so the
+  frontend gates are CI's.
+- **CI:** run 51793585742 on `91de0aa` is green, every browser harness with it, watched to
+  its end.
+- Next: the epic's open ends by worth. A link from a miss in the summary to its deck is
+  the one a student would feel; then the small holds the phase 3 review left (step
+  numbers 1..n in `tests/cases/test_clinic_asks.py`, one card spelled out by hand).
+
 ## 2026-12-25: each miss in its place in the checklist, and no case quoted (fifty-fifth cloud run)
 
 - **Orient:** CI green at `9b6dceb` (run 51758636066). No note from Caleb. A Friday,
