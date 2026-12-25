@@ -306,6 +306,9 @@ export function DayScreen() {
   const [decision] = visit.decisions;
   const { patient } = visit;
   const s = W.strip(state, at, called);
+  /* What is left of the allowance. A question's first frame is drawn before the clock's
+     first reading of it: the bar is full then, never missing. */
+  const remaining = Math.min(left ?? Infinity, decision.allowance ?? 0);
   const strip = (
     <div className="cd-strip" data-testid="day-strip">
       <p className="cd-strip__words">
@@ -317,9 +320,9 @@ export function DayScreen() {
       <button type="button" className="cd-strip__sheet" aria-expanded={peek} onClick={() => setPeek((p) => !p)} data-testid="day-peek">
         {peek ? W.BACK_KEY : W.SHEET_KEY}
       </button>
-      {asking && decision.allowance !== null && left !== null ? (
+      {asking && decision.allowance !== null ? (
         <span className="cd-bar" data-testid="day-bar" aria-hidden="true">
-          <i style={{ transform: `scaleX(${(motionOk() ? left : Math.ceil((left / decision.allowance) * 10) * decision.allowance / 10) / decision.allowance})` }} />
+          <i style={{ transform: `scaleX(${(motionOk() ? remaining : Math.ceil((remaining / decision.allowance) * 10) * decision.allowance / 10) / decision.allowance})` }} />
         </span>
       ) : null}
     </div>
