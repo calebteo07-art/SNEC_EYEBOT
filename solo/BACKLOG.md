@@ -734,6 +734,8 @@ journal. Epics ship one phase per run, and every phase works on its own.
        sentence always drawn the keys do not move and nothing gold is under them, which
        `clinic_day_assert` section 8 holds, but the guard is one layout away from mattering.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
+     In hand since 2026-12-25 10:40 UTC (the fifty-fifth cloud run); another run may take
+     it after 14:00 UTC.
 
 7. **Staff-console leftovers.** `deltaPct` in
    `frontend/src/aurora/components/admin/masteryView.ts`. (The `.console-dark` rules went
