@@ -657,11 +657,31 @@ journal. Epics ship one phase per run, and every phase works on its own.
        last" for the closing steps is one; a question on what a finding in the case means
        for the next step is another, and needs a source for each.
      - The harness takes about 50 s on the cloud box.
-   - Phase 2d (in hand, 2026-12-24 22:40 UTC, the fifty-first cloud run): the screen, to the lock's criteria as amended (criterion 11 among them).
-     Mock the flow first (the verdict's key straight to the next patient against the sheet
-     coming back) and the door in the waiting room, and give both to a critic. Then the
-     page, `clinic_day_assert` and the craft gate. Check: `clinic_day_assert` holds
-     criteria 2 to 6, 8 and 11 against a pinned seed, and the craft gate passes.
+   - Phase 2d (2026-12-24): **the screen.** `/cases/day` is `components/clinic/DayScreen.tsx`
+     with its words in `words.ts` and its pool from `GET /api/cases/day`; the door is a plate
+     on the waiting room's wall. Flow and door chosen by a critic from mocks, the build read
+     by a reviewer; the lock's "As built" has every departure. `clinic_day_assert` holds
+     criteria 2 to 6, 8, 9 and 11 and the craft gate passes. What it left:
+     - Nobody has played it. The 0.4 s a word, the cost of a wrong answer (the whole visit
+       again; a flat cost is untried) and eight patients are still unmeasured on a student.
+     - On 320x568 a question with a long step named shows the heading and one option at
+       rest. The sheet's rows end at the fold with no cue that the page scrolls.
+     - The door's plate takes the row the hall's first label peeked into on a phone.
+     - From the review, not done: `critical` and `category` are in the pool's payload before
+       the answer (the checklist route serves them too); the tier gate is now written three
+       times (`get_cases`, `_check_case_access`, `get_day_pool`): one function for all three,
+       with the gate sweep run over it; a checklist with a duplicate step number or a case
+       with no minutes throws inside the plan and the screen has no boundary of its own for
+       it; `/cases/DAY` is a 404; under `build:safe` (webpack) the patients' stylesheet may
+       load after the waiting room's, where two rules tie.
+     - Tests it has not got: the rate limit on the pool; PSA; the day's name on another
+       date; the timer's radios by touch; every setting of every question in the words test
+       (it samples 1,600 planned ones; the reviewer ran all 1,287 settings by hand, clean).
+     - The screen writes six lines of its own (loading, the two error lines, "Reload",
+       "The waiting room", the radio group's "Timer" and the options' "Answers"). Move them
+       to `words.ts` if a seventh appears.
+     - Keep which steps were missed on the device (criterion 11 allows it) and bring them
+       back, as the vision drill does. Then a link from a miss to its deck.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
 7. **Staff-console leftovers.** `deltaPct` in

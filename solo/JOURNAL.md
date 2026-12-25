@@ -2,6 +2,88 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-24: the clinic day has a screen (fifty-first cloud run)
+
+- **Orient:** CI green at `0a1b756` (run 51659649127). No note from Caleb. A Thursday,
+  `competition` ten commits ahead: no sync. I pushed an "in hand" line first (`c4f958b`) and
+  fetched before every build and the push: nobody else pushed during the run.
+- **Item:** backlog item 6, a day in the clinic, phase 2d: the screen. Its check was
+  `clinic_day_assert` holding criteria 2 to 6, 8 and 11 against a pinned seed, and the
+  craft gate passing.
+- **Shipped:** `9e58330`, `ee074d7`, `2776557`: `/cases/day`, usable from the waiting room.
+  No dependency.
+  - *The pool*, `GET /api/cases/day`: the cases a student may open that name a checklist
+    the database has, with that checklist's steps, the patient's name and age and the
+    minutes. Nothing the case routes would refuse (the role pool and the tier gate), each
+    checklist read once in a thread under a timeout, a name the database lacks not asked
+    for again for ten minutes, and a read that fails is a 503 and never an empty pool.
+  - *The words*, `components/clinic/words.ts`: every sentence about a question, an answer
+    or the day, as functions of the engine's values.
+  - *The screen*, `DayScreen.tsx` and `day.css`: the sheet, a question under the strip,
+    its verdict, the summary. One read when it opens and no request after; the device
+    keeps the timer choice and nothing else.
+  - *The door*: a white plate on the waiting room's wall.
+  - `/cases/day` had been caught by the old station's redirect (`/cases/:caseId`); the
+    rule now leaves it out. The patients' stylesheet moved from the `/cases` layout to
+    the two routes that draw it, so the day does not load it.
+- **Measured before deciding:**
+  - A new OA student has 7 procedures unlocked that name a checklist, a new OT student 4;
+    with everything unlocked 9 and 11. I kept the tier gate (the checklist route refuses a
+    locked case) and book as many patients as there are procedures, eight at most.
+  - I printed all 39 questions that name no step. 26 are not the checklist's first, and
+    for them "Partway through the checklist." claimed steps done that the ledger would not
+    (a wipe that may come before the patient is called). It is "Earlier steps may be done."
+  - "Right: first of these three.", the lock's heading, is false for the 43% of questions
+    that show a done option. The reason is now written by the form, three ways.
+- **Concepts and the critic** (a fresh subagent, the mocks made on the built screen and
+  the live waiting room). Flow: the verdict's key straight to the next patient, over the
+  sheet coming back (the same gold key in the same place twice running). Door: the plate,
+  over a sign on the rod (reads as a filter) and a key beside the search. And fifteen
+  defects, of which I fixed: green "Done" beside "Your answer", "Critical step missed."
+  naming no step, the number keys' hints read as the order, "Nothing here is scored" over
+  "2 of 8 right", 30 min against "15 min over", tags with no mark, the hairline bar, the
+  streak pill over a practice day (the HUD is off on a phone here), the strip cut at 320.
+- **The review** (a fresh subagent: the diff, seven claims as claims, its own run of all
+  1,287 settings by four answers: no false sentence). Then what I had not seen:
+  - **A double tap skipped a view.** Each view's gold key sits where the last one's did:
+    "Close the clinic" then "Another day" wiped the summary unread. A pointer's press now
+    counts once a view has been up 250 ms; the harness double-taps both.
+  - A failed checklist read looked like an empty pool, and told the student they had
+    nothing unlocked. Now a 503 and the error screen.
+  - The sheet left open on a phone and the window widened: options on screen that did
+    nothing. A screen reader was given the question without the step done. "10 seconds
+    left" stayed up at two seconds. "First still to do" was one word from the banned
+    "first to do" (now "Still to do, first"). Four comments of mine claimed too much.
+  - **Two of my checks could not fail.** "The strip is 56px or less" measured a box with
+    `max-height: 56px`. Measured by its content instead, it failed at once: with "Back to
+    the patient" on the key the strip's words were cut at 390 px. Fixed.
+  - Left, in the backlog: the tier gate written a third time, `critical` in the payload,
+    tests for the rate limit and PSA.
+- **Test first:** the pool's pytest ran red first (500: "day" read as a case id). The
+  words I wrote before their test, the wrong order again, so: 22 planted faults in the
+  words and the endpoint after the last test edit, 21 caught; the one alive is no fault
+  (a token with no role reads as OA with or without my `or "OA"`). My first thread check
+  compared with the main thread and passed a blocking call; it compares with the event
+  loop's thread now. In the screen, four faults over two builds: a step from before the
+  one asked printed, a score written to the device, hidden time counted (each failed its
+  own check by name), and the double-tap guard off (the harness stops at the tap).
+- **Numbers:** pytest 3,163 passed (13 new). Logic harnesses 67 of 67 (one new: 1,600
+  questions of 200 days, each answered eight ways). `clinic_day_assert` 147 checks, three
+  runs running, 77 s. Craft gate 1,359 checks. Every other browser harness passed on the
+  build before the review's fixes; after them I re-ran the four the fixes touch (clinic
+  day, craft gate, route styles, waiting room). Typecheck and build clean. At 390x844,
+  236 of 240 questions need no scroll (the lock asks nine in ten); at 390x700 the least
+  of the options in view is 262 px (it asks 250: 12 px to spare, and CI draws wider).
+- **CI, three pushes.** `9e58330` was red (run 51694071550): a new question was drawn
+  for one frame without its time bar, and CI's harness read that frame. Fixed in the
+  screen, not the harness (`ee074d7`: the bar is full until the clock's first reading).
+  That was red too (51695661508), on the margin I had called thin: 244 px of options at
+  390x700 where this box drew 262 and the lock asks 250. CI's text ran one line longer.
+  `2776557` gives a short phone real room (the heading a size down, the note after the step
+  named run on from its sentence): 283 px here. Run 51696849646 on it is green, every
+  browser harness with it, watched to its end.
+- Next: play it. Then phase 3, the debrief, or keeping the steps missed on the device.
+
 ## 2026-12-24: the ceilings played, and a score that is not kept (fiftieth cloud run)
 
 - **Orient:** CI green at `b48e9bd` (run 51636197451, which covers `546cfcd`). No note from

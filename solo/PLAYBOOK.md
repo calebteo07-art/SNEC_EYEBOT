@@ -115,6 +115,14 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   venv with `python3.12 -m venv <scratch>/venv` and run pytest with that venv's python, from the clone root.
   Start it and `npm ci` first, each in its own command.
 - Next 16 prints no sizes from `next build`: `node frontend/scripts/solo_baseline.mjs` does.
+  A size check on a box the stylesheet caps cannot fail: on 2026-12-24 "the strip is 56px
+  or less" measured `max-height: 56px` while its words were cut. Measure the content
+  (`scrollHeight`), in the longest state. A view whose key sits where the last view's did
+  gets a double tap in its harness. A new route under an old folder: read `next.config.ts`
+  redirects and the folder's layout first (`/cases/day` was a case id, and loaded its CSS).
+  A fit measured here with 12 px to spare was 6 px short on CI (a wrapped line is 18 px):
+  leave a line and a half, 30 px, in any fit of running text. And state set in an effect
+  is a frame late: CI reads that frame. Draw from what is known on the first one.
 - A layout check that flakes may be right. Before touching its wait, record every commit with
   a `MutationObserver` in the page and read the frames: the 2026-12-21 flake was a real stale
   frame (state reset in an effect) on top of a real overflow. Reset derived state while
