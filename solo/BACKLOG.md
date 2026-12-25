@@ -725,17 +725,35 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The sentence "Steps you missed, to be asked again another day." is untrue of a step
        whose procedure never comes back (a case retired, a checklist renamed). Only the key
        removes it. A wording that promises less ("kept to be asked again") is one option.
-     - `_day_checklist`'s docstring says a failed read raises, and `get_checklist_by_name`
-       swallows the error and returns None: the procedure is then cached as missing for ten
-       minutes and the pool is served without it, with no 503. Read it and fix the
-       docstring or the read (the reviewer's note, unverified by me).
+     - **Next, verified by reading on 2026-12-25:** `_day_checklist`'s docstring says a
+       failed read raises, and `get_checklist_by_name` (`tools/kb/search.py`) catches the
+       error and returns None: the procedure is then held as missing for ten minutes and
+       the pool is served without it, with no 503. Fix the read for the day (a failed
+       read is not "has none") without changing the lookup's other callers.
+       Check: a test in `tests/cases/test_clinic_day_pool.py`, red first, where the
+       client throws and the pool answers 503 and nothing is held as missing.
      - `keepThem` does not restart the quarter second a new view gets: a double tap on
        "Keep them" lands its second tap on whatever is under it. With the section's
        sentence always drawn the keys do not move and nothing gold is under them, which
        `clinic_day_assert` section 8 holds, but the guard is one layout away from mattering.
-   - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
-     In hand since 2026-12-25 10:40 UTC (the fifty-fifth cloud run); another run may take
-     it after 14:00 UTC.
+   - Phase 3 (2026-12-25, `957dd79`): **each miss in its place in the checklist.** The
+     summary's card for a miss is the checklist from the first step the question showed to
+     the last, the question's steps marked and long runs between them folded (`stretch` in
+     `words.ts`; the lock's "Built (phase 3)"). **Decided, not to be picked again: the day
+     quotes nothing from a case.** A case's notes are the graded station's answer key
+     (`tools/cases/patient_view.py`), and no source in the repo says why a step matters.
+     What it left:
+     - A card is about three quarters of its checklist: a kept miss asked again has its
+       whole question inside the earlier card about 74 times in 100 (the reviewer's
+       number, in no test). Allowed because no score is kept; play it in the logic test if
+       a score is ever wanted.
+     - Up to fourteen folds are tab stops before "Another day". If a keyboard student says
+       so, a skip link from the summary's sentence to the key.
+     - Nothing holds a checklist's step numbers to 1..n: with a gap, "Steps 9 to 12" names
+       a step that is not there. A line in `tests/cases/test_clinic_asks.py`.
+     - The browser check builds what it expects from `W.stretch`: one card spelled out by
+       hand for the pinned seed would hold the screen without the words.
+     - The fold's 44 px is read at 390 only.
 
 7. **Staff-console leftovers.** `deltaPct` in
    `frontend/src/aurora/components/admin/masteryView.ts`. (The `.console-dark` rules went

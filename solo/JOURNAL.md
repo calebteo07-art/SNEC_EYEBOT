@@ -2,6 +2,87 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-25: each miss in its place in the checklist, and no case quoted (fifty-fifth cloud run)
+
+- **Orient:** CI green at `9b6dceb` (run 51758636066). No note from Caleb. A Friday,
+  `competition` ten commits ahead: no sync. I pushed an "in hand" line first (`8a43374`,
+  its run 51771448501 green) and fetched before every build and the push: nobody else
+  pushed during the run.
+- **Item:** backlog item 6, a day in the clinic, phase 3, written as "a debrief that
+  explains every miss from the case's own notes". Its check was the words test red first
+  and `clinic_day_assert` reading the summary.
+- **Decided before any code: the debrief quotes no case.** I read what a case's notes are
+  before building on them. `management`, `diagnosis`, `rubric` and the marking keys under
+  `investigations` are the graded station's answer key: `tools/cases/patient_view.py`
+  exists to keep them from a student, and the day pool's docstring says "no history, no
+  findings, no rubric". The patient's side is what a student earns by asking in the
+  station. The checklists carry no notes (388 steps, none), and the knowledge base and the
+  cards are in the database, not the repo. So nothing in reach says why a step matters,
+  and what the case says would spoil a graded station. My backlog line was a guess.
+- **Shipped:** `957dd79`. No dependency, no request, nothing kept.
+  - *The rule*, `stretch` in `words.ts`: every row of the checklist from the first step
+    the question showed to the last. The question's steps are marked ("Named as done",
+    "Done", "Still to do, first of the three", "Not yet due", "Your answer", "Critical
+    step"); the rows between are whole and untagged; a run of more than three folds
+    behind its numbers.
+  - *The screen*: a miss's card is the procedure, what I chose, the heading "Steps 4 to 17
+    of the checklist, in its order", a note on what the marks are and that the question
+    said nothing of the other rows, and the list. The lock's "Built (phase 3)" has it.
+- **Measured first:** over 2,000 guessed days the rows from the step asked to the step
+  chosen are 8 at the median (31% are five or fewer, the 90th centile 21), and from the
+  first step shown to the last 13, about 180 words: most of a checklist. Hence the folds.
+- **Concepts and the critic** (three mocks injected on the built summary, a fresh
+  subagent): the whole checklist behind a disclosure; a rail of step numbers with a
+  sentence of distance; the stretch between. It took the stretch, with long runs folded.
+  It showed the rail's sentence counted two ways ("13 steps back" was a difference,
+  "2 steps before" a count between), and that "Still to do, first" under unmarked rows
+  reads as the banned "first still to do": the tag says "of the three" in full.
+- **The review** (a fresh subagent: the diff and eight claims as claims). What I had not
+  seen:
+  - **The long tag ran out of its card at 320 px**, and my overflow check could not see it
+    (it read the rows between, and the page's own width, which a scrolling box never
+    moves). I wrote the check first and watched it fail on the build I had called done.
+  - **The step the question named was no longer told apart** from an option that was
+    done: half the cards with one had two "Done" rows. It is "Named as done" now, and the
+    note says which marks are the three options.
+  - The fold's dashed border was 1.3 to 1 on white (it is the options' ink now), it had no
+    hover, and plain rows sat 2 px left of marked ones.
+  - Checks that could not fail, cut or replaced; and what text alone cannot hold, now
+    read from the page: a cross and never a tick by "Your answer", no tag on a row
+    between, the heading levels.
+  - Left, in the lock's "Known and left" and the backlog: a card is three quarters of its
+    checklist, so a kept miss asked again has its whole question inside the earlier card
+    about 74 times in 100 (the reviewer's number, 400 days, not in a test); up to fourteen
+    folds stand before "Another day" for a keyboard; nothing holds step numbers to 1..n.
+- **Found by the harness:** with `<details>` for the fold, Chromium fetched the italic
+  face when the summary was left. The check "nothing sent" named the file. I bisected it in
+  the page (no fetch with the folds hidden) and made the fold a button.
+- **Two old checks changed, and why:** "one Tab from the summary's sentence is Another
+  day" is now "Tab walks the folded runs, each once, then Another day, and nothing else",
+  and the night-day's walk tabs past its folds. The folds are keys in the page's order
+  before the key: the behaviour changed on purpose. The reviewer read both edits as fair.
+  I also gave one old check a detail string.
+- **Test first:** the words test ran red (no `stretch`), then green; red again for
+  "Named as done" and the note, then green. The browser checks ran against the build
+  before the screen (red at the first read) and the review's checks against the build
+  before its fixes (four failed by name, the 320 px one among them). Planted faults: 17
+  in `stretch` and its words, 16 caught and the one that must survive (a comment) did,
+  run again after the last edit. In the screen, one build with two: a tick by "Your
+  answer" and the tag's wrap taken out, each caught by its own check.
+- **Numbers:** pytest 3,163 passed. Logic harnesses 68 of 68. `clinic_day_assert` 254
+  checks (243 before), three runs running on the final source. Craft gate 1,359 lines
+  passing. Typecheck, slop detector (36 sources) and build clean. Route styles and the
+  other browser harnesses are CI's.
+- **CI:** run 51777557442 on `957dd79` is green, every browser harness with it, watched to
+  its end.
+- **In passing:** I read `_day_checklist` as the last entry asked. The note is right:
+  `get_checklist_by_name` catches a failed read and returns None, the day then holds the
+  procedure as missing for ten minutes and serves the pool without it, and no 503 is
+  raised for that case. The backlog line now says verified; it is not fixed.
+- Next: fix that read (a failed read is not "has none": a test first, in
+  `tests/cases/test_clinic_day_pool.py`). Then the epic's open ends by worth: a link from
+  a miss to its deck, phase 1c.
+
 ## 2026-12-25: nothing kept leaves no mark, and a drop I took out (fifty-fourth cloud run)
 
 - **Orient:** CI green at `301dfa9` (run 51735707936). No note from Caleb. A Friday,

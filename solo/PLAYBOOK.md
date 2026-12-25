@@ -164,7 +164,13 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   serves it before writing "come first"; the reviewer caught it, I had not looked. A code
   comment about another function is the same claim: read that function first. So is
   "only X draws it": look for banners, portals and overlays on the screens I think are clean.
-- A red harness costs a timeout per scenario: run it under `timeout`.
+- Before building on a source, read who may see it. On 2026-12-25 the backlog said "explain
+  every miss from the case's own notes", and those notes are the station's answer key,
+  kept from students by a module written for that. A platform element makes requests of
+  its own (a closed `<details>` fetched a font when its page was left): the "nothing sent"
+  check found it, and hiding the element in the page bisected it in a minute. A new key
+  on a screen moves every Tab after it: grep the harness for `"Tab"` before the build.
+  And a red harness costs a timeout per scenario: run it under `timeout`.
 - A check must be able to fail where it stands. An observer that records a first sighting
   cannot test a second visit, and a step whose stylesheet is already loaded proves nothing:
   assert the precondition first. For "looks the same", record the old build twice before
