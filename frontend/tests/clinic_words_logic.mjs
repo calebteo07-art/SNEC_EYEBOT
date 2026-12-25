@@ -17,6 +17,7 @@
  * 4. No frame sentence says "next", "just done", "first to do" or "comes next" of a step.
  * 5. The clock's words: the wall time, a row's state, the strip, and the summary's lines
  *    against the engine's own summary over days played at random.
+ * 6. What is said of a step asked again from another day, each sentence spelled out.
  *
  * Run: node --experimental-strip-types frontend/tests/clinic_words_logic.mjs */
 import assert from "node:assert";
@@ -267,5 +268,24 @@ for (const text of [W.rules(8, true), W.rules(8, false), W.LIST_TITLE, W.LIST_NO
 assert.equal(W.missWhy("later"), "Not yet due");
 assert.equal(W.missWhy("done"), "Done already");
 assert.equal(W.missWhy("not-sure"), "Not sure");
+
+/* ── 6 · what is asked again from another day (kept.ts) ── */
+/* Each sentence spelled out. What is kept or let go is said only where the device took the
+   write, and never a count past "one". */
+assert.equal(W.backToday(1), "One of today's questions is a step you missed on an earlier day.");
+for (const n of [2, 3, 8]) assert.equal(W.backToday(n), "Some of today's questions are steps you missed on an earlier day.");
+assert.equal(W.KEEPS, "A step you miss is kept on this device, to be asked again another day.");
+assert.equal(W.backLine("yesterday", true, true), "You missed this step yesterday. Right this time: it is no longer kept.");
+assert.equal(W.backLine("yesterday", false, true), "You missed this step yesterday. It stays kept, to be asked again another day.");
+assert.equal(W.backLine("3 days ago", true, true), "You missed this step 3 days ago. Right this time: it is no longer kept.");
+assert.equal(W.backLine("before", false, true), "You missed this step on an earlier day. It stays kept, to be asked again another day.");
+assert.equal(W.backLine("yesterday", true, false), "You missed this step yesterday.");
+assert.equal(W.backLine("3 days ago", false, false), "You missed this step 3 days ago.");
+assert.equal(W.backLine("before", true, false), "You missed this step on an earlier day.");
+assert.equal(W.KEPT_MISSES, "These steps are kept on this device, to be asked again another day.");
+for (const text of [W.KEEPS, W.backToday(1), W.backToday(2), W.KEPT_MISSES, ...["yesterday", "3 days ago", "before"].flatMap((since) => [true, false].flatMap((right) => [true, false].map((written) => W.backLine(since, right, written))))]) {
+  assert.ok(!BANNED.test(text), `"${text}" says what the lock forbids`);
+  assert.ok(!/score|\bcount\b/i.test(text) && !/\d/.test(text.replace(/\d+ days ago/, "")), `"${text}" gives a number that is not a day`);
+}
 
 console.log(`clinic words: ${questions} questions of ${DAYS} days, each answered every way; forms ${JSON.stringify(forms)}; ${criticals} critical steps missed and said. All hold.`);

@@ -16,7 +16,11 @@
  *   - Never "next", "just done", "first to do" or "comes next" about a step.
  *   - A cost is the game's rule and is said as one: "the clinic clock moves".
  *   - "Critical step missed", never "not safe".
- *   - Clinic time is minutes. Real seconds are printed once: "10 seconds left". */
+ *   - Clinic time is minutes. Real seconds are printed once: "10 seconds left".
+ *   - That a question is asked again from an earlier day is said after its answer and never
+ *     before it: before, it would point at the answer. The sheet says only that the day has
+ *     such questions, with no count. That a step is kept, or let go, is said only once the
+ *     device has been read back. */
 import type { Answer, Decision, Patient, State, Step, Summary, Visit } from "./day.ts";
 import { clock } from "./day.ts";
 
@@ -54,6 +58,11 @@ export function rules(patients: number, timed: boolean): string {
   const many = patients === 1 ? "One patient, one question" : `${patients} patients, one question each`;
   return `${many}, about the order of the patient's procedure. A wrong answer or "${NOT_SURE}" costs the patient's minutes again${timed ? ", and so does a slow one" : ""}. The patients booked behind wait that long.`;
 }
+/** On the sheet, where the day asks again a step kept from another day (kept.ts): that it
+ *  does, and never which question or how many past "one". `KEEPS` is said on every sheet,
+ *  before anything is written. */
+export const KEEPS = "A step you miss is kept on this device, to be asked again another day.";
+export const backToday = (asked: number) => (asked === 1 ? "One of today's questions is a step you missed on an earlier day." : "Some of today's questions are steps you missed on an earlier day.");
 export const practiceLine = (timed: boolean) => `${PRACTICE} · ${timed ? "timed" : "no timer"}`;
 
 /* ── The question ── */
@@ -124,6 +133,17 @@ export function verdict(patient: Patient, decision: Decision, answer: Answer): V
   const cost = why.length === 0 ? `The clinic clock moves ${mins(answer.cost)} min.` : `${why.join(", and ")}: ${moved}`;
   const step = patient.steps.find((s) => s.number === decision.step)!;
   return { heading: `${what}.`, reason, cost, critical: step.critical && what !== "Right" && what !== NOT_SURE ? CRITICAL : null };
+}
+
+/** Under the verdict of a question asked again: when it was missed (`since` is kept.ts's
+ *  "yesterday", "3 days ago" or "before") and, where the device took the write (`written`),
+ *  what becomes of it. A right answer lets it go; any other keeps it for another day. Not
+ *  "it will not be brought back": the day may ask the step by chance, and a new miss keeps
+ *  it again. */
+export function backLine(since: string, right: boolean, written: boolean): string {
+  const from = `You missed this step ${since === "before" ? "on an earlier day" : since}.`;
+  if (!written) return from;
+  return right ? `${from} Right this time: it is no longer kept.` : `${from} It stays kept, to be asked again another day.`;
 }
 
 /** A step of the verdict's list, with what it was. */
@@ -207,6 +227,8 @@ export function lostLine(s: Summary, timed: boolean): string {
   return `Minutes over: ${parts.join(", ")}.`;
 }
 export const missesTitle = (s: Summary) => (s.misses.length === 0 ? "No step out of place" : s.misses.length === 1 ? "1 step out of place" : `${s.misses.length} steps out of place`);
+/** Under the summary's misses, once the device holds every one of them. */
+export const KEPT_MISSES = "These steps are kept on this device, to be asked again another day.";
 export const MISS_FIRST = "Still to do, first of the three";
 export const MISS_CHOSE = "You chose";
 export const missWhy = (why: "later" | "done" | "not-sure") => (why === "later" ? "Not yet due" : why === "done" ? "Done already" : NOT_SURE);

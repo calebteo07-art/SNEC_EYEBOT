@@ -237,8 +237,15 @@ function shuffled<T>(items: readonly T[], roll: () => number): T[] {
 /** The day's patients: a different procedure each where there are enough, then others. The
  *  procedures are drawn first and then a case of each, so a procedure with many cases is
  *  booked no more often than one with a single case. Only cases the ledger has a question
- *  for, and (ids being different) the same whatever order they come in. */
-export function pickPatients(pool: readonly Patient[], seed: number, count = PATIENTS, ledger: Ledger = LEDGER): Patient[] {
+ *  for, and (ids being different) the same whatever order they come in.
+ *
+ *  `first` is the procedures owed a question from another day (kept.ts), the oldest first.
+ *  Where the seed alone would leave one out, it is booked in place of the last procedure
+ *  the seed drew that is not owed, and the day's order is drawn again: left where the cut
+ *  put it, the patient brought in would always be the last, and the last question's answer
+ *  the one a student missed before. Where the seed books every owed procedure anyway, and
+ *  with nothing owed, the day is the seed's own. */
+export function pickPatients(pool: readonly Patient[], seed: number, count = PATIENTS, ledger: Ledger = LEDGER, first: readonly string[] = []): Patient[] {
   const roll = dice(seed);
   const able = pool.filter((p) => askable(p.procedure, p.steps, ledger).length > 0).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const kinds = shuffled([...new Set(able.map((p) => p.procedure))].sort(), roll);
@@ -246,7 +253,11 @@ export function pickPatients(pool: readonly Patient[], seed: number, count = PAT
     const of = able.filter((p) => p.procedure === kind);
     return of[Math.floor(roll() * of.length)];
   });
-  return [...firsts, ...shuffled(able.filter((p) => !firsts.includes(p)), roll)].slice(0, count);
+  const own = [...firsts, ...shuffled(able.filter((p) => !firsts.includes(p)), roll)].slice(0, count);
+  const owed = [...new Set(first)].filter((kind) => kinds.includes(kind));
+  if (owed.every((kind) => own.some((p) => p.procedure === kind))) return own;
+  const booked = [...owed, ...kinds.filter((kind) => !owed.includes(kind))].slice(0, count);
+  return shuffled(firsts.filter((p) => booked.includes(p.procedure)), roll);
 }
 
 /** One way a question can be set: the step named as done, the two steps beside the next
@@ -309,8 +320,11 @@ export function settings(procedure: string, steps: readonly Step[], number: numb
 
 /* A patient's question: one step of those the ledger asks, each as likely as another, set
    in one of its ways by their chances. Three rolls and the shuffle's: the step, the
-   setting, the order of the options. */
-function decisionFor(patient: Patient, roll: () => number, ledger: Ledger, timed: boolean): Decision {
+   setting, the order of the options. `back` is a step owed from another day: where the
+   checklist can still be asked it, it is the step asked, set as any question is. The
+   step's roll is spent all the same, so the patients after are asked what the seed alone
+   would ask them. */
+function decisionFor(patient: Patient, roll: () => number, ledger: Ledger, timed: boolean, back: number | undefined): Decision {
   const { steps } = patient;
   if (!Number.isInteger(patient.minutes) || patient.minutes <= 0) throw new RangeError(`${patient.id} is booked for ${patient.minutes} minutes`);
   const seen = new Set<number>();
@@ -320,7 +334,8 @@ function decisionFor(patient: Patient, roll: () => number, ledger: Ledger, timed
   }
   const can = questions(patient.procedure, steps, ledger);
   if (can.length === 0) throw new RangeError(`${patient.id} has nothing to ask: the ledger allows no question on its checklist as it stands`);
-  const asked = can[Math.floor(roll() * can.length)];
+  const drawn = can[Math.floor(roll() * can.length)];
+  const asked = can.find((q) => q.step.number === back) ?? drawn;
   const { ways } = asked;
   let left = roll();
   const way = ways.find((w) => (left -= w.chance) < 0) ?? ways[ways.length - 1];
@@ -335,13 +350,16 @@ function decisionFor(patient: Patient, roll: () => number, ledger: Ledger, timed
 const PLAN = 0x9e3779b9;
 
 /** The day: the patients in the order given, each booked for the second the one before is
- *  due to leave. `timed` false is the day with no timer: no question has an allowance. */
-export function planDay(patients: readonly Patient[], seed: number, timed = true, ledger: Ledger = LEDGER): Day {
+ *  due to leave. `timed` false is the day with no timer: no question has an allowance.
+ *  `back` is the steps owed from another day (kept.ts's `asksBack`): a patient on one's
+ *  procedure is asked it, the first given where there are two. Nothing in the plan says
+ *  which question was brought back: a screen says so after the answer, never before. */
+export function planDay(patients: readonly Patient[], seed: number, timed = true, ledger: Ledger = LEDGER, back: readonly { procedure: string; step: number }[] = []): Day {
   const roll = dice(seed ^ PLAN);
   if (new Set(patients.map((p) => p.id)).size !== patients.length) throw new RangeError("a patient is booked twice in one day");
   let booked = 0;
   const visits = patients.map((patient) => {
-    const visit: Visit = { patient, booked, decisions: [decisionFor(patient, roll, ledger, timed)] };
+    const visit: Visit = { patient, booked, decisions: [decisionFor(patient, roll, ledger, timed, back.find((b) => b.procedure === patient.procedure)?.step)] };
     booked += patient.minutes * 60;
     return visit;
   });

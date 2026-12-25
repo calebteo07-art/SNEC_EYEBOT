@@ -10,9 +10,11 @@
  * and never reads the checklist for another. It never shows whether a step is critical, or
  * its category, before the answer.
  *
- * Nothing leaves the device and nothing is kept but the timer choice (criterion 11): one
- * read of the pool when the screen opens, and no request from then on. No Lumens, no streak,
- * no League. The day is named by its seed: the date, a mark of the student and how many
+ * Nothing leaves the device (criterion 11): one read of the pool when the screen opens, and
+ * no request from then on. No Lumens, no streak, no League. The device keeps the timer
+ * choice and the steps missed (kept.ts: a procedure, a step and a day each, no count and no
+ * score). A step missed on another day is asked again where its procedure can be booked;
+ * that a question was one is said after its answer. The day is named by its seed: the date, a mark of the student and how many
  * days have been played since the screen opened, so today's first day is the same day after
  * a reload and "Another day" is another. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -27,18 +29,22 @@ import {
   PATIENTS, answer, askable, clock, facing, open, pickPatients, planDay, seedOf, summary,
   type Day, type Patient, type State,
 } from "./day.ts";
+import { KEPT_KEY, asksBack, dayOf, holds, keep, mostBack, owed, put, readKept, since, whoOf, type Miss } from "./kept.ts";
 import * as W from "./words.ts";
 
 /** A patient of the pool: the engine's, and the age the screen prints. */
 interface Booked extends Patient { age: number }
-/** Where the timer choice is kept: the one thing this screen writes to the device. */
+/** Where the timer choice is kept. The device holds that and the steps missed (`KEPT_KEY`). */
 export const TIMER_KEY = "eyebot_clinic_timer";
 
 type View = "sheet" | "question" | "verdict" | "summary";
 
-const dayName = (now: number) => new Date(now + 8 * 3_600_000).toISOString().slice(0, 10);
-/* A mark of the student for the seed: the same every time, and not their id. */
-const markOf = (id: string) => seedOf(id).toString(36);
+/* The device's memory. `get` is undefined where it cannot be read at all, which is not
+   the same as holding nothing. */
+const store = {
+  get: (k: string): string | null | undefined => { try { return localStorage.getItem(k); } catch { return undefined; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* read back below */ } },
+};
 
 /* The real seconds a question has been on screen, counted only while the tab is shown.
    `left` is what remains of the allowance (null on a day with no timer), read four times a
@@ -109,6 +115,11 @@ export function DayScreen() {
   const [view, setView] = useState<View>("sheet");
   const [called, setCalled] = useState(0); // the clinic second the patient in the chair was called
   const [peek, setPeek] = useState(false); // the sheet, opened from the strip on a phone
+  /* For each answer: the day of the press, and whether the device, read back after it,
+     holds the step (an answer not right) or no longer does (a right one). */
+  const [wrote, setWrote] = useState<{ day: string; ok: boolean }[]>([]);
+  /* A mark of the student, for the seed and for the misses kept: the same every time, and not their id. */
+  const who = user ? whoOf(user.studentId) : "";
   const head = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -127,18 +138,24 @@ export function DayScreen() {
      again); else the date, the student and the round. */
   const seed = useMemo(() => {
     const pinned = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("seed");
-    const base = pinned !== null && /^\d{1,10}$/.test(pinned) ? Number(pinned) >>> 0 : seedOf(`${dayName(Date.now())}:${user ? markOf(user.studentId) : ""}`);
+    const base = pinned !== null && /^\d{1,10}$/.test(pinned) ? Number(pinned) >>> 0 : seedOf(`${dayOf(Date.now())}:${who}`);
     return (base + round) >>> 0;
-  }, [user, round]);
+  }, [who, round]);
 
-  /* The plan: as many patients as I have procedures with questions, eight at most, so no
+  /* How many patients: as many as I have procedures with questions, eight at most, so no
      two are on one procedure (criterion 7). */
+  const patients = useMemo(() => (pool ? Math.min(PATIENTS, new Set(pool.filter((p) => askable(p.procedure, p.steps).length > 0).map((p) => p.procedure)).size) : 0), [pool]);
+  /* The device is read once for a day (a new seed is a new read, the timer choice is not):
+     `back` is the steps missed on another day that this pool can be asked, half the day at
+     most, and their procedures are booked. */
+  const back = useMemo<Miss[]>(() => {
+    if (!pool || !who || patients === 0) return [];
+    return asksBack(owed(readKept(store.get(KEPT_KEY) ?? null, who), dayOf(Date.now())), pool, mostBack(patients));
+  }, [pool, who, patients, seed]);
   const day = useMemo<Day | null>(() => {
-    if (!pool) return null;
-    const kinds = new Set(pool.filter((p) => askable(p.procedure, p.steps).length > 0).map((p) => p.procedure)).size;
-    if (kinds === 0) return null;
-    return planDay(pickPatients(pool, seed, Math.min(PATIENTS, kinds)), seed, timed);
-  }, [pool, seed, timed]);
+    if (!pool || patients === 0) return null;
+    return planDay(pickPatients(pool, seed, patients, undefined, back.map((b) => b.procedure)), seed, timed, undefined, back);
+  }, [pool, patients, seed, timed, back]);
   const ages = useMemo(() => new Map((pool ?? []).map((p) => [p.id, p.age])), [pool]);
 
   const at = state ? (view === "verdict" ? state.answers.length - 1 : state.answers.length) : 0;
@@ -169,18 +186,39 @@ export function DayScreen() {
   const openClinic = (e: { detail: number }) => {
     if (!day || !steady(e)) return;
     setState(open(day));
+    setWrote([]);
     setCalled(0);
     setView("question");
   };
   const choose = useCallback((chosen: number | null) => {
     /* Not while the sheet is over the question (a phone): the options are not on screen. */
     if (view !== "question" || !state || (peek && head.current?.offsetParent === null)) return;
+    const asked = facing(state);
     const next = answer(state, chosen, spent());
-    if (next === state) return;
-    cue(next.answers[next.answers.length - 1].right ? "correct" : "miss");
+    if (next === state || !asked) return;
+    const { right } = next.answers[next.answers.length - 1];
+    cue(right ? "correct" : "miss");
+    /* The device is read again for every answer and only this answer is applied to it:
+       another tab's day may have written since this one was planned. The day is the day
+       of the press, not of the plan: a sheet left open overnight would else date a miss
+       the day before it was made. Nothing is written where the answer changes nothing
+       kept. Then the device is read back, and `ok` is what it holds: the step after an
+       answer that was not right, and no longer the step after a right one. */
+    const today = dayOf(Date.now());
+    let ok = false;
+    const raw = who ? store.get(KEPT_KEY) : undefined;
+    if (raw !== undefined) {
+      const step = { procedure: asked.patient.procedure, step: asked.decision.step };
+      const held = readKept(raw, who);
+      const kept = keep(held, step, right, today);
+      if (JSON.stringify(kept) !== JSON.stringify(held)) store.set(KEPT_KEY, put(raw, who, kept));
+      const now = store.get(KEPT_KEY);
+      ok = now !== undefined && holds(readKept(now, who), step) !== right;
+    }
+    setWrote((w) => [...w.slice(0, state.answers.length), { day: today, ok }]);
     setState(next);
     setView("verdict");
-  }, [view, state, peek, spent]);
+  }, [view, state, peek, spent, who]);
   const callNext = (e: { detail: number }) => {
     if (!state || !steady(e)) return;
     setPeek(false);
@@ -236,6 +274,7 @@ export function DayScreen() {
             <h1 className="cd-h1" ref={head} tabIndex={-1}>{W.TITLE}</h1>
             <p className="cd-practice" data-testid="day-practice"><b>{W.PRACTICE}</b> {W.KEPT}</p>
             <p className="cd-rules" data-testid="day-rules">{W.rules(day.visits.length, timed)}</p>
+            {who ? <p className="cd-rules" data-testid="day-keeps">{W.KEEPS}{back.length > 0 ? <> <span data-testid="day-back-today">{W.backToday(back.length)}</span></> : null}</p> : null}
           </header>
           <div className="cd-timer" role="radiogroup" aria-label="Timer" data-testid="day-timer">
             {[true, false].map((on) => (
@@ -281,6 +320,7 @@ export function DayScreen() {
           <Sheet state={state} chair={null} />
           <section className="cd-misses" aria-labelledby="cd-misses-h">
             <h2 className="cd-h2" id="cd-misses-h" data-testid="day-misses-title">{W.missesTitle(s)}</h2>
+            {s.misses.length > 0 && state.answers.every((a, i) => a.right || wrote[i]?.ok) ? <p className="cd-listnote" data-testid="day-kept">{W.KEPT_MISSES}</p> : null}
             {s.misses.map((m) => (
               <article key={m.patient.id} className="cd-miss" data-testid="day-miss">
                 <h3 className="cd-miss__h">{m.patient.procedure}</h3>
@@ -362,14 +402,16 @@ export function DayScreen() {
     const a = state.answers[at];
     const v = W.verdict(patient, decision, a);
     const last = facing(state) === null;
+    const owes = back.find((b) => b.procedure === patient.procedure && b.step === decision.step);
     box = (
       <>
         <div className="cd-box" data-testid="day-verdict" data-outcome={W.outcome(decision, a)}>
           <p className="cd-who"><b>{W.patientLine({ ...patient, age: ages.get(patient.id) ?? 0 })}</b></p>
-          <h2 className="cd-verdict" ref={head} tabIndex={-1} aria-describedby={v.critical ? "cd-critical cd-reason cd-cost" : "cd-reason cd-cost"} data-testid="day-verdict-h"><Mark what={v.heading} />{v.heading}</h2>
+          <h2 className="cd-verdict" ref={head} tabIndex={-1} aria-describedby={`${v.critical ? "cd-critical " : ""}cd-reason cd-cost${owes ? " cd-back" : ""}`} data-testid="day-verdict-h"><Mark what={v.heading} />{v.heading}</h2>
           {v.critical ? <p className="cd-critical" id="cd-critical" data-testid="day-verdict-critical"><AlertGlyph className="cd-mark" />{v.critical}</p> : null}
           <p className="cd-reason" id="cd-reason" data-testid="day-reason">{v.reason}</p>
           <p className="cd-cost" id="cd-cost" data-testid="day-cost">{v.cost}</p>
+          {owes ? <p className="cd-cost" id="cd-back" data-testid="day-back">{W.backLine(since(owes.day, wrote[at]?.day ?? owes.day), a.right, wrote[at]?.ok === true)}</p> : null}
           <h3 className="cd-h3">{W.LIST_TITLE}</h3>
           <p className="cd-listnote">{W.LIST_NOTE}</p>
           <ol className="cd-list" data-testid="day-list">

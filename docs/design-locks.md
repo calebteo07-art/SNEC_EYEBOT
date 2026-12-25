@@ -2618,6 +2618,9 @@ and "Dropped"; what the change has not yet had drawn is under "The flow".*
 *Amended again 2026-12-24 (phase 2c-v): the day is practice and its score is not kept.
 That was only out of scope; it is now criterion 11, and "Known and left" says why.*
 
+*Amended 2026-12-25 (phase 2e): the steps missed are kept on the device and asked again
+another day. "Built (phase 2e)" at the end of this lock has the rules and the words.*
+
 *Amended 2026-12-24 (phase 2d), with the screen built: "As built" at the end of this lock
 lists every place the screen departs from the words below, and why. Where the two differ,
 "As built" is the lock. The screen is `components/clinic/DayScreen.tsx`, its words
@@ -2764,8 +2767,9 @@ coarse pointer. No new dependency, no generated art, no request while a day is p
     steps were missed, to bring them back or lead to their deck in a later phase: a miss
     on a fair question is worth keeping where a hit is not. It keeps no count and no
     score. `clinic_day_assert` holds it: no request from the day opening to "Another
-    day", and storage the same before and after but for the timer choice (and the missed
-    steps, once a phase keeps them). A kept score needs this lock amended first.
+    day", and storage the same before and after but for the timer choice and the missed
+    steps (kept since phase 2e: a procedure, a step and a day each, and nothing else). A
+    kept score needs this lock amended first.
 
 **What the engine owed this lock, before the screen** (criteria 5 and 6), paid on
 2026-12-24 with phase 2c: `Decision.allowance` and `allowanceFor`, with `planDay(…, timed)`;
@@ -2877,6 +2881,61 @@ changed from the words above, each with its reason:
   with no cue that it scrolls.
 - The door's plate hides the hall's first label on a phone until a scroll.
 - A wrong answer still costs the whole visit again; a flat cost is untried.
+
+**Built (phase 2e, 2026-12-25): a step missed is asked again another day.** Criterion 11
+allowed it; this is how. The rules are `components/clinic/kept.ts`, held by
+`tests/clinic_kept_logic.mjs`; the words are in `words.ts`; `clinic_day_assert` section 7
+plays it. An independent reviewer read the build, and what it found is in here.
+- *What is kept.* For a step answered wrong or "Not sure": the procedure's name, the step's
+  number and the day in Singapore on which the answer was pressed. Nothing else: no count
+  of how often, no result of a day. It is on the device alone, in a record with a mark of
+  the student, a record a student and eight at most (past that, the record that changed
+  longest ago goes), as the vision drill keeps its misses. The mark is made from the
+  student's id and can be made again by anyone who has the id: it keeps the id out of the
+  record and is no secret. A slow right answer is not a miss.
+- *When it comes back.* From another day on. Where the pool has the procedure it is booked,
+  in place of the last procedure the seed drew that is not owed, and that patient is asked
+  that step. One a procedure a day, the oldest first; a second step owed on the same
+  procedure waits. A right answer on another day lets it go. Any other keeps it, with the
+  new day. A right answer on the day of the miss ("Another day", the same evening) settles
+  nothing: the night between is the practice.
+- *Half a day at most.* Four of eight questions are asked again (`mostBack`: half the
+  day's patients, and one where the day has one). With no bound a student who said "Not
+  sure" every time met the same eight steps every day, eight of 132 in sixty days, and one
+  who guessed met a question asked again two times in three. With it the first meets more
+  than a hundred steps in sixty days, and what is owed past four waits, oldest first. For
+  that student the wait can be weeks: the words say "another day" and never "tomorrow".
+- *How it is asked.* As any question on that step: its setting drawn by the engine's
+  chances, the options in any order. In a day whose patients the seed booked anyway, every
+  other patient is asked what the seed alone would ask. Where a procedure is brought in,
+  the day's order is drawn again, so the patient's place says nothing (and the other
+  patients' questions are then another draw).
+- *What is said, and when.* On every sheet, before anything is written: "A step you miss
+  is kept on this device, to be asked again another day." Before the answer, nothing marks
+  a question: a mark would point at the step that is the answer. The sheet says only that
+  the day has such questions: "One of today's questions is a step you missed on an earlier
+  day." or "Some of today's questions are steps you missed on an earlier day.", and never
+  a count past one. After the answer, under the cost: "You missed this step yesterday."
+  (or "3 days ago", or "on an earlier day"), then "Right this time: it is no longer kept."
+  or "It stays kept, to be asked again another day." The second sentence is said only once
+  the device has been read back and holds what the sentence says: the step after an answer
+  that was not right, and no longer the step after a right one. Under the summary's misses,
+  where the device holds every one of them: "These steps are kept on this device, to be
+  asked again another day." Not "it will not be brought back": the day may draw the step
+  by chance, and a new miss keeps it again.
+- *What it gives away*, played in the logic test over sixty days, one run each. A student
+  who remembers nothing is right on a question asked again about as often as chance. One
+  who knows no order and remembers every sentence that was ever an answer they missed is
+  right a little over half the time: about four such questions in five show a second
+  sentence of that kind, and only the order tells them apart. One who remembers exactly
+  which step is still owed is right every time. That is the practice, and the day's score
+  is not kept. A student who remembers which procedure they missed can also tell from the
+  sheet which patient will ask it.
+- *Left.* No key on the screen forgets what is kept (clearing the site's data does). A
+  step whose sentence has since changed, or whose procedure has left the pool, stays on the
+  device unasked. A student who plays daily and never misses writes nothing, and their
+  empty place is no place: nothing is lost by it. A link from a miss to its deck is still
+  a later phase.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
