@@ -729,6 +729,10 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - Whether the screen is mounted again when the signed-in student changes is unread;
        what came of a forgetting is keyed to the student's mark, so it is not shown to the
        next one either way. No harness signs a second student in.
+   - Phase 2g, **in hand** (a cloud run begun 2026-12-25 07:35 UTC; another run may take it
+     after 10:30 UTC): a kept step the checklist in hand is no longer asked is dropped at
+     the student's next write, and a record with nothing kept is written as `forget`
+     writes it. Check: `clinic_kept_logic.mjs` red first, `clinic_day_assert` on the bytes.
    - Phase 3: an end-of-day debrief that explains every miss from the case's own notes.
 
 7. **Staff-console leftovers.** `deltaPct` in
