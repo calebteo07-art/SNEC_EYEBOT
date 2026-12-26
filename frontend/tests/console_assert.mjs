@@ -317,11 +317,14 @@ const dead = (status = 503) => (r) => r.fulfill({
         { full_name: "Ben Tan", email: "ben@example.test", email_sent: false, email_error: "quota", password: "Tmp-Ben-222" },
       ] };
       await page.route("**/api/admin/upload-csv", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(reply) }));
-      const importClass = async () => {
+      const pressImport = async () => {
         await page.locator('[data-testid="sr-accounts-tab-csv"]').click();
         await page.locator('[data-testid="sr-accounts-csv-file"]').setInputFiles({ name: "class.csv", mimeType: "text/csv",
           buffer: Buffer.from("full_name,email,role\nAnn Lee,ann@example.test,OA\nBen Tan,ben@example.test,OT\n") });
         await page.locator('[data-testid="sr-accounts-csv-import"]').click();
+      };
+      const importClass = async () => {
+        await pressImport();
         await page.waitForSelector('[data-testid="sr-accounts-creds"]', { timeout: 8000 });
       };
       await importClass();
@@ -345,6 +348,14 @@ const dead = (status = 503) => (r) => r.fulfill({
       check((await page.locator('[data-testid="sr-accounts-creds-show"], [data-testid="sr-accounts-pw"]').count()) === 0,
         "an import where every email went still shows a password or a Show");
       check(/Every email went/.test(await creds.locator("h3").innerText()), "an import where every email went doesn't say so");
+      await creds.locator('[data-testid="sr-accounts-creds-done"]').click();
+      await page.unroute("**/api/admin/upload-csv");
+      // The reply is spaces until the import is done, so a dropped connection leaves only those.
+      await page.route("**/api/admin/upload-csv", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "   " }));
+      await pressImport();
+      const lost = await page.locator(".sr-acc-csv .sr-acc-err").first().innerText({ timeout: 8000 }).catch(() => "");
+      check(/may still be running/.test(lost) && (await page.locator('[data-testid="sr-accounts-import-result"]').count()) === 0,
+        `an import whose reply was cut off reads "${lost}", not that it may still be running`);
       await page.unroute("**/api/admin/upload-csv");
     }
     // A single add follows the import's contract (my call, 2026-12-21): the reply carries the

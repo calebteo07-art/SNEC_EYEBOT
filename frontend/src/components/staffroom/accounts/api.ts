@@ -16,7 +16,10 @@ async function call<T>(url: string, init: RequestInit, fallback: string): Promis
   }
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) return { ok: false, status: res.status, message: serverWords(res.status, body, fallback) };
-  return { ok: true, data: (body ?? {}) as T };
+  // Every answer here is JSON, so none means the connection dropped partway. An import starts
+  // answering before it is done, and an empty result would read as "Nothing was added".
+  if (body === null) return { ok: false, status: 0, message: "The connection dropped before the result came back." };
+  return { ok: true, data: body as T };
 }
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
