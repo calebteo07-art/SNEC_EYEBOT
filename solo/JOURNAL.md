@@ -2,6 +2,96 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-27: competition merged, and the studio held like every other screen (fifty-seventh cloud run)
+
+- **Orient:** CI green at `4db6279` (run 51798690349). No note from Caleb. A Sunday, and
+  `competition` eighteen commits ahead: the sync is the whole run. Nobody else pushed
+  during it (fetched before each build and before the push).
+- **Item:** playbook step 3, `git merge origin/competition`. Its check: every gate green
+  on the merged tree, then CI.
+- **Shipped:** `3712ece`, a merge commit (parents `4db6279` and `5ca317a`). No dependency.
+- **What came in:** the Eyecon Studio rebuilt as Player Select, outside the old shell
+  (`components/studio`, `styles/studio.css`, `(auth)/studio`); access that ends when a
+  student or a role is removed (`require_ai_access`); per-account caps on the leaderboard
+  routes; a class import that keeps its result; the check-in line with stations as wide
+  as their words; 256 px slot tiles.
+- **Nine conflicts, and what I decided:**
+  - *Fonts.* `competition` dropped Bricolage and Manrope with the old studio and still
+    fetched Playfair and Bungee from Google; I had cut those two and made every face a
+    local file. Nothing reads any of the four now, so all four are out: six faces, seven
+    files. I deleted the two font files and their licences.
+  - *The studio's styles.* `competition` imports `studio.css` from `index.css`. Here a
+    screen's stylesheet loads with its route, so the studio's layout imports it and
+    `index.css` does not. `aurora/studio.css` is deleted, as `competition` deleted it.
+  - *The check-in line.* Both sides had fixed the same overlap. `competition`'s fix is in
+    the layout (a station is a grid cell as wide as its words) and its harness reads
+    every label on all seven days. I took its stylesheet and harness whole, dropped my
+    `.ci-st--named`, and added my streak of two to its loop: 84 lines a width, not 56.
+  - *The leaderboard's degraded read.* My test fails each of the three reads in turn;
+    `competition`'s fails one. Mine stays.
+  - *The craft gate* audits both sides' routes: `/vision`, `/cases/day` and `/studio`.
+  - `eyecon_assert.mjs` is `competition`'s (the old studio's selectors are gone), and a
+    comment in `student.py` is mine.
+- **What the merge broke without a conflict, each found by a gate:**
+  - `route_styles_logic.mjs` and `fonts_local_logic.mjs` described the old studio. The
+    first now maps `components/studio` to `studio.css` like any screen, and where it
+    said "rail.css loads on /studio alone" it says "no route draws the old shell and
+    none imports rail.css". I planted two faults (the import cut; `rail.css` imported
+    again) and each failed by name.
+  - `dead_styles_logic.mjs` went red on `.aurora-press`: the old studio's buttons were
+    its last users. The rule is deleted.
+  - `mobile_nav_assert.mjs` (rewritten on `competition` for the game shell's tab bar)
+    expected five tabs. This branch has Vision: six, and seven for staff. The staff
+    rail on a phone on its side has tabs exactly 44 px high, with none to spare.
+  - `outside_faces_assert.mjs` and `route_styles_assert.mjs` drove the old studio. The
+    new one is in the redesign's faces, so `craftedFace("/studio")` is true now (the
+    logic test red first, then green) and the studio joins the screens whose offline
+    banner must be in Atkinson and never ask for Inter. The steps that cannot be drawn
+    any more are gone: the palette in the old faces, the press-down ties, the old
+    shell's focus ring. The JetBrains pattern lost the screen that proved it can match,
+    so the sign-in loads `--font-mono` by hand and the file's name is read.
+- **My mistake, caught by pytest:** I first resolved six files with
+  `git checkout --ours` and `--theirs`, which take the whole file and not the conflicted
+  hunks. That threw away `competition`'s rate limits and access checks in `student.py`,
+  and four of its tests failed. I brought the markers back (`git checkout -m`), resolved
+  the hunks, and diffed each file against the side I had meant to take.
+- **A timeout I could not repeat:** in the first full run `clinic_day_assert` waited 30 s
+  for the "forget" key on a device that throws on a read, and the run stopped there.
+  Alone it passed twice (254 checks each). The merge touches nothing it draws. If CI
+  shows it again it is the next run's first item.
+- **Not seen red:** the browser checks for the studio's banner were written with the
+  fix in place. The logic test for `craftedFace` was red first; the browser check was
+  not run against a build without the fix.
+- **Numbers:** pytest 3,369 passed (3,168 before the merge). Logic harnesses 70 of 70
+  (68 before). Browser harnesses 28 of 28 on one build: `outside_faces_assert` 70 checks,
+  `route_styles_assert` 44, `mobile_nav_assert` 13, `clinic_day_assert` 254. Typecheck,
+  slop detector (38 sources) and build clean. `/studio` loads 147.7 kB of CSS raw
+  (30.2 gzip) and 760.2 kB of JS; `/homepage` 111.9 kB of CSS. The League's opening at
+  4x slowdown: 56.1 fps on a phone, 57.6 on a laptop.
+- **CI:** run 51999387685 on `3712ece` is **red**, watched to its end. Pytest, the audit,
+  typecheck, the logic harnesses, the slop detector and the build passed, and so did the
+  first twenty browser harnesses, the four I rewrote among them. `studio_assert.mjs`
+  failed two checks: at 344x882 and 320x640 two of Iris's 89 lines take three rows in her
+  bubble ("Master of the kitchen. And the clinic." and "Abracadabra! Something
+  wonderful."). Both pass on this box. The seven harnesses after it did not run on CI
+  (they are green here).
+- **The red came in with the merge, and I did not look first.** `competition`'s own CI
+  has failed on these two checks, with these two lines, on its last two commits
+  (`c3ea864`, run 51897630365, and `5ca317a`, run 51909845475); its last green commit is
+  `5f7aa67`. I read `solo`'s CI before merging and not `competition`'s. The harness and
+  the studio are as `competition` has them: nothing of mine is in the failing path. I
+  left the fix for the next run rather than start a second item two hours in, and
+  because the same fix may land on `competition` first.
+- Next, first: the red run. Look at `competition` (a fix there is one merge away). If
+  there is none, make the two lines fit at 320 and 344 with room to spare (CI sets type
+  a pixel or two wider than this box: measure how many pixels each second row has left
+  here, and leave a line and a half), in `styles/studio.css` or `studioLines.ts`, never
+  in the harness. Then see the seven harnesses after it run on CI.
+- Then: the old shell has no screen left (`rail.css`, `AtlasRail.tsx`, AppShell's old
+  branch): the backlog has it under item 2, to be checked against `competition`'s own
+  deletion list first. Then the clinic epic's open ends, as the last entry left them: a
+  link from a miss in the summary to its deck.
+
 ## 2026-12-25: a checklist that could not be read is not a checklist the database lacks (fifty-sixth cloud run)
 
 - **Orient:** CI green at `18b19eb` (run 51782170032). No note from Caleb. A Friday,

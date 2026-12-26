@@ -29,7 +29,17 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
    run's item.
 3. **Sync.** On Sundays, or once `origin/competition` is more than 20 commits ahead:
    `git merge origin/competition`, resolve conflicts keeping both sides' intent, run the
-   full gates, and commit the merge. That is the whole run.
+   full gates, and commit the merge. That is the whole run. Resolve hunks, never files:
+   `git checkout --ours` or `--theirs` takes the whole file and drops the other side's
+   clean changes with it (2026-12-27: its rate limits, until pytest said so;
+   `git checkout -m <file>` brings the markers back). Then diff each resolved file against
+   the side meant. Most of what a merge breaks has no conflict: a harness of theirs that
+   counts what I added, a test of mine that names what they deleted. `start-harness.sh all`
+   stops at the first red, so run the rest one by one against the same build.
+   Read `competition`'s own CI before merging its tip
+   (`gh api "repos/<owner>/<repo>/actions/runs?branch=competition&per_page=3"`): on
+   2026-12-27 it had been red for two commits on a fit that passes on this box, and I
+   merged it. If the tip is red, merge its last green commit, or fix what is red first.
 4. **Pick.** Take the top open item in `BACKLOG.md`. For an epic, that means its next
    phase. If no epic is open, or it's been a week since the last one, make this an
    imagine run (see the charter). If fewer than three items are open, add audit

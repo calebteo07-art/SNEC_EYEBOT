@@ -60,18 +60,21 @@ journal. Epics ship one phase per run, and every phase works on its own.
      `aurora.css` (the stat card, the progress bar, the co-brand lockup, the diagnostic
      helpers, the engagement calendar), after grepping `tests/` for each name.
      Check: typecheck and build green; `dead_styles_logic.mjs` fails on a rule left behind.
-   - The studio's own springs never play. `.lib-card`, `.studio-nav` and `.studio-surprise`
-     each set a transition, and the card and Surprise me a pressed transform, that
-     `.aurora-press` has always overridden at the same weight. `e77b2ee` kept that outcome
-     on purpose and restated it at the end of `studio.css`. Decide: let the springs win
-     (drop `aurora-press` from the three and the restated rules, with a design lock
-     amendment), or delete the springs. `route_styles_assert.mjs` holds today's outcome and
-     changes with the decision.
-   - `ApiErrorNotice` is drawn by the studio alone now, and its rules load on every route
-     (about 1 kB). Leave it shared unless the studio moves to the game shell: then it goes
-     with the rail.
-   - When the studio moves to the game shell, `aurora/rail.css`, `AtlasRail.tsx` and the
-     old shell in `AppShell.tsx` have no screen left and go together.
+   - Done 2026-12-27 (the merge of `competition`): the studio left the old shell for a
+     screen of its own (`components/studio`, `styles/studio.css`, on `/studio` alone), so
+     `aurora/studio.css` and its springs are gone and `rail.css` is on no route.
+   - **The old shell has no screen left.** `aurora/rail.css`, `AtlasRail.tsx`, the old
+     shell's branch in `AppShell.tsx` and the palette drawn without `crafted` can be
+     reached by no route. `competition` lists the same sweep in
+     `docs/notes/crafted-toy-deletion-list.md` and has not done it: look there first, and
+     if it has landed the Sunday merge brings it. Otherwise delete them together, with
+     part 5 of `route_styles_logic.mjs` and the rail's row in `route_styles_assert.mjs`.
+     Check: typecheck, build, `dead_styles_logic.mjs` and `route_styles_logic.mjs` green.
+   - `ApiErrorNotice` is drawn by the studio alone, and its rules load on every route
+     (about 1 kB, in `aurora.css`). Move them to `styles/studio.css`.
+     Check: `route_styles_assert.mjs` finds no `.aurora-api-error` rule on Home (read the class in `ApiErrorNotice.tsx` first).
+   - `styles/fonts.css` and `font_fallback_assert.mjs` still name Manrope and Bricolage
+     in their comments: both faces went with the old studio on 2026-12-27.
    - About 60 custom properties and one `@property` have no reader now (`--angle`,
      `--fx-paper`, `--fx-z-wipe`, `--grad-ocean`, `--grad-gemini`, and in `eyebot.css`
      `--faint`, `--r-full`, `--sh-sm`, `--surface-2`, `--surface-3`, `--sidebar-w`,
@@ -119,15 +122,12 @@ journal. Epics ship one phase per run, and every phase works on its own.
      would then get (Tailwind's default mono would pull an old face onto a game screen),
      and take the three names off `KNOWN_UNDEFINED` in `fonts_local_logic.mjs`.
      Check: computed `font-family` of every `code`, `kbd` and `pre`, before and after.
-   - `font_fallback_assert.mjs` visits neither `/` nor `/studio`, the two screens that
-     draw the old faces (it waits for a shell the sign-in does not have), and its comment
-     still names the two faces that are gone. Add both routes.
+   - `font_fallback_assert.mjs` does not visit `/`, the one screen that draws the old
+     faces (it waits for a shell the sign-in does not have). Add it.
      Check: the harness fails on a build with `--font-outfit` undefined.
-   - `"Outfit"` in `aurora/studio.css` line 23 is a family name nothing defines any more
-     (the face is called `display` now, and comes before it in the list). Delete the word.
    - A letter outside latin (ā, ł, ễ, Greek) in the old faces now falls to the next font in
      the list, as it always has in the redesign's three. The places that can show one: the
-     name chip on the studio's rail, the sign-in's and the password card's error text. If
+     sign-in's and the password card's error text. If
      a student's name ever needs it, add latin-ext to the Atkinson text face first: that
      is where names are drawn.
    - The sign-in's first visit on a device shows the fallback and then swaps (the two
