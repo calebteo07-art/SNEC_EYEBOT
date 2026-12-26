@@ -1405,7 +1405,12 @@
   /* Iris pops in at the stage's bottom-right; her burst sits above her, beside the look. */
   .ps-iris { inset: 0 0 auto auto; top: calc(var(--stage-h) - var(--lean) - var(--iris-w) + 4px); width: 0; height: 0; }
   .ps-iris__img { right: -14px; top: 0; width: var(--iris-w); }
-  .ps-bubble { right: 6px; top: auto; bottom: -8px; width: min(206px, calc(72vw - var(--hero) / 2 - 12px)); min-height: 0; }
+  .ps-bubble { right: 6px; top: auto; bottom: -8px; width: min(206px, calc(72vw - var(--hero) / 2 - 4px)); min-height: 0; }
+  /* On a narrow phone the type is at its floor, so the words take more of the width and the burst
+     stands taller to hold them. Linux and Android draw these letters wider than Windows does. */
+  @container (max-width: 193px) {
+    .ps-bubble__line { padding: 2em 8.5cqi 2.4em; }
+  }
   .ps-bubble__line--dots i { width: 12px; height: 12px; }
   .ps-wearing { top: 8px; right: auto; left: 108px; gap: 7px; padding: 4px 10px 4px 4px; border-radius: 12px; }
   .ps-wearing__slot { width: 34px; height: 34px; border-radius: 8px; }
@@ -1476,7 +1481,7 @@
    leaves Iris's burst room to keep to two lines. */
 @media (max-width: 340px) and (orientation: portrait) {
   .ps { --hero: min(calc(var(--stage-h) - 110px), 36vw); }
-  .ps-bubble { right: 4px; width: calc(72vw - var(--hero) / 2 - 8px); }
+  .ps-bubble { right: 4px; }
   .ps-dice__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ps-dice .gm-key__face { min-width: 54px; padding: 0; }
 }
