@@ -3,6 +3,7 @@ import asyncio
 import csv
 import html
 import io
+import json
 import logging
 import re
 import time
@@ -10,6 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 from itertools import islice
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from tools.api.shared import limiter, _client_ip
@@ -1339,12 +1341,24 @@ _VALID_ROLES = {"OA", "OT", "PSA"}
 # Each row costs a bcrypt hash and a sent email. Well above one intake.
 MAX_IMPORT_ROWS = 200
 
+# Next's proxy drops a request that has sent nothing for 30 seconds, and a row takes about two.
+_KEEPALIVE_S = 10.0
+
+# The event loop holds tasks weakly, so an import whose admin has left needs a reference here.
+_running_imports: set[asyncio.Task] = set()
+
+
+async def _json_when_done(work: asyncio.Task):
+    """The task's result as JSON, with a space every _KEEPALIVE_S until it is ready. Leading
+    spaces are legal JSON, so the page reads the reply as it always did."""
+    while not (await asyncio.wait({work}, timeout=_KEEPALIVE_S))[0]:
+        yield b" "
+    yield json.dumps(work.result()).encode()
+
 
 @router.post("/api/admin/upload-csv")
 @limiter.limit("5/minute")
 async def admin_upload_csv(request: Request, file: UploadFile = File(...), current_user: CurrentUser = Depends(require_admin)):
-    from tools.shared.gmail_sender import send_email as _send_email
-
     content = await file.read()  # size-capped upstream by LimitRequestSize
     try:
         text = content.decode("utf-8-sig")  # handles BOM from Excel
@@ -1366,6 +1380,23 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
     # the roster CSV looks new and gets re-provisioned — overwriting the password they
     # already use (the same clobber guarded in admin_approve_student).
     staff_emails = {(s.get("email") or "").strip().lower() for s in await db.get_all_supervisors()}
+
+    # Its own task, so the rows still finish and get recorded if the admin closes the page.
+    work = asyncio.create_task(_import_rows(rows, existing, staff_emails, current_user, _client_ip(request)))
+    _running_imports.add(work)
+    work.add_done_callback(_running_imports.discard)
+    # no-transform: Next gzips JSON otherwise, and gzip holds the spaces back until the end.
+    return StreamingResponse(_json_when_done(work), media_type="application/json", headers={
+        "Cache-Control": "no-store, no-transform",
+        "X-Accel-Buffering": "no",
+    })
+
+
+async def _import_rows(rows: list[dict], existing: set[str], staff_emails: set[str], current_user: dict, ip: str | None) -> dict:
+    """Create each row's account and email its password. Never raises: by now the reply has
+    started, so a failure has to be part of the result."""
+    from tools.shared.gmail_sender import send_email as _send_email
+
     errors = []
     credentials = []
     stopped = ""
@@ -1401,10 +1432,9 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
                 errors.append({"row": i, "reason": f"{email} already has a staff account"})
                 continue
 
-            plain_pw = generate_password()
-            pw_hash = await asyncio.to_thread(hash_password, plain_pw)
-
             try:
+                plain_pw = generate_password()
+                pw_hash = await asyncio.to_thread(hash_password, plain_pw)
                 await db.upsert_approved(
                     email,
                     full_name=full_name,
@@ -1461,7 +1491,7 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
         await db.insert_audit_event(
             action="import_csv", actor=current_user["sub"],
             detail=f"imported={imported} skipped={skipped} emails_failed={emails_failed}",
-            ip=_client_ip(request),
+            ip=ip,
         )
 
     resp = {"imported": imported, "skipped": skipped, "errors": errors, "credentials": credentials}
