@@ -83,3 +83,32 @@ def test_an_import_where_every_email_fails_returns_every_password():
     creds = _by_email(r)
     assert [creds[e]["password"] for _, e, _ in _ROWS] == _PWS
     assert all(c["email_sent"] is False for c in creds.values())
+
+
+def test_reimporting_the_same_class_never_resets_or_returns_a_password():
+    """The repeat case: uploading the same list twice must not regenerate anyone's password
+    (the add-account clobber) nor hand back a credential for an account that already exists,
+    even with every email failing, the one case where a password would otherwise come back."""
+    upsert_auth = AsyncMock()
+    with patch.multiple(
+            "tools.shared.db",
+            get_all_approved=AsyncMock(return_value=[{"email": e} for _, e, _ in _ROWS]),
+            get_all_supervisors=AsyncMock(return_value=[]),
+            get_consent_by_student_id=AsyncMock(return_value={"email": "admin@test.com", "student_id": "csv_admin"}),
+            upsert_approved=AsyncMock(),
+            upsert_auth=upsert_auth,
+            insert_audit_event=AsyncMock()), \
+         patch("tools.api.routers.admin.seed_student_name", new=AsyncMock()), \
+         patch("tools.api.routers.admin.hash_password", return_value="hash"), \
+         patch("tools.api.routers.admin.generate_password", side_effect=list(_PWS)) as gen_pw, \
+         patch("tools.shared.gmail_sender.send_email", side_effect=Exception("gmail down")):
+        r = client.post("/api/admin/upload-csv", files={"file": ("class.csv", _csv(), "text/csv")},
+                        cookies={"eyebot_token": create_access_token("csv_admin", "admin", "")})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["imported"] == 0 and body["skipped"] == 3
+    assert body["credentials"] == []
+    for pw in _PWS:
+        assert pw not in r.text
+    gen_pw.assert_not_called()
+    upsert_auth.assert_not_called()

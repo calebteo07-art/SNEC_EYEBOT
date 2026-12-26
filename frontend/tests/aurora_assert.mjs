@@ -115,19 +115,17 @@ const chunkDelay = async (r) => {
   try { await r.continue(); } catch { /* unrouted mid-flight */ }
 };
 await np.route("**/_next/static/chunks/**", chunkDelay);
-// Home has moved to the game shell and loads on the game's own dark screen (asserted just
-// below); every route that has not migrated keeps the light brand splash. The Studio is the
-// last student route on the Atlas Rail (the League moved to the game shell on 2026-12-16).
+// The Studio was the last student route on the Atlas Rail; since Player Select (2026-12-17) it
+// sits outside the shell, like the check-in, and loads on its own dark first paint, so no
+// student route shows the light brand splash any more. Home loads on the game's own dark
+// screen (asserted just below).
 await np.goto(base + "/studio", { waitUntil: "commit" });
-const splash = np.locator('[data-testid="brand-splash"]');
 try {
-  await splash.waitFor({ state: "attached", timeout: 8000 });
-  const role = await splash.getAttribute("role");
-  if (role !== "status") { console.error(`FAIL: BrandSplash missing role=status (got ${role})`); process.exit(1); }
-  if ((await splash.locator('[data-testid="aurora-logo"]').count()) < 1) { console.error("FAIL: BrandSplash has no EyeBot mark"); process.exit(1); }
-  console.log("PASS: BrandSplash — branded loading boundary with the mono EyeBot mark");
+  await np.locator(".ps-first-paint").waitFor({ state: "attached", timeout: 8000 });
+  if ((await np.locator('[data-testid="brand-splash"]').count()) !== 0) { console.error("FAIL: the Studio still loads on the light brand splash"); process.exit(1); }
+  console.log("PASS: the Studio loads on its own dark first paint, not the light brand splash");
 } catch {
-  console.error("FAIL: BrandSplash loading boundary never appeared on first paint");
+  console.error("FAIL: the Studio's dark first paint never appeared");
   process.exit(1);
 }
 await np.goto(base + "/homepage", { waitUntil: "commit" });
@@ -141,24 +139,21 @@ try {
   process.exit(1);
 }
 await np.unroute("**/_next/static/chunks/**", chunkDelay);
-await np.goto(base + "/studio", { waitUntil: "domcontentloaded" });
-// wait for the rail to actually populate (first dev compile can be slow)
-await np.waitForSelector('.aurora-navitem:has-text("Homepage")', { timeout: 15000 });
-if ((await np.locator('[data-testid="aurora-logo"]').count()) < 1) { console.error("FAIL: EyeBot logo not rendered in the rail"); process.exit(1); }
-console.log("PASS: EyeBot mono logo renders in the Atlas Rail");
-for (const label of ["Homepage", "Tutor", "Virtual Patients", "Flashcards"]) {
-  const count = await np.locator(`.aurora-navitem:has-text("${label}")`).count();
-  if (count < 1) { console.error(`FAIL: Atlas Rail missing "${label}"`); process.exit(1); }
-}
-// Progress + Summary were retired — assert they are gone from the rail.
-for (const gone of ["Progress", "Summary"]) {
-  if ((await np.locator(`.aurora-navitem:has-text("${gone}")`).count()) > 0) {
-    console.error(`FAIL: Atlas Rail still shows retired "${gone}"`); process.exit(1);
+// Every student route is in the game shell now, so the nav under test is its tab rail (the
+// Atlas Rail renders on no route since the Studio left it).
+await np.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
+await np.waitForSelector('[data-testid="game-nav"] a[href="/cases"]', { timeout: 15000 });
+if ((await np.locator('[data-testid="game-nav"] [data-testid="aurora-logo"]').count()) < 1) { console.error("FAIL: EyeBot logo not rendered in the game tab rail"); process.exit(1); }
+console.log("PASS: EyeBot mono logo renders in the game tab rail");
+// Progress + Summary were retired — assert they are gone from the nav.
+for (const gone of ["/progress", "/summary"]) {
+  if ((await np.locator(`[data-testid="game-nav"] a[href="${gone}"]`).count()) > 0) {
+    console.error(`FAIL: the game tab rail still links the retired ${gone}`); process.exit(1);
   }
 }
-await np.locator('.aurora-navitem:has-text("Virtual Patients")').first().click();
+await np.locator('[data-testid="game-nav"] a[href="/cases"]').first().click();
 await np.waitForURL("**/cases", { timeout: 6000 });
-console.log("PASS: Atlas Rail renders nav and routes to /cases");
+console.log("PASS: the game tab rail routes to /cases");
 
 // Home is the game lobby (docs/design-locks.md, "Home, Game lobby", locked 2026-12-14). Its
 // behaviour (one primary key, claims, the chest, unknowns) is home_hud_assert.mjs and its
@@ -570,16 +565,9 @@ if (new URL(np.url()).pathname !== "/flashcards") { console.error(`FAIL: 'New de
 if ((await np.getAttribute('[data-testid="flash-stage"]', "data-curtain")) !== "closed") { console.error("FAIL: 'New deck' did not shut the curtains"); process.exit(1); }
 console.log("PASS: flashcards — 'New deck' returns to the deck pick with the curtains shut");
 
-// SNEC co-brand: the rail carries the SNEC logo on authenticated screens. Flashcards, Patients
-// and the League are in the game shell (no rail), so return to the Studio, the last rail route,
-// before asserting the logo. (Home is in the game shell too; its SNEC lockup is in the profile
-// sheet.)
-await np.goto(base + "/studio", { waitUntil: "domcontentloaded" });
-await np.waitForSelector('.aurora-navitem:has-text("Homepage")', { timeout: 15000 });
-if ((await np.locator('.aurora-snec[alt="Singapore National Eye Centre"]').count()) < 1) {
-  console.error("FAIL: SNEC logo missing from the Atlas Rail"); process.exit(1);
-}
-console.log("PASS: SNEC logo present in the Atlas Rail");
+// SNEC co-brand: with every student route in the game shell, the SNEC lockup lives in the
+// account sheet, and mobile_signout_assert.mjs holds it there (the Atlas Rail that carried it
+// renders on no route since the Studio left it, 2026-12-17).
 
 // (The Profile screen was removed with the Eyecon work; reduced-motion freezing of the
 //  home mascot is covered by the emulateMedia test further below.)

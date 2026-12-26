@@ -4,8 +4,9 @@
 
    Cut out of aurora.css on 2026-12-22, rule for rule and in the same order, with the five
    @keyframes only these rules name gathered at the end. AppShell draws
-   this shell only on a route that has no game screen, and the studio is the one left, so
-   the studio's layout imports this file and no other route loads it. Every selector here
+   this shell only on a route that has no game screen. The studio was the last, and it left
+   the shell on 2026-12-17, so no route imports this file; it goes with the shell's code
+   (docs/notes/crafted-toy-deletion-list.md). Every selector here
    names a class that only AtlasRail.tsx or AppShell's old shell writes;
    tests/route_styles_logic.mjs fails on one that does not. */
 

@@ -32,7 +32,7 @@ from tools.profile.get_profile import get_profile
 from tools.profile.update_profile import update_profile
 from tools.shared.config import flashcard_scheduler
 from tools.shared.gemini_client import ask, MOCK_MODE, MODEL, MODEL_SMALL
-from tools.shared.jwt_utils import get_current_user, require_staff, CurrentUser
+from tools.shared.jwt_utils import get_current_user, require_ai_access, require_staff, CurrentUser
 from tools.shared.role_scope import in_scope, role_focus
 from tools.shared.static_pools import pick_next_unseen
 from tools.shared import db
@@ -176,6 +176,7 @@ async def update_role(body: RoleUpdateRequest, current_user: CurrentUser = Depen
 @router.post("/api/flashcards/check", response_model=FlashcardCheckResponse)
 @limiter.limit("10/minute")
 async def flashcard_check(request: Request, body: FlashcardCheckRequest, current_user: CurrentUser = Depends(get_current_user)):
+    await require_ai_access(current_user)
     student_id = current_user["sub"]
     # Defensive cap — the UI limits answers to 300 chars; truncate generously here
     # so an oversized payload can never bloat the grader prompt.
@@ -801,7 +802,8 @@ class LbPrefs(BaseModel):
 
 
 @router.get("/api/leaderboard", response_model=LbResponse)
-async def leaderboard(background: BackgroundTasks, role: str | None = None,
+@limiter.limit("30/minute")
+async def leaderboard(request: Request, background: BackgroundTasks, role: str | None = None,
                       current_user: CurrentUser = Depends(get_current_user)):
     """The weekly league board: the viewer's own division, ranked by XP earned this week,
     with the promotion line (`pool_size` / `promote_count`) it is racing for. An optional
@@ -907,7 +909,8 @@ async def leaderboard(background: BackgroundTasks, role: str | None = None,
 
 
 @router.post("/api/leaderboard/prefs")
-async def leaderboard_prefs(body: LbPrefs, current_user: CurrentUser = Depends(get_current_user)):
+@limiter.limit("10/minute")
+async def leaderboard_prefs(request: Request, body: LbPrefs, current_user: CurrentUser = Depends(get_current_user)):
     """Update the caller's leaderboard preferences: hide/show themselves (D7 opt-out)
     and/or set an optional display name (blank clears it). Identity comes from the JWT,
     never the body. 503 until migration 008 adds the columns."""
@@ -1022,6 +1025,7 @@ async def league_result_seen(request: Request, body: LeagueSeen,
 @router.get("/api/study-suggestion", response_model=StudySuggestionResponse)
 @limiter.limit("10/minute")
 async def study_suggestion(request: Request, current_user: CurrentUser = Depends(get_current_user)):
+    await require_ai_access(current_user)
     student_id = current_user["sub"]
     focus: str | None = None
     try:

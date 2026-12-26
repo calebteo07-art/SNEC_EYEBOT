@@ -11,10 +11,10 @@
  *   - nothing under src/ or scripts/, nor next.config.ts, imports next/font/google;
  *   - every face layout.tsx declares is a .woff2 that exists in src/fonts, with its
  *     licence beside it, and every file in src/fonts belongs to a declared face;
- *   - the five faces from before the redesign keep the weights Google declared for them,
+ *   - the three faces from before the redesign keep the weights Google declared for them,
  *     one rule per weight, so a weight outside the list resolves as it always did;
- *   - every face says `preload: false`. The five old ones are drawn by the sign-in, the
- *     change-password card (over any screen) and the studio; the offline banner, the
+ *   - every face says `preload: false`. The three old ones are drawn by the sign-in and
+ *     the change-password card (over any screen); the offline banner, the
  *     tour and the command palette take the face of the screen they are over
  *     (tests/outside_faces_assert.mjs); the redesign's three are not on the sign-in. No
  *     face is on every page, so none is fetched ahead;
@@ -76,7 +76,7 @@ const calls = (layout.match(/localFont\(/g) ?? []).length;
 assert.strictEqual(faces.length, calls, `read ${faces.length} of ${calls} localFont() calls: this test's pattern has gone stale`);
 assert.ok(faces.length >= 3, "layout.tsx declares the three Crafted toy faces at least");
 
-/* The weights next/font/google declared for the five old faces, read from the build of
+/* The weights next/font/google declared for the three old faces, read from the build of
    2026-12-22: Inter as one range, the others one rule per weight on the same file. A
    range where the list was discrete would change what a weight between or beyond them
    draws (700 on a face that stops at 600 is the 600 cut, emboldened). */
@@ -84,8 +84,6 @@ const GOOGLE_WEIGHTS = {
   "--font-sans-src": ["100 900"],
   "--font-mono-src": ["400", "500"],
   "--font-outfit": ["300", "400", "500", "600"],
-  "--font-bricolage-src": ["500", "600", "700", "800"],
-  "--font-manrope-src": ["400", "500", "600", "700"],
 };
 for (const [variable, weights] of Object.entries(GOOGLE_WEIGHTS)) {
   const face = faces.find((f) => f.variable === variable);

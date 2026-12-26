@@ -1,12 +1,17 @@
 """Admin endpoints."""
 import asyncio
 import csv
+import html
 import io
+import json
+import logging
 import re
 import time
 from datetime import date, datetime, timedelta, timezone
+from itertools import islice
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from tools.api.shared import limiter, _client_ip
@@ -14,7 +19,7 @@ from tools.cases.topic_sets import SET_LABELS
 from tools.flashcards.flashcard_sets import FLASHCARD_TOPICS
 from tools.profile.get_profile import get_profile
 from tools.shared import db
-from tools.shared.config import app_base_url
+from tools.shared.config import app_base_url, super_admin_email
 from tools.gamification.streak import resolve_streak
 from tools.shared.audit_log import log as audit_log
 from tools.shared.auth import generate_password, hash_password
@@ -40,6 +45,7 @@ from tools.supervisor.trend import build_points, build_window, period_for, sgt_d
 from tools.supervisor.topic_crosswalk import KNOWLEDGE_PREFIX, is_known_tag, is_knowledge_group
 
 router = APIRouter()
+logger = logging.getLogger("eyebot.admin")
 
 # ── Admin models ───────────────────────────────────────────────────────────
 
@@ -62,10 +68,10 @@ def _account_ready_html(full_name: str, email: str, password: str) -> str:
     stale link locks out a whole cohort the day the deployment moves.
     """
     base = app_base_url()
-    return f"""<p>Dear {full_name},</p>
+    return f"""<p>Dear {html.escape(full_name)},</p>
 <p>Welcome to EyeBot — we are delighted to have you on board.</p>
 <p>EyeBot is your personal training companion, here to help you learn at your own pace and grow in confidence in your clinical practice. Your account is now ready, and your sign-in details are below.</p>
-<p><strong>Email:</strong> {email}<br>
+<p><strong>Email:</strong> {html.escape(email)}<br>
 <strong>Temporary password:</strong> {password}</p>
 <p><strong>Before you log in:</strong> EyeBot has not been released on SNEC corporate devices yet, so please use your own personal device. It is best experienced on an iPad or laptop.</p>
 <p>Please log in at <a href="{base}">{base}</a>, where you will be prompted to choose a password of your own.</p>
@@ -156,7 +162,12 @@ async def admin_approve_student(body: ApproveStudentRequest, request: Request, c
         actor=current_user["sub"], target=email, detail=f"role={role}",
         ip=_client_ip(request),
     )
-    return {"ok": True, "email_sent": email_sent, "email_error": email_error, "password": plain_pw}
+    out = {"ok": True, "email_sent": email_sent, "email_error": email_error}
+    # Same contract as the class import (my call, 2026-12-21): the temp password comes back
+    # only when the email failed, since then staff handing it over is the only way in.
+    if not email_sent:
+        out["password"] = plain_pw
+    return out
 
 @router.delete("/api/admin/approved/{email}")
 # shared_limit (fixed scope) not limit(): the path is templated by {email}, and slowapi's
@@ -690,6 +701,11 @@ async def admin_cohort_analytics(request: Request, discipline: str = "all", days
 # The staff room hides those moves, but a second tab or a hand-made request can still send
 # them, so the server says no too. Both reads fail closed: a guard that can't read never
 # lets the write through.
+#
+# Two admins removing each other at once both pass the check before either write lands
+# (my call, 2026-12-23). So a write that takes admin away is checked again once it has
+# landed, and put back when no admin is left. Of all the racing writes, the last re-check
+# runs after every write has landed: it either sees an admin or restores one.
 
 async def _caller_email(current_user: CurrentUser) -> str:
     """The caller's email: the JWT sub's consent row, the identity /api/auth/me gives the
@@ -705,17 +721,52 @@ async def _caller_email(current_user: CurrentUser) -> str:
     return email
 
 
-async def _admin_emails() -> set[str]:
-    """Who holds admin in `supervisors`. With none left, nobody can grant admin from the
-    console again. Only "admin" counts, as at login (auth._normalise_staff_role)."""
+_BUILTIN = "This is the built-in admin account. Its access is set on the server, so it can't be changed here."
+
+
+def _refuse_builtin(email: str) -> None:
+    """SUPER_ADMIN_EMAIL signs in as admin whatever `supervisors` says (auth.login), so a
+    write on it would change nothing at sign-in and only mislead the register."""
+    builtin = super_admin_email()
+    if builtin and email == builtin:
+        raise HTTPException(status_code=409, detail=_BUILTIN)
+
+
+async def _staff_by_email() -> dict[str, dict]:
+    """Every `supervisors` row by lowercased email. Fails closed."""
     try:
         staff = await db.get_all_supervisors()
     except Exception:
         raise HTTPException(status_code=503, detail="Operation failed. Please try again.")
-    admins = {(s.get("email") or "").strip().lower() for s in staff
-              if (s.get("role") or "").strip().lower() == "admin"}
-    admins.discard("")  # a row with no address can't sign in, so it is nobody's admin
+    rows = {(s.get("email") or "").strip().lower(): s for s in staff}
+    rows.pop("", None)  # a row with no address can't sign in, so it is nobody's admin
+    return rows
+
+
+def _admins(rows: dict[str, dict]) -> set[str]:
+    """Who signs in as admin. With none left, nobody can grant admin from the console again.
+    Only "admin" counts, as at login (auth._normalise_staff_role), plus the built-in admin."""
+    admins = {e for e, s in rows.items() if (s.get("role") or "").strip().lower() == "admin"}
+    builtin = super_admin_email()
+    if builtin:
+        admins.add(builtin)
     return admins
+
+
+async def _undo_if_no_admin(email: str, row: dict, detail: str) -> None:
+    """Re-check after a write that took admin away from `email`; with no admin left (or no
+    way to tell), put the row back as it was and refuse."""
+    try:
+        left = _admins(await _staff_by_email())
+    except HTTPException:
+        left = None  # can't tell: undo, as the guard fails closed before the write too
+    if left:
+        return
+    await db.upsert_supervisor(email, role="admin", cohort=row.get("cohort") or "SNEC",
+                               supervisor_id=row.get("supervisor_id") or "")
+    if left is None:
+        raise HTTPException(status_code=503, detail="Operation failed. Please try again.")
+    raise HTTPException(status_code=409, detail=detail)
 
 
 @router.post("/api/admin/promote")
@@ -727,14 +778,19 @@ async def admin_promote(body: PromoteRequest, request: Request, current_user: Cu
         raise HTTPException(status_code=400, detail="new_role must be 'trainer' or 'admin'")
     if await _caller_email(current_user) == email:
         raise HTTPException(status_code=409, detail="You can't change your own role.")
+    _refuse_builtin(email)
+    last_admin = "There must be at least one admin, so this admin can't be made a trainer."
+    taking_admin = None
     if new_role == "trainer":
-        admins = await _admin_emails()
-        if email in admins and not admins - {email}:
-            raise HTTPException(
-                status_code=409,
-                detail="There must be at least one admin, so this admin can't be made a trainer.",
-            )
+        rows = await _staff_by_email()
+        admins = _admins(rows)
+        if email in admins:
+            if not admins - {email}:
+                raise HTTPException(status_code=409, detail=last_admin)
+            taking_admin = rows[email]
     await db.upsert_supervisor(email, role=new_role)
+    if taking_admin is not None:
+        await _undo_if_no_admin(email, taking_admin, last_admin)
     # Durable audit: privilege escalation is the #1 thing a compliance review checks.
     await db.insert_audit_event(
         action="promote", actor=current_user["sub"], target=email,
@@ -749,13 +805,15 @@ async def admin_demote(email: str, request: Request, current_user: CurrentUser =
     email = email.strip().lower()
     if await _caller_email(current_user) == email:
         raise HTTPException(status_code=409, detail="You can't remove your own access.")
-    admins = await _admin_emails()
+    _refuse_builtin(email)
+    last_admin = "There must be at least one admin, so this admin's access can't be removed."
+    rows = await _staff_by_email()
+    admins = _admins(rows)
     if email in admins and not admins - {email}:
-        raise HTTPException(
-            status_code=409,
-            detail="There must be at least one admin, so this admin's access can't be removed.",
-        )
+        raise HTTPException(status_code=409, detail=last_admin)
     await db.delete_supervisor(email)
+    if email in admins:
+        await _undo_if_no_admin(email, rows[email], last_admin)
     # Durable audit: revoking admin/trainer rights is a hard delete with no other record.
     await db.insert_audit_event(
         action="demote", actor=current_user["sub"],
@@ -1280,24 +1338,68 @@ async def admin_token_summary(request: Request, current_user: CurrentUser = Depe
 
 _EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 _VALID_ROLES = {"OA", "OT", "PSA"}
+# Each row costs a bcrypt hash and a sent email. Well above one intake.
+MAX_IMPORT_ROWS = 200
+
+# Next's proxy drops a request that has sent nothing for 30 seconds, and a row takes about two.
+_KEEPALIVE_S = 10.0
+
+# The event loop holds tasks weakly, so an import whose admin has left needs a reference here.
+_running_imports: set[asyncio.Task] = set()
+
+
+async def _json_when_done(work: asyncio.Task):
+    """The task's result as JSON, with a space every _KEEPALIVE_S until it is ready. Leading
+    spaces are legal JSON, so the page reads the reply as it always did."""
+    while not (await asyncio.wait({work}, timeout=_KEEPALIVE_S))[0]:
+        yield b" "
+    yield json.dumps(work.result()).encode()
 
 
 @router.post("/api/admin/upload-csv")
 @limiter.limit("5/minute")
 async def admin_upload_csv(request: Request, file: UploadFile = File(...), current_user: CurrentUser = Depends(require_admin)):
-    from tools.shared.gmail_sender import send_email as _send_email
-
-    content = await file.read()
-    text = content.decode("utf-8-sig")  # handles BOM from Excel
-    reader = csv.DictReader(io.StringIO(text))
+    content = await file.read()  # size-capped upstream by LimitRequestSize
+    try:
+        text = content.decode("utf-8-sig")  # handles BOM from Excel
+        rows = list(islice(csv.DictReader(io.StringIO(text)), MAX_IMPORT_ROWS + 1))
+    except (UnicodeDecodeError, csv.Error):
+        raise HTTPException(
+            status_code=400,
+            detail="Couldn't read this file. In Excel, choose Save As, pick "
+                   "'CSV UTF-8 (Comma delimited)', then import it again.",
+        )
+    if len(rows) > MAX_IMPORT_ROWS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"This file has more than {MAX_IMPORT_ROWS} rows. Split it and import each part.",
+        )
 
     existing = {r.get("email", "").strip().lower() for r in await db.get_all_approved()}
     # Staff aren't in approved_students, so without this a trainer/admin address sitting in
     # the roster CSV looks new and gets re-provisioned — overwriting the password they
     # already use (the same clobber guarded in admin_approve_student).
     staff_emails = {(s.get("email") or "").strip().lower() for s in await db.get_all_supervisors()}
+
+    # Its own task, so the rows still finish and get recorded if the admin closes the page.
+    work = asyncio.create_task(_import_rows(rows, existing, staff_emails, current_user, _client_ip(request)))
+    _running_imports.add(work)
+    work.add_done_callback(_running_imports.discard)
+    # no-transform: Next gzips JSON otherwise, and gzip holds the spaces back until the end.
+    return StreamingResponse(_json_when_done(work), media_type="application/json", headers={
+        "Cache-Control": "no-store, no-transform",
+        "X-Accel-Buffering": "no",
+    })
+
+
+async def _import_rows(rows: list[dict], existing: set[str], staff_emails: set[str], current_user: dict, ip: str | None) -> dict:
+    """Create each row's account and email its password. Never raises: by now the reply has
+    started, so a failure has to be part of the result."""
+    from tools.shared.gmail_sender import send_email as _send_email
+
     errors = []
     credentials = []
+    stopped = ""
 
     # Resolve admin email from JWT sub via consent sheet
     try:
@@ -1309,7 +1411,7 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
     # Counted from the two lists rather than kept as tallies, so the audit below is right
     # even when a row raises partway.
     try:
-        for i, row in enumerate(reader, start=2):
+        for i, row in enumerate(rows, start=2):
             full_name = (row.get("full_name") or "").strip()
             email = (row.get("email") or "").strip().lower()
             role = (row.get("role") or "").strip().upper()
@@ -1330,17 +1432,27 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
                 errors.append({"row": i, "reason": f"{email} already has a staff account"})
                 continue
 
-            plain_pw = generate_password()
-            pw_hash = await asyncio.to_thread(hash_password, plain_pw)
-
-            await db.upsert_approved(
-                email,
-                full_name=full_name,
-                role=role,
-                added_by=admin_email,
-                added_at=datetime.now(timezone.utc).isoformat(),
-            )
-            await seed_student_name(email, full_name)  # name authoritative before first login
+            try:
+                plain_pw = generate_password()
+                pw_hash = await asyncio.to_thread(hash_password, plain_pw)
+                await db.upsert_approved(
+                    email,
+                    full_name=full_name,
+                    role=role,
+                    added_by=admin_email,
+                    added_at=datetime.now(timezone.utc).isoformat(),
+                )
+                await seed_student_name(email, full_name)  # name authoritative before first login
+            except Exception:
+                # Stop, don't raise: a 500 here threw away the rows above, and with them the
+                # only copy of any password whose welcome email failed.
+                logger.exception("csv import stopped at row %d", i)
+                stopped = (f"The import stopped at row {i} ({email}). The rows above it are done. "
+                           "Import the same file again to add the rest. If this address is then "
+                           "skipped as already approved, they can set a password with "
+                           "'Forgot password' on the login page.")
+                errors.append({"row": i, "reason": stopped})
+                break
             try:
                 await db.upsert_auth(email, pw_hash, must_change=True)
             except Exception:
@@ -1379,7 +1491,10 @@ async def admin_upload_csv(request: Request, file: UploadFile = File(...), curre
         await db.insert_audit_event(
             action="import_csv", actor=current_user["sub"],
             detail=f"imported={imported} skipped={skipped} emails_failed={emails_failed}",
-            ip=_client_ip(request),
+            ip=ip,
         )
 
-    return {"imported": imported, "skipped": skipped, "errors": errors, "credentials": credentials}
+    resp = {"imported": imported, "skipped": skipped, "errors": errors, "credentials": credentials}
+    if stopped:
+        resp["error"] = stopped
+    return resp

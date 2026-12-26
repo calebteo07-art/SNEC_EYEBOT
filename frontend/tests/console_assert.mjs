@@ -317,11 +317,14 @@ const dead = (status = 503) => (r) => r.fulfill({
         { full_name: "Ben Tan", email: "ben@example.test", email_sent: false, email_error: "quota", password: "Tmp-Ben-222" },
       ] };
       await page.route("**/api/admin/upload-csv", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(reply) }));
-      const importClass = async () => {
+      const pressImport = async () => {
         await page.locator('[data-testid="sr-accounts-tab-csv"]').click();
         await page.locator('[data-testid="sr-accounts-csv-file"]').setInputFiles({ name: "class.csv", mimeType: "text/csv",
           buffer: Buffer.from("full_name,email,role\nAnn Lee,ann@example.test,OA\nBen Tan,ben@example.test,OT\n") });
         await page.locator('[data-testid="sr-accounts-csv-import"]').click();
+      };
+      const importClass = async () => {
+        await pressImport();
         await page.waitForSelector('[data-testid="sr-accounts-creds"]', { timeout: 8000 });
       };
       await importClass();
@@ -345,7 +348,48 @@ const dead = (status = 503) => (r) => r.fulfill({
       check((await page.locator('[data-testid="sr-accounts-creds-show"], [data-testid="sr-accounts-pw"]').count()) === 0,
         "an import where every email went still shows a password or a Show");
       check(/Every email went/.test(await creds.locator("h3").innerText()), "an import where every email went doesn't say so");
+      await creds.locator('[data-testid="sr-accounts-creds-done"]').click();
       await page.unroute("**/api/admin/upload-csv");
+      // The reply is spaces until the import is done, so a dropped connection leaves only those.
+      await page.route("**/api/admin/upload-csv", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "   " }));
+      await pressImport();
+      const lost = await page.locator(".sr-acc-csv .sr-acc-err").first().innerText({ timeout: 8000 }).catch(() => "");
+      check(/may still be running/.test(lost) && (await page.locator('[data-testid="sr-accounts-import-result"]').count()) === 0,
+        `an import whose reply was cut off reads "${lost}", not that it may still be running`);
+      await page.unroute("**/api/admin/upload-csv");
+    }
+    // A single add follows the import's contract (my call, 2026-12-21): the reply carries the
+    // temporary password only when the email failed, and only then does the key tag show.
+    if (await boot(page, "/admin/accounts", "accounts add one")) {
+      await settled(page);
+      let addReply = { ok: true, email_sent: true, email_error: "" };
+      await page.route("**/api/admin/approved", (r) => (r.request().method() === "POST"
+        ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(addReply) })
+        : r.fallback()));
+      const addOne = async (name, email) => {
+        await page.locator('[data-testid="sr-accounts-tab-one"]').click();
+        await page.locator('[data-testid="sr-accounts-name"]').fill(name);
+        await page.locator('[data-testid="sr-accounts-email"]').fill(email);
+        await page.locator('[data-testid="sr-accounts-role-OA"]').click();
+        await page.locator('[data-testid="sr-accounts-submit"]').click();
+      };
+      await addOne("Dee Ong", "dee@example.test");
+      const done = page.locator('[data-testid="sr-accounts-add-done"]');
+      await done.waitFor({ timeout: 8000 }).catch(() => {});
+      check(/sign-in details went to dee@example\.test/.test(await done.innerText().catch(() => "")),
+        "an emailed single add doesn't say the details went by email");
+      check((await page.locator('[data-testid="sr-accounts-keytag"], [data-testid="sr-accounts-pw"]').count()) === 0,
+        "an emailed single add still shows a password");
+      addReply = { ok: true, email_sent: false, email_error: "quota", password: "Tmp-Eve-555" };
+      await addOne("Eve Goh", "eve@example.test");
+      const tag = page.locator('[data-testid="sr-accounts-keytag"]');
+      await tag.waitFor({ timeout: 8000 }).catch(() => {});
+      check((await tag.count()) === 1, "a single add whose email failed shows no key tag");
+      await page.locator('[data-testid="sr-accounts-pw-show"]').click().catch(() => {});
+      const evePw = (await tag.locator('[data-testid="sr-accounts-pw"]').innerText().catch(() => "")).trim();
+      check(evePw === "Tmp-Eve-555", `Show reveals "${evePw}" on the key tag, not the failed add's password`);
+      await page.locator('[data-testid="sr-accounts-pw-done"]').click().catch(() => {});
+      await page.unroute("**/api/admin/approved");
     }
     if (await boot(page, "/admin/audit", "audit")) {
       await settled(page);

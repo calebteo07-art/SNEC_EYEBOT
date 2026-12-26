@@ -22,7 +22,7 @@ from tools.profile.get_profile import get_profile
 from tools.shared import db
 from tools.shared.audit_log import log as audit_log
 from tools.shared.gemini_client import ask, stream_ask, MOCK_MODE, MODEL
-from tools.shared.jwt_utils import get_current_user, CurrentUser
+from tools.shared.jwt_utils import get_current_user, require_ai_access, CurrentUser
 from tools.cases.topic_sets import resolve_set, sets_for, label_for, case_visible
 from tools.cases.tier_gate import build_census, evaluate
 from tools.cases.resolve_checklist import (
@@ -917,7 +917,10 @@ async def observe_case(case_id: str, request: Request, body: ObserveRequest,
                        current_user: CurrentUser = Depends(get_current_user)):
     """Live examiner: return checklist steps the transcript now satisfies."""
     case = _load_case_or_404(case_id)
-    await _check_case_access(current_user["sub"], case, current_user["student_role"] or "OA", current_user["role"])  # fail closed on a locked case
+    await asyncio.gather(
+        require_ai_access(current_user),
+        _check_case_access(current_user["sub"], case, current_user["student_role"] or "OA", current_user["role"]),  # fail closed on a locked case
+    )
     # _station_checklist hits the sync Supabase client; keep it off the event loop.
     cl = await asyncio.to_thread(_station_checklist, case)
     messages = [{"role": m.role, "content": m.content} for m in _bounded(body.messages)]
@@ -943,7 +946,10 @@ async def case_action(case_id: str, request: Request, body: ActionRequest,
     'good job'. A grounded AI tip may refine the coaching line; any AI failure keeps the
     deterministic line. Never blocks the tick — the step already ticked client-side."""
     case = _load_case_or_404(case_id)
-    await _check_case_access(current_user["sub"], case, current_user["student_role"] or "OA", current_user["role"])  # fail closed on a locked case
+    await asyncio.gather(
+        require_ai_access(current_user),
+        _check_case_access(current_user["sub"], case, current_user["student_role"] or "OA", current_user["role"]),  # fail closed on a locked case
+    )
 
     # Resolve the same checklist the station showed so the model answer can fall back to
     # the exact step text when the rubric has no matching investigations point.
@@ -1019,7 +1025,10 @@ async def case_chat(case_id: str, request: Request, body: CaseChatRequest, curre
         except FileNotFoundError:
             raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found")
 
-    await _check_case_access(current_user["sub"], case, current_user["student_role"] or "OA", current_user["role"])
+    await asyncio.gather(
+        require_ai_access(current_user),
+        _check_case_access(current_user["sub"], case, current_user["student_role"] or "OA", current_user["role"]),
+    )
     # becky §4: the patient only needs what it must answer from. Drop `rubric` (~40% of the
     # file, pure grading meta) and `management` (answer-key) — the grader still sees the
     # full case on submit. `diagnosis` and the marking keys under `investigations` now go
@@ -1324,7 +1333,10 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
         except FileNotFoundError:
             raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found")
 
-    await _check_case_access(student_id, case, current_user["student_role"] or "OA", current_user["role"])
+    await asyncio.gather(
+        require_ai_access(current_user),
+        _check_case_access(student_id, case, current_user["student_role"] or "OA", current_user["role"]),
+    )
     messages = [{"role": m.role, "content": m.content} for m in _bounded(body.messages)]
     messages.append({
         "role": "user",

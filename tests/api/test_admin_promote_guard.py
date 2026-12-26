@@ -13,8 +13,17 @@ DELETE /api/admin/promote/{email} (removing staff access), the same two rules:
 
 All are 409s with words an admin can read. A read the guard depends on failing is a 503
 and no write: the guard never fails open.
+
+4. The built-in admin (SUPER_ADMIN_EMAIL) is an admin whatever `supervisors` says, so it
+   counts toward "at least one admin", and neither write can touch it.
+5. Two admins removing each other at once both pass the check before either write lands.
+   Each write is re-checked after it lands and undone when no admin is left.
 """
+import asyncio
+import os
 from unittest.mock import AsyncMock, patch
+
+import httpx
 
 import pytest
 from fastapi.testclient import TestClient
@@ -51,7 +60,8 @@ def db():
     """Every db call the endpoint can make, stubbed. The caller resolves to CALLER_EMAIL
     and `supervisors` holds the caller plus one other admin and a trainer, so a demotion
     is allowed unless a test says otherwise."""
-    with patch("tools.shared.db.get_consent_by_student_id",
+    with patch.dict(os.environ, {"SUPER_ADMIN_EMAIL": ""}), \
+         patch("tools.shared.db.get_consent_by_student_id",
                new=AsyncMock(return_value={"student_id": CALLER_SUB, "email": CALLER_EMAIL})) as consent, \
          patch("tools.shared.db.get_all_supervisors", new=AsyncMock(return_value=[
              {"email": CALLER_EMAIL, "role": "admin"},
@@ -273,3 +283,130 @@ def test_remove_admin_count_read_failure_is_503_and_no_write(db):
     assert r.json()["detail"] == GENERIC
     db["delete"].assert_not_awaited()
     assert not _demote_audited(db["audit"])
+
+
+# ── 4. the built-in admin ────────────────────────────────────────────────────
+
+BUILTIN = "This is the built-in admin account. Its access is set on the server, so it can't be changed here."
+
+
+@pytest.mark.parametrize("new_role", ["trainer", "admin"])
+def test_the_builtin_admins_role_cant_be_changed(db, new_role):
+    with patch.dict(os.environ, {"SUPER_ADMIN_EMAIL": "root@test.com"}):
+        r = _promote("  Root@Test.com ", new_role)
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"] == BUILTIN
+    db["upsert"].assert_not_awaited()
+    assert not _promote_audited(db["audit"])
+
+
+def test_the_builtin_admins_access_cant_be_removed(db):
+    with patch.dict(os.environ, {"SUPER_ADMIN_EMAIL": "root@test.com"}):
+        r = _remove("Root@test.com")
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"] == BUILTIN
+    db["delete"].assert_not_awaited()
+    assert not _demote_audited(db["audit"])
+
+
+def test_the_builtin_admin_counts_as_an_admin(db):
+    # The only admin row in the table can go: the built-in admin is still there.
+    db["supervisors"].return_value = [{"email": "boss@test.com", "role": "admin"}]
+    with patch.dict(os.environ, {"SUPER_ADMIN_EMAIL": "root@test.com"}):
+        made_trainer = _promote("boss@test.com", "trainer")
+        removed = _remove("boss@test.com")
+    assert made_trainer.status_code == 200, made_trainer.text
+    assert removed.status_code == 200, removed.text
+    db["delete"].assert_awaited_once_with("boss@test.com")
+
+
+# ── 5. two admins at once ────────────────────────────────────────────────────
+
+def test_a_removal_that_leaves_no_admin_is_undone(db):
+    """The table changed between the check and the write: another admin was removed in the
+    meantime, so after this write nobody is left. The row goes back exactly as it was."""
+    before = [{"email": CALLER_EMAIL, "role": "admin"},
+              {"email": "boss@test.com", "role": "admin", "cohort": "SNEC-OT", "supervisor_id": "S9"}]
+    db["supervisors"].side_effect = [before, []]
+    r = _remove("boss@test.com")
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"] == LAST_ADMIN_REMOVED
+    db["delete"].assert_awaited_once_with("boss@test.com")
+    db["upsert"].assert_awaited_once_with("boss@test.com", role="admin", cohort="SNEC-OT", supervisor_id="S9")
+    assert not _demote_audited(db["audit"])
+
+
+def test_a_demotion_that_leaves_no_admin_is_undone(db):
+    before = [{"email": CALLER_EMAIL, "role": "admin"}, {"email": "boss@test.com", "role": "admin"}]
+    db["supervisors"].side_effect = [before, [{"email": "boss@test.com", "role": "trainer"}]]
+    r = _promote("boss@test.com", "trainer")
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"] == LAST_ADMIN
+    assert [c.args + tuple(sorted(c.kwargs.items())) for c in db["upsert"].await_args_list] == [
+        ("boss@test.com", ("role", "trainer")),
+        ("boss@test.com", ("cohort", "SNEC"), ("role", "admin"), ("supervisor_id", "")),
+    ]
+    assert not _promote_audited(db["audit"])
+
+
+def test_a_recheck_that_cant_read_undoes_the_write(db):
+    """After the write the guard can't tell whether an admin is left, so it puts the row
+    back: failing closed, as before the write."""
+    before = [{"email": CALLER_EMAIL, "role": "admin"}, {"email": "boss@test.com", "role": "admin"}]
+    db["supervisors"].side_effect = [before, RuntimeError("supabase down")]
+    r = _remove("boss@test.com")
+    assert r.status_code == 503, r.text
+    db["upsert"].assert_awaited_once_with("boss@test.com", role="admin", cohort="SNEC", supervisor_id="")
+    assert not _demote_audited(db["audit"])
+
+
+@pytest.mark.parametrize("second_move", ["remove", "make_trainer"])
+def test_two_admins_removing_each_other_at_once_leave_an_admin(second_move):
+    """The real race, end to end: an in-memory `supervisors` table, and a barrier that holds
+    both requests until each has read two admins. Without the re-check both writes land
+    and the table is left with no admin at all."""
+    table = {"a@test.com": {"email": "a@test.com", "role": "admin", "cohort": "SNEC", "supervisor_id": ""},
+             "b@test.com": {"email": "b@test.com", "role": "admin", "cohort": "SNEC", "supervisor_id": ""}}
+    subs = {"race_admin_a": "a@test.com", "race_admin_b": "b@test.com"}
+
+    async def run():
+        barrier = asyncio.Barrier(2)
+        reads = 0
+
+        async def get_all_supervisors():
+            nonlocal reads
+            reads += 1
+            snapshot = [dict(r) for r in table.values()]
+            if reads <= 2:
+                await barrier.wait()
+            return snapshot
+
+        async def upsert_supervisor(email, role="supervisor", cohort="SNEC", supervisor_id=""):
+            table[email] = {"email": email, "role": role, "cohort": cohort, "supervisor_id": supervisor_id}
+
+        async def delete_supervisor(email):
+            table.pop(email, None)
+
+        async def consent(sub):
+            return {"student_id": sub, "email": subs[sub]}
+
+        with patch.dict(os.environ, {"SUPER_ADMIN_EMAIL": ""}), \
+             patch("tools.shared.db.get_consent_by_student_id", new=consent), \
+             patch("tools.shared.db.get_all_supervisors", new=get_all_supervisors), \
+             patch("tools.shared.db.upsert_supervisor", new=upsert_supervisor), \
+             patch("tools.shared.db.delete_supervisor", new=delete_supervisor), \
+             patch("tools.shared.db.insert_audit_event", new=AsyncMock()):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as ac:
+                def as_(sub):
+                    return {"eyebot_token": create_access_token(sub, "admin", "")}
+                first = ac.delete("/api/admin/promote/b@test.com", cookies=as_("race_admin_a"))
+                second = (ac.delete("/api/admin/promote/a@test.com", cookies=as_("race_admin_b"))
+                          if second_move == "remove" else
+                          ac.post("/api/admin/promote", json={"email": "a@test.com", "new_role": "trainer"},
+                                  cookies=as_("race_admin_b")))
+                return await asyncio.gather(first, second)
+
+    responses = asyncio.run(run())
+    admins = [e for e, r in table.items() if r["role"] == "admin"]
+    assert admins, f"no admin left: {table}"
+    assert 409 in [r.status_code for r in responses], [r.text for r in responses]

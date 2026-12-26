@@ -6,8 +6,7 @@
  * chat, the old flashcards, the dark console, the screen wipe): every student downloaded
  * and parsed them on every visit. What is left styles the sign-in, the change-password
  * card, the command palette, the API failure notice and the staff drill-down helpers.
- * (The studio's rules and its shell's, aurora/studio.css and aurora/rail.css, load on
- * /studio alone now: tests/route_styles_logic.mjs.)
+ * (The old shell's rules, aurora/rail.css, load on no route now: tests/route_styles_logic.mjs.)
  *
  * This holds every stylesheet under src/ to that, the redesign's own files too (they
  * already passed). A rule is kept only if an element can carry every class its selector

@@ -12,11 +12,14 @@
 /**
  * @param status HTTP status of the failed submit, or null when the request never reached
  *               the server (offline, DNS, proxy down — `fetch` itself threw).
+ * @param refusal Why the server refused (apiError.ts `refusalReason`), when it said. Signing
+ *                in again cannot fix that, so it replaces the expired-session advice.
  */
-export function submitErrorMessage(status: number | null): string {
+export function submitErrorMessage(status: number | null, refusal?: string | null): string {
   if (status === null) {
     return "Network issue — your handover didn't reach us. Nothing is lost: check your connection and submit again.";
   }
+  if (status === 403 && refusal) return `Your handover wasn't graded. ${refusal}`;
   if (status === 401 || status === 403) {
     return "Your session expired while you were in the station. Sign in again, then submit — everything you typed is still here.";
   }

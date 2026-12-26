@@ -3,7 +3,8 @@
  * Three things are drawn outside every screen's root, so they inherit the body's font: the
  * offline banner (app/providers.tsx), the first-run tour (a portal to <body>) and the
  * command palette (a sibling of the game shell). The body's font is Inter, the old shell's
- * face. A redesigned screen (the game shell .gm, the check-in .ci, the staff room .sr) has
+ * face. A redesigned screen (the game shell .gm, the check-in .ci, the studio .ps, the
+ * staff room .sr) has
  * loaded Atkinson Hyperlegible Next and never Inter, so each of the three used to fetch
  * Inter (48 kB) the first time it showed there, and the palette's key hints fetched
  * JetBrains Mono as well. For the banner that fetch cannot succeed: it shows when there is
@@ -17,8 +18,8 @@
  * So this goes offline and looks at which font file the glyphs came from (CDP's platform
  * fonts), not at the computed font-family, which names a family whether or not it loaded.
  *
- *   1. Offline on Home, the check-in and the staff room: the banner's words come from the
- *      Atkinson file, and the page never asks for Inter.
+ *   1. Offline on Home, the check-in, the studio and the staff room: the banner's words
+ *      come from the Atkinson file, and the page never asks for Inter.
  *   2. The app opened while already offline (the browser says so from the first script;
  *      the files still arrive, as they would from a cache): the banner is up before the
  *      screen's root has mounted, it is in the Atkinson family from the frame it is added,
@@ -27,14 +28,15 @@
  *      screen readers, the same.
  *   4. The command palette on Home: the field, the rows, and the key hints in Atkinson
  *      Mono; the page asks for neither Inter nor JetBrains Mono.
- *   5. The two screens still in the old faces keep them. Offline on the sign-in and on the
- *      studio the banner is in Inter, which those screens have loaded (Atkinson they have
- *      not, so there it would be the one that cannot be fetched), and the studio's
- *      palette is in Inter and JetBrains Mono. Neither asks for an Atkinson file.
+ *   5. The one screen still in the old faces keeps them. Offline on the sign-in the
+ *      banner is in Inter, which that screen has loaded (Atkinson it has not, so there it
+ *      would be the one that cannot be fetched), and it asks for no Atkinson file.
  *
  * Every "never asks for" is only worth something if the pattern can match: the sign-in is
- * seen fetching a file the Inter pattern matches, the studio's palette one the JetBrains
- * pattern matches, and Home one the Atkinson pattern matches.
+ * seen fetching a file the Inter pattern matches, Home one the Atkinson pattern matches,
+ * and the JetBrains pattern is matched by the file the build serves for --font-mono, which
+ * the sign-in is made to load by hand (no reachable screen draws a glyph in it since the
+ * studio left the old shell on 2026-12-17, and its palette with it).
  *
  * Not held here: the tour's later stops (only the first card is read), and a tour card
  * left up over the sign-in when a session ends mid-tour.
@@ -114,6 +116,7 @@ const browser = await chromium.launch();
 const REDESIGNED = [
   ["Home", student, "/homepage", ".gm"],
   ["the staff room", admin, "/admin", ".sr"],
+  ["the studio", student, "/studio", "main.ps"],
   ["the check-in", student, "/checkin", ".ci", async (ctx) => {
     await ctx.addInitScript(() => localStorage.removeItem("eyebot_checkin_date"));
     await ctx.route("**/api/checkin/status", (r) => r.fulfill(J({ checkin_done_today: false, streak: 9, weak_topic: null })));
@@ -222,6 +225,16 @@ for (const vp of [PHONE, LAPTOP]) {
   });
   try {
     check(s.asked.some((u) => INTER.test(u)), `${tag}: fetches Inter (the pattern the checks above rely on can match)`);
+    /* Nothing reachable draws JetBrains Mono, so ask for the face layout.tsx declares by
+       hand: the file the build serves for it is what the palette's check must not see. */
+    const mono = await s.page.evaluate(async () => {
+      /* The first name is the face; the second is its metric fallback, a local() face that
+         has nothing to fetch and rejects the load. */
+      const family = getComputedStyle(document.documentElement).getPropertyValue("--font-mono-src").split(",")[0].trim();
+      const loaded = await document.fonts.load(`500 12px ${family}`);
+      return { family, loaded: loaded.length };
+    });
+    check(mono.loaded > 0 && s.asked.some((u) => JETBRAINS.test(u)), `${tag}: asked by hand, --font-mono's file is one the JetBrains pattern matches (${JSON.stringify(mono)}; ${s.asked.join(", ")})`);
     await goOffline(s);
     const fs = await faces(s, `${BANNER} > span`);
     check(drawnIn(fs, /^Inter/, 20), `${tag}: offline, the banner is in Inter, the face this screen has loaded (${show(fs)})`);
@@ -231,29 +244,6 @@ for (const vp of [PHONE, LAPTOP]) {
   }
   await s.ctx.close();
 }
-{
-  const tag = "the palette on the studio";
-  const s = await open(browser, student, LAPTOP, "/studio", ".studio-wrap");
-  try {
-    await s.page.keyboard.press("Control+k");
-    await s.page.waitForSelector(".aurora-palette-input", { timeout: 6000 });
-    await settle(s.page);
-    const item = await faces(s, ".aurora-palette-item");
-    check(drawnIn(item, /^Inter/), `${tag}: a row is in Inter (${show(item)})`);
-    const hint = await faces(s, ".aurora-palette-hint span");
-    check(drawnIn(hint, /^JetBrains Mono/), `${tag}: the key hints are in JetBrains Mono (${show(hint)})`);
-    check(s.asked.some((u) => JETBRAINS.test(u)), `${tag}: fetches JetBrains Mono (the pattern the checks above rely on can match)`);
-    await s.page.keyboard.press("Escape");
-    await goOffline(s);
-    const fs = await faces(s, `${BANNER} > span`);
-    check(drawnIn(fs, /^Inter/, 20), `the studio: offline, the banner is in Inter, the face this screen has loaded (${show(fs)})`);
-    check(!s.asked.some((u) => ATKINSON.test(u)), `${tag}: asks for no Atkinson file (${s.asked.filter((u) => ATKINSON.test(u)).join(", ") || "none asked"})`);
-  } catch (e) {
-    check(false, `${tag}: ${String(e.message).split("\n")[0]}`);
-  }
-  await s.ctx.close();
-}
-
 await browser.close();
 if (failed) { console.error(`\n${failed} CHECK(S) FAILED`); process.exit(1); }
 console.log("\nALL OUTSIDE-FACE ASSERTIONS PASSED");

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Home lobby art via Nano-Banana flash — PAID, go-ahead-gated (design-locks: Home, 2026-12-14).
 
-Ten images: two opaque lobby backdrops and eight keyed game objects. iris.png rides along
+Nine images: one opaque lobby backdrop and eight keyed game objects. iris.png rides along
 as a STYLE reference only (every prompt forbids drawing the character), so the new art shares
 her soft 3D toy rendering. Objects render on the canonical chroma green and are keyed to alpha
 and normalised to 512² with tools/shared/keying — the same pipeline as generate_poses.py.
@@ -108,6 +108,23 @@ def prompt(name: str) -> str:
     return f"{subject} {_STYLE}" if aspect else f"{subject} {_KEYED} {_STYLE}"
 
 
+def run_order(names: list[str]) -> list[str]:
+    """The names with each one's REFERENCE ahead of it when both are in the run, so an image
+    is never drawn from a reference that hasn't been generated yet (or from an older one)."""
+    ordered: list[str] = []
+
+    def add(name: str) -> None:
+        if name in ordered:
+            return
+        if REFERENCE.get(name) in names:
+            add(REFERENCE[name])
+        ordered.append(name)
+
+    for n in names:
+        add(n)
+    return ordered
+
+
 def generate_one(name: str) -> Path | None:
     """Render one image (LIVE + PAID); key and normalise the objects. Refuses in MOCK_MODE."""
     if MOCK_MODE:
@@ -175,7 +192,20 @@ def main() -> int:
         return 0
     if args.install:
         return install(names)
-    failed = [n for n in names if generate_one(n) is None]
+    names = run_order(names)
+    # Checked before the first paid call: a reference this run won't make and that isn't on disk.
+    unmet = [n for n in names if n in REFERENCE and REFERENCE[n] not in names
+             and not (TMP_DIR / f"{REFERENCE[n]}.png").exists()]
+    if unmet:
+        print(f"no reference for {unmet}: add {sorted({REFERENCE[n] for n in unmet})} to --only. NO calls made.")
+        return 2
+    failed: list[str] = []
+    for n in names:
+        if REFERENCE.get(n) in failed:  # its reference failed here: an older file on disk would mismatch
+            print(f"  [{n}] skipped: its reference {REFERENCE[n]} failed")
+            failed.append(n)
+        elif generate_one(n) is None:
+            failed.append(n)
     if failed:
         print(f"FAILED: {failed}")
     return 1 if failed else 0

@@ -24,14 +24,9 @@
 .aurora-reveal { opacity: 0; transform: translateY(22px); transition: opacity .62s var(--mo-ease), transform .62s var(--mo-over); transition-delay: var(--reveal-delay, 0ms); }
 .aurora-reveal[data-revealed="true"] { opacity: 1; transform: none; }
 
-/* Micro-interactions. */
-.aurora-press { transition: transform .12s var(--mo-ease); }
-.aurora-press:active { transform: scale(.97); }
-
 /* Reduced motion — kill every student animation, render the final state. */
 @media (prefers-reduced-motion: reduce) {
-  .aurora-page-enter, .aurora-reveal, .aurora-press { animation: none !important; transition: none !important; opacity: 1 !important; transform: none !important; }
+  .aurora-page-enter, .aurora-reveal { animation: none !important; transition: none !important; opacity: 1 !important; transform: none !important; }
 }
 html[data-motion="reduce"] .aurora-page-enter,
-html[data-motion="reduce"] .aurora-reveal,
-html[data-motion="reduce"] .aurora-press { animation: none !important; transition: none !important; opacity: 1 !important; transform: none !important; }
+html[data-motion="reduce"] .aurora-reveal { animation: none !important; transition: none !important; opacity: 1 !important; transform: none !important; }

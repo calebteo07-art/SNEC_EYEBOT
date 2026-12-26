@@ -26,8 +26,8 @@
    loads. Each used to fetch it when it first showed, and the banner shows when nothing can
    be fetched. The component asks `craftedFace` (components/game/screens.ts) about the
    route and writes this class, so the face is right from the first frame, before the
-   screen's own root has mounted. On the sign-in and the studio the class is not written
-   and both stay in the faces those screens have loaded. The palette's key hints are the
+   screen's own root has mounted. On the sign-in the class is not written and both stay
+   in the faces that screen has loaded. The palette's key hints are the
    first mono glyphs on most screens, so opening it fetches Atkinson Mono (17.8 kB) where
    it used to fetch JetBrains Mono (31.3 kB). tests/outside_faces_assert.mjs holds it. */
 .ct-face,

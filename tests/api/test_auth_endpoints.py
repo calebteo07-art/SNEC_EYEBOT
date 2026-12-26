@@ -387,18 +387,114 @@ def test_me_student_role_from_profile():
     assert r.json()["student_role"] == "OT"
 
 
+def _onboard(student_id, *, consent, approved=None, supervisor=None, consented=False,
+             body=None, cookies=None):
+    """POST /api/onboard with every db seam it can touch replaced by a recording mock."""
+    with patch("tools.shared.db.get_consent_by_student_id", new=AsyncMock(return_value=consent)), \
+         patch("tools.shared.db.get_supervisor", new=AsyncMock(return_value=supervisor)) as get_sup, \
+         patch("tools.shared.db.get_approved", new=AsyncMock(return_value=approved)) as get_app, \
+         patch("tools.shared.db.update_approved", new=AsyncMock()) as link, \
+         patch("tools.api.routers.auth.get_or_create_student", new=AsyncMock(return_value=("stu_victim", "Victim"))) as create, \
+         patch("tools.api.routers.auth.has_consented", new=AsyncMock(return_value=consented)), \
+         patch("tools.api.routers.auth.record_consent", new=AsyncMock()) as consent_write, \
+         patch("tools.profile.update_profile.update_profile", new=AsyncMock()) as profile_write:
+        r = TestClient(app).post(
+            "/api/onboard", json=body,
+            cookies=cookies if cookies is not None else _auth_cookie(student_id),
+        )
+    return r, {"get_supervisor": get_sup, "get_approved": get_app, "link": link,
+               "create": create, "consent": consent_write, "profile": profile_write}
+
+
 def test_onboard_preserves_trainer_role():
     """Onboarding an email in supervisors preserves the staff role (legacy
     'supervisor' → 'trainer'); it no longer collapses to 'supervisor'."""
-    sup_row = {"email": "coach@test.com", "role": "supervisor"}
-
-    with patch("tools.shared.db.get_supervisor", new=AsyncMock(return_value=sup_row)), \
-         patch("tools.api.routers.auth.get_or_create_student", return_value=("stu_007", "Coach")), \
-         patch("tools.api.routers.auth.has_consented", return_value=False), \
-         patch("tools.api.routers.auth.record_consent"):
-        r = client.post("/api/onboard", json={"full_name": "Coach", "email": "coach@test.com", "student_role": ""})
+    r, _ = _onboard("stu_007", consent={"email": "coach@test.com", "student_id": "stu_007"},
+                    supervisor={"email": "coach@test.com", "role": "supervisor"})
     assert r.status_code == 200
     assert r.json()["role"] == "trainer"
+
+
+def test_onboard_requires_sign_in():
+    """Unauthenticated, this endpoint recorded consent for any approved address, changed
+    its content track and handed back its student_id."""
+    r, calls = _onboard("", consent=None, approved=_make_approved_row("victim@test.com"),
+                        body={"full_name": "X", "email": "victim@test.com"}, cookies={})
+    assert r.status_code == 401, r.text
+    for mock in calls.values():
+        mock.assert_not_awaited()
+
+
+def test_onboard_ignores_another_users_email_in_the_body():
+    """Identity is the JWT sub. A signed-in student naming someone else onboards
+    themselves and learns nothing about the address they typed."""
+    r, calls = _onboard(
+        "stu_me", consent={"email": "Me@test.com", "student_id": "stu_me"},
+        approved=_make_approved_row("me@test.com", role="OA"),
+        body={"full_name": "Victim", "email": "victim@test.com", "student_role": ""},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["student_id"] == "stu_me"
+    calls["consent"].assert_awaited_once_with("stu_me")
+    calls["get_approved"].assert_awaited_once_with("me@test.com")
+    calls["link"].assert_awaited_once_with("me@test.com", student_id="stu_me")
+    calls["profile"].assert_awaited_once_with("stu_me", role="OA")
+    calls["create"].assert_not_awaited()
+
+
+def test_onboard_ignores_a_content_track_in_the_body():
+    """The admin assigns OA/OT/PSA; a student cannot pick their own on the way in."""
+    r, calls = _onboard(
+        "stu_oa", consent={"email": "oa@test.com", "student_id": "stu_oa"},
+        approved=_make_approved_row("oa@test.com", role="OA"),
+        body={"full_name": "OA", "email": "oa@test.com", "student_role": "OT"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["student_role"] == "OA"
+    calls["profile"].assert_awaited_once_with("stu_oa", role="OA")
+
+
+def test_onboard_refuses_a_student_no_longer_approved():
+    r, calls = _onboard("stu_gone", consent={"email": "gone@test.com", "student_id": "stu_gone"},
+                        approved=None)
+    assert r.status_code == 403
+    calls["consent"].assert_not_awaited()
+
+
+def test_onboard_is_rate_limited_per_user():
+    codes = [_onboard("stu_onboard_rl", consent={"email": "rl@test.com", "student_id": "stu_onboard_rl"},
+                      approved=_make_approved_row("rl@test.com"))[0].status_code
+             for _ in range(12)]
+    assert codes[0] == 200, codes
+    assert codes[-1] == 429, codes
+
+
+def test_first_login_then_onboard_uses_the_login_cookie():
+    """The whole first-login path as the browser runs it: sign in, then the silent
+    onboard on the cookie that login set. Consent lands on the account that signed in."""
+    browser = TestClient(app)
+    auth_row = _make_auth_row("fresh@test.com", "password1")
+    approved = {**_make_approved_row("fresh@test.com", role="OT"), "student_id": None}
+    consent = {"email": "fresh@test.com", "student_id": "stu_fresh", "student_name": "Test User"}
+
+    with patch("tools.shared.db.get_approved", new=AsyncMock(return_value=approved)), \
+         patch("tools.shared.db.get_supervisor", new=AsyncMock(return_value=None)), \
+         patch("tools.shared.db.get_auth", new=AsyncMock(return_value=auth_row)), \
+         patch("tools.shared.db.get_consent_by_email", new=AsyncMock(return_value=consent)), \
+         patch("tools.shared.db.get_consent_by_student_id", new=AsyncMock(return_value=consent)), \
+         patch("tools.shared.db.update_consent", new=AsyncMock()) as consent_write, \
+         patch("tools.profile.update_profile.update_profile", new=AsyncMock()) as profile_write:
+        login = browser.post("/api/auth/login", json={"email": "fresh@test.com", "password": "password1"})
+        assert login.status_code == 200, login.text
+        assert login.json()["is_new"] is True
+        # Exactly what OnboardingScreen.tsx sends.
+        r = browser.post("/api/onboard", json={"full_name": "Test User", "email": "fresh@test.com"})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"student_id": "stu_fresh", "mock_mode": r.json()["mock_mode"],
+                        "role": "student", "student_role": "OT"}
+    assert consent_write.await_args.args == ("stu_fresh",)
+    assert consent_write.await_args.kwargs["consent_date"]
+    profile_write.assert_awaited_once_with("stu_fresh", role="OT")
 
 
 def test_change_password_success():

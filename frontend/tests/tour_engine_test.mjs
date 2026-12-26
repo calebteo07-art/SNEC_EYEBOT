@@ -125,10 +125,10 @@ it("persistence key is the harness-seeded one", () => assert.equal(TOUR_KEY, "ey
    here. (tests/outside_faces_assert.mjs looks at the glyphs in a browser.) */
 const TOUR_DIR = join(SRC, "aurora", "tour");
 const TOUR_CSS = readFileSync(join(TOUR_DIR, "tour.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-it("craftedFace knows the redesigned screens from the two in the old faces", () => {
-  for (const r of ["/homepage", "/chat", "/flashcards", "/cases", "/cases/C001/talk", "/leaderboard", "/checkin", "/admin", "/admin/students/S001", "/craft"])
+it("craftedFace knows the redesigned screens from the sign-in, the one still in the old faces", () => {
+  for (const r of ["/homepage", "/chat", "/flashcards", "/cases", "/cases/C001/talk", "/leaderboard", "/checkin", "/studio", "/admin", "/admin/students/S001", "/craft"])
     assert.equal(craftedFace(r), true, `${r} is drawn in the redesign's faces`);
-  for (const r of ["/", "/studio", "/administrator", "/checkin/x"])
+  for (const r of ["/", "/studio/x", "/studios", "/administrator", "/checkin/x"])
     assert.equal(craftedFace(r), false, `${r} is not`);
 });
 it("every stop is on a redesigned screen", () => {

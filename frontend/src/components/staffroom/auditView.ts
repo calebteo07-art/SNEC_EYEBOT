@@ -7,12 +7,16 @@
      actor   the email on the auth routes (login_*, reset_*); the JWT sub, a student_id UUID,
              everywhere else; "system" for the league jobs.
      target  an email (approve, create_staff, promote, demote, unapprove, password_change), a
-             student_id UUID (the two folder faults), or "" (import_csv among others).
+             student_id UUID (the two folder faults), the comma-joined new addresses
+             (import_students), or "" (import_csv among others).
      detail  "role=OA" / "role=TRAINER" (approve, create_staff), "role=trainer" (promote,
-             login_success), "imported=2 skipped=1 emails_failed=1" (import_csv), a fixed
-             reason on the failures, an exception text on the faults.
+             login_success), "imported=2 skipped=1 emails_failed=1" (import_csv),
+             "imported=2 skipped=1" (import_students), a fixed reason on the failures, an
+             exception text on the faults.
      feature "auth", "admin", "guardrail" (tutor), "guardrail_case" (patient chat),
              "guardrail_action" (a station's action note), "avatar", "gamification".
+   import_students is the live app's (main's) name for a class import. Both apps write one
+   audit_events table, so this logbook reads it as import_csv.
    A UUID becomes the person's name when the roster or staff list knows it; an address stays
    an address. */
 import type { AuditEvent } from "@/hooks/useAdmin";
@@ -29,7 +33,7 @@ export const SIGN_IN_ACTIONS = [
 export const SECURITY_ACTIONS = ["login_failed", "login_denied", "reset_failed", "input_blocked", "output_flagged"] as const;
 /** Who has an account, and with which role. */
 export const ROLE_ACTIONS = [
-  "approve_student", "create_staff", "import_csv", "promote", "demote", "unapprove_student",
+  "approve_student", "create_staff", "import_csv", "import_students", "promote", "demote", "unapprove_student",
 ] as const;
 /** The app failing at its own job; written to the same table, shown under Everything only. */
 export const FAULT_ACTIONS = [
@@ -167,7 +171,8 @@ export function sentence(e: AuditEvent, names?: NameBook): Seg[] {
       return role === "a trainer" || role === "an admin" ? s(A, " made ", T, ` ${role}`) : s(A, " changed ", T, "’s role");
     case "demote": return s(A, " removed ", T, "’s staff access");
     case "unapprove_student": return s(A, " removed ", T, "’s account");
-    case "import_csv": return s(A, " imported a class list", ...importCounts(e.detail));
+    case "import_csv":
+    case "import_students": return s(A, " imported a class list", ...importCounts(e.detail));
     case "input_blocked": {
       const by = BLOCKER[e.feature];
       return by ? s(`${by} blocked a message from `, A) : s("A message from ", A, " was blocked");

@@ -8,8 +8,8 @@ import { Providers } from "./providers";
    nothing: next/font/google downloaded these while `next build` ran, and CI went red
    whenever Google did not answer. tests/fonts_local_logic.mjs holds it.
 
-   The five below are from before the redesign. The sign-in and the studio draw them, and
-   so does the change-password card, which can open over any screen. The body's font is
+   The three below are from before the redesign. The sign-in draws them, and so does the
+   change-password card, which can open over any screen. The body's font is
    still Inter, so what is drawn outside a redesigned screen's root inherits it unless it
    is given that screen's face: the offline banner, the tour and the command palette are
    (tests/outside_faces_assert.mjs); the password card and the error screen are not yet.
@@ -29,8 +29,7 @@ const sans = localFont({
   display: "swap",
   preload: false,
 });
-/* JetBrains Mono: --font-mono, the old shell's small labels and, on the studio, the command
-   palette's keys. */
+/* JetBrains Mono: --font-mono, the old shell's small labels. */
 const mono = localFont({
   src: [
     { path: "../fonts/jetbrains-mono-latin-wght.woff2", weight: "400", style: "normal" },
@@ -49,30 +48,6 @@ const display = localFont({
     { path: "../fonts/outfit-latin-wght.woff2", weight: "600", style: "normal" },
   ],
   variable: "--font-outfit",
-  display: "swap",
-  preload: false,
-});
-/* Bricolage Grotesque: the studio's display face. */
-const homeDisplay = localFont({
-  src: [
-    { path: "../fonts/bricolage-grotesque-latin-wght.woff2", weight: "500", style: "normal" },
-    { path: "../fonts/bricolage-grotesque-latin-wght.woff2", weight: "600", style: "normal" },
-    { path: "../fonts/bricolage-grotesque-latin-wght.woff2", weight: "700", style: "normal" },
-    { path: "../fonts/bricolage-grotesque-latin-wght.woff2", weight: "800", style: "normal" },
-  ],
-  variable: "--font-bricolage-src",
-  display: "swap",
-  preload: false,
-});
-/* Manrope: the studio's body face (studio.css pins it). */
-const manrope = localFont({
-  src: [
-    { path: "../fonts/manrope-latin-wght.woff2", weight: "400", style: "normal" },
-    { path: "../fonts/manrope-latin-wght.woff2", weight: "500", style: "normal" },
-    { path: "../fonts/manrope-latin-wght.woff2", weight: "600", style: "normal" },
-    { path: "../fonts/manrope-latin-wght.woff2", weight: "700", style: "normal" },
-  ],
-  variable: "--font-manrope-src",
   display: "swap",
   preload: false,
 });
@@ -155,7 +130,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${mono.variable} ${display.variable} ${homeDisplay.variable} ${manrope.variable} ${ctDisplay.variable} ${ctText.variable} ${ctCode.variable}`}
+      className={`${sans.variable} ${mono.variable} ${display.variable} ${ctDisplay.variable} ${ctText.variable} ${ctCode.variable}`}
       data-motion=""
     >
       <body>

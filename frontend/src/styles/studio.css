@@ -1,0 +1,1712 @@
+/* Eyecon Studio, "Player Select" (docs/design-locks.md, Eyecon Studio — LOCKED 2026-12-17).
+ * An arcade character-select screen in a toy spaceship's fitting bay: the stage on the left, split
+ * off on a 12deg diagonal; the roster on the right, leaning with it; the giant skewed name banner;
+ * the blue P1 cursor. The bay is painted (brand/studio/bay-wide.webp and bay-tall.webp, batch
+ * studio-bay-1), hung so its door stands behind the look; the turntable, console, banner, cursor
+ * and Iris are drawn on top. Light is drawn as hard shapes. Every colour is a token. Motion is
+ * transform/opacity only, behind reduced motion. Blue means trying on; green, wearing; red only
+ * the roll's flicker (and a failed save).
+ * Layouts: the split (laptops, iPad sideways), with a compact tier for short laptop windows; upright
+ * (tablet, phone) the stage on top and the keys in a fixed bar; a phone on its side keeps the split
+ * above a full-width bar that carries Back, Iris and the keys.
+ * Ported from the approved mock; components/studio/ renders the same DOM. */
+
+:root:has(.ps), :root:has(.ps) body { height: 100%; }
+:root:has(.ps) body { background: var(--ct-brand-1000); overflow: hidden; }
+.ps-first-paint { position: fixed; inset: 0; background: var(--ct-brand-1000); }
+
+.ps {
+  --ink: var(--ct-brand-1000);
+  --emit: var(--ct-brand-400);
+  --core: var(--ct-brand-100);
+  --roll: var(--ct-danger-500);          /* the roll's flicker, nothing else */
+  --roll-lo: var(--ct-danger-600);
+  --tan: 0.2126;                         /* tan(12deg): the one lean everything shares */
+  --H: max(100dvh, 520px);               /* never a fixed floor above a real laptop's height */
+  --st: 0.49;                            /* the stage's share of the width at the top edge */
+  --stage-top: calc(var(--st) * 100%);
+  --cut: calc(var(--H) * var(--tan));    /* how far the diagonal leans over the full height */
+  /* The stage's own layout */
+  --cxf: 0.41;                           /* the look's centre, as a share of the stage's width */
+  --cx: calc(var(--cxf) * 100%);
+  --feet: calc(var(--H) * 0.6);
+  --hero: min(calc(var(--H) * 0.52), 34vw);
+  --disc: calc(var(--hero) * 0.9);
+  --door-y: calc(var(--feet) - var(--hero) * 0.47);  /* the look's centre: the shutter shuts on it */
+  --deck-bottom: 124px;
+  --alert-h: 0px;
+  /* The bay: the painting, its door centred behind the look (--look-x), hung one of two ways.
+     On its floor (the split): bottom-anchored just past the stage's floor, --bay-k stage heights
+     tall, so the whole door stands in the room with the ceiling lamp beside it, a little below the
+     look, which stands high above the banner. On its door (upright, and on its side): the door's
+     centre on the look's (--door-y), as large as covering the stage takes. Either way it is never
+     smaller than what covers the stage with --bay-m to spare on every side, so no edge of it shows.
+     The page and the stage paint it at the same place (both start at the page's top-left), so it
+     runs on unbroken across the diagonal. A flat ink veil (one colour-mix, never a filter) keeps it
+     a step darker than the look and the console. */
+  --stage-w: calc(100dvw * var(--st));    /* the stage's box, which the painting must cover */
+  --stage-h: var(--H);
+  --look-x: calc(var(--stage-w) * var(--cxf));
+  --bay-img: url(/brand/studio/bay-wide.webp);
+  --bay-ar: 1.7917;                      /* the painting's width over its height */
+  --bay-fx: 0.334;                       /* its door's centre, as shares of its width and height */
+  --bay-fy: 0.47;
+  --bay-k: 1;
+  --bay-m: 16px;
+  --bay-veil: color-mix(in oklch, var(--ct-brand-1000) 28%, transparent);
+  --bay-sx: max(                         /* the height that covers the stage's width */
+    (var(--look-x) + var(--bay-m)) / (var(--bay-fx) * var(--bay-ar)),
+    (var(--stage-w) - var(--look-x) + var(--bay-m)) / ((1 - var(--bay-fx)) * var(--bay-ar)));
+  --bay-s-floor: max(var(--stage-h) * var(--bay-k) + var(--bay-m) * 2, var(--bay-sx));
+  --bay-s-door: max(
+    var(--stage-h) * var(--bay-k),
+    (var(--door-y) + var(--bay-m)) / var(--bay-fy),
+    (var(--stage-h) - var(--door-y) + var(--bay-m)) / (1 - var(--bay-fy)),
+    var(--bay-sx));
+  --bay-s: var(--bay-s-floor);
+  --bay-top: calc(var(--stage-h) + var(--bay-m) - var(--bay-s));
+  --bay:
+    linear-gradient(var(--bay-veil), var(--bay-veil)),
+    var(--bay-img) no-repeat calc(var(--look-x) - var(--bay-s) * var(--bay-fx) * var(--bay-ar)) var(--bay-top) / auto var(--bay-s),
+    var(--ct-brand-1000);
+  /* The roster's wall: deep panels, a dark seam between each, a lit top edge, a rivet in each corner. */
+  --wall:
+    radial-gradient(circle at 18px 20px, var(--ct-brand-800) 0 3px, var(--ct-brand-1000) 3.5px 5px, transparent 5.5px) 0 0 / 50% 236px,
+    radial-gradient(circle at calc(100% - 18px) 20px, var(--ct-brand-800) 0 3px, var(--ct-brand-1000) 3.5px 5px, transparent 5.5px) 0 0 / 50% 236px,
+    linear-gradient(to right, var(--ct-brand-1000) 0 6px, transparent 6px) 0 0 / 50% 100%,
+    linear-gradient(to bottom, var(--ct-brand-1000) 0 6px, var(--ct-brand-800) 6px 8px, transparent 8px) 0 0 / 100% 236px,
+    linear-gradient(to bottom, color-mix(in oklch, var(--ct-brand-950) 70%, var(--ct-brand-900)), var(--ct-brand-950));
+  position: relative;
+  height: var(--H);
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--bay);
+  color: var(--ct-white);
+  font: 400 var(--ct-size-16) / 1.4 var(--ct-font-text);
+  -webkit-font-smoothing: antialiased;
+}
+.ps :focus-visible { outline: 2px solid var(--ct-brand-300); outline-offset: 4px; }
+
+/* One chamfer (top-left and bottom-right cut, concept A's console corner) for every piece that
+   takes it; each sets its own --c. */
+.ps-tab::before,
+.ps-tab__face,
+.ps-slot__key,
+.ps-slot__face,
+.ps-slot__screen,
+.ps-strip__look,
+.ps-strip__look img,
+.ps-tray::before,
+.ps-tray::after {
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+}
+/* One cut-corner ring (an outer edge, a hole) for the cursor, its afterimages, the focus ring and
+   Random's hint: --k its inset, --c its corner, --w its width. */
+.ps-cur::before, .ps-cur::after,
+.ps-hintring::before, .ps-hintring::after,
+.ps-slot:focus-visible::before, .ps-slot:focus-visible::after {
+  --ci: max(0px, var(--c) - var(--w) * 0.414);
+  content: "";
+  position: absolute;
+  inset: var(--k);
+  pointer-events: none;
+  clip-path: polygon(evenodd,
+    var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c), var(--c) 0,
+    calc(var(--w) + var(--ci)) var(--w), calc(100% - var(--w)) var(--w), calc(100% - var(--w)) calc(100% - var(--w) - var(--ci)),
+    calc(100% - var(--w) - var(--ci)) calc(100% - var(--w)), var(--w) calc(100% - var(--w)), var(--w) calc(var(--w) + var(--ci)),
+    calc(var(--w) + var(--ci)) var(--w));
+}
+
+/* ── The diagonal: stacked hard bands, each the same slice a little wider: an emissive light band
+      on a dark seam. ── */
+.ps-split { position: absolute; inset: 0; z-index: calc(var(--ct-z-base) + 1); pointer-events: none; }
+.ps-split i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--stage-top) + var(--o, 0px));
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+}
+.ps-split i:nth-child(1) { --o: 42px; background: var(--ink); }
+.ps-split i:nth-child(2) { --o: 39px; background: var(--ct-brand-900); }
+.ps-split i:nth-child(3) { --o: 35px; background: var(--ct-brand-800); }
+.ps-split i:nth-child(4) { --o: 19px; background: var(--ink); }
+.ps-split i:nth-child(5) { --o: 16px; background: var(--emit); }
+.ps-split i:nth-child(6) { --o: 10px; background: var(--core); }
+.ps-split i:nth-child(7) { --o: 7px; background: var(--emit); }
+.ps-split i:nth-child(8) { --o: 3px; background: var(--ink); }
+
+/* ── The stage ── */
+.ps-stage {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: calc(var(--ct-z-base) + 2);
+  width: var(--stage-top);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+  background: var(--bay);  /* the same picture as the page's, so it lines up across the seam */
+}
+
+/* The roster's floor: a flat drawn perspective grid behind a hard emissive skirting band. */
+.ps-floor .ps-grid-floor { position: absolute; left: calc(70% - 1000px); top: 0; width: 2000px; height: 128px; }
+.ps-grid-floor {
+  overflow: visible;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--ct-white) 22%);
+  mask-image: linear-gradient(to bottom, transparent 0, var(--ct-white) 22%);
+}
+.ps-grid-floor path { fill: none; stroke: color-mix(in oklch, var(--ct-brand-500) 46%, transparent); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.ps-floor::before {
+  content: "";
+  position: absolute;
+  z-index: calc(var(--ct-z-base) + 1);
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 14px;
+  background: linear-gradient(to bottom, var(--ct-brand-900) 0 5px, var(--emit) 5px 9px, var(--core) 9px 10px, var(--emit) 10px 12px, var(--ink) 12px 14px);
+}
+
+/* The hard light cone over the turntable: three nested flat trapezoids from the ceiling. Only where
+   the painting's lamp hangs straight over the look (bay-tall, a phone on its side), so the cone
+   falls from it; in bay-wide the lamp hangs off to the door's right, and a second beam beside its
+   own would read as two lights, so there the painted lamp is the bay's one light. */
+.ps-cone {
+  display: none;
+  position: absolute;
+  left: calc(var(--cx) - var(--disc) * 0.62);
+  width: calc(var(--disc) * 1.24);
+  top: 0;
+  height: calc(var(--feet) + var(--disc) * 0.1);
+  pointer-events: none;
+}
+.ps-cone i { position: absolute; inset: 0; background: color-mix(in oklch, var(--ct-brand-300) 10%, transparent); }
+.ps-cone i:nth-child(1) { clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); }
+.ps-cone i:nth-child(2) { clip-path: polygon(43% 0, 57% 0, 86% 100%, 14% 100%); }
+.ps-cone i:nth-child(3) { clip-path: polygon(46% 0, 54% 0, 70% 100%, 30% 100%); background: color-mix(in oklch, var(--ct-brand-200) 12%, transparent); }
+
+/* The stacked-ring turntable. Feet land on --feet. */
+.ps-podium {
+  position: absolute;
+  left: calc(var(--cx) - var(--disc) * 0.7143);
+  top: calc(var(--feet) - var(--disc) * 0.0867);
+  width: calc(var(--disc) * 1.4286);
+  pointer-events: none;
+}
+.ps-podium__svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ps-podium .k { stroke: var(--ink); stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.tt-pool1 { fill: color-mix(in oklch, var(--ct-brand-400) 20%, transparent); }
+.tt-pool2 { fill: color-mix(in oklch, var(--ct-brand-300) 18%, transparent); }
+.tt-s3 { fill: var(--ct-brand-950); }
+.tt-t3, .tt-s2 { fill: var(--ct-brand-900); }
+.tt-dash { fill: none; stroke: var(--emit); stroke-width: 5; stroke-dasharray: 22 14; vector-effect: non-scaling-stroke; transform-box: fill-box; transform-origin: center; }
+.tt-t2, .tt-s1 { fill: var(--ct-brand-800); }
+.tt-band { fill: none; stroke: var(--emit); stroke-width: 4; }
+.tt-t1 { fill: var(--ct-brand-700); }
+.tt-ring { fill: none; stroke: var(--ct-brand-300); stroke-width: 4; }
+.tt-core { fill: color-mix(in oklch, var(--ct-brand-300) 55%, transparent); }
+/* Locked in: the three rims light, one after another. */
+.tt-lit { fill: none; stroke: var(--core); stroke-width: 6; opacity: 0; }
+.ps[data-saved] .tt-lit { opacity: 1; }
+
+.ps-hero {
+  position: absolute;
+  left: calc(var(--cx) - var(--hero) / 2);
+  top: calc(var(--feet) - var(--hero) * 0.9);
+  width: var(--hero);
+  aspect-ratio: 1;
+  z-index: calc(var(--ct-z-base) + 2);
+  pointer-events: none;
+}
+.ps-hero__img { width: 100%; height: 100%; max-width: none; }
+.ps-print, .ps-print__in { position: absolute; inset: 0; display: block; }
+.ps-print { overflow: hidden; }
+.ps[data-loading] .ps-hero { visibility: hidden; }
+/* The incoming look as a flat hologram, hard scanlines in the bay's light: the tile used only as a
+   mask, so its art is never shown altered. */
+.ps-hero__holo { position: absolute; inset: 0; display: none; }
+.ps[data-rolling] .ps-hero__holo { display: block; }
+.ps[data-rolling] .ps-print { visibility: hidden; }
+.ps-hero__sil {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: repeating-linear-gradient(to bottom, var(--ct-brand-300) 0 4px, var(--ct-brand-600) 4px 7px);
+  -webkit-mask: var(--src) center / contain no-repeat;
+  mask: var(--src) center / contain no-repeat;
+}
+.ps-hero__sil--pop { background: var(--ink); transform: translate(7px, 6px); }
+
+/* The scan: a hard bright bar, print lines above it, a stepped beam under it. Live picks only;
+   the frozen roll holds it across the hologram. */
+.ps-scan {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: -5px;
+  height: 10px;
+  opacity: 0;
+  background: linear-gradient(to bottom, var(--ct-brand-300) 0 3px, var(--ct-white) 3px 7px, var(--ct-brand-300) 7px 10px);
+  box-shadow: 0 0 0 2px var(--ink);
+  pointer-events: none;
+}
+.ps-scan::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 2px);
+  height: 44px;
+  background: repeating-linear-gradient(to bottom, transparent 0 5px, color-mix(in oklch, var(--ct-brand-200) 34%, transparent) 5px 7px);
+}
+.ps-scan::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 2px);
+  height: 40px;
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--ct-brand-300) 30%, transparent) 0 18px, color-mix(in oklch, var(--ct-brand-300) 14%, transparent) 18px 40px);
+}
+.ps[data-rolling] .ps-scan { opacity: 1; transform: translateY(calc(var(--hero) * 0.56)); }
+
+/* The hand-off: eight blades, each a hard half-plane edged in ink and light, close over the stage
+   around the look's centre (--door-y), so the opening keeps the look whole. Where the painting hangs
+   on its door that is the painted door's centre too, and the blades shut it; on the split the door
+   stands a little lower and the blades sweep over it. Shown only once a look is locked in; the
+   still holds them half shut. */
+.ps-shutter { position: absolute; inset: 0; z-index: calc(var(--ct-z-base) + 3); overflow: hidden; pointer-events: none; visibility: hidden; }
+.ps[data-saved] .ps-shutter { visibility: visible; }
+.ps-shutter__spin { position: absolute; inset: 0; transform-origin: var(--cx) var(--door-y); transform: rotate(14deg); }
+.ps-shutter i { position: absolute; left: var(--cx); top: var(--door-y); width: 0; height: 0; transform: rotate(calc(var(--k) * 45deg)); }
+.ps-shutter b {
+  position: absolute;
+  left: -150vmax;
+  top: 0;
+  width: 300vmax;
+  height: 200vmax;
+  background: var(--ct-brand-800);
+  box-shadow: inset 0 4px 0 var(--ink), inset 0 8px 0 var(--emit), inset 0 11px 0 var(--ink);
+  transform: translateY(calc(var(--hero) * 0.4)); /* the settled still: half shut */
+}
+.ps-shutter i:nth-child(even) b { background: color-mix(in oklch, var(--ct-brand-800) 55%, var(--ct-brand-700)); }
+
+/* The name banner: P1 flag, the state word, the group, then the name, huge, on a skewed console plate. */
+.ps-title {
+  /* The name plate runs off the screen's left edge by --bleed. The box itself starts at the edge
+     and its in-flow children carry the bleed, so nothing positioned escapes the page's clip. */
+  --bleed: 18px;
+  position: absolute;
+  left: 0;
+  right: calc(var(--cut) * 0.7 + 18px);
+  top: calc(var(--feet) + var(--disc) * 0.16);
+  z-index: calc(var(--ct-z-base) + 4);
+}
+.ps-title__tags {
+  position: relative;
+  z-index: calc(var(--ct-z-base) + 1);
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 0 0 -4px calc(46px - var(--bleed));
+}
+.ps-flag,
+.ps-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  color: var(--ct-white);
+  font: 700 var(--ct-size-16) / 1 var(--ct-font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 0 0 3px var(--ink), 0 5px 0 3px var(--ink);
+  transform: skewX(-12deg);
+}
+/* P1 and trying on share the cursor's blue: ink words on the bay's brightest light. */
+.ps-flag {
+  padding: 0 12px;
+  font-size: var(--ct-size-19);
+  letter-spacing: 0.02em;
+  background: var(--ct-brand-200);
+  color: var(--ink);
+  box-shadow: inset 0 2px 0 var(--ct-white), 0 0 0 3px var(--ink), 0 5px 0 3px var(--ink);
+}
+.ps-chip svg { width: 18px; height: 18px; flex: none; }
+.ps-chip--try { background: var(--ct-brand-300); color: var(--ink); box-shadow: inset 0 2px 0 var(--ct-brand-100), 0 0 0 3px var(--ink), 0 5px 0 3px var(--ink); }
+.ps-chip--wear { background: var(--ct-success-700); box-shadow: inset 0 2px 0 var(--ct-success-500), 0 0 0 3px var(--ink), 0 5px 0 3px var(--ink); }
+.ps-chip--roll { background: var(--ct-brand-950); color: var(--ct-white); }
+.ps-chip--roll .ps-die { color: var(--roll); }
+.ps-chip--roll .ps-die__pips { fill: var(--ct-white); }
+/* No look picked yet (or the looks still loading): an invitation, not a status, so an outlined plate. */
+.ps-chip--none, .ps-chip--load { background: var(--ct-brand-950); color: var(--ct-brand-100); box-shadow: inset 0 0 0 2px var(--emit), 0 0 0 3px var(--ink), 0 5px 0 3px var(--ink); }
+.ps-id {
+  align-self: center;
+  margin-left: 4px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--ct-brand-1000);
+  box-shadow: 0 0 0 2px var(--ct-brand-300);
+  color: var(--ct-brand-100);
+  font: 700 var(--ct-size-12) / 1 var(--ct-font-code);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: skewX(-12deg);
+}
+.ps-id[hidden] { display: none; }
+
+.ps-banner {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  padding: 14px 40px 14px 60px;
+  border-radius: 8px;
+  /* The emissive top edge is the plate's own top layer, under its 2px ring (so 2px taller). */
+  --edge: linear-gradient(to bottom, var(--emit) 0 6px, var(--core) 6px 8px, var(--emit) 8px 11px, transparent 11px);
+  background: var(--edge), linear-gradient(in oklch to bottom, var(--ct-brand-700), var(--ct-brand-900));
+  box-shadow: inset 0 0 0 2px var(--ct-brand-600), 0 0 0 3px var(--ink), 0 10px 0 3px var(--ink);
+  transform: skewX(-12deg);
+  white-space: nowrap;
+}
+.ps-title .ps-banner { margin-left: calc(var(--bleed) * -1); max-width: calc(100% + var(--bleed)); }
+.ps-banner__text {
+  position: relative;
+  display: block;
+  color: var(--ct-white);
+  font: 700 var(--fit, calc(var(--ct-size-16) * 4)) / 1 var(--ct-font-display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  -webkit-text-stroke: 7px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0 5px 0 var(--ct-brand-700);
+}
+/* LOCKED IN: a stamp that lands on the banner's end. Green, like everything you wear. */
+.ps-stamp {
+  position: absolute;
+  z-index: calc(var(--ct-z-base) + 2);
+  right: -22px;
+  top: -30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px 7px 10px;
+  border-radius: 8px;
+  background: var(--ct-success-700);
+  box-shadow: inset 0 0 0 2px var(--ct-success-500), 0 0 0 3px var(--ink), 0 5px 0 3px var(--ink);
+  color: var(--ct-white);
+  font: 700 var(--ct-size-24) / 1 var(--ct-font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transform: skewX(12deg) rotate(-7deg);
+  visibility: hidden;
+}
+.ps-stamp svg { width: 22px; height: 22px; }
+.ps[data-saved] .ps-stamp { visibility: visible; }
+.ps[data-saved] .ps-banner { z-index: calc(var(--ct-z-base) + 2); } /* the stamp lands over the tags */
+.ps[data-saved] .ps-title__tags { visibility: hidden; } /* the stamp takes their place: one message, never a half-covered chip */
+
+/* Editing, and trying something else on: the saved look stays pinned on the stage. */
+.ps-wearing {
+  position: absolute;
+  top: 20px;
+  right: calc(var(--cut) * 0.04 + 66px);
+  z-index: calc(var(--ct-z-base) + 6);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 16px 7px 7px;
+  border-radius: 14px;
+  background: var(--ct-brand-950);
+  box-shadow: 0 0 0 3px var(--ink), 0 6px 0 3px var(--ink);
+}
+.ps-wearing[hidden] { display: none; }
+.ps-wearing__slot {
+  display: block;
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 10px;
+  background: linear-gradient(in oklch to bottom, var(--ct-brand-50), var(--ct-brand-200));
+  box-shadow: 0 0 0 3px var(--ct-success-500);
+  overflow: hidden;
+}
+.ps-wearing__slot img { width: 100%; height: 100%; }
+.ps-wearing__text { display: grid; gap: 6px; justify-items: start; }
+.ps-wearing .ps-chip { height: 24px; padding: 0 9px; font-size: var(--ct-size-12); box-shadow: inset 0 2px 0 var(--ct-success-500), 0 0 0 2px var(--ink); }
+.ps-wearing .ps-chip svg { width: 14px; height: 14px; }
+.ps-wearing__name { font: 700 var(--ct-size-19) / 1 var(--ct-font-display); white-space: nowrap; }
+
+/* ── The top bar: the EyeBot chip (first login, not a link) or Back (editing), and the sound key. ── */
+.ps-top { position: absolute; top: 18px; left: 18px; z-index: calc(var(--ct-z-base) + 7); display: flex; align-items: center; gap: 12px; }
+.ps-eb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px 0 10px;
+  border-radius: 12px;
+  background: var(--ct-white);
+  box-shadow: 0 0 0 3px var(--ink), 0 5px 0 3px var(--ink);
+  color: var(--ct-brand-800);
+  font: 700 var(--ct-size-19) / 1 var(--ct-font-display);
+}
+.ps-eb { --logo-ink: currentColor; }
+.ps-eb > span:first-child { display: flex; } /* the one <Logo>, inked with the chip */
+.ps-eb svg { display: block; width: 28px; height: 28px; }
+.ps-back, .ps-sound { --key-lift: 5px; }
+.ps-back .gm-key__face, .ps-sound .gm-key__face { min-height: 40px; min-width: 40px; padding: 0 14px; }
+.ps-sound .gm-key__face { padding: 0; }
+.ps-back svg, .ps-sound svg { width: 20px; height: 20px; }
+.ps-sound[aria-pressed="false"] .snd-wave,
+.ps-sound[aria-pressed="true"] .snd-off { display: none; }
+@media (pointer: coarse) {
+  .ps-back .gm-key__face, .ps-sound .gm-key__face { min-height: 44px; min-width: 44px; }
+}
+
+/* ── Iris pops in from the stage's bottom-left corner; her line sits in a comic burst on a solid
+      plate. The burst never runs past the diagonal, however narrow the stage. ── */
+.ps-iris { position: absolute; left: 0; bottom: 0; width: var(--stage-top); height: 0; z-index: calc(var(--ct-z-base) + 6); pointer-events: none; }
+.ps-iris__img {
+  position: absolute;
+  left: -22px;
+  bottom: -34px;
+  width: 206px;
+  max-width: none;
+}
+.ps-bubble {
+  position: absolute;
+  left: 166px;
+  bottom: 34px;
+  width: min(330px, calc(100% - var(--cut) - 190px));
+  min-height: 112px;
+  --say: var(--ct-size-19);
+  container-type: inline-size;
+  display: grid;
+}
+.ps-bubble__burst { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ps-bubble__edge {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.ps-bubble__lip { fill: var(--emit); }
+.ps-bubble { pointer-events: auto; } /* Iris lets taps through; her line is a surface you can see */
+.ps-bubble__line {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* Sized from the bubble, whose width slides with the screen: any line keeps to two rows inside the
+     burst's points, from a 320px phone up. --say is the size's cap, 12px the floor. */
+  padding: 1.75em 12cqi 2.15em 13cqi;
+  background: var(--ct-white); /* the paper: her line fills the bubble, cut to the burst (art.tsx, PAPER) */
+  clip-path: var(--burst);
+  color: var(--ct-ink-950);
+  font: 700 clamp(var(--ct-size-12), 6.2cqi, var(--say)) / 1.24 var(--ct-font-text);
+  text-align: center;
+  text-wrap: balance;
+}
+.ps-bubble__line--dots { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.ps-bubble__line--dots i,
+.ps-strip__dots i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ct-brand-600);
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.ps-bubble__line--dots i:nth-of-type(2) { transform: translateY(-6px); }
+
+/* ── The roster ── */
+.ps-roster {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: calc(var(--stage-top) - var(--cut));
+  z-index: calc(var(--ct-z-base) + 0);
+  background: var(--wall);
+}
+/* The floor the keys stand on: a drawn deck, a skirting band on top. */
+.ps-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 128px;
+  overflow: hidden;
+  background: var(--ct-brand-1000);
+}
+
+/* The deck leans with the diagonal: header, tabs and tray all follow the split's edge. It is the
+   container the tabs and the tray's columns size themselves by. */
+.ps-deck {
+  container: deck / inline-size;
+  position: absolute;
+  top: 0;
+  bottom: calc(var(--deck-bottom) + var(--alert-h));
+  left: calc(var(--cut) + 62px);
+  right: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 22px;
+  z-index: calc(var(--ct-z-base) + 1);
+  transform: skewX(-12deg);
+  transform-origin: 0 0;
+}
+.ps-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "t r" "s r";
+  align-items: end;
+  column-gap: 16px;
+  transform: skewX(12deg);
+}
+.ps-head__title {
+  grid-area: t;
+  color: var(--ct-white);
+  /* Shrinks with the deck, so it never runs under the 83 LOOKS readout on a tall, narrow screen. */
+  font: 700 min(var(--ct-size-44), 10cqi - 15px) / 1 var(--ct-font-display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  -webkit-text-stroke: 7px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0 5px 0 var(--ct-brand-700);
+  white-space: nowrap;
+}
+/* The rule, always on screen: one look at a time. */
+.ps-rule { grid-area: s; margin-top: 8px; color: var(--ct-brand-200); font: 600 var(--ct-size-14) / 1.3 var(--ct-font-text); }
+.ps-readout {
+  grid-area: r;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 9px 16px 10px;
+  color: var(--ct-brand-200);
+  font: 700 var(--ct-size-14) / 1 var(--ct-font-code);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: var(--ct-brand-400);
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+.ps-readout::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: calc(var(--ct-z-base) - 1);
+  background: var(--ct-brand-1000);
+  clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+}
+.ps-readout__n { color: var(--ct-white); font-size: var(--ct-size-32); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.ps-readout__roll { display: none; }
+.ps-readout.is-rolling { background: var(--ct-white); }
+.ps-readout.is-rolling .ps-readout__roll { display: inline; color: var(--ct-white); }
+
+/* Tabs: chamfered key caps (the deck does the skew): glyph, name, count; the open one lit from inside. */
+.ps-tabs { display: flex; gap: 12px; padding: 0 2px; }
+.ps-tab {
+  --pointer: var(--emit);
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 3px 3px 9px;
+  border: 0;
+  background: none;
+  color: var(--ct-white);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ps-tab::before {
+  --c: 12px;
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--ct-z-base) - 1);
+  background: linear-gradient(to top, var(--ink) 0 3px, var(--ct-brand-950) 3px 9px, var(--ink) 9px);
+}
+.ps-tab__face {
+  --c: 10.8px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 54px;
+  padding: 0 10px;
+  overflow: hidden;
+  background: linear-gradient(in oklch to bottom, var(--ct-brand-700), var(--ct-brand-800));
+  box-shadow: inset 0 2px 0 var(--ct-brand-600);
+  transition: transform var(--ct-dur-tap) var(--ct-ease-spring);
+}
+.ps-tab__face::before {
+  content: "";
+  position: absolute;
+  inset: 3px 5px 58% 5px;
+  background: color-mix(in oklch, var(--ct-white) 9%, transparent);
+}
+.ps-tab__in { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; transform: skewX(12deg); }
+.ps-tab__ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: var(--ct-brand-950);
+  box-shadow: 0 0 0 2px var(--ink);
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+.ps-tab__ico svg { width: 18px; height: 18px; }
+.ps-tab__name { font: 700 var(--ct-size-19) / 1 var(--ct-font-display); letter-spacing: 0.02em; white-space: nowrap; }
+.ps-tab__n {
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--ct-brand-1000);
+  color: var(--ct-brand-200);
+  font: 700 var(--ct-size-12) / 1 var(--ct-font-code);
+}
+.ps-tab[aria-selected="true"] { z-index: calc(var(--ct-z-base) + 1); }
+.ps-tab[aria-selected="true"] .ps-tab__face {
+  transform: translateY(3px);
+  background: linear-gradient(in oklch to bottom, var(--ct-brand-200), var(--ct-brand-300));
+  box-shadow: inset 0 2px 0 var(--ct-white);
+  color: var(--ink);
+}
+.ps-tab[aria-selected="true"] .ps-tab__ico { background: var(--ink); color: var(--ct-brand-200); }
+.ps-tab[aria-selected="true"] .ps-tab__n { background: var(--ink); color: var(--ct-white); }
+.ps-tab[aria-selected="true"]::after { /* the pointer down into the tray */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 6px);
+  width: 22px;
+  height: 12px;
+  transform: translateX(-50%);
+  background: var(--pointer);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ps-tab[aria-selected="false"]:hover .ps-tab__face { transform: translateY(-2px); }
+}
+.ps-tab:active .ps-tab__face { transform: translateY(5px); }
+.ps-tab__mark {
+  position: absolute;
+  top: -11px;
+  right: -8px;
+  z-index: calc(var(--ct-z-base) + 1);
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 3px var(--ink);
+  font: 700 var(--ct-size-12) / 1 var(--ct-font-display);
+  transform: skewX(12deg);
+}
+.ps-tab__mark[hidden] { display: none; }
+.ps-tab__mark svg { width: 15px; height: 15px; }
+.ps-tab__mark--wear { background: var(--ct-success-700); color: var(--ct-white); }
+.ps-tab__mark--p1 { background: var(--ct-brand-200); color: var(--ink); }
+/* A 1440 laptop's deck: a tab is 145px inside, so its parts close up and the count keeps its edge. */
+@container deck (max-width: 699px) {
+  .ps-tab__face { padding: 0 4px; }
+  .ps-tab__in { gap: 6px; }
+  .ps-tab__ico { width: 26px; height: 26px; }
+  .ps-tab__n { padding: 4px 5px; }
+}
+/* Below a laptop's deck the tabs stay on one row: the glyph goes, the count sits under the name. */
+@container deck (max-width: 639px) {
+  .ps-tab__face { padding: 0 4px; }
+  .ps-tab__ico { display: none; }
+  .ps-tab__in { flex-direction: column; gap: 4px; }
+  .ps-tab__name { font-size: var(--ct-size-16); }
+  .ps-tab__n { padding: 2px 6px; }
+}
+
+/* The tray: concept A's console. Ink shell, a dark lip, a lit top edge, a rivet in each corner,
+   and a recessed screen the slots sit in. The deck leans it into a parallelogram. It is sized to
+   its rows (the script flattens the screens to fit); what can't fit scrolls inside it. */
+.ps-tray { max-height: var(--tray-max, none); }
+.ps-tray {
+  position: relative; /* no stacking context of its own: a picked slot's P1 tag rises over the open tab's pointer */
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 38px 36px 36px;
+}
+.ps-tray.is-measuring { flex-grow: 1; align-self: stretch; }
+.ps-tray::before, .ps-tray::after { content: ""; position: absolute; pointer-events: none; }
+.ps-tray::before { --c: 30px; z-index: calc(var(--ct-z-base) - 2); inset: 0 0 -10px; background: var(--ink); }
+.ps-tray::after {
+  --c: 28.8px;
+  z-index: calc(var(--ct-z-base) - 2);
+  inset: 3px 3px -7px;
+  background:
+    linear-gradient(to top, var(--ct-brand-950) 0 10px, transparent 10px),
+    linear-gradient(to bottom, var(--ct-brand-600) 0 3px, transparent 3px),
+    linear-gradient(in oklch to bottom, var(--ct-brand-800), var(--ct-brand-900));
+}
+.ps-tray__bay {
+  position: absolute;
+  inset: 22px;
+  z-index: calc(var(--ct-z-base) - 1);
+  border-radius: 4px;
+  background:
+    linear-gradient(to bottom, var(--ct-brand-1000) 0 6px, transparent 6px),
+    repeating-linear-gradient(90deg, color-mix(in oklch, var(--ct-brand-800) 45%, transparent) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(180deg, color-mix(in oklch, var(--ct-brand-800) 45%, transparent) 0 1px, transparent 1px 28px),
+    var(--ct-brand-1000);
+  box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px var(--ct-brand-700);
+}
+.ps-rivet {
+  position: absolute;
+  z-index: calc(var(--ct-z-base) - 1);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--ct-brand-300) 0 2px, var(--ct-brand-600) 2.5px);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.ps-rivet--tl { left: 6px; top: 36px; }
+.ps-rivet--tr { right: 6px; top: 6px; }
+.ps-rivet--bl { left: 6px; bottom: 6px; }
+.ps-rivet--br { right: 36px; bottom: 6px; }
+.ps-tray__scroll {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: -30px -32px;
+  padding: 30px 32px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ct-brand-600) transparent;
+}
+/* More below: the bay's floor fades up over the peeking row, a chevron in it. */
+.ps-more {
+  position: absolute;
+  z-index: calc(var(--ct-z-base) + 3);
+  left: 25px;
+  right: 25px;
+  bottom: 25px;
+  height: 58px;
+  display: none;
+  place-items: end center;
+  padding-bottom: 4px;
+  background: linear-gradient(to bottom, transparent, var(--ct-brand-1000) 80%);
+  color: var(--ct-brand-100);
+  pointer-events: none;
+}
+.ps-tray[data-more] .ps-more { display: grid; }
+.ps-more svg { width: 28px; height: 28px; padding: 4px; border-radius: 50%; background: var(--ct-brand-700); box-shadow: 0 0 0 2px var(--ink); transform: skewX(12deg); }
+/* Loading: empty screens, and the console says so. */
+.ps-loading {
+  position: absolute;
+  z-index: calc(var(--ct-z-base) + 3);
+  left: 50%;
+  top: 42%;
+  display: none;
+  padding: 12px 22px;
+  border-radius: 10px;
+  background: var(--ct-brand-950);
+  box-shadow: inset 0 0 0 2px var(--emit), 0 0 0 3px var(--ink), 0 5px 0 3px var(--ink);
+  color: var(--ct-brand-100);
+  font: 700 var(--ct-size-19) / 1 var(--ct-font-display);
+  white-space: nowrap;
+  transform: translate(-50%, -50%) skewX(12deg);
+}
+.ps[data-loading] .ps-loading { display: block; }
+.ps[data-loading] :is(.ps-slot__img, .ps-slot__tag, .ps-rand__q, .ps-slot--rand .ps-die) { visibility: hidden; }
+
+/* The grid. Columns per group fill the console: on a laptop Outfits 5 (20 with Random, 5×4), Hats 6
+   (24, 6×4), Extras 4 (16, 4×4), Faces 8 (15 then 12); then 6 for Faces, then 4 for all, and on a
+   phone 3 (Faces 4). Every last row holds at least half a row. */
+.ps-grid {
+  --cols: 5;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 16px 14px;
+  align-content: start;
+}
+.ps-panel[data-group="hats"] .ps-grid { --cols: 6; }
+.ps-panel[data-group="extras"] .ps-grid { --cols: 4; }
+.ps-panel[data-group="faces"] .ps-grid { --cols: 8; gap: 12px 10px; }
+.ps-panel[data-group="faces"] .ps-slot__screen { margin: 4px 4px 0; }
+.ps-group { display: contents; }
+.ps-sub {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 20px; /* clear of a picked slot's P1 tag */
+  color: var(--ct-brand-200);
+  font: 700 var(--ct-size-14) / 1 var(--ct-font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transform: skewX(12deg);
+}
+.ps-sub::after { content: ""; flex: 1; height: 3px; background: var(--ct-brand-700); }
+.ps-sub__n { padding: 3px 6px; border-radius: 5px; background: var(--ct-brand-1000); font: 700 var(--ct-size-12) / 1 var(--ct-font-code); letter-spacing: 0.04em; }
+.ps-grid > .ps-sub:not(:first-child) { margin-top: 6px; }
+@container deck (max-width: 619px) {
+  .ps-panel[data-group="faces"] .ps-grid { --cols: 6; }
+}
+@container deck (max-width: 519px) {
+  .ps-panel .ps-grid, .ps-panel[data-group] .ps-grid { --cols: 4; }
+  .ps-readout.is-rolling :is(.ps-readout__n, .ps-readout__of) { display: none; } /* rolling: the word alone, clear of the title */
+}
+@container deck (max-width: 420px) {
+  .ps-panel .ps-grid, .ps-panel[data-group] .ps-grid { --cols: 3; }
+  .ps-panel[data-group="faces"] .ps-grid { --cols: 4; }
+  /* Extras: 15 and the Random key make 16, one over at 3 a row, so Random takes two places. */
+  .ps-panel[data-group="extras"] .ps-slot--rand { grid-column: span 2; }
+  .ps-panel[data-group="extras"] .ps-rand__screen { aspect-ratio: auto; flex: 1 1 0; min-height: 0; }
+}
+
+/* ── The slot: a cut-corner toy key, a recessed screen with the painted tile, a name tag. ── */
+.ps-slot {
+  position: relative;
+  z-index: calc(var(--ct-z-base) + 0);
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: center;
+  cursor: pointer;
+  transform: skewX(12deg);
+  -webkit-tap-highlight-color: transparent;
+}
+.ps-slot__key {
+  --c: 14px;
+  display: flex;
+  height: 100%;
+  padding: 3px 3px 8px;
+  background: linear-gradient(to top, var(--ink) 0 3px, var(--lipc, var(--ct-brand-950)) 3px 8px, var(--ink) 8px);
+}
+.ps-slot__face {
+  --c: 12.8px;
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: linear-gradient(in oklch to bottom, var(--ct-brand-700), var(--ct-brand-800));
+  box-shadow: inset 0 0 0 2px var(--rim, var(--ct-brand-600));
+  transition: transform var(--ct-dur-tap) var(--ct-ease-spring);
+}
+.ps-slot__face::before { /* gloss */
+  content: "";
+  position: absolute;
+  inset: 3px 5px auto 5px;
+  height: 22%;
+  pointer-events: none;
+  background: color-mix(in oklch, var(--ct-white) 10%, transparent);
+}
+/* The screen: square, or flattened (--sh) where the console must fit its rows. */
+.ps-slot__screen {
+  --c: 9px;
+  position: relative;
+  z-index: calc(var(--ct-z-base) + 1);
+  display: flex;
+  justify-content: center;
+  aspect-ratio: 1 / var(--sh, 1);
+  margin: 5px 5px 0;
+  overflow: hidden;
+  background:
+    linear-gradient(to bottom, var(--ct-brand-1000) 0 5px, transparent 5px),
+    repeating-linear-gradient(180deg, transparent 0 5px, color-mix(in oklch, var(--ct-brand-700) 26%, transparent) 5px 6px),
+    radial-gradient(circle at 50% 108%, var(--ct-brand-800) 0 38%, transparent 38.5%),
+    var(--ct-brand-950);
+}
+/* The tile, square, centred on what its group changes (--fx, --fy) and scaled (--fs). */
+.ps-slot__img {
+  display: block;
+  flex: none;
+  height: 100%;
+  width: auto;
+  aspect-ratio: 1;
+  max-width: none;
+  object-fit: contain;
+  transform: scale(var(--fs, 1)) translate(calc(50% - var(--fx, 50%)), calc(50% - var(--fy, 50%)));
+}
+.ps-slot__tag {
+  position: relative;
+  z-index: calc(var(--ct-z-base) + 2);
+  display: grid;
+  place-items: center;
+  margin-top: auto;
+  min-height: 26px;
+  padding: 5px 3px 6px;
+  color: var(--ct-white);
+  font: 600 var(--ct-size-12) / 1.08 var(--ct-font-display);
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ps-slot:hover .ps-slot__face { transform: translateY(-2px); }
+}
+.ps-slot:active .ps-slot__face { transform: translateY(6px); }
+
+/* Each slot is its own layer: afterimages sit under the cursor, the cursor over everything, the
+   focus ring around the cursor, under its P1 tag. */
+.ps-slot:has(.ps-cur--ghost) { z-index: calc(var(--ct-z-base) + 1); }
+.ps-slot.is-picked, .ps-slot.is-hop { z-index: calc(var(--ct-z-base) + 3); }
+/* The visible ring is the chamfered one below. The outline is transparent on purpose: forced
+   colours (Windows high contrast) paint the pseudo-element ring away and force an outline's
+   colour, so there it becomes the ring. */
+.ps-slot:focus-visible { z-index: calc(var(--ct-z-base) + 4); outline: 2px solid transparent; outline-offset: 14px; }
+.ps-slot.is-picked { --lipc: var(--ct-brand-500); --rim: var(--ct-brand-200); }
+.ps-slot.is-picked .ps-slot__face { background: linear-gradient(in oklch to bottom, var(--ct-brand-600), var(--ct-brand-700)); }
+.ps-slot.is-picked .ps-slot__screen {
+  background:
+    linear-gradient(to bottom, var(--ct-brand-1000) 0 5px, transparent 5px),
+    repeating-linear-gradient(180deg, transparent 0 5px, color-mix(in oklch, var(--ct-brand-400) 22%, transparent) 5px 6px),
+    radial-gradient(circle at 50% 108%, var(--ct-brand-700) 0 42%, transparent 42.5%),
+    var(--ct-brand-900);
+}
+.ps-slot.is-picked .ps-slot__tag { background: var(--ct-brand-200); color: var(--ink); }
+.ps-slot.is-worn { --lipc: var(--ct-success-700); --rim: var(--ct-success-500); }
+.ps-slot.is-worn .ps-slot__face { box-shadow: inset 0 0 0 4px var(--ct-success-500); }
+
+/* The P1 cursor: a cut-corner frame in the bay's bright blue and white, edged in ink, its tag on
+   the top bar. */
+.ps-cur {
+  --fw: 8px;
+  position: absolute;
+  inset: -12px -12px -11px;
+  z-index: calc(var(--ct-z-base) + 4);
+  pointer-events: none;
+}
+.ps-cur::before { --k: 0px; --c: 19px; --w: calc(var(--fw) + 6px); background: var(--ink); }
+.ps-cur::after {
+  --k: 3px;
+  --c: 17.8px;
+  --w: var(--fw);
+  background:
+    linear-gradient(to bottom, var(--ct-white) 0 3px, transparent 3px),
+    linear-gradient(in oklch to bottom, var(--ct-brand-200), var(--ct-brand-400));
+}
+.ps-cur__tag {
+  position: absolute;
+  z-index: calc(var(--ct-z-base) + 1);
+  left: -18px;
+  top: -18px;
+  padding: 4px 11px 5px;
+  border-radius: 7px;
+  background: var(--ct-brand-200);
+  box-shadow: inset 0 2px 0 var(--ct-white), 0 0 0 3px var(--ink), 0 4px 0 3px var(--ink);
+  color: var(--ink);
+  font: 700 var(--ct-size-19) / 1 var(--ct-font-display);
+  transform: skewX(-12deg);
+}
+/* Rolling: the cursor flicks slot to slot in red (tilted mid-hop); the slots it just left keep crisp
+   afterimages in the same red, fading, thinner each step. No blur, no flash. */
+.ps-cur--hop { transform: translateX(-4px) rotate(-3deg); }
+.ps-cur--hop::after { background: linear-gradient(in oklch to bottom, var(--roll), var(--roll-lo)); }
+.ps-cur--hop .ps-cur__tag { background: var(--roll-lo); box-shadow: 0 0 0 3px var(--ink), 0 4px 0 3px var(--ink); color: var(--ct-white); }
+.ps-cur--ghost::after { background: var(--roll-lo); }
+.ps-cur--ghost[data-n="0"] { --fw: 6px; opacity: 0.7; }
+.ps-cur--ghost[data-n="1"] { --fw: 5px; opacity: 0.45; }
+.ps-cur--ghost[data-n="2"] { --fw: 4px; opacity: 0.25; }
+
+/* Keyboard focus: a second ring 14px outside the cursor, in light blue between ink edges, so a
+   picked and focused slot never looks like a picked one. */
+.ps-slot:focus-visible::before { --k: -26px; --c: 27px; --w: 8px; z-index: calc(var(--ct-z-base) + 3); background: var(--ink); }
+.ps-slot:focus-visible::after { --k: -24px; --c: 26px; --w: 4px; z-index: calc(var(--ct-z-base) + 3); background: var(--ct-brand-200); }
+
+/* Gold key pressed with nothing to save: the open group's Random key is ringed in white. */
+.ps-hintring { position: absolute; inset: -12px -12px -11px; z-index: calc(var(--ct-z-base) + 4); display: none; pointer-events: none; }
+.ps-slot--rand.is-hint .ps-hintring { display: block; }
+.ps-hintring::before { --k: 0px; --c: 19px; --w: 12px; background: var(--ink); }
+.ps-hintring::after { --k: 3px; --c: 17.8px; --w: 6px; background: var(--ct-white); }
+
+/* Wearing: a WEARING badge with a tick. */
+.ps-wear {
+  position: absolute;
+  top: -13px;
+  right: -10px;
+  z-index: calc(var(--ct-z-base) + 5);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px 3px 3px;
+  border-radius: 999px;
+  background: var(--ct-success-700);
+  box-shadow: 0 0 0 3px var(--ink), 0 4px 0 3px var(--ink);
+  color: var(--ct-white);
+  font: 700 var(--ct-size-12) / 1 var(--ct-font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ps-wear[hidden] { display: none; }
+.ps-wear__tick { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ct-white); color: var(--ct-success-700); }
+.ps-wear__tick svg { width: 14px; height: 14px; }
+
+/* RANDOM: the "?" key at the head of each group; it rolls within its group. */
+.ps-rand__screen {
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  background:
+    repeating-linear-gradient(90deg, color-mix(in oklch, var(--ct-brand-700) 50%, transparent) 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(180deg, color-mix(in oklch, var(--ct-brand-700) 50%, transparent) 0 1px, transparent 1px 14px),
+    var(--ct-brand-1000);
+}
+.ps-rand__q {
+  position: relative;
+  color: var(--ct-brand-300);
+  font: 700 min(64px, 78cqi) / 1 var(--ct-font-display);
+  -webkit-text-stroke: min(8px, 10cqi) var(--ct-brand-700);
+  paint-order: stroke fill;
+  text-shadow: 0 min(5px, 6cqi) 0 var(--ct-brand-700);
+  transform: translate(-6%, 4%) rotate(-8deg);
+}
+.ps-slot--rand .ps-die {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: min(22px, 30cqi);
+  height: min(22px, 30cqi);
+  color: var(--ct-brand-300);
+  transform: rotate(14deg);
+}
+.ps-die__pips { fill: var(--ink); }
+
+/* ── The bar: the save error when there is one, then the keys. Upright, a strip above them carries
+      the look and Iris's line while the stage is scrolled away. ── */
+.ps-bar {
+  position: absolute;
+  left: calc(var(--stage-top) - var(--cut) + 40px);
+  right: 30px;
+  bottom: 26px;
+  z-index: calc(var(--ct-z-base) + 5);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+.ps-keys { display: flex; align-items: flex-end; gap: 16px; max-width: 100%; }
+.ps-dice { --key-lift: 7px; font-size: var(--ct-size-19); }
+.ps-dice .gm-key__face { min-height: 62px; padding: 0 22px; }
+.ps-dice .ps-die { width: 28px; height: 28px; color: var(--ct-brand-600); }
+.ps-dice .ps-die__pips { fill: var(--ct-white); }
+.ps-dice[aria-disabled="true"] { cursor: not-allowed; }
+.ps-dice[aria-disabled="true"] .gm-key__face { background: var(--ct-ink-200); color: var(--ct-ink-600); }
+.ps-go { --key-lift: 9px; --go-h: 72px; flex: 0 1 400px; min-width: 0; font-size: calc(var(--ct-size-16) * 1.75); letter-spacing: 0.05em; }
+.ps-go .gm-key__face { min-height: var(--go-h); padding: 0 26px; }
+.ps-go .gm-key__label { gap: 14px; }
+.ps-go__p1 {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--ct-brand-200);
+  box-shadow: inset 0 2px 0 var(--ct-white), 0 0 0 2px var(--ink);
+  color: var(--ink);
+  font-size: var(--ct-size-16);
+  letter-spacing: 0.04em;
+  transform: skewX(-12deg);
+}
+.ps-go__arrows svg { width: 28px; height: 28px; color: var(--ct-lumen-900); }
+/* Nothing to save yet: the gold key is an empty dashed slot where it will sit. Still focusable, so
+   pressing it lets the slot (and Iris) say what to do. */
+.ps-keys .ps-go[aria-disabled="true"]:not(.is-saving) {
+  padding-bottom: 0;
+  border: 3px dashed var(--ct-lumen-500);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ct-lumen-100);
+  cursor: not-allowed;
+}
+.ps .ps-keys .ps-go[aria-disabled="true"]:not(.is-saving) .gm-key__face {
+  min-height: calc(var(--go-h) + var(--key-lift) - 6px);
+  background: transparent;
+  transform: none;
+}
+.ps-keys .ps-go[aria-disabled="true"]:not(.is-saving) .gm-key__face::before,
+.ps-keys .ps-go[aria-disabled="true"]:not(.is-saving) .gm-key__face::after { display: none; }
+.ps-keys .ps-go[aria-disabled="true"] .ps-go__p1 { background: transparent; box-shadow: inset 0 0 0 2px var(--ct-lumen-500); color: var(--ct-lumen-100); }
+.ps-keys .ps-go[aria-disabled="true"] .ps-go__arrows svg { color: var(--ct-lumen-500); }
+/* Pressed with nothing to save: for two seconds the slot's edge turns solid and it says why. */
+.ps-keys .ps-go.is-need[aria-disabled="true"] { border-style: solid; color: var(--ct-white); }
+.ps-go.is-need :is(.ps-go__p1, .ps-go__arrows) { display: none; }
+/* Saving: the key stays pressed down, and says so. */
+.ps-go.is-saving { cursor: progress; }
+.ps-go.is-saving .gm-key__face { transform: translateY(var(--key-lift)); }
+.ps-go.is-saving :is(.ps-go__p1, .ps-go__arrows) { display: none; }
+.ps[data-saving] .ps-roster .ps-slot { opacity: 0.6; }
+
+/* The save error: a light plate with a red band, read out once (role="alert"). */
+.ps-alertslot:empty { display: none; }
+.ps-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(100%, 560px);
+  padding: 11px 16px 11px 12px;
+  border-radius: 12px;
+  background: linear-gradient(to right, var(--ct-danger-600) 0 8px, var(--ct-danger-50) 8px);
+  box-shadow: 0 0 0 3px var(--ink), 0 6px 0 3px var(--ink);
+  color: var(--ct-ink-950);
+  font: 700 var(--ct-size-16) / 1.3 var(--ct-font-text);
+}
+.ps-alert svg { flex: none; width: 30px; height: 30px; margin-left: 6px; color: var(--ct-danger-600); }
+.ps-alert span { text-wrap: balance; }
+.ps-alert .al-bang { fill: none; stroke: var(--ct-white); stroke-width: 2.8; stroke-linecap: round; }
+.ps-alert .al-dot { fill: var(--ct-white); }
+.ps[data-error] { --alert-h: 80px; }
+.ps-strip { display: none; }
+
+/* ═══ A shorter laptop or an iPad sideways (≤ 820 tall): a smaller stage cast; the tray fits its
+       rows or scrolls inside its console. ═══ */
+@media (max-height: 820px) and (min-width: 951px) {
+  .ps { --feet: calc(var(--H) * 0.57); --hero: min(calc(var(--H) * 0.47), 34vw); --deck-bottom: 112px; }
+  .ps-banner__text { font-size: var(--fit, calc(var(--ct-size-16) * 3.25)); }
+  .ps-iris__img { width: 172px; bottom: -30px; }
+  .ps-bubble { left: 140px; bottom: 26px; width: min(300px, calc(100% - var(--cut) - 160px)); min-height: 104px; --say: var(--ct-size-16); }
+  .ps-deck { gap: 14px; padding-top: 18px; }
+  .ps-head__title { font-size: min(var(--ct-size-32), 10cqi - 15px); }
+  .ps-rule { margin-top: 6px; }
+  .ps-readout__n { font-size: var(--ct-size-24); }
+  .ps-tab__face { height: 50px; }
+  .ps-tray { padding: 34px 32px 32px; }
+  .ps-tray__bay { inset: 20px; }
+  .ps-dice .gm-key__face { min-height: 56px; padding: 0 18px; }
+  .ps-go { --go-h: 64px; font-size: var(--ct-size-24); }
+  .ps[data-error] { --alert-h: 74px; }
+}
+/* A short laptop window (≤ 700 tall: 1280×580, 1366×625): a compact cast, so the gold key and its lip
+   always show. Below 520 the page scrolls rather than clip. */
+@media (max-height: 700px) and (min-width: 951px) {
+  .ps { --feet: calc(var(--H) * 0.58); --hero: min(40dvh, 30vw); --deck-bottom: 96px; }
+  .ps-top { top: 12px; left: 12px; }
+  .ps-title__tags { gap: 8px; margin-left: calc(36px - var(--bleed)); }
+  .ps-flag, .ps-chip { height: 28px; padding: 0 10px; font-size: var(--ct-size-14); box-shadow: 0 0 0 3px var(--ink), 0 4px 0 3px var(--ink); }
+  .ps-flag { font-size: var(--ct-size-16); box-shadow: inset 0 2px 0 var(--ct-white), 0 0 0 3px var(--ink), 0 4px 0 3px var(--ink); }
+  .ps-banner { padding: 10px 30px 10px 44px; box-shadow: inset 0 0 0 2px var(--ct-brand-600), 0 0 0 3px var(--ink), 0 8px 0 3px var(--ink); }
+  .ps-banner__text { font-size: var(--fit, calc(var(--ct-size-16) * 2.5)); -webkit-text-stroke-width: 6px; text-shadow: 0 4px 0 var(--ct-brand-700); }
+  .ps-iris__img { width: 120px; left: -16px; bottom: -22px; }
+  .ps-bubble { left: 100px; bottom: 12px; width: min(300px, calc(100% - var(--cut) - 120px)); min-height: 80px; --say: var(--ct-size-14); }
+  .ps-wearing { top: 12px; padding: 5px 12px 5px 5px; gap: 9px; }
+  .ps-wearing__slot { width: 44px; height: 44px; }
+  .ps-wearing__name { font-size: var(--ct-size-16); }
+  .ps-deck { gap: 10px; padding-top: 12px; }
+  .ps-head__title { font-size: calc(var(--ct-size-16) * 1.75); -webkit-text-stroke-width: 6px; text-shadow: 0 4px 0 var(--ct-brand-700); }
+  .ps-rule { margin-top: 4px; }
+  .ps-readout { padding: 7px 12px 8px; }
+  .ps-readout__n { font-size: var(--ct-size-19); }
+  .ps-tab__face { height: 44px; }
+  .ps-tray { padding: 28px 28px 26px; }
+  .ps-tray__bay { inset: 16px; }
+  .ps-tray__scroll { margin: -24px -26px; padding: 24px 26px; }
+  .ps-more { left: 19px; right: 19px; bottom: 19px; }
+  .ps-bar { bottom: 16px; gap: 10px; }
+  .ps-dice { font-size: var(--ct-size-16); --key-lift: 6px; }
+  .ps-dice .gm-key__face { min-height: 50px; padding: 0 16px; }
+  .ps-go { --go-h: 56px; --key-lift: 7px; font-size: calc(var(--ct-size-16) * 1.375); }
+  .ps-alert { padding: 8px 14px 8px 10px; font-size: var(--ct-size-14); }
+  .ps[data-error] { --alert-h: 62px; }
+}
+@media (max-height: 519px) and (min-width: 951px) {
+  :root:has(.ps), :root:has(.ps) body { overflow-y: auto; }
+}
+/* Narrower than a laptop: the stage gives the roster a little more room. */
+@media (max-width: 1150px) and (min-width: 951px) and (orientation: landscape) {
+  .ps { --st: 0.46; }
+  .ps-iris__img { width: 140px; left: -18px; bottom: -26px; }
+  .ps-bubble { left: 108px; bottom: 24px; width: min(250px, calc(100% - var(--cut) * 0.88 - 120px)); }
+  .ps-dice { font-size: var(--ct-size-16); }
+  .ps-go { font-size: calc(var(--ct-size-16) * 1.3125); }
+  .ps-go .gm-key__face { padding: 0 18px; }
+}
+
+/* ═══ A big screen: the stage cast grows into the room rather than floating in it. ═══ */
+@media (min-width: 1700px) and (min-height: 1000px) {
+  .ps { --hero: min(calc(var(--H) * 0.55), 34vw); --feet: calc(var(--H) * 0.585); }
+  .ps-title__tags { margin-left: calc(52px - var(--bleed)); }
+  .ps-flag, .ps-chip { height: 40px; font-size: var(--ct-size-19); }
+  .ps-flag { font-size: var(--ct-size-24); }
+  .ps-id { font-size: var(--ct-size-14); }
+  .ps-banner { padding: 16px 48px 16px 68px; }
+  .ps-banner__text { font-size: var(--fit, calc(var(--ct-size-16) * 5.25)); -webkit-text-stroke-width: 8px; text-shadow: 0 6px 0 var(--ct-brand-700); }
+  .ps-iris__img { width: 248px; bottom: -40px; }
+  .ps-bubble { left: 200px; bottom: 40px; width: min(380px, calc(100% - var(--cut) - 220px)); min-height: 136px; --say: var(--ct-size-24); }
+}
+
+/* ═══ Upright (tablet, then phone): the stage on top, then the roster; the keys in a fixed bar. ═══ */
+@media (orientation: portrait) and (max-width: 1100px) {
+  :root:has(.ps), :root:has(.ps) body { height: auto; overflow: visible; }
+  /* A slot reached by keyboard scrolls clear of the sticky tabs and the fixed bar (and its strip). */
+  :root:has(.ps) { scroll-padding-block: 76px calc(164px + env(safe-area-inset-bottom, 0px)); }
+  .ps {
+    --stage-h: 548px;
+    --lean: 44px;
+    --cxf: 0.4;
+    --stage-w: 100dvw;  /* the stage is a wide, short band: bay-wide, hung on its door */
+    --bay-s: var(--bay-s-door);
+    --bay-top: calc(var(--door-y) - var(--bay-s) * var(--bay-fy));
+    --hero: 380px;
+    --disc: 340px;
+    --feet: 430px;
+    --bar-h: 92px;    /* the keys' bar */
+    --strip-h: 72px;  /* the strip it grows by while the stage is scrolled away */
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
+    overflow: clip;
+    padding-bottom: calc(var(--bar-h) + var(--strip-h) + env(safe-area-inset-bottom, 0px));
+    background: var(--ct-brand-1000); /* only the stage band shows the painting */
+  }
+  .ps[data-error] { padding-bottom: calc(var(--bar-h) + var(--strip-h) + 84px + env(safe-area-inset-bottom, 0px)); }
+  .ps-split i {
+    inset: 0 0 auto 0;
+    width: auto;
+    height: calc(var(--stage-h) + var(--o, 0px) * 0.55);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--lean)), 0 100%);
+  }
+  .ps-stage {
+    order: -1;
+    position: relative;
+    inset: auto;
+    flex: none;
+    width: 100%;
+    height: var(--stage-h);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--lean)), 0 100%);
+  }
+  .ps-title { --bleed: 16px; right: 24px; top: calc(var(--feet) + 8px); }
+  .ps-banner__text { font-size: var(--fit, calc(var(--ct-size-16) * 3.125)); }
+  .ps-iris { inset: 0 0 auto auto; width: 0; height: 0; }
+  .ps-iris__img { left: auto; right: -30px; bottom: auto; top: 316px; width: 190px; }
+  .ps-bubble { left: auto; right: 14px; bottom: auto; top: 188px; width: 280px; }
+  .ps-bubble__burst { transform: scaleX(-1); }
+  .ps-bubble__line { clip-path: var(--burst-flip); }
+  .ps-wearing { right: 18px; }
+
+  .ps-roster {
+    position: relative;
+    inset: auto;
+    z-index: calc(var(--ct-z-base) + 0);
+    margin-top: calc(-1 * var(--lean));
+    padding: calc(var(--lean) + 26px) 14px 14px;
+  }
+  .ps-floor { display: none; }
+  .ps-deck { position: static; transform: none; padding: 0; gap: 14px; }
+  .ps-head, .ps-slot, .ps-sub, .ps-tab__in, .ps-tab__mark, .ps-more svg { transform: none; }
+  .ps-loading { transform: translate(-50%, -50%); }
+  .ps-head { align-items: center; padding: 0 4px; }
+  .ps-head__title { font-size: var(--ct-size-32); -webkit-text-stroke-width: 6px; }
+  .ps-tab { transform: skewX(-12deg); }
+  .ps-tab__in, .ps-tab__mark { transform: skewX(12deg); }
+  .ps-tray__scroll { overflow: visible; }
+
+  .ps-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: calc(var(--ct-z-base) + 20);
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    background: var(--ct-brand-1000);
+    box-shadow: 0 -3px 0 var(--emit), 0 -6px 0 var(--ink);
+  }
+  .ps-keys { justify-content: flex-end; }
+  .ps-go { flex: 0 1 420px; }
+  .ps-alert { max-width: none; }
+
+  /* The strip: the look on a little screen, and Iris with her line. */
+  .ps[data-stage-off] .ps-strip { display: flex; }
+  .ps-strip { align-items: center; gap: 10px; min-width: 0; }
+  .ps-strip__look {
+    --c: 10px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    padding: 3px;
+    background: var(--ct-brand-200);
+    overflow: hidden;
+  }
+  .ps-strip__look img { --c: 8px; width: 100%; height: 100%; background: var(--ct-brand-950); }
+  .ps-strip__q { display: none; color: var(--ct-white); font: 700 calc(var(--ct-size-16) * 2.125) / 1 var(--ct-font-display); }
+  .ps[data-rolling] .ps-strip__look { background: var(--roll-lo); }
+  .ps[data-rolling] .ps-strip__look img { display: none; }
+  .ps[data-rolling] .ps-strip__q { display: block; }
+  .ps[data-state="wear"] .ps-strip__look { background: var(--ct-success-500); }
+  .ps-strip__say {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 56px;
+    padding: 6px 14px 6px 6px;
+    border-radius: 12px;
+    background: var(--ct-white);
+    box-shadow: 0 0 0 3px var(--ink), 0 4px 0 3px var(--emit);
+    color: var(--ct-ink-950);
+    font: 700 var(--ct-size-14) / 1.25 var(--ct-font-text);
+  }
+  .ps-strip__iris { flex: none; width: 44px; height: 44px; max-width: none; }
+  .ps-strip__line { min-width: 0; }
+  .ps-strip__dots { display: flex; gap: 8px; }
+  .ps-strip__dots i { width: 10px; height: 10px; box-shadow: 0 0 0 2px var(--ink); }
+}
+
+/* ═══ Phone, upright: the stage takes a third of the height (220 to 330px); the h1 and the tabs
+       share one compact band; at the top of the page one full row and at least half the next sit
+       above the bar (two full rows on a tall phone). ═══ */
+@media (max-width: 700px) and (orientation: portrait) {
+  .ps {
+    --stage-h: clamp(220px, 34dvh, 330px);
+    --lean: 14px;
+    --cxf: 0.28;
+    --hero: min(calc(var(--stage-h) - 110px), 40vw);
+    --disc: calc(var(--hero) * 0.92);
+    --feet: calc(var(--stage-h) - 62px);
+    --iris-w: 92px;
+    --bar-h: 84px;
+    --strip-h: 68px;
+  }
+  :root:has(.ps) { scroll-padding-block: 64px calc(152px + env(safe-area-inset-bottom, 0px)); }
+  .ps-split i { height: calc(var(--stage-h) + var(--o, 0px) * 0.4); }
+  .ps-scan::before { height: 26px; }
+  .ps-scan::after { height: 24px; }
+  .ps-top { top: 8px; left: 8px; gap: 8px; }
+  .ps-eb { height: 38px; padding: 0 12px 0 8px; font-size: var(--ct-size-16); }
+  .ps-eb svg { width: 24px; height: 24px; }
+  .ps-back .gm-key__face, .ps-sound .gm-key__face { min-height: 44px; min-width: 44px; padding: 0; }
+  .ps-back__word { display: none; }
+  /* The banner sits bottom-left, clear of Iris on the right. */
+  .ps-title { --bleed: 14px; right: calc(var(--iris-w) - 18px); top: calc(var(--feet) - 10px); }
+  .ps-title__tags { gap: 7px; margin: 0 0 -3px calc(30px - var(--bleed)); }
+  .ps-flag, .ps-chip { height: 24px; padding: 0 9px; font-size: var(--ct-size-12); box-shadow: 0 0 0 3px var(--ink), 0 4px 0 3px var(--ink); }
+  .ps-flag { font-size: var(--ct-size-14); box-shadow: inset 0 2px 0 var(--ct-white), 0 0 0 3px var(--ink), 0 4px 0 3px var(--ink); }
+  .ps-chip--try { box-shadow: inset 0 2px 0 var(--ct-brand-100), 0 0 0 3px var(--ink), 0 4px 0 3px var(--ink); }
+  .ps-chip--wear { box-shadow: inset 0 2px 0 var(--ct-success-500), 0 0 0 3px var(--ink), 0 4px 0 3px var(--ink); }
+  .ps-chip--none, .ps-chip--load { box-shadow: inset 0 0 0 2px var(--emit), 0 0 0 3px var(--ink), 0 4px 0 3px var(--ink); }
+  .ps-chip svg { width: 14px; height: 14px; }
+  .ps-id { padding: 5px 7px; font-size: var(--ct-size-12); letter-spacing: 0.06em; }
+  .ps-banner { padding: 5px 20px 6px 30px; box-shadow: inset 0 0 0 2px var(--ct-brand-600), 0 0 0 3px var(--ink), 0 5px 0 3px var(--ink); }
+  .ps-banner { --edge: linear-gradient(to bottom, var(--emit) 0 4px, var(--core) 4px 6px, var(--emit) 6px 8px, transparent 8px); }
+  .ps-banner__text { font-size: var(--fit, calc(var(--ct-size-16) * 1.75)); -webkit-text-stroke-width: 5px; text-shadow: 0 3px 0 var(--ct-brand-900); }
+  .ps-stamp { top: -32px; right: -12px; padding: 5px 10px 5px 7px; font-size: var(--ct-size-16); }
+  .ps-stamp svg { width: 16px; height: 16px; }
+  /* Iris pops in at the stage's bottom-right; her burst sits above her, beside the look. */
+  .ps-iris { inset: 0 0 auto auto; top: calc(var(--stage-h) - var(--lean) - var(--iris-w) + 4px); width: 0; height: 0; }
+  .ps-iris__img { right: -14px; top: 0; width: var(--iris-w); }
+  .ps-bubble { right: 6px; top: auto; bottom: -8px; width: min(206px, calc(72vw - var(--hero) / 2 - 12px)); min-height: 0; }
+  .ps-bubble__line--dots i { width: 12px; height: 12px; }
+  .ps-wearing { top: 8px; right: auto; left: 108px; gap: 7px; padding: 4px 10px 4px 4px; border-radius: 12px; }
+  .ps-wearing__slot { width: 34px; height: 34px; border-radius: 8px; }
+  .ps-wearing__text { gap: 4px; }
+  .ps-wearing__name { font-size: var(--ct-size-14); }
+  .ps-wearing .ps-chip { height: 18px; padding: 0 6px; }
+
+  .ps-roster { padding: calc(var(--lean) + 12px) 8px 10px; }
+  .ps-deck { gap: 6px; }
+  /* One compact band: the h1, then the rule where the readout was. */
+  .ps-head { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "t s"; column-gap: 10px; padding: 0 4px; }
+  .ps-head__title { font-size: calc(var(--ct-size-16) * 1.25); -webkit-text-stroke-width: 5px; text-shadow: 0 3px 0 var(--ct-brand-700); }
+  .ps-rule { margin: 0; text-align: right; font-size: var(--ct-size-12); line-height: 1.2; }
+  .ps-rule__more, .ps-readout { display: none; }
+  .ps-tabs { gap: 7px; margin: 0 -8px; padding: 4px 14px 6px; }
+  .ps-tab__face { height: 44px; padding: 0 3px; }
+  .ps-tab__name { font-size: var(--ct-size-14); }
+  .ps-tab__in { gap: 3px; }
+  .ps-tab__mark { top: -8px; right: -6px; min-width: 22px; height: 22px; }
+  /* Scrolled past the stage, the tabs stick under the top edge. */
+  .ps[data-stage-off] .ps-tabs {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: calc(var(--ct-z-base) + 8);
+    background: var(--ct-brand-1000);
+    box-shadow: 0 3px 0 var(--emit), 0 6px 0 var(--ink);
+  }
+  .ps-tray { padding: 20px 16px 18px; }
+  .ps-tray__bay { inset: 10px 9px; }
+  .ps-rivet { width: 8px; height: 8px; }
+  .ps-rivet--tl { left: 4px; top: 26px; }
+  .ps-rivet--tr { right: 4px; top: 4px; }
+  .ps-rivet--bl { left: 4px; bottom: 4px; }
+  .ps-rivet--br { right: 26px; bottom: 4px; }
+  .ps-grid, .ps-panel[data-group] .ps-grid { --sh: 0.833; gap: 14px 10px; }
+  .ps-panel[data-group="faces"] .ps-grid { --sh: 0.75; } /* its header costs a row's worth of room */
+  .ps-panel[data-group="faces"] .ps-slot__screen { margin: 4px 4px 0; }
+  .ps-sub { margin-bottom: 18px; } /* clear of a picked slot's P1 tag */
+  .ps-wear { right: -6px; padding-right: 7px; }
+
+  .ps-bar { gap: 8px; padding: 9px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .ps-keys { gap: 10px; align-items: stretch; }
+  .ps-dice { flex: none; font-size: var(--ct-size-14); letter-spacing: 0.03em; --key-lift: 6px; }
+  .ps-dice .gm-key__face { min-height: 54px; padding: 0 11px; }
+  .ps-dice .gm-key__label { gap: 7px; }
+  .ps-dice .ps-die { width: 22px; height: 22px; }
+  .ps-go { --go-h: 54px; flex: 1 1 auto; font-size: calc(var(--ct-size-16) * 1.0625); letter-spacing: 0.03em; --key-lift: 7px; }
+  .ps-go .gm-key__face { padding: 0 8px; }
+  .ps-go .gm-key__label { gap: 7px; }
+  .ps-go.is-need { font-size: var(--ct-size-14); }
+  .ps-go__p1 { padding: 3px 6px; font-size: var(--ct-size-14); }
+  .ps-go__arrows { display: none; }
+  .ps-alert { gap: 9px; padding: 8px 12px 8px 10px; font-size: var(--ct-size-14); }
+  .ps-alert svg { width: 24px; height: 24px; margin-left: 4px; }
+  .ps-strip__look { width: 52px; height: 52px; }
+  .ps-strip__say { min-height: 52px; padding: 5px 12px 5px 5px; }
+  .ps-strip__iris { width: 40px; height: 40px; }
+}
+/* Narrow phones (≤ 360): a smaller Iris, and the gold key keeps only its words. */
+@media (max-width: 360px) and (orientation: portrait) {
+  .ps { --iris-w: 74px; }
+  .ps-head__title { font-size: calc(var(--ct-size-16) * 1.125); }
+  .ps-wearing__name { display: none; }
+  .ps-go__p1 { display: none; }
+  .ps-go { font-size: var(--ct-size-16); }
+}
+/* The narrowest (≤ 340): the dice is a die alone, its name kept for screen readers; a smaller look
+   leaves Iris's burst room to keep to two lines. */
+@media (max-width: 340px) and (orientation: portrait) {
+  .ps { --hero: min(calc(var(--stage-h) - 110px), 36vw); }
+  .ps-bubble { right: 4px; width: calc(72vw - var(--hero) / 2 - 8px); }
+  .ps-dice__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ps-dice .gm-key__face { min-width: 54px; padding: 0; }
+}
+
+/* ═══ Phone, sideways: the split above a full-width bar. The bar carries Back (an arrow), Iris and
+       her line (or the save error in its place), the dice and the gold key. The tabs turn into a
+       rail down the console's left edge; four looks a row. ═══ */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 950px) {
+  .ps {
+    --bar: 58px;
+    --H: calc(100dvh - var(--bar));
+    --st: 0.33;
+    --cxf: 0.44;
+    /* The stage is a narrow, tall column: bay-tall, its door high and centred, the floor below. */
+    --bay-img: url(/brand/studio/bay-tall.webp);
+    --bay-ar: 0.5581;
+    --bay-fx: 0.5;
+    --bay-fy: 0.33;
+    --bay-s: var(--bay-s-door);
+    --bay-top: calc(var(--door-y) - var(--bay-s) * var(--bay-fy));
+    --hero: min(calc(var(--H) * 0.52), 28vw);
+    --disc: calc(var(--hero) * 0.92);
+    --feet: calc(var(--H) - 64px);
+    --keys-w: 330px;   /* the dice, the gold key and their gaps, from the right edge */
+    --say-l: 12px;     /* where Iris's line starts: past Back when it's there */
+    height: 100dvh;
+  }
+  .ps[data-edit] { --say-l: 64px; }
+  .ps-split { bottom: var(--bar); }
+  .ps-stage { bottom: var(--bar); }
+  .ps-cone { display: block; } /* bay-tall's lamp hangs right over the look */
+  .ps-roster { bottom: var(--bar); }
+  .ps-split i:nth-child(1) { --o: 30px; }
+  .ps-split i:nth-child(2) { --o: 28px; }
+  .ps-split i:nth-child(3) { --o: 25px; }
+  .ps-split i:nth-child(4) { --o: 14px; }
+  .ps-split i:nth-child(5) { --o: 12px; }
+  .ps-split i:nth-child(6) { --o: 7px; }
+  .ps-split i:nth-child(7) { --o: 5px; }
+  .ps-split i:nth-child(8) { --o: 2px; }
+  .ps-scan::before { height: 20px; }
+  .ps-scan::after { height: 18px; }
+  /* Above the bar (z 20): Back is fixed inside this stacking context, so the context must outrank the bar. */
+  .ps-top { top: 8px; left: 8px; gap: 8px; z-index: calc(var(--ct-z-base) + 23); }
+  .ps-eb { height: 36px; padding: 0 11px 0 8px; font-size: var(--ct-size-16); }
+  .ps-eb svg { width: 22px; height: 22px; }
+  .ps-sound .gm-key__face { min-height: 44px; min-width: 44px; }
+  /* Back drops into the bar, an arrow alone. */
+  .ps-back { position: fixed; left: 8px; bottom: 5px; z-index: calc(var(--ct-z-base) + 22); }
+  .ps-back .gm-key__face { min-height: 44px; min-width: 44px; padding: 0; }
+  .ps-back__word { display: none; }
+  .ps-title { --bleed: 12px; right: calc(var(--cut) * 0.8 + 10px); top: calc(var(--feet) + 2px); }
+  .ps-title__tags { gap: 6px; margin: 0 0 -3px calc(24px - var(--bleed)); }
+  .ps-flag, .ps-chip { height: 22px; padding: 0 8px; font-size: var(--ct-size-12); box-shadow: 0 0 0 2px var(--ink), 0 3px 0 2px var(--ink); }
+  .ps-flag { font-size: var(--ct-size-14); box-shadow: inset 0 2px 0 var(--ct-white), 0 0 0 2px var(--ink), 0 3px 0 2px var(--ink); }
+  .ps-chip--try { box-shadow: inset 0 2px 0 var(--ct-brand-100), 0 0 0 2px var(--ink), 0 3px 0 2px var(--ink); }
+  .ps-chip--wear { box-shadow: inset 0 2px 0 var(--ct-success-500), 0 0 0 2px var(--ink), 0 3px 0 2px var(--ink); }
+  .ps-chip--none, .ps-chip--load { box-shadow: inset 0 0 0 2px var(--emit), 0 0 0 2px var(--ink), 0 3px 0 2px var(--ink); }
+  .ps-chip svg { width: 13px; height: 13px; }
+  .ps-id { display: none; }
+  .ps-banner { padding: 6px 14px 7px 24px; box-shadow: inset 0 0 0 2px var(--ct-brand-600), 0 0 0 3px var(--ink), 0 6px 0 3px var(--ink); }
+  .ps-banner { --edge: linear-gradient(to bottom, var(--emit) 0 4px, var(--core) 4px 5px, var(--emit) 5px 7px, transparent 7px); }
+  .ps-banner__text { font-size: var(--fit, calc(var(--ct-size-16) * 1.625)); -webkit-text-stroke-width: 4px; text-shadow: 0 3px 0 var(--ct-brand-900); }
+  .ps-stamp { top: -30px; right: -14px; padding: 4px 9px 4px 6px; font-size: var(--ct-size-14); }
+  .ps-stamp svg { width: 14px; height: 14px; }
+  /* Editing: a compact WEARING thumbnail beside the sound key. */
+  .ps-wearing { top: 8px; right: auto; left: 62px; gap: 6px; padding: 3px 8px 3px 3px; border-radius: 10px; }
+  .ps-wearing__slot { width: 32px; height: 32px; border-radius: 7px; }
+  .ps-wearing__name { display: none; }
+  .ps-wearing .ps-chip { height: 18px; padding: 0 6px; }
+
+  /* Iris and her line live in the bar, between Back and the keys. */
+  .ps-iris {
+    position: fixed;
+    inset: auto var(--keys-w) 0 var(--say-l);
+    width: auto;
+    height: var(--bar);
+    z-index: calc(var(--ct-z-base) + 21);
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .ps-iris__img { position: static; flex: none; width: 50px; margin: 6px -4px 0 -6px; }
+  .ps-bubble { position: relative; inset: auto; flex: 1; width: auto; min-width: 0; min-height: 54px; --say: calc(var(--ct-size-16) * 0.8125); }
+  .ps-bubble__line { padding: 7px 30px 9px 32px; line-height: 1.15; }
+  .ps-bubble__line--dots i { width: 10px; height: 10px; }
+  .ps[data-error] .ps-iris { visibility: hidden; }
+  .ps-alertslot { position: fixed; z-index: calc(var(--ct-z-base) + 21); left: var(--say-l); right: var(--keys-w); bottom: 5px; }
+  .ps-alert { max-width: none; gap: 8px; padding: 6px 10px 6px 8px; font-size: var(--ct-size-12); line-height: 1.25; box-shadow: 0 0 0 3px var(--ink); }
+  .ps-alert svg { width: 20px; height: 20px; margin-left: 4px; }
+  .ps[data-error] { --alert-h: 0px; }
+
+  .ps-floor { display: none; }
+  /* The deck: the h1 and the rule in one line; the rail of tabs; the console. */
+  .ps-deck {
+    top: 0;
+    bottom: 0;
+    left: calc(var(--cut) + 26px);
+    right: 6px;
+    transform: none;
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 6px 10px;
+    padding: 8px 0 8px;
+  }
+  .ps-head, .ps-slot, .ps-sub, .ps-tab__in, .ps-tab__mark, .ps-more svg { transform: none; }
+  .ps-loading { transform: translate(-50%, -50%); }
+  .ps-head { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "t s"; align-items: center; column-gap: 12px; }
+  .ps-head__title { font-size: calc(var(--ct-size-16) * 1.125); -webkit-text-stroke-width: 4px; text-shadow: 0 2px 0 var(--ct-brand-700); }
+  .ps-rule { margin: 0; font-size: var(--ct-size-12); }
+  .ps-rule__more, .ps-readout { display: none; }
+  .ps-tabs { flex-direction: column; gap: 6px; padding: 0; min-height: 0; }
+  .ps-tab { flex: 1 1 0; min-height: 0; padding: 3px 3px 7px; }
+  .ps-tab__face { height: 100%; padding: 2px; }
+  .ps-tab__in { flex-direction: column; gap: 1px; }
+  .ps-tab__ico { display: grid; width: 22px; height: 22px; }
+  .ps-tab__ico svg { width: 14px; height: 14px; }
+  .ps-tab__name { font-size: var(--ct-size-14); }
+  .ps-tab__n { padding: 1px 5px; }
+  .ps-tab__mark { top: -6px; right: -6px; min-width: 20px; height: 20px; }
+  .ps-tab[aria-selected="true"] .ps-tab__face { transform: translateX(3px); }
+  .ps-tab[aria-selected="true"]::after { left: calc(100% + 2px); top: 50%; width: 9px; height: 18px; transform: translateY(-50%); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .ps-tray { align-self: start; max-height: var(--tray-max, 100%); padding: 18px 10px 16px; }
+  .ps-tray::before { --c: 20px; }
+  .ps-tray::after { --c: 19px; }
+  .ps-tray__bay { inset: 10px; }
+  .ps-tray__scroll { margin: -14px -6px; padding: 22px 6px 14px; }
+  .ps-more { left: 13px; right: 13px; bottom: 13px; height: 44px; }
+  .ps-rivet { width: 8px; height: 8px; }
+  .ps-rivet--tl { left: 3px; top: 22px; }
+  .ps-rivet--tr { right: 3px; top: 3px; }
+  .ps-rivet--bl { left: 3px; bottom: 3px; }
+  .ps-rivet--br { right: 22px; bottom: 3px; }
+  .ps .ps-panel[data-group] .ps-grid { --cols: 4; gap: 14px 6px; }
+  .ps-slot__key { --c: 10px; padding: 2px 2px 7px; }
+  .ps-slot__face { --c: 9px; }
+  .ps-cur { inset: -8px -8px -7px; }
+  .ps-cur__tag { left: -10px; top: -14px; padding: 2px 7px 3px; font-size: var(--ct-size-14); }
+  .ps .ps-panel[data-group="extras"] .ps-slot--rand { grid-column: auto; }
+  .ps .ps-panel[data-group="extras"] .ps-rand__screen { aspect-ratio: 1 / var(--sh, 1); flex: none; }
+  .ps-panel[data-group="faces"] .ps-slot__screen { margin: 4px 4px 0; }
+  .ps-slot__tag { min-height: 22px; padding: 4px 2px 5px; letter-spacing: -0.01em; }
+  .ps-sub { margin-bottom: 10px; }
+
+  /* The bar, the full width. */
+  .ps-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: calc(var(--ct-z-base) + 20);
+    height: var(--bar);
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 10px 0 var(--say-l);
+    background: linear-gradient(to bottom, var(--ink) 0 3px, var(--emit) 3px 6px, var(--ct-brand-1000) 6px);
+  }
+  .ps-keys { gap: 8px; align-items: center; }
+  .ps-dice { width: 124px; font-size: var(--ct-size-14); --key-lift: 5px; }
+  .ps-dice .gm-key__face { min-height: 42px; padding: 0 8px; }
+  .ps-dice .gm-key__label { gap: 6px; }
+  .ps-dice .ps-die { width: 20px; height: 20px; }
+  .ps-go { --go-h: 42px; --key-lift: 6px; flex: none; width: 178px; font-size: var(--ct-size-16); }
+  .ps-go .gm-key__face { padding: 0 10px; }
+  .ps-go .gm-key__label { gap: 7px; }
+  .ps-go.is-need { font-size: var(--ct-size-12); }
+  .ps-go__p1 { padding: 3px 5px; font-size: var(--ct-size-12); }
+  .ps-go__arrows { display: none; }
+  .ps .ps-bar .ps-strip, .ps[data-stage-off] .ps-bar .ps-strip { display: none; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 780px) and (max-width: 950px) {
+  .ps { --keys-w: 380px; }
+  .ps-dice { width: 140px; }
+  .ps-go { width: 210px; font-size: var(--ct-size-19); }
+}
+@media (orientation: landscape) and (max-height: 370px) and (max-width: 950px) {
+  .ps-tab__ico { display: none; }
+  .ps-head__title { font-size: var(--ct-size-16); }
+}
+
+/* ═══ Motion: a pick prints in under the scan bar; two idle loops (the turntable's dashed ring and
+       the gold key's shine; the painted bay holds still). All of it stops under reduced motion, and
+       the stills are the settled frames. ═══ */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .tt-dash { animation: ps-turn 30s linear infinite; }
+  html:not([data-motion="reduce"]) .ps-hero.is-fresh .ps-print { animation: ps-print-o 450ms linear both; }
+  html:not([data-motion="reduce"]) .ps-hero.is-fresh .ps-print__in { animation: ps-print-i 450ms linear both; }
+  html:not([data-motion="reduce"]) .ps-hero.is-fresh .ps-scan { animation: ps-scan 450ms linear both; }
+  html:not([data-motion="reduce"]) .ps-title.is-fresh .ps-banner { animation: ps-slam 380ms var(--ct-ease-out) both; }
+  html:not([data-motion="reduce"]) .ps-title.is-fresh .ps-title__tags { animation: ps-rise 380ms var(--ct-ease-out) 90ms both; }
+  html:not([data-motion="reduce"]) .ps:not(.is-booted) .ps-iris__img { animation: ps-peek 700ms var(--ct-ease-spring) 200ms both; } /* impeccable-disable-line bounce-easing -- the foundation's press spring, a locked token */
+  html:not([data-motion="reduce"]) .ps-iris.is-nudge .ps-iris__img { animation: ps-nudge 420ms var(--ct-ease-out) both; }
+  html:not([data-motion="reduce"]) .ps-bubble.is-fresh,
+  html:not([data-motion="reduce"]) .ps:not(.is-booted) .ps-bubble,
+  html:not([data-motion="reduce"]) .ps-iris.is-nudge .ps-bubble { animation: ps-burst 380ms var(--ct-ease-spring) 120ms both; } /* impeccable-disable-line bounce-easing -- the foundation's press spring, a locked token */
+  html:not([data-motion="reduce"]) :is(.ps-bubble__line--dots, .ps-strip__dots) i { animation: ps-dot 900ms var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) :is(.ps-bubble__line--dots, .ps-strip__dots) i:nth-of-type(2) { animation-delay: 150ms; }
+  html:not([data-motion="reduce"]) :is(.ps-bubble__line--dots, .ps-strip__dots) i:nth-of-type(3) { animation-delay: 300ms; }
+  html:not([data-motion="reduce"]) .ps-slot.is-picked .ps-cur { animation: ps-snap 260ms var(--ct-ease-spring) both; } /* impeccable-disable-line bounce-easing -- the foundation's press spring, a locked token */
+  html:not([data-motion="reduce"]) .ps-alert { animation: ps-rise 300ms var(--ct-ease-out) both; }
+  /* Locked in: the stamp lands, the rims light in turn, the look hops once, then the door shuts. */
+  html:not([data-motion="reduce"]) .ps[data-saved] .ps-stamp { animation: ps-stamp 320ms var(--ct-ease-out) both; }
+  html:not([data-motion="reduce"]) .ps[data-saved] .tt-lit--1 { animation: ps-lit 240ms linear 120ms both; }
+  html:not([data-motion="reduce"]) .ps[data-saved] .tt-lit--2 { animation: ps-lit 240ms linear 260ms both; }
+  html:not([data-motion="reduce"]) .ps[data-saved] .tt-lit--3 { animation: ps-lit 240ms linear 400ms both; }
+  html:not([data-motion="reduce"]) .ps[data-saved] .ps-hero { animation: ps-hop 520ms var(--ct-ease-out) 200ms both; }
+  html:not([data-motion="reduce"]) .ps[data-saved] .ps-shutter b { animation: ps-shut 1000ms var(--ct-ease-in-out) 1100ms both; }
+  html:not([data-motion="reduce"]) .ps[data-saved] .ps-shutter__spin { animation: ps-swirl 1000ms var(--ct-ease-in-out) 1100ms both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-slot__face, .ps-tab__face { transition: none; }
+}
+html[data-motion="reduce"] :is(.ps-slot__face, .ps-tab__face) { transition: none; }
+@keyframes ps-turn { to { transform: rotate(360deg); } }
+/* The print: the window slides down while the look inside counter-slides, so the look stays put
+   and is revealed top to bottom under the bar. Transform only. */
+@keyframes ps-print-o { from { transform: translateY(-100%); } }
+@keyframes ps-print-i { from { transform: translateY(100%); } }
+@keyframes ps-scan { 0% { opacity: 1; transform: translateY(0); } 90% { opacity: 1; } 100% { opacity: 0; transform: translateY(var(--hero)); } }
+@keyframes ps-slam { from { opacity: 0; transform: skewX(-12deg) translateX(-70px); } }
+@keyframes ps-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes ps-peek { from { transform: translate(-30px, 90px); } }
+@keyframes ps-nudge { 25% { transform: translateX(-8px); } 60% { transform: translateX(6px); } }
+@keyframes ps-burst { from { opacity: 0; transform: scale(0.5); } }
+@keyframes ps-dot { 50% { transform: translateY(-6px); } }
+@keyframes ps-snap { from { opacity: 0; transform: scale(1.22); } }
+@keyframes ps-stamp { from { opacity: 0; transform: skewX(12deg) rotate(-7deg) scale(1.8); } }
+@keyframes ps-lit { from { opacity: 0; } }
+@keyframes ps-hop { 40% { transform: translateY(-26px); } }
+@keyframes ps-shut { from { transform: translateY(110vmax); } to { transform: translateY(0); } }
+@keyframes ps-swirl { from { transform: rotate(-20deg); } to { transform: rotate(22.5deg); } }

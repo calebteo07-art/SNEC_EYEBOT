@@ -1,7 +1,7 @@
 /* AURORA components every route may draw: the SNEC mark, the command palette, the API
    failure notice and the shared diagnostic helpers. The old shell and the Atlas Rail
-   moved to aurora/rail.css on 2026-12-22: only the studio still stands in them, and its
-   layout imports that file. tests/route_styles_logic.mjs holds the split. */
+   moved to aurora/rail.css on 2026-12-22. No route draws them since the studio left the
+   shell, and none imports that file. tests/route_styles_logic.mjs holds the split. */
 .aurora-snec { width: 124px; height: auto; display: block; opacity: 0.82; mix-blend-mode: multiply; }
 
 /* EyeBot + SNEC co-brand lockup (CoBrand.tsx) — for pages that render without a rail, so

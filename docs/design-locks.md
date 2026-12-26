@@ -189,6 +189,419 @@ Kept verbatim from the original app (explicit user preference). Do not restyle.
 mark** (refreshed with the rest of the app) — still mono ink on the light card, no colour
 or brand chrome added, so "verbatim/minimal" holds. The photoreal Living-Eye hero is unchanged.
 
+## Eyecon Studio (`/studio`), "Player Select" — LOCKED 2026-12-17
+Proposed on 2026-12-16, revised on 2026-12-17, and approved by me for the build on 2026-12-17.
+
+How it got here:
+- My answers in four question rounds first became a pastel "wardrobe and mirror" mock, which I
+  rejected as basic and boring ("I want something futuristic and like a game").
+- Of three game concepts I chose **B, an arcade character-select screen**. I struck its sunburst
+  and halftone as tacky and gave it **the lab finish of concept A**: a toy spaceship's fitting
+  bay.
+- An independent critique tested the mock at real browser viewports, and every finding is
+  settled below.
+- Two calls were mine on 2026-12-17: a painted backdrop for the bay, and a blue P1 cursor.
+
+This lock refines the Eyecon parts of **First-run Selena onboarding — LOCKED 2026-07-06** and
+its **REFINE 2026-07-14 "Eyecon Studio" arcade restyle** where named below, on the Phase 0
+foundation and **Full arcade (2026-12-14)**. The sign-in screen and the first-run tour are
+untouched.
+- Mock: `.tmp/door/mock/c-select2.html`, one `?view=` per state.
+- Concepts: `.tmp/door/shots/concepts-studio.png` and `concepts-studio-b2.png`.
+- Critique: `.tmp/door/research/critique-select.md`.
+- Names and Iris's lines: `.tmp/door/iris-lines.md`.
+
+**Job.** Make the Eyecon yours: pick one of the 83 preset looks and see it on yourself, big,
+before you wear it. The Eyecon is the student's face everywhere else (the top bar, the account
+menu, the League rows), so this one choice carries weight.
+
+**Why this shape (my answers).** Most students come once, on first login (password → tour →
+**Studio** → check-in), so the first visit has to be the great one: quick, and fun to browse.
+What should feel rewarding is seeing the pick big, and browsing and finding the funny looks. The
+old Studio was a form, and the wardrobe was a room; this is a game's select screen.
+
+**One look at a time.** The Eyecon is one whole-look tile (`avatar_config.portrait`). Looks never
+mix: the layered paper-doll was dropped in July 2026 because its layers misregistered. The four
+groups only sort the 83 looks, and the Studio says so at every size:
+- **The rule line.** "One look at a time" sits under the header. On a phone and sideways it
+  replaces the "83 LOOKS" readout.
+- **The swap line.** Iris says "Bye, *old look*! One look at a time." exactly once per visit: on
+  the first pick in a group other than the group of the look on the stage before it.
+  - When editing, the worn look counts as that look.
+  - On first login the starter look never counts, so a first login's first pick never says it.
+
+**The one primary action: wear it.**
+- **The gold key.** One gold key, THAT'S THE ONE, reads like a select screen's READY confirm: a
+  P1 chip and two chevrons. At 360 px wide and below, the chip and chevrons drop and the words
+  stay.
+- **Nothing to save.** This means no tap yet on first login, or, when editing, the pick equals
+  the worn look.
+  - The gold key is then `aria-disabled="true"`, stays focusable, and is drawn as an empty dashed
+    gold slot (the shell draws no disabled key, so the Studio does).
+  - Pressing it changes the key itself for 2 s: the border turns solid and the label reads PICK A
+    LOOK FIRST. The open group's Random slot gets a static highlight ring, and Iris says "Tap a
+    look first, or roll the dice."
+- **Saving.** The gold key sits pressed down reading SAVING…, the dice is disabled, and the
+  roster is inert.
+- **Save failed.** While the error shows, the gold key reads TRY AGAIN.
+- **Two kinds of random.**
+  - The **Surprise me** key (cream, with a drawn dice) rolls across all 83.
+  - Every group's roster opens with a "?" **Random** slot that rolls within that group.
+
+**Direction: a character-select screen in a toy spaceship's fitting bay.** It uses the genre's
+conventions, never any one game's look. Toy material throughout: one-hue gradient faces, top
+gloss, a 3 px ink outline and a deep solid lip. Light is drawn as hard-edged shapes, never a blur
+glow or glass blur. **No sunburst, halftone or speed stripes** (my call: tacky).
+- **The bay.**
+  - **The painted layer.** A painted backdrop (see **Art**): the bay wall in the deep blues, with
+    seams and rivets, the round aperture bay door behind the look, the ceiling lamp, and the
+    deck. `bay-wide` hangs behind the split and the upright stage band; `bay-tall` behind a phone
+    on its side. It is hung so its door stands behind the look, covers the stage with margin at
+    every size (no edge ever shows), and sits under a flat 28% `brand-1000` veil so the look and
+    the banner stay crisp. The roster keeps its code-drawn wall. The deck is painted flat, never
+    a 3D-transformed layer.
+  - **On top.** A lit band that splits the stage from the roster on a diagonal. The code-drawn
+    light cone stays only on a phone on its side, where it falls straight from the painted lamp;
+    beside `bay-wide`'s lamp it read as a second light, so I dropped it there (2026-12-17).
+- **The stage** (the left of the screen on a laptop, the top on an upright phone).
+  - The looked-at tile stands large on a stacked-ring turntable with a contact shadow.
+  - On every pick the look scans in: a bright bar sweeps down, revealing the new tile behind it.
+  - A giant skewed name banner in Fredoka with an ink stroke carries a P1 flag and a state chip:
+    - first login before a tap: "YOUR EYECON" with the chip PICK A LOOK and no look name;
+    - an unsaved pick: TRYING ON (blue) · *name*;
+    - the saved look: WEARING (green) · *name*.
+  - A small chip names the group (OUTFITS).
+  - When editing, a small WEARING plate with a thumbnail of the saved look sits at the stage's
+    top, at every size, so the saved look and the pick are both always findable.
+- **Iris.** `brand/iris.png` sits in the stage's corner; her line is in a comic speech bubble on
+  a solid plate (I kept the bubble). `brand/poses/cheer.webp` replaces her on save. She is never
+  redrawn, recoloured or rotated; she moves by translation only.
+- **The roster.** A chamfered console in toy material holds:
+  - the page's one `<h1>`, "Choose your look", with the rule line; on a laptop, also a mono
+    "83 LOOKS" readout;
+  - four group tabs as skewed key caps, each with a drawn glyph, the name and the count:
+    **Outfits** (19), **Hats** (23 toppers), **Extras** (15 accessories) and **Faces** (26, in
+    two trays, "Eyes & lashes · 14" and "Mouths · 12");
+  - a grid of the open group's slots, with the Random slot first.
+
+  Each slot is a recessed screen above a name tag, and is **framed on what that group changes**:
+  - Hats on the top of the head;
+  - Outfits on the body, never cropped;
+  - Eyes on the eye;
+  - Mouths on the mouth;
+  - Extras on the item.
+
+  The groups are the tile library's own categories, so Moustache, Plaster, Earmuffs and
+  Headphones live in Extras. Re-sorting them would need a second mapping to keep in step with
+  `PORTRAIT_TILES`, and with one look at a time the groups only sort.
+- **Marks.**
+  - **The pick:** the P1 cursor, a chunky cut-corner frame in bright blue and white with an ink
+    outline and a P1 tag.
+  - **The worn look:** a WEARING badge (`success-700` fill) and a green tick.
+  - **Keyboard focus:** a second ring outside the cursor (`brand-200` with an ink edge, following
+    the chamfer), so a picked-and-focused slot always looks different from a picked one.
+  - **Tabs:** the tab holding the worn look wears a green tick. Each tab's accessible name is its
+    visible text plus its marks, built from content, never an `aria-label` ("Hats 23 looks, trying
+    on Crown, wearing Lab coat"), so what is seen is what is said (WCAG 2.5.3).
+  - **Name tags** never change.
+- **Colour means one thing each.** Blue is your pick: the P1 cursor, its tag and TRYING ON (my
+  call: red means a wrong answer on Check-in and Flashcards). Green is wearing; gold is the one
+  primary key. Red appears only in the roll's flicker and afterimages. The groups get no colours
+  of their own. Every colour is a token or a mix of tokens.
+- **The word.** The saved state is WEARING everywhere: the chip, the badge, the tab names and the
+  item names. Never WORN.
+
+**State table.** Each row is a `?view=` of the mock.
+| State | Stage | Banner | Gold key | Iris says |
+|---|---|---|---|---|
+| First login, before a tap (`first`) | `DEFAULT_HERO` | YOUR EYECON · PICK A LOOK | aria-disabled | "Pick a look. You can change it later!" |
+| Gold key pressed, nothing to save (`needpick`) | unchanged | unchanged | PICK A LOOK FIRST for 2 s | "Tap a look first, or roll the dice." |
+| Trying on, pick ≠ worn (`picked`, `hats`, `extras`, `faces`) | the pick, scanned in | TRYING ON · *name* | enabled | the look's line |
+| First cross-group pick of a visit (`swap`) | the pick | TRYING ON · *name* | enabled | "Bye, *old look*! One look at a time." |
+| Rolling (`surprise`, `editroll`) | a striped silhouette of the incoming look | ROLLING · ??? | its prior state | a typing bubble |
+| Roll landed | the rolled look | TRYING ON · *name* | enabled | the look's line |
+| Editing, on open (`editopen`) | the worn look | WEARING · *name* | aria-disabled | "Back for a new look? Let's see." |
+| Editing, trying on (`edit`) | the pick; the WEARING plate shows the worn look | TRYING ON · *name* | enabled | the look's line |
+| Editing, pick = worn (`editsame`) | the worn look | WEARING · *name* | aria-disabled | the look's line |
+| Worn look is not a tile; opens on Outfits (`composite`) | the default or axis composite via `<Eyecon>` | WEARING · Your current look | per the rows above | as above |
+| Loading (`loading`) | an empty turntable | — | aria-disabled | — ("Loading looks…" in the console) |
+| Saving (`saving`) | the pick | unchanged | SAVING…, pressed | unchanged |
+| Saved (`saved`) | LOCKED IN beat, Iris cheers | a LOCKED IN stamp in place of the chips · *name* | LOCKED IN | "That's the one! Looking good." |
+| Save failed (`error`, `editerror`) | the pick | TRYING ON · *name* | TRY AGAIN | "Hmm, that didn't save. Try again?" |
+
+Editing opens on the worn look's group; first login opens on Outfits. Where the roster scrolls
+inside its console (laptop, sideways), it opens with the pick, else the worn look, in view. Where
+the page scrolls (upright phone), it opens at the top with the stage in view. BACK discards an
+unsaved try-on without asking: most students edit rarely, and a confirm would be a second form.
+
+**Copy.**
+- Every look has a display name (`NAMES` in `studioLines.ts`); the tile id stays the save key.
+- Face looks carry their noun ("Heart eye", "Open mouth", "Butterfly lashes").
+- No name or line describes a human eye shape or ties an eye shape to character. So
+  `eyeShape/round` is "Bubble eye", `almond` "Classic eye" and `upturned` "Pink tuft" (what the
+  art shows).
+- Singapore English: Plaster, Waist pouch, Moustache, Knight armour, Bubble tea.
+- Names are data and may wrap (`data-ct-answer`); control labels never wrap or clip.
+
+**Iris's lines (my call: one for every look).**
+- 83 reactions, one per look, checked against the art on a contact sheet. They live in
+  `.tmp/door/iris-lines.md`, moving to `studioLines.ts`. Six shared lines come from the state
+  table.
+- No line shares a content word with its look's name (the banner already shows it).
+- No two lines share their first three words.
+- None jokes about skipping study or being late for class.
+- Each is ≤ 42 characters and takes at most two rows in every bubble.
+- I may veto or rewrite any.
+- Within each group the looks run in a curated order, the most delightful first (`ORDER` in the
+  same file).
+
+**The roll.** The dice or a Random slot picks a random look, never the pick, the worn look or the
+last three rolled.
+1. The dice opens the look's group first.
+2. The stage blacks out to a striped silhouette of the incoming look under a "???" banner, and
+   the roster readout counts ROLLING.
+3. The P1 cursor hops through about 12 slots in about 1.1 s, slowing, with crisp red afterimage
+   frames.
+4. The cursor lands; the look scans in and Iris says its line.
+
+Any tap skips to the result. After the dice, focus stays on the dice; after a Random slot, focus
+moves to the landed slot. On first login a roll counts as the tap.
+
+Flash safety: the cursor moves; it does not flash. It hops at most 10 times a second, its
+afterimages fade with no brightness pulses, and the moving area stays far under WCAG 2.3.1's
+small-area threshold.
+
+**Accessibility.**
+- **Live region.** One polite live region, `#say`, carries what Iris says and is debounced
+  (~400 ms), so only the settled line is read.
+  - After a roll it reads "Surprise! Trying on *name*, in *group*. *line*".
+  - The bubble, the bar strip, the roll's silhouette and the afterimages are `aria-hidden`.
+- **Tabs.** Tabs follow the APG tabs pattern: roving tabindex, arrow keys, Home/End, and
+  `aria-controls` to one tabpanel.
+- **Groups.** Each group, and each Faces tray, is a labelled `radiogroup`. `aria-checked` goes on
+  the pick, else the worn look, else nothing. Arrow keys move through the grid in two
+  dimensions: Left/Right one slot, Up/Down one row, Home/End to the group's ends.
+- **Names.**
+  - Items are named "*name*", "*name*, trying on" or "*name*, wearing now".
+  - Random slots are named "Random outfit", "Random hat", "Random extra" and "Random face".
+  - The stage image is named "Your Eyecon: *name*".
+- **The gold key's description** is a static hint: "Wear this look and continue" on first login,
+  "Wear this look" when editing.
+- **Focus.** It is always visible (see **Marks**). After any key action (the gold key, the dice, a
+  save, a failed save) focus stays on a control, never on `<body>`.
+- **Save error.** A `role="alert"` message with an alert icon. It is inserted once, stays stable
+  until the next save, and sits:
+  - on a laptop, in the console between the grid and the keys;
+  - on an upright phone or tablet, as a strip inside the fixed bottom bar, directly above the
+    keys;
+  - sideways, in the bottom bar, replacing Iris's line there.
+- **Contrast and size.** AA contrast for all text, on solid plates. Focus rings are `brand-300`
+  on the dark bay (≥ 3:1). Nothing is under 12 px; touch targets are ≥ 44 px on coarse pointers.
+
+**Layout.** Sized for real browser viewports (after the taskbar, browser bars and OS scaling),
+not screen sizes.
+- **Laptop.**
+  - The stage takes the left ~45%; the roster console takes the right, with the keys and the
+    error under the grid. Nothing scrolls but the inside of the console.
+  - Columns per group fill the console: at about 1440 px, Outfits 5, Hats 6 and Extras 4. Every
+    last row holds at least half a row, and no console is left largely empty.
+  - Rows that scroll inside the console always let a partial row peek, with a bottom fade and a
+    chevron while there is more.
+  - From 1700 px wide the stage grows with the window.
+  - Below 1280 px wide the tabs stay on one row.
+  - Below 700 px of height a compact tier shrinks the hero, Iris and the banner and uses a 56 px
+    gold key.
+  - Below about 520 px of height the page scrolls rather than clip.
+- **Phone, upright** (and tablets held upright).
+  - The page scrolls. The stage comes first at `clamp(220px, 34dvh, 330px)`: the look, the
+    banner, and Iris's bubble beside her. Then one compact band with the `<h1>`, the rule line and
+    the four tabs, then the grid.
+  - Three slots to a row for Outfits, Hats and Extras; four for Faces. Trays are balanced: where
+    a group would leave a lone slot, the Random slot spans two columns.
+  - Once the stage is off screen:
+    - the tabs stick under the top edge;
+    - the fixed bottom bar adds a mini portrait of the pick and a strip with a small Iris and her
+      line, so her reactions are never missed.
+  - The bar holds the dice and the gold key. Safe-area insets on every edge; heights in `dvh`.
+- **Phone on its side.**
+  - The stage is at the left with its banner (and, when editing, a compact WEARING thumbnail).
+  - The console at the right has the tabs as a vertical rail on its left edge, a small inline
+    `<h1>`, no readout, and four slots to a row.
+  - The bottom bar carries the arrow-only Back key (named "Back"), Iris's line (or the error), the
+    dice and the gold key.
+  - Safe-area insets left, right and bottom.
+- **Narrow phones** (360 and 320 px wide): nothing is cut off, overlapped or clipped. No
+  control's right edge passes the viewport.
+
+**Not in the game shell (my call).** Full-screen both times. On first login the Studio is a step
+of the gate, so a tab rail would be doors that bounce back; editing uses the same layout, so the
+stage keeps its room on a phone and there is one design to test. It moves beside Check-in as
+`app/(auth)/studio/` (the URL stays `/studio`), with its own top bar at every size:
+- On first login, the EyeBot chip, which is not a link: saving is still the only way on (my call
+  in round three). The cost I accept: while avatar saves fail, a new student can't get past the
+  Studio.
+- When editing, a BACK key to Home.
+- The Studio's own sound key. The account menu, where the switch lives, can't be reached on first
+  login. It is the same `eyebot_sound` setting.
+
+**Sound** (code-made, like the rest of the app's cues; off with the sound switch):
+- a short select blip on a pick, throttled so arrowing through a row doesn't chatter;
+- a switch tick on a tab change;
+- roll ticks that slow with the cursor;
+- the existing reward chime on save.
+
+**The save beat.** It happens on a successful save, inside the existing 1000 ms hand-off:
+1. The banner stamps LOCKED IN.
+2. The turntable's rings light one after another.
+3. The look hops once.
+4. Iris switches to her cheer pose.
+5. The aperture door's blades close over the stage.
+
+Under reduced motion it is one static frame: LOCKED IN, the cheer, the door closed.
+
+**Loading and images.**
+- **Slot images.** Slots show 256 px derivatives of the tiles, made once by a script that only
+  resizes the 512 px originals (never redrawn, never regenerated), in
+  `public/avatar/tiles-256/`. The stage shows the 512 px tile.
+- **Load order.** The open group's slot images load eagerly; the other groups load after idle
+  (`requestIdleCallback`, with a timeout). A tab switch to a group that hasn't loaded fetches it
+  at high priority.
+- **Budget.** Image bytes before the first interaction stay under 1 MB: the backdrop for the
+  current orientation, one group's 256 px set, `iris.png` and the stage tile.
+- **No layout shift.** Every `<img>` has its width and height; the stage waits for `img.decode()`
+  before it scans a look in, and a newer pick cancels a stale decode; `cheer.webp` is preloaded
+  after the first pick. Layout shift is 0.
+- **While loading.** The console reads "Loading looks…" and the turntable is empty. The roster
+  shows once the open group's visible slot images have decoded. Any slot not yet decoded shows an
+  empty screen, then its image fades in; no empty slot is ever the finished state.
+- **Load error:** today's `ApiErrorNotice`.
+
+**Kept (unchanged).**
+- The 83 preset tiles in `public/avatar/tiles/`: never regenerated, never redrawn.
+- `avatar_config.portrait = "<category>/<id>"` and its fail-closed check against `PORTRAIT_TILES`.
+- The `<Eyecon>` render paths: portrait tile, default look, axis composite.
+- `DEFAULT_HERO` on the stage until the first tap; keeping it does not count as a pick; `canSave`.
+- The save call and the 1000 ms hand-off: first login goes to `/checkin`, editing to `/homepage`.
+- The first-login Studio gate (`?welcome=1`, Save as its only exit) and its fail-open
+  `resolveCustomized`.
+- The `eyebot_always_studio` dev override; Edit Eyecon from the account menu.
+- No Lumens, no unlocks: all 83 free (my call).
+
+**Changes by name.**
+- **REFINE 2026-07-14, "one merged section, no category headers":** replaced by four groups, one
+  on screen at a time. The single grid made 83 tiles one long scroll.
+- **REFINE 2026-07-14, the Bricolage "Eyecon Studio" wordmark, the "Choose your fighter" rally line
+  and the sticky preview column:** replaced by the stage, its name banner and the console's
+  "Choose your look".
+- **Manrope pin:** removed; the page uses the foundation fonts (unblocks dropping Manrope).
+- **The "Eyecon saved!" pop-up card:** replaced by the save beat.
+- **Emoji in keys (🎲, ✓):** replaced by drawn glyphs.
+- **The save error:** now a persistent alert placed as in **Accessibility**, "Couldn't save your
+  Eyecon. Check your connection, then try again.", with the gold key reading TRY AGAIN.
+
+**Motion** (compositor-only except the scan-in's reveal; every loop stops under reduced motion):
+- **A pick:** the P1 cursor springs to the pick. The stage scans the look in: the bar and the
+  reveal, ≤ 500 ms. A new pick during a scan-in retargets it.
+- **A pick's cost:** it changes only the stage and the two affected slots, never re-rendering the
+  roster.
+- **The roll** and **the save beat:** as above.
+- **Idle** (Full arcade allows it): exactly two loops. The turntable's outer ring turns, and the
+  gold key's shine runs. (The code-drawn door's turning arcs went with the code-drawn door.)
+  The look itself never bobs. Nothing flashes more than 3 times a second.
+
+**Art.**
+- **The painted backdrop.** Batch `studio-bay-1` (approved and generated 2026-12-17, one call each): two images, `bay-wide` (16:9, laptop) and
+  `bay-tall` (9:16, phone), by `tools/brand/generate_studio_art.py` on `gemini-3.1-flash-image`
+  with `iris.png` as the style anchor, as Home's lobby was made. It is generated only after I
+  approve the listed prompts (`--estimate`). It holds no text and no characters, and leaves the
+  stage's floor and the console's side calm.
+- **Code-drawn:** everything else, including the turntable, console, slots, banner, cursor and
+  glyphs.
+- **Existing rasters:** the tiles, `iris.png` and `poses/cheer.webp`.
+
+**Files.**
+- A new `components/studio/` (the screen, its parts and `studioLines.ts`) and `styles/studio.css`.
+- The backdrops in `public/brand/studio/`.
+- The 256 px slot set in `public/avatar/tiles-256/`, made by a resize script in `tools/`.
+- The route moves to `app/(auth)/studio/`.
+- `aurora/screens/EyeconStudio.tsx`, `aurora/studio.css` and the Manrope font are deleted, and
+  the deletion list is ticked.
+- `useSaveAvatar({ holdGate: true })` and `commitAvatar`: the new look goes into the cache on
+  save, but `customized` (what the onboarding gate reads) flips at the hand-off, so a first
+  login's save beat plays on /studio instead of the gate leaving mid-beat.
+- The new files join `CRAFT_SOURCES`.
+
+**Acceptance criteria.**
+1. **Viewports.** At 1920×960, 1536×730, 1440×790, 1366×625, 1280×580, 1024×768, 820×1180,
+   390×844, 390×664, 360×640, 320×640, 844×390, 667×375 and 667×320:
+   - no control's box passes the viewport edge;
+   - no control label wraps or clips;
+   - nothing overlaps anything else;
+   - the gold key and its lip are fully on screen at scroll 0;
+   - every last row holds at least half a row.
+2. **Phones.**
+   - At scroll 0, at 390×664 and 360×640, one full row (slots and names) plus at least half of
+     the second sits above the bar in every group. At 390×844 two full rows do.
+   - Editing opens at scroll 0 with the stage and its WEARING chip or plate in view.
+   - The sticky tabs, the mini portrait and Iris's bar line appear exactly when the stage is out
+     of view.
+   - The save error is inside the bar.
+3. **`studio_assert.mjs` holds the screen; `eyecon_assert.mjs` keeps the gate around it.** The
+   old harness's gate, tour-order, edit-anytime, Home, League and logout checks stay in
+   `eyecon_assert.mjs`, with its Studio selectors moved to the new roster. The screen's own:
+   - The groups hold exactly their tiles: 19, 23, 15 and 26 = 83, matching `PORTRAIT_TILES`.
+   - A pick updates the stage, the banner and `#say`.
+   - The gold key carries `aria-disabled="true"` while there is nothing to save, and pressing it
+     shows PICK A LOOK FIRST and sets `#say` to the "Tap a look first" line.
+   - The swap line fires exactly as specified (once per visit; never on a first login's first
+     pick).
+   - The dice picks a real tile from all 83, and a Random slot one from its own group. Neither
+     picks the pick, the worn look or the last three.
+   - Focus stays on the dice after a dice roll and moves to the landed slot after a Random roll.
+     After every key action, `document.activeElement` is never `<body>`.
+   - Save posts `<category>/<id>`; first login routes to `/checkin`, editing to `/homepage`.
+   - A failed save shows the alert once, keeps it stable, and relabels the gold key TRY AGAIN.
+4. **Words.** A logic test over `studioLines.ts` and `PORTRAIT_TILES` checks that:
+   - every ref has a name and a line;
+   - no line shares a content word with its look's name;
+   - no line repeats, and no two lines share their first three words;
+   - each line is ≤ 42 characters;
+   - no opening word is used more than five times;
+   - no name or line contains a banned term (eye-shape and ethnic terms such as "round eye",
+     "almond eye", "slant"; "late for class").
+
+   The harness renders every line (the 83, the six shared lines, and the swap line with the
+   longest name) in the bubble at every size it checks, 320 px to 1920 px; each takes at most two
+   rows and stays inside the burst's outline. The bubble's white is one shape with the burst: the
+   line's own box, clipped to the drawn points (`PAPER` in `art.tsx`).
+5. **Material.** The Studio's CSS has no raw colour literal, no `blur()`, no `backdrop-filter`,
+   no blurred box-shadow or drop-shadow, no sunburst or halftone, and no 3D-transformed grid.
+6. **The gate's repeat case.** After a save, reloading `/homepage` does not send the student back
+   to the Studio; a failed avatar read does not either (fail-open).
+7. **Existing tests.** `eyecon_studio_logic.mjs`, `eyecon_layers.mjs`, `display_name_assert.mjs`
+   and `onboarding_order_test.mjs` still pass.
+8. **Keyboard.**
+   - Tabs and the grid work as in **Accessibility**.
+   - On a keyboard pass, the focused slot's pixels differ from the same slot picked but not
+     focused.
+   - axe finds no violation, contrast is AA, and the craft gate passes.
+9. **Images.**
+   - Image bytes before the first interaction < 1 MB.
+   - Every `<img>` has width and height.
+   - Layout shift is 0 across a pick and a tab switch.
+   - Once the roster shows, no visible slot holds an undecoded image.
+   - After a tab switch on a throttled profile, no visible slot holds an undecoded image within
+     1.5 s.
+10. **Reduced motion.** No animation runs, a roll lands at once, the save beat is one static frame,
+    and the hand-off still waits 1000 ms.
+11. **Performance.** At 4× CPU throttle:
+    - a pick produces no long task over 50 ms;
+    - the scan-in and the roll hold ≥ 24 fps;
+    - the idle loops hold ≥ 24 fps.
+
+**Out of scope.** The sign-in screen, the first-run tour, the tile library and its generator, the
+axis composite, the avatar API and every backend contract.
+
 ## Home (`/homepage`), "Game lobby" Phase 1 — LOCKED 2026-12-14
 Supersedes **Home / Dashboard (LOCKED 2026-07-01, refined through 2026-08-06)**. The old lock's
 770 lines live in git history (`97f2b5f:docs/design-locks.md`, lines 459–1228); its rules that
@@ -1357,6 +1770,23 @@ lanes A to D → skip; after an answer, ALL ABOARD).
   wraps" rule skips the text marked `data-ct-answer` (only the answer inside each lane; its
   letter and every other control are still checked), and the check-in harness asserts that a
   long answer wraps inside its lane with nothing clipped or pushed sideways.
+
+**Refined 2026-12-21, within the lock: the line's labels (Layout, criterion 6).** A station
+is at least as wide as its own words, so no label reaches over a neighbour's: not a day, a
+stop code or a tier name on a plate, and not a tier name, TODAY flag or "+1 bus" above the
+dot. The label above the dot and the plate share one grid cell in flow, so the wider of the
+two sets the stop's width. Rest stops keep the small roundel, but their stations widen to fit
+"SUN 20". A 1440 px or 1280 px laptop still fits the whole line on every day of the week.
+On a phone on its side every stop starts at 52 px and takes its width from its day, so a full
+line still fits 844 px. Being in flow, these labels are now checked by Impeccable, so the plate
+there gets a real 3 px inset (it had 1 px) and that line's stations grow from 66 to 70 px tall.
+The line's shape comes from the calendar and the streak, so one date proves one shape only:
+the craft gate went red on a Monday, when 20/20 Vision lit up right after Sunday's narrow rest
+stop. The craft gate now audits `/checkin` on that Monday (2026-12-21) with the clock pinned.
+The check-in harness checks every day of that week at phone, phone on its side, tablet and
+laptop, before and after the tap, at a streak of 9 (20/20 Vision today) and 3 (the train
+waiting on yesterday's First Light), and fails if any two stations' labels come within 2 px
+of each other.
 
 **Out of scope.** Every backend route and the question source; the streak engine and its
 tiers; `CheckInGuard`, `onboardingStage` and the first-login order; Home's HUD streak and
@@ -6136,7 +6566,13 @@ only**, "Student app" (always labelled) and the console's own Sign out. No side 
   (criterion: which passwords an import shows), my call:* the reply carries a temp password only
   for a row whose email failed, since for that student the list is how they get one; a row whose
   email went says so and has no password field. Show and Copy appear only on the failed rows,
-  and an import where every email went has nothing to show.
+  and an import where every email went has nothing to show. *Refined 2026-12-21 (criterion: what
+  an import leaves behind), my call:* the live app now audits its own class imports as
+  `import_students` in the same table (its target lists the new addresses, its detail has no
+  failed-email count). The Audit page reads those as the same Roles sentence; this app's own
+  event stays `import_csv`, counts only. *Refined 2026-12-21 (criterion: which passwords an
+  add shows), my call:* a one-person add follows the import's contract: its reply carries the
+  temp password only when the email failed, so the key tag is the only place it can appear.
 - **Audit** (admin): the logbook. One plain sentence per event, grouped by day (weekday, date,
   count), Singapore time; failures in red with an icon and the words. Filters are index tabs on
   the page's top edge (Everything · Sign-ins · Security · Roles; the chosen one joins the page),

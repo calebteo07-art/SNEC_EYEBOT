@@ -259,3 +259,98 @@ def test_prefs_blank_display_name_clears_it(mock_upd):
 def test_prefs_503_when_columns_missing(mock_upd):
     r = client.post("/api/leaderboard/prefs", json={"hidden": True}, cookies=_cookies())
     assert r.status_code == 503
+
+
+# ── One consent read per board request ────────────────────────────────────────
+
+ONE_READ_WEEK = date(2026, 12, 14)   # a Monday (SGT)
+ONE_READ_PROFILES = [
+    {"student_id": "stu_1", "xp": 900, "level": 2, "role": "OA", "division": 2, "streak": 3,
+     "xp_week": 420, "xp_week_start": "2026-12-14", "rank_prev": 2, "avatar_config": {"preset": "a"}},
+    {"student_id": "stu_2", "xp": 700, "level": 2, "role": "OT", "division": 2,
+     "xp_week": 510, "xp_week_start": "2026-12-14", "rank_prev": 1, "display_name": "Bee"},
+    {"student_id": "stu_3", "xp": 300, "level": 1, "role": "OA", "division": 1,
+     "xp_week": 90, "xp_week_start": "2026-12-14", "leaderboard_hidden": True},
+    {"student_id": "trn_1", "xp": 1500, "level": 4, "role": "", "division": 3,
+     "xp_week": 200, "xp_week_start": "2026-12-14"},
+    {"student_id": "gone_1", "xp": 9999, "level": 9, "role": "OT", "division": 2,
+     "xp_week": 999, "xp_week_start": "2026-12-14"},              # access revoked
+]
+ONE_READ_CONSENT = [
+    {"student_id": "stu_1", "student_name": "Ann Aa", "email": "ann@test.com"},
+    {"student_id": "stu_2", "student_name": "Bob Bb", "email": "bob@test.com"},
+    {"student_id": "stu_3", "student_name": "Cy Cc", "email": "cy@test.com"},
+    {"student_id": "trn_1", "student_name": "trainer@test.com", "email": "trainer@test.com"},
+    {"student_id": "gone_1", "student_name": "Rick Revoked", "email": "gone@test.com"},
+]
+# The board's bytes for this fixture, captured from the endpoint before it learned to read
+# consent once. Any drift in names, order, ranks, visibility or the league fields shows here.
+ONE_READ_BODY = {
+    'stu_1': (
+        '{"entries":[{"rank":1,"name":"Bob Bb","role":"OT","xp":510,"xp_total":700,"level":2,"str'
+        'eak_days":0,"avatar_config":null,"is_you":false,"division":2,"rank_delta":0},{"rank":2,"'
+        'name":"Ann Aa","role":"OA","xp":420,"xp_total":900,"level":2,"streak_days":3,"avatar_con'
+        'fig":{"preset":"a"},"is_you":true,"division":2,"rank_delta":0},{"rank":3,"name":"Student'
+        '","role":"","xp":200,"xp_total":1500,"level":4,"streak_days":0,"avatar_config":null,"is_'
+        'you":false,"division":3,"rank_delta":null}],"you_hidden":false,"display_name":null,"you_'
+        'would_be_rank":null,"roles":["OA","OT"],"division":2,"division_name":"Volt","division_mu'
+        'ltiplier":1.1,"division_multipliers":[1.0,1.1,1.25,1.5,2.0],"pool_size":2,"promote_count'
+        '":1}'
+    ),
+    'stu_3': (
+        '{"entries":[{"rank":1,"name":"Bob Bb","role":"OT","xp":510,"xp_total":700,"level":2,"str'
+        'eak_days":0,"avatar_config":null,"is_you":false,"division":2,"rank_delta":0},{"rank":2,"'
+        'name":"Ann Aa","role":"OA","xp":420,"xp_total":900,"level":2,"streak_days":3,"avatar_con'
+        'fig":{"preset":"a"},"is_you":false,"division":2,"rank_delta":0},{"rank":3,"name":"Studen'
+        't","role":"","xp":200,"xp_total":1500,"level":4,"streak_days":0,"avatar_config":null,"is'
+        '_you":false,"division":3,"rank_delta":null}],"you_hidden":true,"display_name":null,"you_'
+        'would_be_rank":4,"roles":["OA","OT"],"division":1,"division_name":"Ember","division_mult'
+        'iplier":1.0,"division_multipliers":[1.0,1.1,1.25,1.5,2.0],"pool_size":0,"promote_count":'
+        '0}'
+    ),
+    'stu_1?role=OT': (
+        '{"entries":[{"rank":1,"name":"Bob Bb","role":"OT","xp":510,"xp_total":700,"level":2,"str'
+        'eak_days":0,"avatar_config":null,"is_you":false,"division":2,"rank_delta":0}],"you_hidde'
+        'n":false,"display_name":null,"you_would_be_rank":null,"roles":["OA","OT"],"division":2,"'
+        'division_name":"Volt","division_multiplier":1.1,"division_multipliers":[1.0,1.1,1.25,1.5'
+        ',2.0],"pool_size":2,"promote_count":1}'
+    ),
+}
+
+
+def _board_over_base_reads(sub: str, query: str = ""):
+    """GET the board with the real get_active_leaderboard_profiles running over faked base
+    tables, so every scan of student_consent is an await on one mock."""
+    consent = AsyncMock(return_value=ONE_READ_CONSENT)
+    with patch.dict(os.environ, {"SUPER_ADMIN_EMAIL": ""}), \
+         patch("tools.shared.clock.app_today", return_value=ONE_READ_WEEK), \
+         patch("tools.shared.clock.app_week_start", return_value=ONE_READ_WEEK), \
+         patch("tools.shared.db.get_all_profiles", new=AsyncMock(return_value=ONE_READ_PROFILES)), \
+         patch("tools.shared.db.get_all_approved", new=AsyncMock(return_value=[
+             {"email": "ann@test.com"}, {"email": "bob@test.com"}, {"email": "cy@test.com"}])), \
+         patch("tools.shared.db.get_all_supervisors", new=AsyncMock(return_value=[
+             {"email": "trainer@test.com", "role": "trainer"}])), \
+         patch("tools.shared.db.get_all_consent", new=consent), \
+         patch("tools.shared.db.take_seal", new=AsyncMock(return_value=False)), \
+         patch("tools.shared.db.set_rank_prev_bulk", new=AsyncMock()), \
+         patch("tools.api.routers.student.run_rollover", new=AsyncMock()):
+        r = client.get(f"/api/leaderboard{query}", cookies=_cookies(sub))
+    return r, consent
+
+
+def test_the_board_reads_the_consent_table_once():
+    """get_active_leaderboard_profiles joins on student_consent and the board's name map
+    needs it too. The board used to scan the table once for each; it reads it once now and
+    hands the rows to the helper."""
+    for sub, query in (("stu_1", ""), ("stu_3", ""), ("stu_1", "?role=OT")):
+        r, consent = _board_over_base_reads(sub, query)
+        assert r.status_code == 200
+        assert consent.await_count == 1, f"{sub}{query}: consent scanned {consent.await_count}x"
+
+
+def test_the_board_response_is_byte_identical():
+    """Reading consent once changes no byte of the board: the bytes are pinned from before
+    the change, for a visible viewer, a hidden one and a role-filtered view."""
+    bodies = {f"{sub}{query}": _board_over_base_reads(sub, query)[0].content.decode()
+              for sub, query in (("stu_1", ""), ("stu_3", ""), ("stu_1", "?role=OT"))}
+    assert bodies == ONE_READ_BODY

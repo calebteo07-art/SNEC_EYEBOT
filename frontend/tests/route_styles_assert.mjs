@@ -20,13 +20,10 @@
  *      page is seen to have none of them, then let go: the rules are there when the dialog
  *      is added. And if the chunk cannot be fetched, nothing is drawn, nothing breaks and the
  *      result is not sealed.
- *   4. The studio. It is the one screen still in the old shell, and since 2026-12-22 the
- *      shell's rules (aurora/rail.css) and the studio's own (aurora/studio.css) load on
- *      its route alone. From Home, through the profile menu, inside one page: Home has
- *      neither, and both are there when the rail and the studio are first drawn. Those two
- *      files used to sit in the middle of the global stylesheet and now load after all of
- *      it, so two ties they used to lose are held here to their old outcome: the cards'
- *      press-down is the shared primitive's, and the focus ring is the global one.
+ *   4. The studio. It left the old shell on 2026-12-17 and is a screen like the others
+ *      (styles/studio.css, on its own route). From Home, through the profile menu, inside
+ *      one page: Home has none of its rules, and they are there when it is first drawn.
+ *      The old shell's own rules (aurora/rail.css) are on no route at all now.
  *
  * Run: node frontend/tests/route_styles_assert.mjs [base] */
 import { chromium } from "playwright";
@@ -39,9 +36,9 @@ const check = (cond, msg) => { if (cond) console.log("PASS:", msg); else { faile
 
 /* A screen's root class. The consult room opens on its briefing card (.pt-doc); its room
    (.pt) is drawn only once the consult starts, and stands for the stylesheet below. */
-const ROOTS = ["hl", "tu", "fc", "wr", "pt", "du", "ci", "sr", "vs", "cd"];
-/* The old shell's rail and the studio's own root: drawn on /studio and nowhere else. */
-const OLD_SHELL = ["aurora-rail", "studio-wrap"];
+const ROOTS = ["hl", "tu", "fc", "wr", "pt", "du", "ci", "sr", "vs", "cd", "ps"];
+/* The old shell's rail: drawn on no route, so its rules are in no document. */
+const OLD_SHELL = ["aurora-rail"];
 const WATCHED = [...ROOTS, "pt-doc", "du-cer", ...OLD_SHELL];
 
 /* Runs in the page, before the app. `window.__styled[cls]` is whether a rule for `.cls` was
@@ -82,17 +79,17 @@ const hasRules = (page, cls) => page.evaluate((c) => window.__ruled(c), cls);
 
 /* ── 1 · hard loads ── */
 const LOADS = [
-  { route: "/homepage", user: student, draws: ["hl"], never: ["tu", "fc", "wr", "pt", "du", "ci", "sr", "vs", "cd"] },
-  { route: "/chat", user: student, draws: ["tu"], never: ["hl", "fc", "wr", "pt", "du", "ci", "sr", "vs", "cd"] },
-  { route: "/flashcards", user: student, draws: ["fc"], never: ["hl", "tu", "wr", "pt", "du", "ci", "sr", "vs", "cd"] },
-  { route: "/cases", user: student, draws: ["wr"], never: ["hl", "tu", "fc", "du", "ci", "sr", "vs", "cd"] },
-  { route: "/cases/C001/talk", user: student, draws: ["pt-doc"], never: ["hl", "tu", "fc", "wr", "du", "ci", "sr", "vs", "cd"] },
-  { route: "/leaderboard", user: student, draws: ["du"], never: ["hl", "tu", "fc", "wr", "pt", "ci", "sr", "vs", "cd"] },
-  { route: "/vision", user: student, draws: ["vs"], never: ["hl", "tu", "fc", "wr", "pt", "du", "ci", "sr", "cd"] },
-  { route: "/cases/day", user: student, draws: ["cd"], never: ["hl", "tu", "fc", "wr", "du", "ci", "sr", "vs"] },
-  { route: "/checkin", user: student, checkedIn: false, draws: ["ci"], never: ["hl", "tu", "fc", "wr", "pt", "du", "sr", "vs", "cd"] },
-  { route: "/admin", user: admin, draws: ["sr"], never: ["hl", "tu", "fc", "wr", "pt", "du", "ci", "vs", "cd"] },
-  { route: "/studio", user: student, draws: OLD_SHELL, never: ROOTS },
+  { route: "/homepage", user: student, draws: ["hl"], never: ["tu", "fc", "wr", "pt", "du", "ci", "sr", "vs", "cd", "ps"] },
+  { route: "/chat", user: student, draws: ["tu"], never: ["hl", "fc", "wr", "pt", "du", "ci", "sr", "vs", "cd", "ps"] },
+  { route: "/flashcards", user: student, draws: ["fc"], never: ["hl", "tu", "wr", "pt", "du", "ci", "sr", "vs", "cd", "ps"] },
+  { route: "/cases", user: student, draws: ["wr"], never: ["hl", "tu", "fc", "du", "ci", "sr", "vs", "cd", "ps"] },
+  { route: "/cases/C001/talk", user: student, draws: ["pt-doc"], never: ["hl", "tu", "fc", "wr", "du", "ci", "sr", "vs", "cd", "ps"] },
+  { route: "/leaderboard", user: student, draws: ["du"], never: ["hl", "tu", "fc", "wr", "pt", "ci", "sr", "vs", "cd", "ps"] },
+  { route: "/vision", user: student, draws: ["vs"], never: ["hl", "tu", "fc", "wr", "pt", "du", "ci", "sr", "cd", "ps"] },
+  { route: "/cases/day", user: student, draws: ["cd"], never: ["hl", "tu", "fc", "wr", "du", "ci", "sr", "vs", "ps"] },
+  { route: "/checkin", user: student, checkedIn: false, draws: ["ci"], never: ["hl", "tu", "fc", "wr", "pt", "du", "sr", "vs", "cd", "ps"] },
+  { route: "/admin", user: admin, draws: ["sr"], never: ["hl", "tu", "fc", "wr", "pt", "du", "ci", "vs", "cd", "ps"] },
+  { route: "/studio", user: student, draws: ["ps"], never: ROOTS.filter((c) => c !== "ps") },
 ];
 for (const l of LOADS) {
   const { ctx, page } = await open(l.user, { checkedIn: l.checkedIn });
@@ -102,7 +99,7 @@ for (const l of LOADS) {
     check(await styledAt(page, cls) === true, `${l.route}: the rules for .${cls} were loaded when it was first drawn`);
   }
   const extra = [];
-  for (const cls of [...l.never, ...(l.route === "/studio" ? [] : OLD_SHELL)]) if (await hasRules(page, cls)) extra.push(`.${cls}`);
+  for (const cls of [...l.never, ...OLD_SHELL]) if (await hasRules(page, cls)) extra.push(`.${cls}`);
   check(extra.length === 0, `${l.route}: no other screen's rules are in the document${extra.length ? ` (found ${extra.join(", ")})` : ""}`);
   await ctx.close();
 }
@@ -178,39 +175,14 @@ async function homeWithResult() {
   await page.goto(base + "/homepage", { waitUntil: "domcontentloaded", timeout: 120_000 });
   await page.waitForSelector(".hl", { state: "attached", timeout: 30_000 });
   await page.evaluate(() => { window.__samePage = true; });
-  check(!(await hasRules(page, "aurora-rail")) && !(await hasRules(page, "studio-wrap")),
-    "before the studio, Home has no rules for the old shell or the studio (so the step can fail)");
+  check(!(await hasRules(page, "ps")), "before the studio, Home has no rules for the studio (so the step can fail)");
   await page.locator('[data-testid="hud-profile"]').click();
   await page.locator('[data-testid="menu-eyecon"]').click();
-  await page.waitForSelector(".lib-card", { state: "attached", timeout: 30_000 }).catch(() => {});
-  for (const cls of OLD_SHELL) check(await styledAt(page, cls) === true, `Home to the studio: the rules for .${cls} were loaded when it was first drawn`);
+  await page.waitForSelector("main.ps .ps-slot[data-ref]", { state: "attached", timeout: 30_000 }).catch(() => {});
+  check(await styledAt(page, "ps") === true, "Home to the studio: the rules for .ps were loaded when it was first drawn");
   check(await page.evaluate(() => window.__samePage === true), "Home to the studio was one page: no document load");
-  check(await page.evaluate(() => getComputedStyle(document.querySelector(".aurora-rail")).position === "fixed"), "the rail is laid out by its own rules");
-
-  /* The two ties. A card carries .lib-card and .aurora-press, the same weight; the press-down
-     primitive's transition is the one that was always drawn. */
-  for (const [sel, what] of [[".lib-card.aurora-press", "a studio card"], [".studio-surprise.aurora-press", "Surprise me"], [".studio-nav.aurora-press", "Save"]]) {
-    const t = await page.evaluate((q) => { const cs = getComputedStyle(document.querySelector(q)); return `${cs.transitionProperty} ${cs.transitionDuration}`; }, sel);
-    check(t === "transform 0.12s", `${what} moves with the press-down primitive's transition, as it did when the studio's rules loaded first (${t})`);
-  }
-  /* Held down, a card and Surprise me settle at the primitive's scale, not the studio's own. */
-  for (const [sel, what] of [['.lib-card:not([data-sel="true"])', "a studio card"], [".studio-surprise", "Surprise me"]]) {
-    const cdp = await ctx.newCDPSession(page);
-    const { root } = await cdp.send("DOM.getDocument");
-    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: sel });
-    await cdp.send("CSS.enable");
-    await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["active"] });
-    await page.waitForTimeout(400);
-    const m = await page.evaluate((q) => getComputedStyle(document.querySelector(q)).transform, sel);
-    check(m === "matrix(0.97, 0, 0, 0.97, 0, 0)", `${what}, pressed, is at the primitive's scale (${m})`);
-    await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] });
-    await cdp.detach();
-  }
-  /* Tab moves focus to a control inside the old shell; the ring is fx.css's, not the shell's. */
-  await page.keyboard.press("Tab");
-  const ring = await page.evaluate(() => { const el = document.activeElement; const cs = getComputedStyle(el); return { inShell: !!el.closest(".aurora-shell") && el.matches(":focus-visible"), ring: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}` }; });
-  check(ring.inShell, "Tab puts keyboard focus on a control inside the old shell (so the next check can fail)");
-  check(ring.ring === "solid 2px rgba(60, 144, 255, 0.85)", `the focus ring in the old shell is the global one (${ring.ring})`);
+  check(await page.evaluate(() => getComputedStyle(document.querySelector("main.ps")).overflow) === "clip", "the studio is laid out by its own rules (.ps clips its stage; nothing else it carries does)");
+  check(!(await hasRules(page, "aurora-rail")), "and the old shell's rules are still nowhere in the document");
   await ctx.close();
 }
 

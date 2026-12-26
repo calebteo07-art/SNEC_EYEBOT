@@ -1,5 +1,7 @@
 /* Eyecon feature harness — the mandatory unskippable first-login gate, unlimited edit-anytime
-   re-editing, instant Studio preview, and surface restriction. Serve the standalone build on
+   re-editing, instant Studio preview, and surface restriction. The Studio screen itself
+   ("Player Select") is held by studio_assert.mjs; this one holds the gate and the surfaces
+   around it. Serve the standalone build on
    :3000 first (scripts/start-harness.sh serve), then:
      node frontend/tests/eyecon_assert.mjs http://127.0.0.1:3000
    Uses the shared Playwright mocks; overrides the avatar route per test to drive customized. */
@@ -41,7 +43,10 @@ async function studentCtx(customized) {
 
   // B) the welcome Studio has NO skip/escape — Save is the only way out.
   await p.goto(`${BASE}/studio?welcome=1`, { waitUntil: "networkidle" });
-  await p.waitForSelector(".studio-hero .eyecon-layer", { timeout: 12000 });
+  await p.waitForSelector("main.ps .ps-slot[data-ref]", { timeout: 12000 });
+  // Player Select: on a first login the EyeBot chip is not a link and there is no Back.
+  if ((await p.locator("main.ps a[href]").count()) === 0) ok("gate — the welcome Studio has no link out (no Back, the chip is not a link)");
+  else fail("gate — the welcome Studio carries a link out");
   if ((await p.locator(".studio-skip").count()) === 0) ok("gate — welcome Studio has no 'Skip for now' escape");
   else fail("gate — a Skip button still exists in the welcome Studio");
   if ((await p.locator("text=Skip for now").count()) === 0) ok("gate — no 'Skip for now' copy anywhere");
@@ -66,16 +71,16 @@ async function studentCtx(customized) {
   await ctx.close();
 }
 
-// ── C) LIBRARY PICK: the Studio is a fixed preset gallery — tapping a tile makes it the
-//        hero (one pre-baked image) and arms Save. ──────────────────────────────────────
+// ── C) LIBRARY PICK: the Studio is a fixed preset roster ("Player Select", 2026-12-17) —
+//        tapping a slot puts that one pre-baked look on the stage and arms the gold key. ──
 {
   const ctx = await studentCtx(false);
   const p = await ctx.newPage();
   await p.goto(`${BASE}/studio?welcome=1`, { waitUntil: "networkidle" });
-  await p.waitForSelector(".studio-hero .eyecon-layer", { timeout: 12000 });
-  const cards = await p.locator(".lib-card").count();
-  if (cards > 50) ok(`library — gallery renders the full pre-generated tile set (${cards} cards)`);
-  else fail(`library — gallery too small (${cards} cards)`);
+  await p.waitForSelector("main.ps .ps-slot[data-ref]", { timeout: 12000 });
+  const cards = await p.locator(".ps-slot[data-ref]").count();
+  if (cards > 50) ok(`library — the roster renders the full pre-generated tile set (${cards} slots)`);
+  else fail(`library — roster too small (${cards} slots)`);
 
   // C2) ROSTER CULL 2026-07-28 (design-locks REFINE): the retired looks must not render a card,
   // and the renamed accessory must serve real art. Asserted on the real page rather than the
@@ -85,16 +90,18 @@ async function studentCtx(customized) {
                    "accessory/sparkles"];
   const ghosts = [];
   for (const ref of RETIRED) {
-    if ((await p.locator(`.lib-card[data-ref="${ref}"]`).count()) > 0) ghosts.push(ref);
+    if ((await p.locator(`.ps-slot[data-ref="${ref}"]`).count()) > 0) ghosts.push(ref);
   }
-  const spectacles = await p.locator('.lib-card[data-ref^="glasses/"]').count();
+  const spectacles = await p.locator('.ps-slot[data-ref^="glasses/"]').count();
   if (ghosts.length === 0 && spectacles === 0) ok("roster — retired looks (all spectacles, laugh, ooh, cyber, glam, natural) are gone");
   else fail(`roster — retired looks still on the gallery (ghosts=${JSON.stringify(ghosts)} spectacles=${spectacles})`);
 
-  // The rename is only real if the label changed AND the art moved with it.
-  const labels = await p.locator(".lib-card-label").allInnerTexts();
-  const sparkly = labels.filter((t) => /^sparkles?$/i.test(t.trim()));
-  const fairy = await p.locator('.lib-card[data-ref="accessory/fairyDust"] .lib-card-label').innerText().catch(() => "");
+  // The rename is only real if the label changed AND the art moved with it. Labels are read as
+  // text, not innerText: three of the four groups sit in hidden tab panels. ("Sparkle eye" is
+  // the one sparkle left since Player Select gave every look a two-word name.)
+  const labels = await p.locator(".ps-slot__tag").allTextContents();
+  const sparkly = labels.filter((t) => /^sparkles?\b/i.test(t.trim()));
+  const fairy = await p.locator('.ps-slot[data-ref="accessory/fairyDust"] .ps-slot__tag').textContent().catch(() => "");
   const tileOk = (await p.request.get(`${BASE}/avatar/tiles/accessory/fairyDust.webp`)).status();
   if (sparkly.length === 1 && /fairy dust/i.test(fairy) && tileOk === 200) {
     ok(`roster — one unambiguous "Sparkle" label; the accessory reads "${fairy}" and its art serves 200`);
@@ -102,17 +109,15 @@ async function studentCtx(customized) {
     fail(`roster — sparkle/sparkles still ambiguous (sparkly=${JSON.stringify(sparkly)} fairy="${fairy}" tile=${tileOk})`);
   }
 
-  await p.locator('.lib-card[data-ref="outfit/cape"]').click();
-  await p.waitForTimeout(300);
-  const heroCape = await p.locator('.studio-hero .eyecon-layer[src="/avatar/tiles/outfit/cape.webp"]').count();
-  // NB: the Save button is `.studio-nav.is-primary` — the `.studio-save` class went away with
-  // the top action bar (d7f360e) and its rule with it (2026-12-22), so the old selector here
-  // matched nothing and this check could never pass.
-  const saveArmed = await p.locator(".studio-nav.is-primary:not([disabled])").count();
+  await p.locator('.ps-slot[data-ref="outfit/cape"]').click();
+  await p.waitForTimeout(600);
+  const heroCape = await p.locator('.ps-hero__img[src="/avatar/tiles/outfit/cape.webp"]').count();
+  // The gold key is aria-disabled (never `disabled`) until there is something to save.
+  const saveArmed = await p.locator(".ps-go:not([aria-disabled])").count();
   if (heroCape >= 1 && saveArmed >= 1) {
-    ok("library — picking a tile swaps the hero to that baked look and arms Save");
+    ok("library — picking a slot puts that baked look on the stage and arms the gold key");
   } else {
-    fail(`library — pick did not update the hero/Save (hero=${heroCape} saveArmed=${saveArmed})`);
+    fail(`library — pick did not update the stage/gold key (stage=${heroCape} armed=${saveArmed})`);
   }
   await ctx.close();
 }
@@ -122,9 +127,9 @@ async function studentCtx(customized) {
   const ctx = await studentCtx(true);
   const p = await ctx.newPage();
   await p.goto(`${BASE}/studio`, { waitUntil: "networkidle" });
-  await p.waitForSelector(".lib-grid .lib-card", { timeout: 12000 }).catch(() => {});
-  const cards = await p.locator(".lib-card").count();
-  if (/\/studio/.test(p.url()) && cards > 50) ok(`edit-anytime — customized student re-opens /studio (library renders ${cards} cards, no bounce)`);
+  await p.waitForSelector("main.ps .ps-slot[data-ref]", { timeout: 12000 }).catch(() => {});
+  const cards = await p.locator(".ps-slot[data-ref]").count();
+  if (/\/studio/.test(p.url()) && cards > 50) ok(`edit-anytime — customized student re-opens /studio (the roster renders ${cards} slots, no bounce)`);
   else fail(`edit-anytime — customized student could NOT re-open /studio (url=${p.url()} cards=${cards})`);
 
   // E) …and a customized student navigates the app normally (not gated). NB: /dashboard is

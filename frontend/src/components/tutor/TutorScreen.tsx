@@ -22,7 +22,7 @@ import { useAuth } from "@/screens/AuthContext";
 import { useReward } from "@/aurora/rewards/RewardProvider";
 import { grantAchievements } from "@/aurora/rewards/achieve";
 import { firstNameOf } from "@/aurora/lib/displayName";
-import { apiErrorMessage } from "@/aurora/lib/apiError";
+import { apiErrorMessage, refusalReason } from "@/aurora/lib/apiError";
 import {
   MAX_IMAGES, imageOnlyText, prepareImage, rejectionMessage, triageFiles,
   type PreparedImage,
@@ -102,6 +102,7 @@ export function TutorScreen() {
   const [notice, setNotice] = useState("");
   const [waiting, setWaiting] = useState(false);
   const [streamingId, setStreamingId] = useState<string | null>(null);
+  const [refusedId, setRefusedId] = useState<string | null>(null); // a note from the app, not Iris's reply
   const [recent, setRecent] = useState<StoredSession[]>([]);
   const [seeds, setSeeds] = useState({ o: 0, s: 0 });
   const [visit, setVisit] = useState(0); // each fresh board (arriving, NEW CHAT) greets again
@@ -382,6 +383,7 @@ export function TutorScreen() {
       else if (last?.id === question.id) commit([...cur, { type: "ai", id: replyId, content, fresh: true }]);
     };
     let reply = "";
+    let failure = FALLBACK_CONTENT;
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -389,6 +391,11 @@ export function TutorScreen() {
         credentials: "include",
         body: JSON.stringify({ messages: apiMessages }),
       });
+      const refused = await refusalReason(res);
+      if (refused) {
+        failure = refused;
+        setRefusedId(replyId);
+      }
       if (!res.ok || !res.body) throw new Error("Stream unavailable");
 
       write("");
@@ -419,8 +426,8 @@ export function TutorScreen() {
       }
       persistThread([...thread, { type: "ai", id: replyId, content: reply }], sid);
     } catch {
-      write(FALLBACK_CONTENT);
-      persistThread([...thread, { type: "ai", id: replyId, content: FALLBACK_CONTENT }], sid);
+      write(failure);
+      persistThread([...thread, { type: "ai", id: replyId, content: failure }], sid);
     } finally {
       setWaiting(false);
       setStreamingId(null);
@@ -474,7 +481,7 @@ export function TutorScreen() {
 
   const busy = waiting || streamingId !== null;
   const last = messages[messages.length - 1];
-  const lastReply = last?.type === "ai" && last.content && last.content !== FALLBACK_CONTENT ? last.content : null;
+  const lastReply = last?.type === "ai" && last.content && last.content !== FALLBACK_CONTENT && last.id !== refusedId ? last.content : null;
   const yourTurn = phase === "chat" && !busy && lastReply !== null && isNudge(lastReply);
   const line = irisLine({ phase, cheering, busy, lastReply });
   const mood: TutorMood = cheering ? "groove" : waving && phase === "landing" ? "wave" : "idle";

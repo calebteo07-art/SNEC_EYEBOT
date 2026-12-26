@@ -17,13 +17,13 @@
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { J, progress, student, admin, seededContext, sgtToday, streakDetailFor, weekdaysBefore } from "./_mocks.mjs";
+import { J, progress, student, admin, seededContext, streakDetailFor, weekdaysBefore } from "./_mocks.mjs";
 import { impeccableBrowserBundle } from "./_impeccable.mjs";
 import { routeLeague, seedLeague } from "./_league_fixtures.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const CANARY = process.env.CRAFT_GATE_CANARY === "1";
-const CRAFT_ROUTES = ["/craft", "/homepage", "/chat", "/cases", "/cases/C001/talk", "/flashcards", "/leaderboard", "/vision", "/cases/day"];
+const CRAFT_ROUTES = ["/craft", "/homepage", "/chat", "/cases", "/cases/C001/talk", "/flashcards", "/leaderboard", "/vision", "/cases/day", "/studio"];
 /* The League (docs/design-locks.md, "Starlane Duel", AC16): race at every size, hold on a laptop,
    monday and ember on a phone. Each board is the approved mock's (_league_fixtures.mjs), and
    today's opening is marked as played, so the audit is of the settled screen and never of the
@@ -173,10 +173,15 @@ const CRAFT_STATES = [{
 }];
 /* The check-in (docs/design-locks.md, "Tap in at the Iris Line") opens on today's question and
    is left on its answer: the board's verdict, an open and a shut lane, the lit stop, ALL ABOARD.
-   `setup` serves progress for the real day (the line reads only a payload holding today) and a
-   wrong pick, so every lane state is on screen at once. */
+   `setup` pins the clock to a Monday and serves progress for that day (the line reads only a
+   payload holding today) and a wrong pick, so every lane state is on screen at once. The day is
+   pinned because the line's shape is the calendar's: on the real date the gate audited a
+   different line each day, and went red on 2026-12-21, when a Monday's tap-in lit 20/20 Vision
+   right after Sunday's narrow rest stop. checkin_gate_assert covers the other six days. */
+const CHECKIN_DAY = "2026-12-21";
 const checkinSetup = async (ctx) => {
-  const today = sgtToday();
+  const today = CHECKIN_DAY;
+  await ctx.clock.setFixedTime(new Date(`${today}T09:30:00+08:00`));
   await ctx.route("**/api/progress", (r) => r.fulfill(J({
     ...progress, streak_detail: streakDetailFor(today, weekdaysBefore(today, 9), 9, 1),
   })));

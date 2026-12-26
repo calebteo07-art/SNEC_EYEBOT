@@ -187,11 +187,13 @@ const fakeSpeech = (cfg) => {
 };
 
 const BEACONS = "__pw_forfeit_beacons";
+/* What the server says to a student taken off the approved list (require_ai_access). */
+const REMOVED = "Your account is no longer on the approved list, so EyeBot's AI features are switched off for you. If this is a mistake, contact your administrator.";
 /* One authenticated boot. Routes are registered after seededContext so they beat the shared
    fixture. `replies[n]` is what the nth /chat gets (stream chunks, or a status number). With
    net.holdChat a reply waits for net.release(): "while the patient thinks" is then a state a
    check can stand in, not a race. */
-async function boot(b, { station = STATION, replies = [REPLY], observe = () => [], submit = [200], speech = {}, viewport = { width: 1440, height: 900 }, extra = {} } = {}) {
+async function boot(b, { station = STATION, replies = [REPLY], observe = () => [], action = 200, submit = [200], speech = {}, viewport = { width: 1440, height: 900 }, extra = {} } = {}) {
   const ctx = await seededContext(b, base, student, viewport, extra);
   await ctx.addInitScript(fakeSpeech, speech);
   // The charge is a sendBeacon at teardown; only an in-page count is dependable (see
@@ -220,7 +222,7 @@ async function boot(b, { station = STATION, replies = [REPLY], observe = () => [
     net.chat.push(body(r));
     if (net.holdChat) await new Promise((res) => gates.push(res));
     const reply = replies[Math.min(n, replies.length - 1)];
-    return typeof reply === "number" ? r.fulfill(J({ error: "x" }, reply)) : r.fulfill(sse(reply));
+    return typeof reply === "number" ? r.fulfill(J(reply === 403 ? { detail: REMOVED } : { error: "x" }, reply)) : r.fulfill(sse(reply));
   });
   await ctx.route("**/api/cases/C001/observe", (r) => {
     const sent = body(r);
@@ -229,13 +231,14 @@ async function boot(b, { station = STATION, replies = [REPLY], observe = () => [
   });
   await ctx.route("**/api/cases/C001/action", (r) => {
     net.action.push(body(r));
+    if (action === 403) return r.fulfill(J({ detail: REMOVED }, 403));
     return r.fulfill(J({ verdict: "partial", covered: ["three readings"], missing: ["chin rest"], model_answer: "Clean, align, three readings.", coaching: "Say how you position the patient first." }));
   });
   await ctx.route("**/api/cases/C001/submit", (r) => {
     const n = net.submit.length;
     net.submit.push(body(r));
     const status = submit[Math.min(n, submit.length - 1)];
-    return status === 200 ? r.fulfill(J(GRADE)) : r.fulfill(J({ detail: "grader unavailable" }, status));
+    return status === 200 ? r.fulfill(J(GRADE)) : r.fulfill(J({ detail: status === 403 ? REMOVED : "grader unavailable" }, status));
   });
   const page = await ctx.newPage();
   const errors = [];
@@ -586,6 +589,42 @@ try {
       "each hands step is in the transcript once, in the typed station's own words", JSON.stringify(hands.map((m) => m.content)));
     s = await sp(page);
     check(s.overlap === 0 && errors.length === 0, "no overlap and no page error through the hands steps", `${s.overlap} ${errors.join(" | ")}`);
+    await ctx.close();
+  }
+
+  // ── 6b. Taken off the approved list mid-consult: told why, wherever they are. ──
+  {
+    const { ctx, page, net, errors } = await boot(b, {
+      station: HANDS, replies: [REPLY, 403], action: 403, submit: [403],
+      observe: (sent) => (sent.already_ticked.includes(1) ? [] : [1]),
+    });
+    await start(page);
+    await waitFloor(page, "you");
+    await turn(page, net, "May I confirm your full name and NRIC?");
+    await waitFloor(page, "hands");
+    await press(page, "hand-s2");
+    await page.waitForSelector(T("hand-s3"), { timeout: 5000 }).catch(() => {});
+    await press(page, "hand-s3");
+    await waitFor(async () => (await sp(page)).listening, 3000);
+    await hear(page, "I align the patient on the chin rest and take three readings for each eye");
+    await waitFor(async () => (await text(page, "plate-prev")).includes(REMOVED), 5000);
+    check((await text(page, "plate-prev")).includes(REMOVED) && /R 18 mmHg/.test(await text(page, "caption")), "a refused technique says why, above the reading", `${await text(page, "plate-prev")} / ${await text(page, "caption")}`);
+    await waitFloor(page, "you");
+    const said = (await sp(page)).spoken.length;
+    await hear(page, "Your pressure is normal.");
+    await waitFor(async () => (await text(page, "caption")) === REMOVED, 5000);
+    check((await text(page, "caption")) === REMOVED && /^eyebot$/i.test(await text(page, "plate-who")) && (await sp(page)).spoken.length === said,
+      "a refused turn is EyeBot's notice, never the patient's voice", `${await text(page, "plate-who")}: ${await text(page, "caption")}`);
+    await press(page, "end-key");
+    await page.waitForSelector(T("handover"));
+    await page.locator(T("handover-findings")).fill("IOP 18 and 19, within range.");
+    await page.locator(T("handover-recommendation")).fill("Routine, patient follows appointment time.");
+    await press(page, "submit-key");
+    await page.waitForSelector(T("submit-error"), { timeout: 8000 }).catch(() => {});
+    const why = await text(page, "submit-error");
+    check(/wasn't graded/.test(why) && why.includes(REMOVED) && !/sign in/i.test(why) && (await page.locator(T("debrief")).count()) === 0,
+      "a refused handover says it was not graded and why", why);
+    check(errors.length === 0, "no page error through the refusals", errors.join(" | "));
     await ctx.close();
   }
 

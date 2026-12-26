@@ -24,11 +24,11 @@ const TALK = /^\/cases\/[^/]+\/talk$/;
 const CONSULT: GameScreen = { scene: "consult", screen: "talk" };
 
 /** Whether the screen at a path is drawn in the redesign's faces: a game screen, the
- *  check-in, the staff room or the craft page. The sign-in and the studio are not. What is
+ *  check-in, the studio, the staff room or the craft page. The sign-in is not. What is
  *  drawn outside a screen's root (the offline banner, the command palette, the tour) reads
  *  this to pick a face the screen has loaded (tests/outside_faces_assert.mjs). */
 export function craftedFace(pathname: string): boolean {
-  return !!gameScreen(pathname) || pathname === "/checkin" || pathname === "/craft"
+  return !!gameScreen(pathname) || pathname === "/checkin" || pathname === "/studio" || pathname === "/craft"
     || pathname === "/admin" || pathname.startsWith("/admin/");
 }
 

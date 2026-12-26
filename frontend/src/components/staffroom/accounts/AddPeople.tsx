@@ -274,7 +274,7 @@ function ClassCsv({ byEmail, onCreds }: {
     void qc.invalidateQueries({ queryKey: ["admin"] });
     if (!r.ok) {
       setFailure(r.status === 0 || r.status >= 500
-        ? `${r.message} Some accounts may have been added before it stopped: check the register before trying again.`
+        ? `${r.message} The import may still be running, so wait a few minutes and check the register before trying again.`
         : `Nothing was imported. ${r.message}`);
       return;
     }
@@ -394,7 +394,7 @@ function ClassCsv({ byEmail, onCreds }: {
               Cancel
             </button>
           </div>
-          {importing && <p className="sr-acc-help" role="status">Each account gets its own email, so a big class can take a minute.</p>}
+          {importing && <p className="sr-acc-help" role="status">Each account gets its own email, so a class can take a few minutes. Keep this page open.</p>}
         </div>
       )}
 
