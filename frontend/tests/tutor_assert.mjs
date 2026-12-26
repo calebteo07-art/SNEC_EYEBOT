@@ -77,6 +77,9 @@ const recorder = () => {
 const recorded = (p) => p.evaluate(() => window.__tu);
 const rewardsOpened = (p, n) => p.waitForFunction((k) => window.__tu.rewards.length >= k, n, { timeout: 15000 }).catch(() => {});
 
+/* What the server says to a student taken off the approved list (require_ai_access). */
+const REMOVED = "Your account is no longer on the approved list, so EyeBot's AI features are switched off for you. If this is a mistake, contact your administrator.";
+
 /* One authenticated boot on /chat. Routes are registered AFTER seededContext so they beat the
    shared fixture (last registered wins). `replies[n]` is what the nth question gets (an array
    of stream chunks, or null for a failed request). With `hold`, a reply waits until the
@@ -106,6 +109,7 @@ async function boot(b, { replies = [NUDGE, ANSWER], hold = false, viewport = { w
     net.chat.push(JSON.parse(r.request().postData() || "{}"));
     if (net.hold) await new Promise((res) => gates.push(res));
     const reply = replies[Math.min(n, replies.length - 1)];
+    if (reply === REMOVED) return r.fulfill(J({ detail: REMOVED }, 403));
     return reply ? r.fulfill(sse(reply)) : r.fulfill(J({ error: "down" }, 500));
   });
   const p = await ctx.newPage();
@@ -311,6 +315,19 @@ try {
     await p.waitForSelector(T("home-root"), { timeout: 20000 });
     await p.waitForTimeout(400);
     check(net.end.length === 2 && net.end[1].messages.length === 6, "leaving after adding to it logs it once more", `${net.end.length} posts`);
+    await ctx.close();
+  }
+
+  // ── Taken off the approved list: the reason, not "reload the page". ──
+  console.log("\n══ a refused reply ══");
+  {
+    const { ctx, p } = await boot(b, { replies: [REMOVED] });
+    await ask(p, "What is LogMAR?");
+    await settled(p, 1);
+    const said = await text(p, T("tutor-reply"));
+    check(said.includes(REMOVED) && !/reload/i.test(said), "a refused reply says why on the board", said);
+    await p.waitForFunction(() => document.querySelector('[data-testid="tutor-say"]')?.getAttribute("data-line") !== "good", null, { timeout: 10000 }).catch(() => {});
+    check(await attr(p, T("tutor-say"), "data-line") === "none", "Iris says nothing about a refused reply", await attr(p, T("tutor-say"), "data-line"));
     await ctx.close();
   }
 

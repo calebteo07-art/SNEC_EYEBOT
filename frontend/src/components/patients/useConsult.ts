@@ -29,6 +29,7 @@ import {
 import { timerState } from "@/aurora/lib/stationTimer";
 import { canSkip, stationTurn } from "@/aurora/lib/stationTurn";
 import { appendChunk, hasMessage, patchMessage } from "@/aurora/lib/streamMessages";
+import { refusalReason } from "@/aurora/lib/apiError";
 import { submitErrorMessage } from "@/aurora/lib/submitError";
 import { grantAchievements } from "@/aurora/rewards/achieve";
 import { useReward } from "@/aurora/rewards/RewardProvider";
@@ -463,6 +464,7 @@ export function useConsult(caseId: string) {
     chatAbort.current?.abort();
     const ctrl = new AbortController();
     chatAbort.current = ctrl;
+    let refused: string | null = null; // taken off the approved list mid-consult
     const take = (flush: boolean) => {
       const { ready, rest } = takeSentences(r.buffer, flush);
       r.buffer = rest;
@@ -480,6 +482,7 @@ export function useConsult(caseId: string) {
         signal: ctrl.signal,
       });
       if (res.status === 429) throw new Error("rate");
+      refused = await refusalReason(res);
       if (!res.ok || !res.body) throw new Error("down");
       setMessages((prev) => [...prev, { role: "assistant", content: "", channel: "patient", id: r.id }]);
       const reader = res.body.getReader();
@@ -510,7 +513,8 @@ export function useConsult(caseId: string) {
       if (!r.cut) take(true);
     } catch (err) {
       if (r.cut || !alive.current) return true; // the student cut in, or left: that path owns the state
-      const fb = (err as Error)?.message === "rate"
+      const fb = refused ? `(${refused})`
+        : (err as Error)?.message === "rate"
         ? `(You're ${modeRef.current === "type" ? "typing" : "speaking"} faster than the patient can answer. Give it a moment, then carry on.)`
         : "(I'm having trouble reaching the service right now.)";
       setMessages((prev) => hasMessage(prev, r.id)
@@ -564,6 +568,13 @@ export function useConsult(caseId: string) {
         credentials: "include",
         body: JSON.stringify({ action_label: a.label, technique, finding: a.reveal_text, satisfies_steps: a.satisfies_steps }),
       });
+      const refused = await refusalReason(res);
+      if (refused && alive.current) {
+        setMessages((prev) => [...prev, { role: "assistant", content: refused, channel: "eyebot" }]);
+        if (phaseRef.current === "yours" && !turnLatch.current) {
+          setCard((c) => (c?.who === "chart" ? { ...c, prev: `EyeBot: ${refused}` } : { who: "notice", name: "EyeBot", line: refused }));
+        }
+      }
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as ActionGrade;
       if (!alive.current) return;
@@ -794,7 +805,7 @@ export function useConsult(caseId: string) {
           skipped_steps: Array.from(skipped),
         }),
       });
-      if (!res.ok) { setSubmitError(submitErrorMessage(res.status)); submitLatch.current = false; return; }
+      if (!res.ok) { setSubmitError(submitErrorMessage(res.status, await refusalReason(res))); submitLatch.current = false; return; }
       const data = (await res.json()) as { result: DomainResult; coaching?: Coaching; lumens_awarded?: number };
       // Graded: from here nothing can post again, so the latch is never released.
       setResult(data.result);
