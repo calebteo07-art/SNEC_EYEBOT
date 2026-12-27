@@ -25,7 +25,7 @@ from tools.gamification.league import (
 )
 from tools.gamification.league_rollover import run_rollover
 from tools.profile.get_profile import get_profile
-from tools.profile.update_profile import update_profile
+from tools.profile.update_profile import ProfileNotSaved, update_profile
 from tools.shared.gemini_client import ask, MOCK_MODE, MODEL, MODEL_SMALL
 from tools.shared.jwt_utils import get_current_user, require_ai_access, require_staff, CurrentUser
 from tools.shared.role_scope import in_scope, role_focus
@@ -118,14 +118,21 @@ async def sync_gamification(
     # tampered payload injecting arbitrary Lumens through the one previously-unclamped
     # earning endpoint. Per-REQUEST anti-abuse ceiling, never a daily cap.
     xp_delta = max(0, min(body.xp_delta, 100))
-    await update_profile(
-        student_id,
-        topic=body.topic,
-        score=body.score,
-        xp_delta=xp_delta,
-        hearts_used=body.hearts_used,
-    )
-    profile = await get_profile(student_id)
+    try:
+        await update_profile(
+            student_id,
+            topic=body.topic,
+            score=body.score,
+            xp_delta=xp_delta,
+            hearts_used=body.hearts_used,
+        )
+    except ProfileNotSaved:
+        # The page takes the points back off the balance and queues them to send again.
+        raise HTTPException(status_code=503, detail="Your points didn't save.")
+    try:
+        profile = await get_profile(student_id, strict=True)
+    except Exception:
+        return {}  # saved, but the new balance is unknown: the page keeps its own count
     xp = int(profile.get("xp") or 0)
     hearts = int(profile.get("hearts") or 5)
     # xp_today resets each SGT day; a stale date reads as zero.
@@ -477,6 +484,29 @@ async def flashcards_complete(
     #    decides whether it counts. The Mixed deck sends no topic_key and is never capped.
     if body.topic_key and len(await _completed_levels(student_id, body.topic_key)) >= DECK_COUNT:
         xp_delta = 0
+
+    # ── Feed per-topic flashcard accuracy into retention_scores (the mastery signal).
+    #    A study deck is normally one topic, so this is a single write; the XP delta rides
+    #    the first retention write to avoid an extra update_profile call (and an extra
+    #    session-count increment). No topic present → keep the legacy XP-only update.
+    by_topic: dict[str, list[bool]] = {}
+    for r in body.results:
+        if r.topic_tag:
+            by_topic.setdefault(r.topic_tag, []).append(bool(r.correct))
+    accuracy = [(topic, sum(hits) / len(hits)) for topic, hits in by_topic.items()]
+    first = {"topic": accuracy[0][0], "score": accuracy[0][1]} if accuracy else {}
+    # ── Pay first. If that is not stored then nothing below is either, so the page can offer
+    #    to save again and the resend cannot count the deck or its answers twice.
+    if accuracy or xp_delta:
+        try:
+            # source="flashcards" on this one write only: one completed deck is ONE completion,
+            # and tagging every topic in it would let a three-topic deck clear a three-deck
+            # quest. A deck whose results carry no topic_tag (reachable through the API) still
+            # counts, because the student still finished it.
+            await update_profile(student_id, **first, xp_delta=xp_delta, source="flashcards")
+        except ProfileNotSaved:
+            raise HTTPException(status_code=503, detail="This deck didn't save. Please try again.")
+
     if body.topic_key and body.level:
         try:
             await db.mark_deck_complete(student_id, body.topic_key, body.level)
@@ -516,36 +546,10 @@ async def flashcards_complete(
     if attempt_tasks:
         await asyncio.gather(*attempt_tasks, return_exceptions=True)
 
-    # ── Feed per-topic flashcard accuracy into retention_scores (the mastery signal).
-    #    A study deck is normally one topic, so this is a single write; the XP delta rides
-    #    the first retention write to avoid an extra update_profile call (and an extra
-    #    session-count increment). No topic present → keep the legacy XP-only update.
-    by_topic: dict[str, list[bool]] = {}
-    for r in body.results:
-        if r.topic_tag:
-            by_topic.setdefault(r.topic_tag, []).append(bool(r.correct))
-    if by_topic:
-        for i, (topic, hits) in enumerate(by_topic.items()):
-            accuracy = sum(hits) / len(hits)
-            try:
-                await update_profile(
-                    student_id, topic=topic, score=accuracy,
-                    xp_delta=xp_delta if i == 0 else 0,
-                    # Same i == 0 guard as the XP award, and for the same reason: one
-                    # completed deck is ONE completion. Tagging every topic in the deck
-                    # would let a three-topic deck clear a three-deck quest.
-                    source="flashcards" if i == 0 else None,
-                )
-            except Exception:
-                pass
-    elif xp_delta:
-        # Tagged too. This fires when no result carried a topic_tag — rare from the real
-        # client, where the field is required, but reachable through the API and pinned by
-        # test_complete_without_topic_tag_writes_no_attempts. The student still finished a
-        # deck, so a "clear N decks" quest must still count it; leaving it untagged would
-        # be a completion that silently counts for nothing.
+    # The deck is paid, so a further topic whose score did not land is logged, not an error.
+    for topic, score in accuracy[1:]:
         try:
-            await update_profile(student_id, xp_delta=xp_delta, source="flashcards")
+            await update_profile(student_id, topic=topic, score=score)
         except Exception:
             pass
     try:

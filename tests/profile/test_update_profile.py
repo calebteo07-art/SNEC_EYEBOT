@@ -309,10 +309,13 @@ async def test_xp_week_resets_on_a_new_week():
 
 
 @pytest.mark.asyncio
-async def test_update_profile_noop_on_sheet_error():
-    with patch("tools.profile.update_profile.get_profile", new=AsyncMock(side_effect=RuntimeError("db error"))):
-        from tools.profile.update_profile import update_profile
-        await update_profile("stu-001")  # must not raise
+async def test_update_profile_writes_nothing_and_says_so_on_a_read_error():
+    with patch("tools.profile.update_profile.get_profile", new=AsyncMock(side_effect=RuntimeError("db error"))), \
+         patch("tools.shared.db.update_profile", new=AsyncMock()) as write:
+        from tools.profile.update_profile import ProfileNotSaved, update_profile
+        with pytest.raises(ProfileNotSaved):
+            await update_profile("stu-001")
+    write.assert_not_awaited()
 
 
 @pytest.mark.asyncio

@@ -32,12 +32,12 @@ async def test_get_profile_returns_existing_row():
 @pytest.mark.asyncio
 async def test_get_profile_creates_default_when_missing():
     with patch("tools.shared.db.get_profile", new=AsyncMock(return_value=None)), \
-         patch("tools.shared.db.upsert_profile", new=AsyncMock()) as mock_upsert:
+         patch("tools.shared.db.create_profile", new=AsyncMock()) as mock_create:
         from tools.profile.get_profile import get_profile
         result = await get_profile("stu-new")
     assert result["student_id"] == "stu-new"
     assert result["session_count"] == 0
-    mock_upsert.assert_called_once()
+    mock_create.assert_called_once()
 
 
 @pytest.mark.asyncio

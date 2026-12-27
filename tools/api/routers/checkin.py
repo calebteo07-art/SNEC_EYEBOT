@@ -137,7 +137,8 @@ async def checkin_answer(request: Request, body: CheckinAnswerRequest, current_u
     try:
         await update_profile(student_id, checkin_done=True)
     except Exception:
-        pass
+        # The page lets them answer again. Saying "done" would lose the streak tomorrow.
+        raise HTTPException(status_code=503, detail="Your check-in didn't save. Please try again.")
 
     return CheckinAnswerResponse(
         correct=is_correct,
