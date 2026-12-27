@@ -380,6 +380,9 @@ const PHONE_TOUCH = (w, h) => w <= 667 || h <= 520 || h > w;
 const LONGEST = Object.values(NAMES).reduce((a, b) => (b.length > a.length ? b : a)).toLowerCase();
 const ALL_LINES = [...new Set([...Object.values(LINES), ...Object.values(SAY)]
   .filter((l) => typeof l === "string").map((l) => l.replace("{old}", LONGEST)))];
+// CI's Linux draws these letters about 2% wider than Windows, which once gave two lines a third row
+// there and nowhere else. So a run on any other system tries both widths.
+const SPACINGS = process.platform === "linux" ? [""] : ["", "0.02em"];
 for (const edit of [false, true]) {
   for (const [w, h] of SIZES) {
     const tag = `${edit ? "editing" : "first login"} ${w}x${h}`;
@@ -468,10 +471,11 @@ for (const edit of [false, true]) {
         return r.bad.length === 0 ? true : `${r.bad.length} of ${r.in + r.out} points: ${r.bad.slice(0, 3).join("; ")}`;
       });
       await check(`viewport ${tag} — all ${ALL_LINES.length} of Iris's lines stay inside the burst, in two rows at most`, async () => {
-        const bad = await page.evaluate((lines) => {
+        const bad = await page.evaluate(([lines, spacings]) => {
           const line = document.querySelector(".ps-bubble__line"), edge = document.querySelector(".ps-bubble__edge");
           const was = line.firstChild.data, out = [];
-          for (const l of lines) {
+          for (const s of spacings) for (const l of lines) {
+            line.style.letterSpacing = s;
             line.firstChild.data = l;
             const inv = edge.getScreenCTM().inverse(), rg = document.createRange();
             rg.selectNodeContents(line);
@@ -482,8 +486,9 @@ for (const edit of [false, true]) {
             if (cut || rows > 2) out.push(rows > 2 ? `${l} (${rows} rows)` : l);
           }
           line.firstChild.data = was;
-          return out;
-        }, ALL_LINES);
+          line.style.letterSpacing = "";
+          return [...new Set(out)];
+        }, [ALL_LINES, SPACINGS]);
         return bad.length === 0 ? true : `${bad.length} do not fit: ${bad.slice(0, 3).map((l) => `"${l}"`).join(", ")}`;
       });
     }
