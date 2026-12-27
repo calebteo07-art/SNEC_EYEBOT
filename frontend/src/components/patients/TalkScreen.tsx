@@ -167,6 +167,7 @@ export function TalkScreen() {
         coaching={c.coaching}
         topic={info.topic}
         lumens={c.lumens}
+        lumensSaved={c.lumensSaved}
         saved={saved}
         onSave={save}
         onMore={() => c.requestLeave("/cases")}

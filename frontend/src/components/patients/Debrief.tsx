@@ -22,6 +22,8 @@ export interface DebriefProps {
   /** Safe to name now the consult is over; it stayed hidden throughout. */
   topic: string;
   lumens: number;
+  /** False when Lumens were due and could not be stored, so `lumens` is 0. */
+  lumensSaved: boolean;
   saved: boolean;
   onSave: () => void;
   onMore: () => void;
@@ -81,7 +83,11 @@ export function Debrief(p: DebriefProps) {
                 <span className="gm-sr"> Lumens</span>
               </span>
             ) : (
-              <p className="pt-score__none" data-testid="debrief-lumens">No new Lumens: a case pays for a better score than your best, and once passed it is practice.</p>
+              <p className="pt-score__none" data-testid="debrief-lumens">
+                {p.lumensSaved
+                  ? "No new Lumens: a case pays for a better score than your best, and once passed it is practice."
+                  : "Your Lumens did not save just now. We will try once more, so check your balance on Home."}
+              </p>
             )}
           </div>
         </div>

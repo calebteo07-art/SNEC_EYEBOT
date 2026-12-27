@@ -167,6 +167,7 @@ export function useConsult(caseId: string) {
   const [result, setResult] = useState<DomainResult | null>(null);
   const [coaching, setCoaching] = useState<Coaching | null>(null);
   const [lumens, setLumens] = useState(0);
+  const [lumensSaved, setLumensSaved] = useState(true);
   const submitLatch = useRef(false);
   const dictation = useRef<SpeechHandle | null>(null);
 
@@ -806,11 +807,12 @@ export function useConsult(caseId: string) {
         }),
       });
       if (!res.ok) { setSubmitError(submitErrorMessage(res.status, await refusalReason(res))); submitLatch.current = false; return; }
-      const data = (await res.json()) as { result: DomainResult; coaching?: Coaching; lumens_awarded?: number };
+      const data = (await res.json()) as { result: DomainResult; coaching?: Coaching; lumens_awarded?: number; lumens_saved?: boolean };
       // Graded: from here nothing can post again, so the latch is never released.
       setResult(data.result);
       setCoaching(data.coaching ?? null);
       setLumens(data.lumens_awarded ?? 0);
+      setLumensSaved(data.lumens_saved ?? true);
       setPhase("graded");
       clearStation(caseId, store);
       // Home greets a finished consult once (HomeLobby reads and clears this).
@@ -985,7 +987,7 @@ export function useConsult(caseId: string) {
     canSkip: canSkip(turn.turn, attempts, !!result), skipping,
     clock,
     findings, recommendation, setFindings, setRecommendation, dictating, submitting, submitError,
-    result, coaching, lumens,
+    result, coaching, lumens, lumensSaved,
     leaveConfirm,
     start, pressMic, toggleTyping, switchMode, send, end, backToPatient, dictate, submit,
     performAction, cancelProcedure, skipStep,

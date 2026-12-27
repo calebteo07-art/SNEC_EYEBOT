@@ -193,7 +193,7 @@ const REMOVED = "Your account is no longer on the approved list, so EyeBot's AI 
    fixture. `replies[n]` is what the nth /chat gets (stream chunks, or a status number). With
    net.holdChat a reply waits for net.release(): "while the patient thinks" is then a state a
    check can stand in, not a race. */
-async function boot(b, { station = STATION, replies = [REPLY], observe = () => [], action = 200, submit = [200], speech = {}, viewport = { width: 1440, height: 900 }, extra = {} } = {}) {
+async function boot(b, { station = STATION, replies = [REPLY], observe = () => [], action = 200, submit = [200], grade = {}, speech = {}, viewport = { width: 1440, height: 900 }, extra = {} } = {}) {
   const ctx = await seededContext(b, base, student, viewport, extra);
   await ctx.addInitScript(fakeSpeech, speech);
   // The charge is a sendBeacon at teardown; only an in-page count is dependable (see
@@ -238,7 +238,7 @@ async function boot(b, { station = STATION, replies = [REPLY], observe = () => [
     const n = net.submit.length;
     net.submit.push(body(r));
     const status = submit[Math.min(n, submit.length - 1)];
-    return status === 200 ? r.fulfill(J(GRADE)) : r.fulfill(J({ detail: status === 403 ? REMOVED : "grader unavailable" }, status));
+    return status === 200 ? r.fulfill(J({ ...GRADE, ...grade })) : r.fulfill(J({ detail: status === 403 ? REMOVED : "grader unavailable" }, status));
   });
   const page = await ctx.newPage();
   const errors = [];
@@ -990,6 +990,7 @@ try {
     const { ctx, page, net, errors } = await boot(b, {
       station: HANDS,
       observe: (sent) => (sent.focus_step ? [] : sent.already_ticked.includes(1) ? [] : [1]),
+      grade: { lumens_awarded: 0, lumens_saved: false },
     });
     await startTyped(page);
     await waitFloor(page, "you");
@@ -1030,6 +1031,7 @@ try {
     check(net.submit.length === 1 && hands.length === 2 && hands[1].content === `[Examination performed: Measure IOP → ${technique} · Result: R 18 mmHg, L 19 mmHg]`,
       "a typed consult is graded by the same /submit, in the same words", JSON.stringify(hands.map((m) => m.content)));
     check((await page.evaluate(() => sessionStorage.getItem("eyebot_session_complete"))) === "1", "a graded consult tells Home it finished one");
+    check(/did not save/.test(await text(page, "debrief-lumens")), "Lumens the server could not store are not explained away as nothing to earn", await text(page, "debrief-lumens"));
     const s = await sp(page);
     check(s.listens === 0 && s.spoken.length === 0 && errors.length === 0, "nothing listened or spoke through the hands steps, and no page error", `${s.listens} ${s.spoken.length} ${errors.join(" | ")}`);
     await ctx.close();
