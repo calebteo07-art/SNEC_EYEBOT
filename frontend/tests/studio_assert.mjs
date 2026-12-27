@@ -381,8 +381,9 @@ const LONGEST = Object.values(NAMES).reduce((a, b) => (b.length > a.length ? b :
 const ALL_LINES = [...new Set([...Object.values(LINES), ...Object.values(SAY)]
   .filter((l) => typeof l === "string").map((l) => l.replace("{old}", LONGEST)))];
 // CI's Linux draws these letters about 2% wider than Windows, which once gave two lines a third row
-// there and nowhere else. So a run on any other system tries both widths.
-const SPACINGS = process.platform === "linux" ? [""] : ["", "0.02em"];
+// there and nowhere else. So a run on any other system tries both widths, and Linux tries 1% more
+// than its own, so a fit with nothing to spare fails here before a wider box finds it.
+const SPACINGS = process.platform === "linux" ? ["", "0.01em"] : ["", "0.02em"];
 for (const edit of [false, true]) {
   for (const [w, h] of SIZES) {
     const tag = `${edit ? "editing" : "first login"} ${w}x${h}`;
@@ -474,8 +475,13 @@ for (const edit of [false, true]) {
         const bad = await page.evaluate(([lines, spacings]) => {
           const line = document.querySelector(".ps-bubble__line"), edge = document.querySelector(".ps-bubble__edge");
           const was = line.firstChild.data, out = [];
+          // Reduced motion leaves every property a transition too short to see, and a transition
+          // that has begun is read at its start until the next frame: without this the wider
+          // letters are never drawn and the second width measures the first again.
+          line.style.transition = "none";
           for (const s of spacings) for (const l of lines) {
             line.style.letterSpacing = s;
+            if (getComputedStyle(line).letterSpacing === "normal" && s) return [`letter-spacing ${s} was not applied`];
             line.firstChild.data = l;
             const inv = edge.getScreenCTM().inverse(), rg = document.createRange();
             rg.selectNodeContents(line);
@@ -487,6 +493,7 @@ for (const edit of [false, true]) {
           }
           line.firstChild.data = was;
           line.style.letterSpacing = "";
+          line.style.transition = "";
           return [...new Set(out)];
         }, [ALL_LINES, SPACINGS]);
         return bad.length === 0 ? true : `${bad.length} do not fit: ${bad.slice(0, 3).map((l) => `"${l}"`).join(", ")}`;
