@@ -5,6 +5,7 @@
  * that touch and put the room's own box in front of the doors (lost.css has the sums).
  *
  * All of it is scenery to a screen reader. The words and the keys are the page. */
+import Link from "next/link";
 import { useState } from "react";
 import { Door } from "./Door.tsx";
 import { LostIris } from "./LostIris.tsx";
@@ -64,6 +65,11 @@ export function Corridor({ lit = [], out = false, open = null, onPoint }: {
           <span className="lc-frame lc-frame--notice">{three.map((i) => <i key={i} />)}</span>
           {door("patients")}
         </div>
+        {/* On a phone a side door is a sliver at the edge of the glass, and one too steep for
+            the browser to hit: a finger gets a flat strip over it (lost.css shows it there). */}
+        {onPoint ? (["cards", "patients"] as Room[]).filter(on).map((r) => (
+          <Link key={r} className="lc-tap" data-place={r} href={PLACES[r].href} tabIndex={-1} />
+        )) : null}
         {out ? null : (
           <>
             <div className="lc-stand lc-stand--wet">

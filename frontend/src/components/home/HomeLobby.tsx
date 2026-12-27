@@ -87,7 +87,9 @@ export function HomeLobby() {
     };
   }, [react]);
   const allClaimed = Boolean(quests?.length) && quests!.every((q) => q.claimed);
-  const shownMood: Mood = mood === "idle" && allClaimed ? "groove" : mood;
+  // Her idle pose has its thumb up, so while the quests are down she keeps waving.
+  const questsDown = !homeLoading && !quests;
+  const shownMood: Mood = mood !== "idle" ? mood : questsDown ? "wave" : allClaimed ? "groove" : mood;
 
   const firstName = firstNameOf(user?.fullName);
   const track = (user?.studentRole as Track) || "OA";

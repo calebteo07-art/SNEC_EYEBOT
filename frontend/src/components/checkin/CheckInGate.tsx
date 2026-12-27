@@ -170,7 +170,8 @@ export function CheckInGate() {
     return "is-dim";
   };
   const verdict = answered && result ? (result.correct ? "right" : "wrong") : null;
-  const pose = verdict === "right" ? POSES.right : verdict === "wrong" ? POSES.wrong : POSES.ask;
+  // With the question down she waves: the pose she asks in has its thumb up.
+  const pose = verdict === "right" ? POSES.right : verdict === "wrong" || phase === "failed" ? POSES.wrong : POSES.ask;
   const say = verdict === "right" ? "Beep beep! You're through!"
     : verdict === "wrong" ? (right >= 0 ? `So close! Gate ${letter(right)} was the way.` : "So close! It still counts.")
     : `${hello()}, ${firstNameOf(user?.fullName)}! ${phase === "failed" ? "The gates are dark. Try a reload." : "Which gate today?"}`;

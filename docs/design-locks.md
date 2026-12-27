@@ -2931,7 +2931,8 @@ found; the 404's doors can be tapped as well as its keys; the staff room gets a 
 3. *The slip*: one part of a screen failed and Iris already stands there (Home's quests, check-in,
    the deck wall, the streak sheet). The dark door and the words only: one Iris a screen.
 4. *The signal pill* (offline): it takes the streak pill's place in the HUD row, so it can stay up
-   for minutes and never covers a control.
+   for minutes and never covers a control. A page with no HUD (check-in, the 404) gets a strip in its
+   own row above it, for the same reason.
 5. *The staff note*: a white note taped at one corner of the cork, in plain words, with a blue key.
    No corridor, no arcade title, no Iris.
 
@@ -2975,7 +2976,8 @@ check-in, decks and streak sheet failed; offline on, off, and outside the shell;
    is blue.
 5. Iris never gives a thumbs-up in a failure, and there is never a second Iris on a screen.
 6. The 404's three end doors show whole, with their signs, at 1440x900, 390x844, 740x360 and
-   667x375, and all five doors hit-test to themselves. A door that cannot show whole is left out.
+   667x375, and all five doors hit-test to themselves. A door that cannot show whole is left out. On a
+   phone the two side doors are slivers, so each has a flat 44 px strip over it for a finger.
 7. The primary key is in view without scrolling at those four sizes. One exception: on an upright
    phone the deck wall's slip sits under Tonight's deck, whose START is in view.
 8. The four scenes run at 24 fps or better with the processor slowed 4x. Nothing flashes more than
@@ -2993,7 +2995,10 @@ check-in, decks and streak sheet failed; offline on, off, and outside the shell;
 - *Check-in:* when the question fails, Iris says "The gates are dark. Try a reload." instead of
   asking which gate. On a phone with no gates up (loading, or failed) her bubble takes its own room in
   the column, because it used to reach up over the board; and each stop on the line is 4 to 8 px
-  taller, because the foot of every "IR 7" sign was cut off.
+  taller, because the foot of every "IR 7" sign was cut off. On a sideways phone the gate row lay
+  over the sound key and took its taps; the key is above it now, and with no gates up Iris, SKIP and
+  the key stand beside the board.
+- *Home:* while the quests are down Iris keeps waving, because her idle pose has its thumb up.
 - *The game shell:* the streak pill gives way to the signal pill while offline.
 
 **Unchanged.** The Tutor's failed reply on the board; the waiting room's own "no match" notes for a

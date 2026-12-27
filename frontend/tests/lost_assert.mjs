@@ -23,8 +23,11 @@ import { admin, J, seededContext, student, trainer } from "./_mocks.mjs";
 const base = process.argv[2] ?? `http://127.0.0.1:${process.env.HARNESS_PORT ?? 3000}`;
 const T = (id) => `[data-testid="${id}"]`;
 let failed = 0;
-const ok = (m) => console.log("PASS:", m);
-const bad = (m) => { console.error("FAIL:", m); failed++; };
+/* CI's Linux draws these letters about 2% wider than Windows, so a line that just fits here can
+   wrap there. Anywhere else every check runs a second time with 2% added to every letter. */
+let wide = false;
+const ok = (m) => console.log("PASS:", m + (wide ? " [wider letters]" : ""));
+const bad = (m) => { console.error("FAIL:", m + (wide ? " [wider letters]" : "")); failed++; };
 const check = (cond, m, detail = "") => (cond ? ok(m) : bad(`${m}${detail ? ` (${detail})` : ""}`));
 
 const TOUCH = { hasTouch: true, isMobile: true };
@@ -77,6 +80,10 @@ const RAW = /boom_internal|TypeError|undefined|null|Cannot read|is not a functio
 const ready = async (page, sel) => {
   await page.waitForSelector(sel, { timeout: 30000 });
   await page.evaluate(() => document.fonts.ready);
+  if (wide) await page.evaluate(() => {
+    const all = [...document.body.querySelectorAll("*")].filter((e) => e.style).map((e) => { const c = getComputedStyle(e); return [e, (parseFloat(c.letterSpacing) || 0) + parseFloat(c.fontSize) * 0.02]; });
+    for (const [e, px] of all) e.style.letterSpacing = `${px}px`;
+  });
   await page.waitForTimeout(350);
 };
 
@@ -94,11 +101,12 @@ const doors = (page) => page.evaluate(() => [...document.querySelectorAll(".lc-h
     const at = document.elementFromPoint(f.left + f.width / 2, f.top + f.height / 2);
     return {
       place: d.dataset.place, end: !!d.closest(".lc-end"), lit: d.hasAttribute("data-lit"), href: d.getAttribute("href"),
-      whole: !parts.some((r) => cut(r) || under(r)), hits: !!at && d.contains(at), tab: d.getAttribute("tabindex"),
+      whole: !parts.some((r) => cut(r) || under(r)), hits: !!at && (d.contains(at) || (!!d.getAttribute("href") && at.closest("a")?.getAttribute("href") === d.getAttribute("href"))), tab: d.getAttribute("tabindex"),
     };
   }));
 
 try {
+for (wide of process.platform === "linux" ? [false] : [false, true]) {
   // ── 1, 5, 6. The 404. ──
   for (const size of Object.keys(SIZES)) {
     const { ctx, page } = await boot(size);
@@ -230,6 +238,10 @@ try {
     check(s.golds === st.golds, `${at}: ${st.golds} gold key${st.golds === 1 ? "" : "s"} on screen`, String(s.golds));
     check(st.below?.includes(size) || s.keyInView, `${at}: its key is in view without scrolling`);
     check(s.overflow <= 0 && s.loops === 0, `${at}: no overflow, no loops with reduced motion`, `${s.overflow} ${s.loops}`);
+    if (st.path === "/cases" && /phone/.test(size)) {
+      const gap = await page.evaluate(() => document.querySelector(".gm-nav").getBoundingClientRect().top - document.querySelector(".wr-hall").getBoundingClientRect().bottom);
+      check(gap <= 0.5, `${at}: the floor runs down to the tab bar`, `${gap}px short`);
+    }
     if (size !== "laptop") { await ctx.close(); continue; }
     check(!RAW.test(s.page), `${at}: the server's own words are nowhere on screen`);
     check(s.irises <= 1 && (st.slip ? !s.wave : s.irises === 1), `${at}: one Iris on the screen`, String(s.irises));
@@ -323,11 +335,17 @@ try {
           over: a ? Math.max(0, Math.min(a.right, c.right) - Math.max(a.left, c.left)) * Math.max(0, Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top)) : 0,
           off: a ? a.left < 0 || a.right > innerWidth : false,
           cut, wide: document.documentElement.scrollWidth - innerWidth, say: say?.innerText ?? "",
+          buried: [".ci-sound", ".ci-skip"].filter((s) => {
+            const e = document.querySelector(s), q = r(e), x = q.left + q.width / 2;
+            if (q.top < 0 || q.bottom > innerHeight) return false; // down the page, not under anything
+            return [0.15, 0.5, 0.85].some((f) => !e.contains(document.elementFromPoint(x, q.top + q.height * f)));
+          }),
         };
       });
       const at = `check-in ${state} ${width}x${height}`;
       check(m.over === 0 && !m.off, `${at}: Iris's bubble is on screen and off the board`, JSON.stringify(m));
       check(m.cut.length === 0, `${at}: every stop's sign shows whole`, m.cut.join(", "));
+      check(m.buried.length === 0, `${at}: nothing lies over the sound key or SKIP TODAY`, m.buried.join(", "));
       if (state === "failed") check(/gates are dark/i.test(m.say) && !/which gate/i.test(m.say), `${at}: she does not ask for a gate that is not there`, m.say);
       await ctx.close();
     }
@@ -364,9 +382,14 @@ try {
     await ready(page, "button.ci-lane");
     await ctx.setOffline(true);
     await page.waitForSelector(T("signal-lost"), { timeout: 5000 }).catch(() => {});
-    check((await page.locator(`.lc-signal-top ${T("signal-lost")}`).count()) === 1, "offline, no HUD: the pill hangs at the top of the page");
+    const strip = await page.evaluate((sel) => {
+      const r = document.querySelector(sel)?.getBoundingClientRect(), ci = document.querySelector(".ci").getBoundingClientRect();
+      return r ? { top: r.top, bottom: r.bottom, page: ci.top, wide: document.documentElement.scrollWidth - innerWidth } : null;
+    }, `.lc-signal-top:has(${T("signal-lost")})`);
+    check(strip && strip.top === 0 && strip.page >= strip.bottom && strip.wide <= 0, "offline, no HUD: a strip in its own row at the top, over nothing", JSON.stringify(strip));
     await ctx.close();
   }
+}
 } catch (e) {
   bad(`harness crashed: ${e?.stack ?? e}`);
 } finally {

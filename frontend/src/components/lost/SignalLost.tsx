@@ -1,7 +1,8 @@
 "use client";
 /* Offline. In the game shell the signal is a pill in the HUD, where the streak's clock stands,
- * so it can stay up for minutes and never covers a control. Everywhere else it hangs at the top
- * of the page. It says what stops working and promises nothing about later. */
+ * so it can stay up for minutes and never covers a control. Everywhere else it is a strip that
+ * takes its own row above the page, for the same reason. It says what stops working and
+ * promises nothing about later. */
 import { useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { gameScreen } from "@/components/game/screens.ts";

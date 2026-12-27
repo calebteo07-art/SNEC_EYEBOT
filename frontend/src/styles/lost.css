@@ -53,7 +53,7 @@
 :is(.lc, .lc-card, .lc-slip) :focus-visible { outline: 3px solid var(--ct-white); outline-offset: 5px; }
 
 /* ── The page: the corridor behind, the sign and its keys in front. ── */
-.lc { position: relative; isolation: isolate; min-height: 100dvh; overflow: hidden; background: var(--lc-deep); }
+.lc { position: relative; isolation: isolate; min-height: var(--screen, 100dvh); overflow: hidden; background: var(--lc-deep); }
 
 /* ── The hall. The camera stands 100cqh back from the picture plane. ── */
 .lc-hall {
@@ -164,6 +164,7 @@
 .lc-door__tag { position: absolute; left: 50%; top: 9.4em; width: min-content; padding: 0.5em 0.7em; translate: -50% 0; rotate: -4deg; border: 0.12em solid var(--lc-ink); border-radius: 0.3em; background: var(--ct-paper); color: var(--lc-ink); font-size: var(--tag); line-height: 1.05; text-align: center; }
 .lc-door__tag::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 1.6em; height: 1.6em; margin-left: -0.8em; border: 0.12em solid var(--lc-ink); border-width: 0.12em 0 0 0.12em; rotate: 45deg; translate: 0 0.8em; clip-path: polygon(0 0, 100% 0, 0 100%); }
 .lc-door[data-open] .lc-door__leaf { transform: rotateY(-50deg); }
+.lc-tap { display: none; }
 a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 /* ── The end wall and the side walls. ── */
@@ -388,11 +389,14 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .lc-slip .lc-line { font-size: var(--ct-size-19); }
 }
 
-/* ── Signal lost: a pill in the HUD's own row, or at the top of a page that has no HUD. ── */
+/* ── Signal lost: a pill in the HUD's own row, or a strip above a page that has no HUD. ── */
 .gm-pill.lc-signal { gap: 9px; margin-left: 0; padding-left: 12px; }
 .lc-signal__bars { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--ct-ink-300); stroke-width: 3.6; stroke-linecap: round; }
 .lc-signal__bars .x { stroke: color-mix(in oklch, var(--ct-danger-500) 80%, var(--ct-white)); }
-.lc-signal-top { position: fixed; inset: calc(var(--ct-space-2) + env(safe-area-inset-top, 0px)) 0 auto; z-index: var(--ct-z-toast); display: grid; justify-items: center; pointer-events: none; }
+.lc-signal-top { --strip: calc(40px + env(safe-area-inset-top, 0px)); position: sticky; top: 0; z-index: var(--ct-z-toast); display: grid; align-items: end; justify-items: center; height: var(--strip); background: var(--ct-brand-1000); }
+.lc-signal-top .gm-pill { min-width: 0; height: 40px; padding: 0; border: 0; background: none; box-shadow: none; }
+/* The 404 and a whole-page crash are one screen tall: they give the strip its row. */
+.lc-signal-top + div :is(.lc, .lc-front) { --screen: calc(100dvh - 40px - env(safe-area-inset-top, 0px)); }
 
 /* ── The staff room's note, taped to the cork. ── */
 .lc-cork {
@@ -445,8 +449,10 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 @media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
   .lc-hall { --W: clamp(100cqw, 79cqh, 140cqw); --D: 104cqh; --zi: 36cqh; --vy: 55cqh; --em: min(2.4cqh, calc(var(--W) * 0.0234)); --gap: 2.2em; bottom: 84px; }
   .lc[data-doors] .lc-hall { bottom: 160px; }
+  .lc-tap { position: absolute; top: 54cqh; left: calc(50% - var(--W) * 0.31 - 22px); display: block; width: 44px; height: 32cqh; -webkit-tap-highlight-color: transparent; }
+  .lc-tap[data-place="patients"] { left: auto; right: calc(50% - var(--W) * 0.31 - 22px); }
   .lc-stand--iris { --near: 1.12em; font-size: var(--near); }
-  .lc-front { position: static; justify-content: space-between; width: 100%; min-height: 100dvh; margin: 0; padding: 40px 14px 18px; border: 0; background: none; box-shadow: none; }
+  .lc-front { position: static; justify-content: space-between; width: 100%; min-height: var(--screen, 100dvh); margin: 0; padding: 40px 14px 18px; border: 0; background: none; box-shadow: none; }
   .lc-sign { position: relative; z-index: var(--ct-z-raised); width: 100%; padding: 26px 14px 16px; border: 3px solid var(--lc-ink); border-radius: var(--ct-radius-lg); background: var(--lc-plate); box-shadow: 0 6px 0 var(--lc-ink); }
   .lc-front .lc-title { font-size: var(--ct-size-32); -webkit-text-stroke-width: 7px; }
   .lc-front .lc-line { font-size: var(--ct-size-16); }
@@ -470,11 +476,21 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .lc-front .lc-line { font-size: var(--ct-size-19); }
 }
 
+/* A short phone: the card's scene gives way first, so its key stays on the glass. */
+@media (pointer: coarse) and (orientation: portrait) and (max-height: 700px) {
+  .lc-card__art { --fl: 18px; --ph: 12px; --iw: 76px; --u: 5.4px; height: 146px; }
+  .lc-card .lc-say { gap: 6px; padding: 12px 12px 16px; }
+  .lc-card .lc-keys { margin-top: 2px; }
+  .lc-stage { min-height: calc(100dvh - 210px); }
+}
+
 /* ── Phone on its side: the words and the keys left, the corridor right. ── */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
   .lc-hall { --vy: 56cqh; --em: min(2.9cqh, calc(var(--W) * 0.0234)); --gap: 2.2em; left: 46%; }
   :is(.lc-stand--wet, .lc-shadow--wet, .lc-clock, .lc-rod, .lc-rods) { display: none; }
-  .lc-front { justify-content: center; gap: 12px; width: 46%; min-height: 100dvh; margin: 0; padding: 26px 14px 14px; border-width: 0 3px 0 0; border-radius: 0; box-shadow: none; }
+  .lc-tap { position: absolute; top: 44cqh; left: calc(50% - var(--W) * 0.3 - 22px); display: block; width: 44px; height: 39cqh; -webkit-tap-highlight-color: transparent; }
+  .lc-tap[data-place="patients"] { left: auto; right: calc(50% - var(--W) * 0.3 - 22px); }
+  .lc-front { justify-content: center; gap: 12px; width: 46%; min-height: var(--screen, 100dvh); margin: 0; padding: 26px 14px 14px; border-width: 0 3px 0 0; border-radius: 0; box-shadow: none; }
   .lc-ribbon { position: static; translate: none; font-size: var(--ct-size-16); }
   .lc-front .lc-title { font-size: var(--ct-size-24); -webkit-text-stroke-width: 6px; }
   .lc-front .lc-line { font-size: var(--ct-size-14); }

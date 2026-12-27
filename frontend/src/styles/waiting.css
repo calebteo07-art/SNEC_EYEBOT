@@ -985,6 +985,9 @@
   .wr[data-shut] .wr-wall { display: block; min-height: 0; padding: 6px 0 14px; }
   .wr[data-shut] .wr-door { display: none; }
   .wr[data-shut] .wr-board { width: auto; }
+  /* The floor runs down to the tab bar, however short the card is. */
+  .gm[data-screen="cases"]:has(.wr[data-shut]) { min-height: 100dvh; }
+  .wr[data-shut] { grid-template-rows: auto auto minmax(max-content, 1fr); }
   .wr[data-shut] .wr-hall { padding-bottom: var(--ct-space-5); }
 }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
