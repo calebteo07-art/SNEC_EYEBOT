@@ -192,6 +192,11 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   old build, the ones I expect to pass too: on 2026-12-22 "the chunk is fetched" passed
   there, on the router's prefetches. And sort before hashing a computed style: Chromium
   lists custom properties in a different order in each process.
+- A style set and measured in one `evaluate` may never be drawn. Under reduced motion every
+  property has a 0.01 ms transition, read at its start until the next frame: on 2026-12-28
+  a harness "widened" letters by 0.3em and every line still fitted. Set `transition: none`
+  on the element first, assert the computed value changed, and try an absurd value once.
+  And a fix one merge away is found by `git log origin/solo..origin/competition` first.
 - Before deleting a rule, a class or a function nothing uses, grep `frontend/tests/` and
   `tests/` for its name. A harness can hold what no component uses, and I never edit one to
   pass: on 2026-12-22 `aurora_assert.mjs` held a class I had cut, and it cost a full run.

@@ -2,6 +2,57 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-28: Iris's two lines fit on CI, and the check that widens her letters now widens them (fifty-eighth cloud run)
+
+- **Orient:** CI red at `3e3a670` (runs 51999387685 and 52003775144), on the two lines the
+  last entry named. No note from Caleb. A Monday; `competition` one commit ahead, and that
+  commit is the fix: `62243ba`, green on its own CI (run 52104163104). Fixing the red run is
+  the item. Nobody else pushed during the run (fetched before each build, the full harness
+  run and the push).
+- **Item:** the red run. Its check: `studio_assert.mjs` red on the build before the fix,
+  green on the build after it, then every gate, then CI.
+- **Shipped:** `d231184`, the merge of `62243ba` (two files, no conflict), and `9117760`,
+  a fix of mine to the harness. No dependency, no request added.
+  - *The fix that came in:* on a narrow phone the bubble's type is already at its 12 px
+    floor, so the bubble gives its words more of its width (padding 8.5cqi a side under
+    193 px) and stands taller (77 px to 83 px). At 320 px the bubble is 171 px wide, at
+    344 px 175 (167 before at both).
+  - *What I found measuring it:* the merged harness tries Iris's lines a second time with
+    the letters 2% wider, on any system but Linux, so the fault shows before CI. It set
+    `letter-spacing` and measured in the same `evaluate`. Under reduced motion every
+    property carries a transition of 0.01 ms (`fx.css`), and a transition that has begun
+    reads its start value until the next frame. So the wider letters were never drawn: I
+    set 0.3em and all 89 lines still "fitted", on the old build too. The second width
+    measured the first again. `competition` has the same check; I do not write there.
+    **For Caleb:** on `competition`, `studio_assert.mjs` needs
+    `line.style.transition = "none"` before its loop, or the 0.02em pass on Windows
+    measures nothing.
+  - *My fix:* the line's transition is off while it is measured, and a width that the
+    browser does not apply fails the check by name. Linux now tries its own letters and 1%
+    wider, so a fit with nothing to spare fails here before a wider box finds it.
+- **Decided:** 1% on Linux, not 2%. This box sets type one or two pixels narrower than CI
+  on a 124 px row (about 1.5%), and the fit at 320 px ends at 5%: 1% asked on CI is about
+  2.5% here, where every line holds to 4%. 2% asked would leave half a percent.
+- **Seen red:** with transitions off, the build before the fix fails at 344x882 and 320x640
+  from 1% wider, with "Master of the kitchen. And the clinic." and "Abracadabra! Something
+  wonderful." among its three lines: the sizes and lines CI named. The new harness on that
+  build: 305 passed, 2 failed, those two. On the merged build: 307 of 307, three runs.
+  One planted fault (the transition left on): 22 checks fail, each saying the width was
+  not applied.
+- **Numbers:** how much wider the letters can be before a line breaks its two rows or the
+  burst, before and after: 320 px 0% to 4%; 344 px 0% to 5%; 360x800 2% to at least 8%;
+  360x640 and 390x844 6% to 6%; 390x664 and 430 px at least 8% both. Typecheck clean,
+  logic harnesses 70 of 70, slop detector clean (38 sources), build clean. Browser
+  harnesses 28 of 28 on one build: `studio_assert` 307, `clinic_day_assert` 254 (the
+  timeout of the last run did not come back), `league_assert` 269, `vision_assert` 778.
+  Pytest not run here: no Python file changed; CI runs it.
+- **CI:** run 52159723052 on `9117760` is green, watched to its end: pytest, the audit,
+  typecheck, the build and every browser harness, the seven after `studio_assert` that
+  the red runs never reached among them.
+- Next: the old shell has no screen left (`rail.css`, `AtlasRail.tsx`, AppShell's old
+  branch; backlog item 2, against `competition`'s deletion list first). Then the clinic
+  epic's open ends: a link from a miss in the summary to its deck.
+
 ## 2026-12-27: competition merged, and the studio held like every other screen (fifty-seventh cloud run)
 
 - **Orient:** CI green at `4db6279` (run 51798690349). No note from Caleb. A Sunday, and
