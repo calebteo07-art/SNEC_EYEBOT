@@ -94,6 +94,16 @@ async def upsert_profile(student_id: str, **fields) -> None:
     ).execute()
 
 
+async def create_profile(student_id: str, **fields) -> None:
+    """Insert a profile row, leaving one that already exists alone. upsert_profile here would
+    reset a row that a second request created and earned on since this one looked."""
+    client = await _get_client()
+    await client.table("student_profiles").upsert(
+        {"student_id": student_id, **fields},
+        on_conflict="student_id", ignore_duplicates=True,
+    ).execute()
+
+
 async def update_profile(student_id: str, **fields) -> None:
     """Update specific fields on a profile row."""
     client = await _get_client()

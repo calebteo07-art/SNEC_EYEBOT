@@ -6,7 +6,7 @@ async def test_coins_earned_increments_on_positive_delta(monkeypatch):
     from tools.profile import update_profile as mod
     writes = []
 
-    async def _get(_sid):
+    async def _get(_sid, **_):
         return {"xp": 100, "coins_earned": 100, "hearts": 5}
     async def _upd(_sid, **k):
         writes.append(k)
@@ -23,7 +23,7 @@ async def test_coins_earned_untouched_on_penalty(monkeypatch):
     from tools.profile import update_profile as mod
     writes = []
 
-    async def _get(_sid):
+    async def _get(_sid, **_):
         return {"xp": 100, "coins_earned": 100, "hearts": 5}
     async def _upd(_sid, **k):
         writes.append(k)
@@ -40,7 +40,7 @@ async def test_coins_earned_untouched_on_penalty(monkeypatch):
 async def test_progress_returns_coins_earned_with_xp_fallback(monkeypatch):
     from tools.progress import get_progress as mod
 
-    async def _get(_sid):
+    async def _get(_sid, **_):
         return {"xp": 340, "hearts": 5, "streak": 0}  # no coins_earned column yet
     async def _sessions(_sid, limit=30):
         return []

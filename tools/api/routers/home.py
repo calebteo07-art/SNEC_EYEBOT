@@ -17,7 +17,7 @@ from tools.gamification.leaderboard import rank_entries, would_be_rank_for
 from tools.gamification.league import TOP_DIVISION, division_name, promote_count
 from tools.gamification.quests import daily_quests, is_complete, quest_progress
 from tools.profile.get_profile import get_profile
-from tools.profile.update_profile import update_profile
+from tools.profile.update_profile import ProfileNotSaved, update_profile
 from tools.progress.get_progress import DAILY_XP_GOAL
 from tools.shared import db
 from tools.shared.audit_log import log
@@ -117,7 +117,7 @@ async def home(request: Request, current_user: CurrentUser = Depends(get_current
     student_id = current_user["sub"]
     today = app_today()
     try:
-        profile = await get_profile(student_id) or {}
+        profile = await get_profile(student_id, strict=True) or {}
     except Exception as exc:
         log("home_read_error", student_id=student_id, feature="home", detail=str(exc))
         return {"quests": None, "chest": None, "boost": None, "league": None}
@@ -144,7 +144,7 @@ async def claim_chest(request: Request, current_user: CurrentUser = Depends(get_
     student_id = current_user["sub"]
     today = app_today()
     try:
-        profile = await get_profile(student_id) or {}
+        profile = await get_profile(student_id, strict=True) or {}
     except Exception:
         return {"ok": False, "already_claimed": False, "drop": None}
 
@@ -181,7 +181,7 @@ async def claim_quest(request: Request, body: QuestClaim,
     student_id = current_user["sub"]
     today = app_today()
     try:
-        profile = await get_profile(student_id) or {}
+        profile = await get_profile(student_id, strict=True) or {}
     except Exception:
         return {"ok": False, "already_claimed": False}
 
@@ -192,17 +192,25 @@ async def claim_quest(request: Request, body: QuestClaim,
     if row["claimed"]:
         return {"ok": True, "already_claimed": True}
 
-    # Mark claimed FIRST. If the award then fails the student can retry; the reverse order
-    # would let a retry pay twice, and double-paying the League is the worse failure.
+    # Mark claimed FIRST. If the award then fails the claim is put back so the student can
+    # retry; the reverse order would let a retry pay twice, and double-paying the League is
+    # the worse failure.
+    async def _store(claimed: list[str]) -> None:
+        await db.update_profile(student_id, daily_state={**state, "quests_claimed": claimed},
+                                daily_state_date=today.isoformat())
+
     try:
-        await db.update_profile(
-            student_id,
-            daily_state={**state, "quests_claimed": [*state["quests_claimed"], body.kind]},
-            daily_state_date=today.isoformat(),
-        )
+        await _store([*state["quests_claimed"], body.kind])
     except Exception as exc:
         log("quest_claim_error", student_id=student_id, feature="home", detail=str(exc))
         return {"ok": False, "already_claimed": False}
 
-    await update_profile(student_id, xp_delta=row["reward_xp"])
+    try:
+        await update_profile(student_id, xp_delta=row["reward_xp"])
+    except ProfileNotSaved:
+        try:
+            await _store(state["quests_claimed"])
+        except Exception as exc:
+            log("quest_unclaim_error", student_id=student_id, feature="home", detail=str(exc))
+        return {"ok": False, "already_claimed": False}
     return {"ok": True, "already_claimed": False, "reward_xp": row["reward_xp"]}

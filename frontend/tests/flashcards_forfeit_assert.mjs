@@ -248,6 +248,33 @@ await scenario("Complete the deck → Home charges zero forfeits", async (ctx, c
     `expected results[0].score to be a number, saw ${typeof body.results[0].score}`);
 });
 
+// 3b) A deck the server could not store must not pass for a paid one. The student leaves the
+//     results screen straight away, before the answer is in, and is still told; "Save again"
+//     then sends the same deck.
+await scenario("A deck that did not save says so, and Save again resends it", async (ctx, count) => {
+  const sent = [];
+  await ctx.route("**/api/flashcards/complete", async (r) => {
+    sent.push(r.request().postDataJSON());
+    if (sent.length > 1) return r.fulfill({ status: 200, contentType: "application/json", body: '{"xp":140,"level":1}' });
+    await new Promise((done) => setTimeout(done, 1500));
+    return r.fulfill({ status: 503, contentType: "application/json", body: '{"detail":"This deck didn\'t save. Please try again."}' });
+  });
+  const page = await enterRound(ctx, count);
+  await page.click("[data-testid=flash-reveal]");
+  await page.waitForSelector(".flash-mark-got:not([disabled])", { timeout: 8000 });
+  await page.click(".flash-mark-got");
+  await page.waitForSelector("[data-testid=flash-exit]", { timeout: 8000 });
+  await page.click("[data-testid=flash-exit]");
+  await page.waitForFunction(() => !location.pathname.startsWith("/flashcards"), null, { timeout: 10000 });
+  await page.waitForSelector("text=This deck did not save", { timeout: 8000 });
+  await page.click("button:has-text('Save again')");
+  for (let i = 0; i < 40 && sent.length < 2; i++) await page.waitForTimeout(100);
+  assert.strictEqual(sent.length, 2, `Save again must send the deck once more, saw ${sent.length} posts`);
+  assert.deepStrictEqual(sent[1], sent[0], "the resend must be the same deck");
+  await page.waitForTimeout(400);
+  assert.strictEqual(await page.locator("text=This deck did not save").count(), 0, "a deck that saved must clear the message");
+});
+
 // 4) Uncontrolled exit: hard-navigate away mid-round ⇒ pagehide beacon forfeits.
 await scenario("Hard nav away mid-round charges one forfeit (pagehide beacon)", async (ctx, count) => {
   const page = await enterRound(ctx, count);

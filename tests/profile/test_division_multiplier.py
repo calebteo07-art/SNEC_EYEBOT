@@ -27,7 +27,7 @@ async def _run(monkeypatch, profile, **kwargs):
     mod = _mod()
     writes = []
 
-    async def _get(_sid):
+    async def _get(_sid, **_):
         return profile
 
     async def _upd(_sid, **k):

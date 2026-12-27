@@ -856,7 +856,7 @@ async def admin_student_insights(student_id: str, request: Request, current_user
     scope: slowapi defaults to key_style="url", so a plain limit would put {student_id} in
     the bucket key and let a caller dodge the cap by looping over different ids."""
     try:
-        profile = await get_profile(student_id) or {}
+        profile = await get_profile(student_id, strict=True) or {}
         sessions = await db.get_sessions(student_id, limit=30)
         case_rows = await db.get_case_results(student_id)
     except Exception:
@@ -900,7 +900,9 @@ async def admin_student_detail(student_id: str, request: Request,
     import json as _json
 
     try:
-        profile = await get_profile(student_id) or {}
+        # strict: the page seeds the trainer's note box from this and Save stores the box, so a
+        # blank profile would let a trainer overwrite a note they were never shown.
+        profile = await get_profile(student_id, strict=True) or {}
         # Identity is student_consent's, not student_profiles' — the latter has no
         # name/email column. Same source /api/auth/me reads.
         consent = await db.get_consent_by_student_id(student_id) or {}

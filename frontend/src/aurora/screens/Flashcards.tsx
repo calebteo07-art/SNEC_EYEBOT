@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addXP, incrementTotalCards } from "@/lib/legacy/gamification";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   useFlashcards, useFlashcardTopics, useReasonCheck, useFlashcardComplete,
   type FlashcardItem, type CompleteCardResult,
@@ -59,7 +60,7 @@ export function Flashcards() {
 
   const { data: apiCardsRaw, isLoading: apiLoading, isError: cardsFailed } = useFlashcards(setKey, !fromSession && pickerDone, sessionLength, level);
   const reasonCheck = useReasonCheck();
-  const { mutate: complete } = useFlashcardComplete();
+  const { mutateAsync: complete } = useFlashcardComplete();
   const qc = useQueryClient();
   // One choke point for the quit penalty: charges the flat forfeit (server-owned
   // FORFEIT_PENALTY) at most once per active round, and only while a round is active. Every
@@ -258,10 +259,19 @@ export function Flashcards() {
     // Report which rung was cleared so the server can advance the ladder. Sent only
     // for a real ladder deck — the Mixed deck spans topics and has no rung, and
     // sending one would retire a topic the student never chose.
-    complete({
+    // Kept as a value: the drill round clears these refs, and a resend must be this deck.
+    // The promise, not mutate's own callbacks, which stay silent once the student has left.
+    const deck = {
       results: resultsRef.current, xp_delta: earned,
       ...(setKey && servedLevel ? { topic_key: setKey, level: servedLevel } : {}),
-    });
+    };
+    const save = () => {
+      complete(deck).catch(() => {
+        toast.error("This deck did not save, so its Lumens were not added.",
+          { duration: Infinity, action: { label: "Save again", onClick: save } });
+      });
+    };
+    save();
   };
 
   const startDrill = () => {

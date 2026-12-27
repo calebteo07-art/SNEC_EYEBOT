@@ -6,6 +6,7 @@ Usage:
     await update_profile(student_id, topic="glaucoma", score=0.75)
 """
 import asyncio
+import logging
 import sys
 from datetime import date
 from pathlib import Path
@@ -23,12 +24,18 @@ from tools.shared import db
 from tools.shared.audit_log import log
 from tools.shared.clock import app_now, app_today, app_week_start
 
+logger = logging.getLogger("eyebot.profile")
+
 WEAK_THRESHOLD = 0.65
 
 # Lumens awarded for completing the daily check-in (the core daily ritual), granted once
 # per day when the check-in advances the streak. Kept modest so the check-in is a reliable
 # daily anchor without dwarfing graded work (a passing OSCE station pays far more).
 CHECKIN_BONUS = 50
+
+
+class ProfileNotSaved(Exception):
+    """What the student was about to be told they earned is not stored."""
 
 
 def _fraction(value) -> float:
@@ -93,12 +100,17 @@ async def update_profile(
     hearts_used: int = 0,
     source: str | None = None,
 ) -> None:
-    """Update the student's profile. Never raises — logs errors to audit_log."""
+    """Update the student's profile, or raise ProfileNotSaved.
+
+    Everything stored below is an absolute value worked out from this one read, so a profile
+    that could not be read is never written: a blank one would replace the whole record."""
     try:
-        profile = await get_profile(student_id)
+        profile = await get_profile(student_id, strict=True)
     except Exception as exc:
         log("profile_update_error", student_id=student_id, feature="profile", detail=str(exc))
-        return
+        logger.error("profile NOT updated, it could not be read student=%s xp_delta=%s checkin=%s",
+                     student_id, xp_delta, checkin_done)
+        raise ProfileNotSaved("profile could not be read") from exc
 
     today = app_today()
     today_iso = today.isoformat()
@@ -185,12 +197,15 @@ async def update_profile(
     #    one-after-another: a hot caller (flashcard XP, check-in) otherwise pays N
     #    sequential Supabase round-trips on the single worker. Each write stays
     #    individually guarded — a column still pending its migration must never sink the
-    #    others (same fault isolation as the previous sequential calls). _write swallows
-    #    per-write errors, so the gather always completes cleanly.
+    #    others (same fault isolation as the previous sequential calls). _write notes
+    #    per-write errors in `failed`, so the gather always completes cleanly.
+    failed: set[str] = set()
+
     async def _write(label: str, feature: str, **fields) -> None:
         try:
             await db.update_profile(student_id, **fields)
         except Exception as exc:
+            failed.add(label)
             log(label, student_id=student_id, feature=feature, detail=str(exc))
 
     writes = [_write("profile_write_error", "profile", **updates)]
@@ -287,6 +302,7 @@ async def update_profile(
                     coins_earned=current_earned + earned_gain,
                 ))
         except Exception as exc:
+            failed.add("xp_write_error")
             log("gamification_write_error", student_id=student_id, feature="gamification", detail=str(exc))
     else:
         # Still reset hearts daily even when xp_delta/hearts_used are both 0.
@@ -301,3 +317,14 @@ async def update_profile(
             pass
 
     await asyncio.gather(*writes)
+
+    # Raise only for what the student is told: the balance for an earn, the day and its streak
+    # for a check-in, else the session itself. If the balance landed but a tally beside it did
+    # not, "not saved" would have them send it again and be paid twice.
+    if failed:
+        logger.error("profile writes failed student=%s failed=%s", student_id, sorted(failed))
+    told = {"xp_write_error"} if xp_delta else {"profile_write_error"}
+    if checkin_done:
+        told |= {"profile_write_error", "streak_write_error"}
+    if failed & told:
+        raise ProfileNotSaved(", ".join(sorted(failed & told)))
