@@ -1,12 +1,13 @@
 """OSCE submit tail-latency: the post-grade DB writes run AFTER the response.
 
-`case_submit` grades the station, then persists three best-effort records — the
-session log, the profile/XP update (itself 1 read + several writes), and the case
-completion. None of their return values feed the response (lumens + coaching are
-computed locally first). On the single Render worker, awaiting them inline adds
-their round-trips to the student's wait after they've already finished the station.
-They must be scheduled on FastAPI BackgroundTasks (run after the response is sent),
-funnelled through one `_persist_submit` helper.
+`case_submit` grades the station, then persists two best-effort records, the session log
+and the case completion. Neither feeds the response, and on the single Render worker
+awaiting them inline adds their round-trips to the student's wait after they've already
+finished the station. They must be scheduled on FastAPI BackgroundTasks (run after the
+response is sent), funnelled through one `_persist_submit` helper.
+
+The Lumens are the exception: the response announces them, so they are stored first, while
+the coach is still writing.
 """
 from contextlib import ExitStack
 from unittest.mock import patch, AsyncMock
@@ -104,6 +105,7 @@ def test_submit_schedules_persistence_as_background_task():
          patch("tools.api.routers.cases.evaluate_case", return_value=_DOMAINS), \
          patch("tools.api.routers.cases.compute_station_score", return_value=_SCORE), \
          patch("tools.api.routers.cases.ask", return_value=_COACH_JSON), \
+         patch("tools.profile.update_profile.update_profile", new=AsyncMock(return_value=None)), \
          patch.object(BackgroundTasks, "add_task", _spy):
         r = _post(client)
 
@@ -156,3 +158,42 @@ def test_submit_survives_a_broken_checklist_detail_builder():
     assert body["coaching"]["focus"] == "escalate sooner"
     # The fallback reaches persistence as an empty ledger, not a dropped record.
     assert captured["kwargs"]["checklist_detail"] == []
+
+
+def _submit_with(update_profile):
+    """Submit a passing station with every other write stubbed. Returns the reply's body."""
+    with patch.dict("tools.api.shared._case_cache", {"case_bg": _CASE}, clear=False), \
+         patch("tools.api.routers.cases.list_available_cases", return_value=["case_bg"]), \
+         patch("tools.api.routers.cases.load_case", return_value=_CASE), \
+         patch("tools.api.routers.cases.get_case_progress", new=AsyncMock(return_value={})), \
+         patch("tools.api.routers.cases._station_checklist",
+               return_value={"procedure_name": "NCT", "steps": [], "source": "checklist"}), \
+         patch("tools.api.routers.cases.evaluate_case", return_value=_DOMAINS), \
+         patch("tools.api.routers.cases.compute_station_score", return_value=_SCORE), \
+         patch("tools.api.routers.cases.log_session", new=AsyncMock(return_value=None)), \
+         patch("tools.api.routers.cases.ask", return_value=_COACH_JSON), \
+         patch("tools.api.routers.cases.log_case_completion", new=AsyncMock()), \
+         patch("tools.profile.update_profile.update_profile", new=update_profile):
+        r = _post(TestClient(app))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_lumens_that_did_not_save_are_not_announced():
+    """The reply used to say "+N" before the write had been tried, so a dropped award was
+    announced as paid. The grade and coaching still come back, and the award is tried once more
+    after the reply: the attempt is on record by then, so a passed case will never pay again."""
+    from tools.profile.update_profile import ProfileNotSaved
+    pay = AsyncMock(side_effect=ProfileNotSaved("profile could not be read"))
+    body = _submit_with(pay)
+    assert (body["lumens_awarded"], body["lumens_saved"]) == (0, False)
+    assert body["result"]["score_100"] == 80
+    assert pay.await_count == 2
+
+
+def test_lumens_that_saved_are_announced_and_paid_once():
+    pay = AsyncMock(return_value=None)
+    body = _submit_with(pay)
+    assert body["lumens_awarded"] > 0 and body["lumens_saved"] is True
+    assert pay.await_count == 1
+    assert pay.await_args.kwargs["xp_delta"] == body["lumens_awarded"]

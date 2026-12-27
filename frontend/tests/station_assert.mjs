@@ -100,7 +100,7 @@ await ctx.route("**/api/cases/C001/chat", (r) => r.fulfill({
   status: 200, contentType: "text/event-stream",
   body: 'data: {"text":"Good morning, "}\n\ndata: {"text":"doctor."}\n\ndata: [DONE]\n\n',
 }));
-await ctx.route("**/api/cases/C001/submit", (r) => r.fulfill(J({
+const GRADE = {
   result: {
     history_score: 8, investigations_score: 7, diagnosis_score: 9, management_score: 6,
     history_feedback: "Thorough.", investigations_feedback: "Good.", diagnosis_feedback: "Correct.", management_feedback: "Reasonable.",
@@ -125,7 +125,8 @@ await ctx.route("**/api/cases/C001/submit", (r) => r.fulfill(J({
     focus: "Always record a baseline acuity first.",
   },
   checklist_comparison: [], per_phase: [],
-})));
+};
+await ctx.route("**/api/cases/C001/submit", (r) => r.fulfill(J(GRADE)));
 await ctx.route("**/api/cases/C001/action", (r) => r.fulfill(J({
   verdict: "partial",
   covered: ["Explains the procedure to the patient before starting"],
@@ -955,8 +956,16 @@ await q.locator(".aurora-station-submit-go").click();
 await readable(".aurora-station-overlay-card", "handover form");
 if (process.env.SHOTS) await q.screenshot({ path: `${process.env.SHOTS}/removed-submit.png` });
 if (/session expired/i.test(await q.locator(".aurora-station-overlay-card").innerText())) die("a removed student must not be told to sign in again");
-await q.close();
 ok("a student removed mid-station is told why in the chat, the panel and the handover");
+
+// 7h. Graded, but the Lumens could not be stored: the student is told, never left to assume.
+await q.route("**/api/cases/C005/submit", (r) => r.fulfill(J({ ...GRADE, lumens_awarded: 0, lumens_saved: false })));
+await q.locator(".aurora-station-submit-go").click();
+await q.locator("text=Your Lumens did not save").first().waitFor({ state: "visible", timeout: 8000 })
+  .catch(() => die("Lumens the server could not store must be reported to the student"));
+if (!(await q.locator('.aurora-s100-score:has-text("/100")').count())) die("and the grade must still be shown");
+await q.close();
+ok("Lumens that did not save are reported beside the grade");
 
 // 8. mobile: no horizontal overflow at 390px
 await p.setViewportSize({ width: 390, height: 844 });

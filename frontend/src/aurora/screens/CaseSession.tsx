@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { PLATE } from "@/aurora/media";
 import { useCountUp } from "@/hooks/useCountUp";
 import { StationChecklist, type StationPhase, type StationStep } from "@/aurora/components/StationChecklist";
@@ -681,11 +682,14 @@ export function CaseSession() {
         body: JSON.stringify({ messages: toApi(messages.slice(-MAX_TRANSCRIPT)), findings: findings.trim(), recommendation: recommendation.trim(), performed_steps: performedOnly(ticked, skipped), skipped_steps: Array.from(skipped) }),
       });
       if (!res.ok) { setSubmitError(submitErrorMessage(res.status, await refusalReason(res))); return; }
-      const data = (await res.json()) as { result: DomainResult; coaching?: Coaching; lumens_awarded?: number };
+      const data = (await res.json()) as { result: DomainResult; coaching?: Coaching; lumens_awarded?: number; lumens_saved?: boolean };
       setResult(data.result);
       setCoaching(data.coaching ?? null);
       setShowSubmit(false);
       qc.invalidateQueries({ queryKey: ["progress"] });
+      if (data.lumens_saved === false) {
+        toast.error("Your Lumens did not save just now. We will try once more, so check your balance on Home.");
+      }
       // Past this line the station IS graded and the debrief is on screen. Confetti and
       // Lumens are a garnish — if any of it throws it must not surface as "submission
       // failed", which the one outer catch used to do.

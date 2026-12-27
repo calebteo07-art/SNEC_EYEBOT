@@ -319,6 +319,9 @@ class CaseSubmitResponse(BaseModel):
     checklist_comparison: list[ChecklistStepResult] = []
     per_phase: list[PhaseSummary] = []
     lumens_awarded: int = 0
+    # False when Lumens were due and could not be stored: lumens_awarded is then 0, and the
+    # page must not explain that zero as "nothing new to earn".
+    lumens_saved: bool = True
 
 class ChecklistStepModel(BaseModel):
     step_number: int
@@ -1134,6 +1137,21 @@ def _build_checklist_detail(steps: list[dict], *, performed: set[int],
     return detail
 
 
+async def _pay_station(*, student_id: str, case: dict, score: dict, missed: list, award: int) -> bool:
+    """Store a graded station's Lumens and retention score. False if they did not land."""
+    from tools.profile.update_profile import update_profile
+    try:
+        await update_profile(
+            student_id, topic=case["topic"], score=score["score_100"] / 100,
+            new_missed_findings=missed, xp_delta=award, source="osce",
+        )
+        return True
+    except Exception:
+        logger.exception("osce persist: XP/Lumens NOT applied case_id=%s student=%s award=%s",
+                         case.get("case_id"), student_id, award)
+        return False
+
+
 async def _persist_submit(
     *,
     student_id: str,
@@ -1146,10 +1164,12 @@ async def _persist_submit(
     passed: bool,
     coaching: dict,
     checklist_detail: list[dict],
+    paid: bool = False,
 ) -> None:
     """Best-effort persistence for a submitted station, run as a BackgroundTask so
-    the ~7 Supabase round-trips (session log + profile/XP + rich case grade) stay OFF
-    the response critical path. Each write is isolated: one failing (e.g. an additive
+    these Supabase round-trips (session log + rich case grade) stay OFF the response
+    critical path. The Lumens are already stored by then (`paid`), because the response
+    announces them; if they did not land, this tries once more. Each write is isolated: one failing (e.g. an additive
     column still pending its migration) must never sink the others — the response has
     already gone out regardless.
 
@@ -1173,16 +1193,10 @@ async def _persist_submit(
         logger.exception("osce persist: session log failed case_id=%s student=%s",
                          case_id, student_id)
 
-    try:
-        from tools.profile.update_profile import update_profile
-        await update_profile(
-            student_id, topic=case["topic"], score=score["score_100"] / 100,
-            new_missed_findings=missed, xp_delta=award, source="osce",
-        )
-    except Exception:
-        # The sharpest one: the response already told the student what they earned.
-        logger.exception("osce persist: XP/Lumens NOT applied case_id=%s student=%s award=%s",
-                         case_id, student_id, award)
+    if not paid:
+        # Worth one more try: the row written below records the attempt, and a passed case
+        # never pays again.
+        await _pay_station(student_id=student_id, case=case, score=score, missed=missed, award=award)
 
     # The additive DB columns (score sub-domains, safety verdict, missed-critical,
     # coaching block) degrade gracefully until migration 011 (see db.insert_case_result).
@@ -1401,9 +1415,9 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
     cards: list = []
 
     # Retention/missed-gap heuristic + Lumens award — computed INLINE because they feed
-    # the response (lumens_awarded) and the backgrounded profile write. Pure CPU, no I/O:
-    # the actual DB writes are deferred to a BackgroundTask at the end of the handler so
-    # the student isn't kept waiting on them after the station is already graded.
+    # the response (lumens_awarded). The Lumens are stored while the coach is still writing,
+    # so the response can say what was really saved without the student waiting longer; every
+    # other write is deferred to a BackgroundTask at the end of the handler.
     missed: list[str] = []
     for domain in ("history_feedback", "investigations_feedback", "diagnosis_feedback", "management_feedback"):
         feedback = raw_result.get(domain, "")
@@ -1441,6 +1455,8 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
         prior_best = 0
         already_passed = False
     award = 0 if already_passed else max(0, gross - prior_best)
+    paying = asyncio.create_task(_pay_station(
+        student_id=student_id, case=case, score=score, missed=missed, award=award))
 
     # Difficulty progression: pass at 60/100 (== 24/40).
     passed = score["score_100"] >= 60
@@ -1489,11 +1505,12 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
         focus=coaching.focus,
     )
 
-    # ── Persist everything OFF the response critical path. None of these writes feed the
-    #    response (lumens + coaching are already computed), and all are best-effort, so
-    #    schedule them as ONE BackgroundTask: the student gets their result immediately and
-    #    the session log + profile/XP update + rich case grade run after the response is
-    #    flushed. The rich grade's sub-domain/safety/coaching fields feed the Analytics
+    paid = await paying
+
+    # ── Persist the rest OFF the response critical path. None of these writes feed the
+    #    response, and all are best-effort, so schedule them as ONE BackgroundTask: the
+    #    student gets their result immediately and the session log + rich case grade run
+    #    after the response is flushed. The rich grade's sub-domain/safety/coaching fields feed the Analytics
     #    dashboard; they were dropped before RICOE and degrade gracefully pre-migration 011.
     # Built HERE rather than inside _persist_submit, so wrap it: an argument to add_task is
     # evaluated on the request path, and a purely-additive analytics field must never be able
@@ -1520,6 +1537,7 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
             "focus": coaching.focus,
         },
         checklist_detail=_checklist_detail,
+        paid=paid,
     )
 
     per_phase = _per_phase_summary(_cl_compare.get("steps", []), performed_list)
@@ -1551,7 +1569,8 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
         coaching=coaching,
         checklist_comparison=checklist_comparison,
         per_phase=[PhaseSummary(**p) for p in per_phase],
-        lumens_awarded=award,
+        lumens_awarded=award if paid else 0,
+        lumens_saved=paid or award == 0,
     )
 
 
