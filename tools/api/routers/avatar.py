@@ -41,8 +41,8 @@ async def _resolve_config(student_id: str) -> tuple[dict, bool]:
 
     ``customized`` gates the MANDATORY first-run Eyecon Studio, so it must never be a false
     positive. It is True the moment a student has EVER saved a config (even a now-stale one),
-    and — crucially — a transient profile-read FAILURE is read fail-OPEN (customized=True,
-    the returning-student path), NOT as "never customized". Identity is stable (one consent
+    and — crucially — a transient profile-read FAILURE is a 503, which the client's gate takes
+    as a returning student, NOT as "never customized". Identity is stable (one consent
     row per email), so an *intermittent* first-run signal for someone who already built their
     Eyecon can only be a swallowed read error; reporting False on it trapped established
     students in the Studio ("it re-pops and I can't leave"). A genuinely absent row (a real
@@ -52,14 +52,15 @@ async def _resolve_config(student_id: str) -> tuple[dict, bool]:
     try:
         profile = await get_profile(student_id) or {}
     except Exception as e:
-        # Couldn't read the profile — do NOT claim first-run. Fail OPEN to returning-student;
-        # the client repaints the real Eyecon on the next good read. Durable audit (audit_events
-        # survives; the .tmp/audit_log.jsonl file is ephemeral per-worker on Render) so this
-        # fail-open is observable in prod — query action='avatar_read_error' to see it fire.
+        # Couldn't read the profile — do NOT claim first-run, and do NOT answer with the default
+        # look: the Studio opens on this and Save would store it over their real Eyecon. On an
+        # error the client keeps the look it has cached. Durable audit (audit_events survives;
+        # the .tmp/audit_log.jsonl file is ephemeral per-worker on Render) so this is observable
+        # in prod — query action='avatar_read_error' to see it fire.
         log("avatar_profile_read_error", student_id=student_id, feature="avatar", detail=str(e))
         await insert_audit_event(action="avatar_read_error", actor=student_id,
                                  feature="avatar", detail=str(e)[:200])
-        return dict(DEFAULT_AVATAR), True
+        raise HTTPException(status_code=503, detail="Your Eyecon could not be loaded.")
     stored = profile.get("avatar_config")
     customized = bool(stored)
     try:
