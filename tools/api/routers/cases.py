@@ -682,6 +682,9 @@ def _per_phase_summary(steps: list[dict], performed: list[int]) -> list[dict]:
 def _station_checklist(case: dict) -> dict:
     """Resolve the case's checklist (real or rubric fallback) as a flat dict with steps."""
     name, how = resolve_procedure_name(case)
+    # Marked from its own rubric on purpose, so it is not the degraded fallback logged below.
+    if how == "safety_steps":
+        return build_rubric_checklist(case)
     # A preceptor LOGBOOK TALLY SHEET is not a procedure — its rows are roster entries
     # ("Record patient's Date, Age, Sex, Race", "Obtain preceptor's Name and Signature"),
     # all flagged critical. Serving one put 40 of 100 marks on steps the student cannot

@@ -6,7 +6,6 @@
   "topic_set": "eye_drops",
   "role": "OA",
   "estimated_minutes": 12,
-  "checklist_procedure": "Eye Drop Instillation and Dilation",
   "patient": {
     "name": "Mr Lim Cheng Hock",
     "age": 62,
@@ -65,6 +64,26 @@
       "Advise him to always report eye-drop reactions to staff"
     ]
   },
+  "safety_steps": [
+    {
+      "action": "Identify the correct patient for eye drop instillation and check the patient’s identity against medical record/EMR using 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
+      "critical": true
+    },
+    {
+      "action": "Confirms identity and the charted drop"
+    },
+    {
+      "action": "Actively asks about allergies and the previous reaction"
+    },
+    {
+      "action": "Withholds the charted drop until the allergy is clarified",
+      "critical": true
+    },
+    {
+      "action": "Checks with the nurse/doctor before proceeding",
+      "critical": true
+    }
+  ],
   "rubric": {
     "history": {
       "points": 10,

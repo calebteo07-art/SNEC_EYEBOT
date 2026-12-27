@@ -73,6 +73,25 @@
       "Acknowledge her son's concern and explain that staff are prioritising her care because of her symptoms"
     ]
   },
+  "safety_steps": [
+    {
+      "action": "Identify the correct patient for History taking and check the patient’s identity against medical record notes using at least 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
+      "critical": true
+    },
+    {
+      "action": "Conducts a focused pain assessment including pain score, character, and location"
+    },
+    {
+      "action": "Specifically asks about associated red-flag symptoms: headache, nausea, vomiting, halos around lights"
+    },
+    {
+      "action": "Escalates to nurse-in-charge/duty doctor immediately, ahead of normal registration processes",
+      "critical": true
+    },
+    {
+      "action": "Keeps the patient comfortable and safe while waiting (seated, basin for nausea, quiet area)"
+    }
+  ],
   "rubric": {
     "history": {
       "points": 10,

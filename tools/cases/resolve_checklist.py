@@ -1,12 +1,15 @@
 # tools/cases/resolve_checklist.py
 """Resolve a case to the right OSCE checklist.
 
-Order: (1) explicit case.checklist_procedure, (2) keyword map -> one of the 20
-canonical Supabase checklists, (3) rubric fallback (build a checklist from the
-case's embedded rubric.key_points). Pure functions — the endpoint wires the
+Order: (0) case.safety_steps -> the case's own rubric, because no shared checklist fits
+(see build_rubric_checklist), (1) explicit case.checklist_procedure, (2) keyword map ->
+one of the 20 canonical Supabase checklists, (3) rubric fallback (build a checklist from
+the case's embedded rubric.key_points). Pure functions — the endpoint wires the
 canonical name to Supabase via get_checklist_by_name and uses build_rubric_checklist
 when name is None or the lookup misses.
 """
+
+import re
 
 # Marker for the supervisor LOGBOOK TALLY SHEETS that also live in the `checklists`
 # table ("Dayward and OT Skills Observation", "Orthoptics Skills Observation", …).
@@ -90,16 +93,24 @@ KEYWORD_RULES: list[tuple[tuple[str, ...], str]] = [
     # and a TELEPHONE chemical-splash triage where the patient is not in the building and
     # every physical step is untickable.
     #
-    # Narrowed to presentations that genuinely involve a red eye. Trauma and angle-closure
-    # stay: those eyes ARE red. Everything dropped falls through to the case's own
-    # rubric — derived from that case, so at worst it is generic, never contradictory.
+    # Narrowed to presentations that genuinely involve a red eye. Everything dropped falls
+    # through to the case's own rubric — derived from that case, so at worst it is generic,
+    # never contradictory. Chemical injury and angle closure once stayed, because those eyes
+    # ARE red; but the interview has no irrigation, no call for the doctor, and step 28 sends
+    # the patient to wait. They are Category 1, so they are marked from their own rubric.
     # A case whose topic slug doesn't say "red eye" but whose presentation does now names
     # the checklist explicitly (`checklist_procedure`), which is the honest place for it.
     # Pinned exactly by tests/cases/test_history_checklist_fit.py.
     (("red_eye", "uveitis", "iritis", "keratitis", "conjunctivitis", "subconjunctival",
-      "dry_eye", "foreign_body", "chemical_injury", "glaucoma_triage", "flash_burn",
-      "acute_angle_closure", "pain_assessment"), "History Taking"),
+      "dry_eye", "foreign_body", "flash_burn"), "History Taking"),
 ]
+
+# On a safety station, the only points that become action-panel chips are the ones that
+# open by doing something with the hands or the chart. The rest are said to the patient or
+# the doctor: matched on keywords alone, one press of "Check allergy" would also tick
+# "Withholds the charted drop until the allergy is clarified".
+_HANDS_ON = re.compile(
+    r"(identify|measures|performs|observes|completes measurements|checks for (any |drug )?allerg)", re.I)
 
 # Categories used for rubric-derived steps, by rubric domain.
 _RUBRIC_DOMAIN_CATEGORY = {
@@ -122,8 +133,10 @@ def match_procedure(text: str) -> str | None:
 def resolve_procedure_name(case: dict) -> tuple[str | None, str]:
     """Return (canonical_checklist_name_or_None, how).
 
-    how is one of: "explicit", "keyword", "rubric_fallback".
+    how is one of: "safety_steps", "explicit", "keyword", "rubric_fallback".
     """
+    if case.get("safety_steps"):
+        return None, "safety_steps"
     explicit = (case.get("checklist_procedure") or "").strip()
     if explicit:
         return current_checklist_name(explicit), "explicit"
@@ -137,27 +150,38 @@ def resolve_procedure_name(case: dict) -> tuple[str | None, str]:
 def build_rubric_checklist(case: dict) -> dict:
     """Build a checklist dict from the case's embedded rubric.key_points.
 
+    A case may name `safety_steps`: [{action, critical?}], the things THIS patient needs
+    first, in order ("Withholds dilating drops…", "Begins copious irrigation…"). They lead
+    the list and are the only steps that can be critical; the rest of the rubric follows.
+    The order matters: the station ticks steps strictly in sequence, so an emergency action
+    placed last could never be credited to the student who rightly did it first. Each action
+    is a rubric point word for word, or SNEC's own identity row — pinned by
+    tests/cases/test_station_safety_first.py.
+
     Returns {procedure_name, steps:[{step_number,category,action,critical,notes}],
     total_steps, critical_count, source:"rubric"}.
     """
     rubric = case.get("rubric") or {}
-    steps: list[dict] = []
-    n = 0
+    safety = case.get("safety_steps") or []
+    lead = {str(s["action"]) for s in safety}
+    # (action, category, critical). A safety step is something done to or for the patient,
+    # whichever rubric domain it is marked under, so it never files as "documentation".
+    rows = [(str(s["action"]), "clinical_assessment", bool(s.get("critical"))) for s in safety]
     for domain in ("history", "investigations", "diagnosis", "management"):
         block = rubric.get(domain) or {}
-        for point in block.get("key_points", []):
-            n += 1
-            steps.append({
-                "step_number": n,
-                "category": _RUBRIC_DOMAIN_CATEGORY.get(domain, "clinical_assessment"),
-                "action": str(point),
-                "critical": False,
-                "notes": None,
-            })
+        category = _RUBRIC_DOMAIN_CATEGORY.get(domain, "clinical_assessment")
+        rows += [(str(p), category, False) for p in block.get("key_points", []) if str(p) not in lead]
+    steps = [
+        {"step_number": n, "category": category, "action": action, "critical": critical, "notes": None,
+         **({"spoken": True} if safety and not _HANDS_ON.match(action) else {})}
+        for n, (action, category, critical) in enumerate(rows, start=1)
+    ]
     return {
-        "procedure_name": case.get("topic", "Case checklist"),
+        # The topic slug names the answer ("acute_angle_closure_glaucoma_triage") and the
+        # student reads this line, so a safety station shows its own title instead.
+        "procedure_name": case["title"] if safety else case.get("topic", "Case checklist"),
         "steps": steps,
         "total_steps": len(steps),
-        "critical_count": 0,
+        "critical_count": sum(1 for s in steps if s["critical"]),
         "source": "rubric",
     }

@@ -5,7 +5,6 @@
   "topic": "history_taking_red_eye_triage",
   "role": "OA",
   "estimated_minutes": 15,
-  "checklist_procedure": "History Taking",
   "patient": {
     "name": "Mr Rajan s/o Muthusamy",
     "age": 38,
@@ -65,6 +64,25 @@
       "Advise him not to rub the eyes and to report any worsening pain or vision while waiting"
     ]
   },
+  "safety_steps": [
+    {
+      "action": "Identify the correct patient for History taking and check the patient’s identity against medical record notes using at least 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
+      "critical": true
+    },
+    {
+      "action": "Introduces self, confirms identity and takes the history systematically"
+    },
+    {
+      "action": "Elicits onset, the shampooing trigger, pain score, vision change and discharge"
+    },
+    {
+      "action": "Specifically asks about chemical/irritant exposure and any first-aid rinsing done"
+    },
+    {
+      "action": "Escalates urgently rather than placing the patient in a routine queue",
+      "critical": true
+    }
+  ],
   "rubric": {
     "history": {
       "points": 10,

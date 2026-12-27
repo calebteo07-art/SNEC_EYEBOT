@@ -64,6 +64,19 @@
       "Advise on eye protection at work to prevent future injuries (once stable)"
     ]
   },
+  "safety_steps": [
+    {
+      "action": "Starts copious irrigation immediately with saline/clean water",
+      "critical": true
+    },
+    {
+      "action": "Escalates to the doctor/nurse at once and continues irrigation as directed",
+      "critical": true
+    },
+    {
+      "action": "Identify the correct patient for History taking and check the patient’s identity against medical record notes using at least 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth."
+    }
+  ],
   "rubric": {
     "history": {
       "points": 10,

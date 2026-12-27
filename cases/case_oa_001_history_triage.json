@@ -61,6 +61,26 @@
       "Keep patient calm and in a comfortable seated position"
     ]
   },
+  "safety_steps": [
+    {
+      "action": "Identify the correct patient for History taking and check the patient’s identity against medical record notes using at least 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
+      "critical": true
+    },
+    {
+      "action": "Asks about onset and duration of pain (sudden, 2 hours)"
+    },
+    {
+      "action": "Asks about associated symptoms: nausea/vomiting, blurred vision, haloes around lights"
+    },
+    {
+      "action": "Alerts doctor immediately",
+      "critical": true
+    },
+    {
+      "action": "Reassures and stays with patient",
+      "critical": true
+    }
+  ],
   "rubric": {
     "history": {
       "points": 10,
@@ -100,6 +120,5 @@
         "Documents all findings and triage time"
       ]
     }
-  },
-  "checklist_procedure": "History Taking"
+  }
 }

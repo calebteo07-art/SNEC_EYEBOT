@@ -61,13 +61,14 @@ def test_build_rubric_checklist_shape():
 
 
 def test_coverage_over_all_real_cases():
-    """Every real case resolves to a checklist name OR the rubric fallback.
-    At least 130 map to a real checklist; the rest must all carry a usable rubric."""
+    """Every real case resolves to a checklist name OR its own rubric.
+    At least 130 are placed on purpose: a real checklist, or safety steps because no shared
+    checklist fits. The rest fell back, and must all carry a usable rubric."""
     mapped, fallback = 0, 0
     for cf in CASES_DIR.glob("*.json"):
         case = json.loads(cf.read_text(encoding="utf-8"))
         name, how = resolve_procedure_name(case)
-        if name:
+        if name or how == "safety_steps":
             mapped += 1
         else:
             fallback += 1
