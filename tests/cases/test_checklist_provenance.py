@@ -109,6 +109,11 @@ def test_the_backlog_names_real_cases():
 def test_case_resolves_to_real_db_checklist(case_file):
     case = json.loads(case_file.read_text(encoding="utf-8"))
     name, how = resolve_procedure_name(case)
+    if how == "safety_steps":
+        # Marked from its own rubric on purpose: no shared checklist fits what this patient
+        # needs. test_station_safety_first.py holds what it must contain instead.
+        assert case_file.stem not in AWAITING_AUTHORED_CHECKLIST
+        return
     if case_file.stem in AWAITING_AUTHORED_CHECKLIST:
         assert not name, (
             f"{case_file.name} now resolves to {name!r} — if a real checklist was authored "

@@ -65,6 +65,26 @@
       "Avoid giving detailed prognosis — defer clinical explanation to the doctor"
     ]
   },
+  "safety_steps": [
+    {
+      "action": "Identify the correct patient for History taking and check the patient’s identity against medical record notes using at least 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
+      "critical": true
+    },
+    {
+      "action": "Uses a pain scale (0-10) and asks the exact type and location of pain"
+    },
+    {
+      "action": "Asks about associated nausea/vomiting, haloes, and photophobia"
+    },
+    {
+      "action": "Alerts the doctor immediately and treats it as an emergency",
+      "critical": true
+    },
+    {
+      "action": "Stays with and reassures the patient and documents the assessment",
+      "critical": true
+    }
+  ],
   "rubric": {
     "history": {
       "points": 10,

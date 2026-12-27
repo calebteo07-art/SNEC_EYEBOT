@@ -48,7 +48,7 @@ FINDING_LABELS: dict[str, set[str]] = {
 _STEP_KEYWORDS: dict[str, tuple[str, ...]] = {
     "va": ("distance va", "visual acuity", "logmar", "snellen", "distance vision"),
     "near_va": ("near va", "near vision", "n chart", "near acuity"),
-    "iop": ("iop", "tonometry", "intraocular pressure", "tonometer"),
+    "iop": ("iop", "tonometry", "intraocular pressure", "tonometer", "correct nct technique"),
     "anterior_segment": ("anterior segment", "slit lamp", "slit-lamp", "cornea"),
     "fundus": ("fundus", "retina", "optic disc", "dilated"),
     "vital_signs": ("blood pressure", "vital", "pulse"),
@@ -169,7 +169,7 @@ _LABEL_RULES: list[tuple[tuple[str, ...], str]] = [
     (("distance vision", "distant vision", "distance va", "visual acuity", "logmar",
       "snellen", "read all 5 letters", "read all the 5 letters",
       "stop the test when"), "Test distance VA"),
-    (("iop", "tonometry", "intraocular pressure"), "Measure IOP"),
+    (("iop", "tonometry", "intraocular pressure", "correct nct technique"), "Measure IOP"),
     (("anterior segment", "slit lamp", "slit-lamp"), "Anterior segment"),
     (("fundus", "optic disc"), "Fundus exam"),
     (("ishihara", "colour vision", "color vision", "each plate", "demonstration plate",
@@ -461,8 +461,16 @@ def match_label(action: str) -> str | None:
     return None
 
 
-def _do_label(action: str, category: str) -> str:
-    label = match_label(action)
+# A rubric point can name a procedure in order to rule it OUT ("Does not measure IOP, instil
+# drops, or remove any object"). The label rules only see the keyword, so the chip that
+# PERFORMS the procedure used to tick the point about not performing it: on a penetrating
+# eye injury, pressing "Instill drops" earned the mark for not instilling them.
+_RULED_OUT = re.compile(r"^(does not|never|avoids|withholds|defers|knows not)\b|contraindicated", re.I)
+
+
+def _do_label(action: str, category: str, spoken: bool = False) -> str:
+    """`spoken`: the station says this step is done by talking, whatever words it contains."""
+    label = None if spoken or _RULED_OUT.search(action.strip()) else match_label(action)
     if label is not None:
         return label
     head = action.split(":")[0].strip()
@@ -513,7 +521,7 @@ def build_actions(examination_findings: dict, steps: list[dict],
             prompt = _say_prompt(action)
             chip = {"label": _say_label(prompt), "mode": "say", "reveal_text": "", "prompt_text": prompt, "kind": "verbal", "quick": False, "also_ask_steps": [], "dual_kind": ""}
         else:
-            label = _do_label(action, str(s.get("category", "")))
+            label = _do_label(action, str(s.get("category", "")), bool(s.get("spoken")))
             kind = "manual" if label in _MANUAL_LABELS else "verbal"
             if kind == "manual" and label in _CHART_CONDITIONAL_LABELS and not dual_kind(action):
                 kind = "verbal"

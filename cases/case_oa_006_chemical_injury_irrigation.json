@@ -64,6 +64,19 @@
       "Advise him to wear safety goggles at work going forward to prevent recurrence"
     ]
   },
+  "safety_steps": [
+    {
+      "action": "Begins copious irrigation immediately without waiting for full assessment",
+      "critical": true
+    },
+    {
+      "action": "Alerts doctor/nurse-in-charge urgently",
+      "critical": true
+    },
+    {
+      "action": "Identify the correct patient for History taking and check the patient’s identity against medical record notes using at least 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth."
+    }
+  ],
   "rubric": {
     "history": {
       "points": 10,

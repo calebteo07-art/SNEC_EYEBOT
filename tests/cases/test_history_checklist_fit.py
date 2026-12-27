@@ -20,9 +20,13 @@ to the waiting room. A student who behaved correctly scored lower for it.
 `case_psa_018` is a TELEPHONE triage: the patient is not in the building, so "perform hand
 wash if touched patient" and fourteen red-eye questions are untickable by construction.
 
-What stays: presentations where the eye genuinely is red — conjunctivitis, uveitis,
-keratitis, subconjunctival haemorrhage, dry eye, corneal foreign body, chemical injury,
-angle closure, welder's flash burn.
+What stays: presentations where the eye genuinely is red and the patient can be interviewed
+first — conjunctivitis, uveitis, keratitis, subconjunctival haemorrhage, dry eye, corneal
+foreign body, welder's flash burn.
+
+What left later: chemical injury and angle closure. Those eyes are red, but they are
+Category 1: the interview has no irrigation and no call for the doctor, and step 28 sends
+them to wait. They are marked from their own rubric (tests/cases/test_station_safety_first.py).
 
 What leaves: everything whose eye is not red. Those fall through to the case's own rubric,
 which is derived from that case, so at worst it is generic — never contradictory. Authoring
@@ -45,8 +49,6 @@ RED_EYE = "History Taking"
 # needs a reason. This is the same shape as PENDING_CLINICAL_REVIEW in
 # test_no_tally_sheet_stations.py — a list that can only change deliberately.
 EXPECTED_RED_EYE_TOPICS = {
-    "history_taking_triage",                       # "The Red Eye Emergency" (explicit)
-    "history_taking_red_eye_triage",
     "red_eye_differential_triage",
     "red_eye_conjunctivitis",
     "red_eye_contact_lens_keratitis",
@@ -57,11 +59,6 @@ EXPECTED_RED_EYE_TOPICS = {
     "history_taking_contact_lens_overwear",
     "uveitis_history_taking",
     "corneal_foreign_body_triage",
-    "chemical_injury_irrigation",
-    "chemical_injury_alkali_immediate_irrigation",
-    "acute_angle_closure_glaucoma_triage",
-    "pain_assessment_acute_glaucoma_redflags",
-    "history_taking_pain_assessment",              # angle-closure presentation
     "triage_flash_burn_welder_painful_red_eye",
 }
 
@@ -83,6 +80,14 @@ MUST_NOT_BE_RED_EYE = {
     "hyphaema_blunt_trauma",
     "hyphaema_blunt_trauma_escalate",
     "triage_recent_surgery_red_flag_referral",
+    # Category 1: act and call the doctor, never "direct to the waiting room".
+    "history_taking_triage",                       # angle closure, "The Red Eye Emergency"
+    "history_taking_red_eye_triage",               # shampoo splash, escalate for irrigation
+    "chemical_injury_irrigation",
+    "chemical_injury_alkali_immediate_irrigation",
+    "acute_angle_closure_glaucoma_triage",
+    "pain_assessment_acute_glaucoma_redflags",
+    "history_taking_pain_assessment",              # angle-closure presentation
 }
 
 
@@ -120,4 +125,4 @@ def test_the_crao_case_is_not_paid_for_the_thing_its_own_file_forbids():
 def test_the_narrowing_actually_moved_cases():
     """Tripwire: the sweep above would also pass if the rule matched nothing at all."""
     on_it = [c for c in _cases() if resolve_procedure_name(c)[0] == RED_EYE]
-    assert 12 <= len(on_it) <= 24, f"{len(on_it)} cases on the red-eye checklist"
+    assert 8 <= len(on_it) <= 24, f"{len(on_it)} cases on the red-eye checklist"

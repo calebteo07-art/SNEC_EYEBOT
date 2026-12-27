@@ -5,7 +5,6 @@
   "topic": "patient_refusal_dilation",
   "role": "OA",
   "estimated_minutes": 20,
-  "checklist_procedure": "Eye Drop Instillation and Dilation",
   "patient": {
     "name": "Mdm Lim Bee Geok",
     "age": 64,
@@ -71,6 +70,25 @@
       "She can bring a family member next time if she would feel more comfortable"
     ]
   },
+  "safety_steps": [
+    {
+      "action": "Identify the correct patient for eye drop instillation and check the patient’s identity against medical record/EMR using 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
+      "critical": true
+    },
+    {
+      "action": "Elicits the specific reason for refusal (neighbour anecdote / fear of blindness)"
+    },
+    {
+      "action": "Provides accurate, non-alarming information that directly addresses the patient's fear"
+    },
+    {
+      "action": "Does NOT instil any drops without consent",
+      "critical": true
+    },
+    {
+      "action": "Escalates to doctor when refusal persists after initial counselling"
+    }
+  ],
   "rubric": {
     "history": {
       "points": 10,

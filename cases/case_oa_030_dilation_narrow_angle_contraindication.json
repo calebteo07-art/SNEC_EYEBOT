@@ -6,7 +6,6 @@
   "topic_set": "pupil_dilation",
   "role": "OA",
   "estimated_minutes": 12,
-  "checklist_procedure": "Eye Drop Instillation and Dilation",
   "patient": {
     "name": "Mdm Yeo Lai Kuan",
     "age": 64,
@@ -65,6 +64,26 @@
       "Reassure that her safety is the priority"
     ]
   },
+  "safety_steps": [
+    {
+      "action": "Identify the correct patient for eye drop instillation and check the patient’s identity against medical record/EMR using 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
+      "critical": true
+    },
+    {
+      "action": "Confirms identity and the dilation order"
+    },
+    {
+      "action": "Actively elicits/notes the narrow-angle history"
+    },
+    {
+      "action": "Withholds dilating drops because of the contraindication",
+      "critical": true
+    },
+    {
+      "action": "Escalates to the nurse/doctor before proceeding",
+      "critical": true
+    }
+  ],
   "rubric": {
     "history": {
       "points": 10,

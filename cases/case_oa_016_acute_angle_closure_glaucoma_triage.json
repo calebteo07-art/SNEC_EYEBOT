@@ -67,6 +67,23 @@
       "Explain that her right eye may need a preventive laser treatment later, since it has a similar anatomy"
     ]
   },
+  "safety_steps": [
+    {
+      "action": "Identify the correct patient for History taking and check the patient’s identity against medical record notes using at least 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
+      "critical": true
+    },
+    {
+      "action": "Identifies the classic AACG triad: severe pain/headache, nausea/vomiting, sudden blurred vision"
+    },
+    {
+      "action": "Alerts doctor immediately and does not delay for full documentation first",
+      "critical": true
+    },
+    {
+      "action": "Stays with the patient and keeps her calm and comfortable",
+      "critical": true
+    }
+  ],
   "rubric": {
     "history": {
       "points": 10,

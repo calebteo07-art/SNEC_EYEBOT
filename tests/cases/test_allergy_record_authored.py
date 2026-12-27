@@ -33,7 +33,7 @@ DUAL_CASES = [
 def test_the_fixture_and_cases_actually_loaded():
     """Guards against an empty glob passing everything below by vacuous truth."""
     assert len(CASES) > 140
-    assert len(DUAL_CASES) >= 23
+    assert len(DUAL_CASES) >= 19
 
 
 def test_every_case_with_an_allergy_step_records_the_allergy():
