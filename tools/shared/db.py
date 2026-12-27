@@ -183,15 +183,13 @@ async def get_league_week(student_id: str, week_start: str) -> dict | None:
 
 async def get_league_week_all(week_start: str) -> list[dict]:
     """Every stored row for a week — the rollover reads this to find who was already
-    sealed by the earn path. Empty pre-migration."""
+    sealed by the earn path. A failed read raises: an empty answer would close the week
+    without the students it holds the only score for, and a week closes once."""
     client = await _get_client()
-    try:
-        result = (
-            await client.table("league_week").select("*")
-            .eq("week_start", week_start).execute()
-        )
-    except Exception:
-        return []
+    result = (
+        await client.table("league_week").select("*")
+        .eq("week_start", week_start).execute()
+    )
     return result.data or []
 
 

@@ -1,7 +1,7 @@
 """The week-boundary race: xp_week is ignored at the boundary, not cleared, so the outgoing
 week's final score must be sealed before the next earn overwrites it."""
 from datetime import date
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -305,3 +305,21 @@ async def test_a_failing_tripwire_write_never_aborts_the_rollover(
     upsert.assert_awaited_once()
     assert len(upsert.await_args.args[0]) == 35   # the whole division still closed
     release.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_a_week_is_not_closed_on_scores_that_were_not_read():
+    """The sealed scores are the only copy for anyone who has already earned this week."""
+    from tools.gamification.league_rollover import run_rollover
+    client = MagicMock()
+    client.table.return_value.select.return_value.eq.return_value.execute = AsyncMock(
+        side_effect=RuntimeError("Server disconnected"))
+    with patch("tools.shared.db._get_client", new=AsyncMock(return_value=client)), \
+         patch("tools.shared.db.take_seal", new=AsyncMock(return_value=True)), \
+         patch("tools.shared.db.release_seal", new=AsyncMock()) as released, \
+         patch("tools.shared.db.insert_audit_event", new=AsyncMock()), \
+         patch("tools.shared.db.upsert_league_week", new=AsyncMock()) as stored:
+        closed = await run_rollover([{"student_id": "s1", "xp_week": 40, "xp_week_start": "2026-01-12"}], date(2026, 1, 5))
+    assert closed is False
+    stored.assert_not_awaited()
+    released.assert_awaited_once()
