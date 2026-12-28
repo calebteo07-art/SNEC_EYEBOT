@@ -206,12 +206,13 @@ async def set_rank_prev_bulk(ranks: dict[str, int], day: str) -> None:
 # ── chat_sessions ─────────────────────────────────────────────────────────────
 
 async def insert_session(
-    student_id: str, topic: str, summary: str, token_count: int, model: str
+    session_id: str, student_id: str, topic: str, summary: str, token_count: int, model: str
 ) -> None:
     """Append a chat session record."""
     client = await _get_client()
     await client.table("chat_sessions").insert(
         {
+            "session_id": session_id,
             "student_id": student_id,
             "topic": topic,
             "summary": summary,
@@ -320,8 +321,10 @@ async def insert_case_result(
         try:
             await client.table("case_progress").insert(payload).execute()
             return
-        except Exception:
-            if i == len(attempts) - 1:  # nothing left to shed → the error is real
+        except Exception as exc:
+            # Storing less only helps when a column is unknown (PostgREST PGRST204, Postgres
+            # 42703). After a dropped connection it would lose the grade's detail for nothing.
+            if i == len(attempts) - 1 or "column" not in repr(exc).lower():
                 raise
 
 

@@ -333,13 +333,18 @@ async def end_session(request: Request, body: EndSessionRequest, current_user: C
     messages = [{"role": m.role, "content": m.content} for m in body.messages]
     model_name = "mock" if MOCK_MODE else MODEL
 
-    session_id = await log_session(
-        student_id=student_id,
-        topic=sanitize_topic(body.topic),
-        messages=messages,
-        token_count=body.token_count,
-        model=model_name,
-    )
+    # The student is on their way out, so there is nobody to tell. log_session has logged it,
+    # and an empty id is the honest answer.
+    try:
+        session_id = await log_session(
+            student_id=student_id,
+            topic=sanitize_topic(body.topic),
+            messages=messages,
+            token_count=body.token_count,
+            model=model_name,
+        )
+    except Exception:
+        session_id = ""
 
     # No AI card generation — flashcards are served from the pre-authored static
     # pool (GET /api/flashcards/generate). The Summary screen reads card counts

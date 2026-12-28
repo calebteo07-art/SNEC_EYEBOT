@@ -5,6 +5,7 @@ Usage:
     from tools.cases.log_case_completion import log_case_completion
     await log_case_completion(student_id, case_id, total_score, passed)
 """
+import asyncio
 import sys
 from pathlib import Path
 
@@ -13,6 +14,9 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from tools.shared import db
 from tools.shared.audit_log import log as audit_log
+
+# Seconds before each further try. It runs after the reply, so nobody is waiting on it.
+_RETRY_WAITS = (1, 5)
 
 
 async def log_case_completion(
@@ -30,30 +34,37 @@ async def log_case_completion(
     grade_scale: int | None = None,
     checklist_detail: list | None = None,
 ) -> None:
-    """Append a case completion record. Never raises. The rich OSCE-grade fields are
-    additive and forwarded to db.insert_case_result, which degrades to the base four
-    columns until migrations 011, 017, and 019 are applied."""
-    try:
-        await db.insert_case_result(
-            student_id=student_id,
-            case_id=case_id,
-            total_score=total_score,
-            passed=passed,
-            score_100=score_100,
-            safe=safe,
-            consult_technique=consult_technique,
-            judgement_safety=judgement_safety,
-            missed_critical=missed_critical,
-            coaching=coaching,
-            checklist_coverage=checklist_coverage,
-            grade_scale=grade_scale,
-            checklist_detail=checklist_detail,
-        )
-        audit_log(
-            "case_completed",
-            student_id=student_id,
-            feature="cases",
-            detail=f"case: {case_id}, score: {total_score}, passed: {passed}",
-        )
-    except Exception as exc:
-        audit_log("case_log_error", student_id=student_id, feature="cases", detail=str(exc))
+    """Append a case completion record. Raises when it did not save after three tries: the
+    student has seen the grade, so without the row the patient is back in their queue and
+    staff see no attempt. The rich OSCE-grade fields are additive and forwarded to
+    db.insert_case_result, which degrades to the base four columns until migrations 011, 017,
+    and 019 are applied."""
+    for wait in (*_RETRY_WAITS, None):
+        try:
+            await db.insert_case_result(
+                student_id=student_id,
+                case_id=case_id,
+                total_score=total_score,
+                passed=passed,
+                score_100=score_100,
+                safe=safe,
+                consult_technique=consult_technique,
+                judgement_safety=judgement_safety,
+                missed_critical=missed_critical,
+                coaching=coaching,
+                checklist_coverage=checklist_coverage,
+                grade_scale=grade_scale,
+                checklist_detail=checklist_detail,
+            )
+            break
+        except Exception as exc:
+            if wait is None:
+                audit_log("case_log_error", student_id=student_id, feature="cases", detail=str(exc))
+                raise
+            await asyncio.sleep(wait)
+    audit_log(
+        "case_completed",
+        student_id=student_id,
+        feature="cases",
+        detail=f"case: {case_id}, score: {total_score}, passed: {passed}",
+    )

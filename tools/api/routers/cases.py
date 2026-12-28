@@ -1189,8 +1189,8 @@ async def _persist_submit(
     column still pending its migration) must never sink the others — the response has
     already gone out regardless.
 
-    Every failure here is LOUD, even though it is non-fatal. These three `except` blocks
-    used to be bare `pass`, running after a response carrying `lumens_awarded` had already
+    Every failure here is LOUD, even though it is non-fatal: each helper raises when it did
+    not save. These three `except` blocks used to be bare `pass`, running after a response carrying `lumens_awarded` had already
     been flushed — so a student could be told they scored 78 and earned 96 Lumens while
     nothing at all was written, and the only trace was `.tmp/audit_log.jsonl`, whose own
     docstring says it has no reader and which is per-worker ephemeral on Render. This is a
