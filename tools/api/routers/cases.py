@@ -1,5 +1,6 @@
 """Case simulation endpoints."""
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -9,6 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from tools.ai.guardrails.input_filter import filter_input
+from tools.api import keepalive
 from tools.api.shared import limiter, _case_cache, PATIENT_SYSTEM, FORFEIT_PENALTY, _client_ip
 from tools.cases.evaluate_response import GraderUnavailable, evaluate_case, procedure_block
 from tools.cases.get_case_progress import get_case_progress
@@ -1237,9 +1239,37 @@ async def _persist_submit(
                          case_id, student_id, score.get("score_100"))
 
 
+# Handovers being graded, and those graded in the last _GRADED_KEPT_S, by student, case and
+# content. A student whose connection dropped sends the same one again: this gives them the
+# grade they already have, where a second one would store the attempt twice and pay it twice,
+# or not at all. Per worker, like _case_cache: a miss only means it is graded again.
+_submissions: dict[tuple[str, str, str], asyncio.Task] = {}
+_GRADED_KEPT_S = 600
+# The event loop holds tasks weakly, so the saves of a student who has left need a reference.
+_saving: set[asyncio.Task] = set()
+
+
+def _keep_submission(key: tuple[str, str, str], work: asyncio.Task) -> None:
+    """Remember a submission, dropping it at once if it failed so that it can be sent again."""
+    def _done(task: asyncio.Task) -> None:
+        if task.cancelled() or task.exception():
+            _submissions.pop(key, None)
+        else:
+            asyncio.get_running_loop().call_later(_GRADED_KEPT_S, _submissions.pop, key, None)
+    _submissions[key] = work
+    work.add_done_callback(_done)
+
+
+async def _save_when_graded(work: asyncio.Task, saves: BackgroundTasks) -> None:
+    await asyncio.wait({work})
+    await saves()
+
+
 @router.post("/api/cases/{case_id}/submit", response_model=CaseSubmitResponse)
 @limiter.limit("10/minute")
 async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, background_tasks: BackgroundTasks, current_user: CurrentUser = Depends(get_current_user)):
+    """Grade a handover, however long that takes (tools/api/keepalive.py). A quick answer keeps
+    its real status; a slow one has already sent 200, so a failure is in the reply."""
     student_id = current_user["sub"]
     case = _case_cache.get(case_id)
     if case is None:
@@ -1254,6 +1284,23 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
         require_ai_access(current_user),
         _check_case_access(student_id, case, current_user["student_role"] or "OA", current_user["role"]),
     )
+    key = (student_id, case_id, hashlib.sha256(body.model_dump_json().encode()).hexdigest())
+    saves = BackgroundTasks()
+    work = _submissions.get(key)
+    if work is None:
+        work = asyncio.create_task(_grade_submission(student_id, case_id, case, body, saves))
+        _keep_submission(key, work)
+    if (await asyncio.wait({work}, timeout=keepalive.KEEPALIVE_S))[0]:
+        background_tasks.tasks.extend(saves.tasks)
+        return work.result()
+    # Not left to the response: its background tasks do not run once the student has gone.
+    saving = asyncio.create_task(_save_when_graded(work, saves))
+    _saving.add(saving)
+    saving.add_done_callback(_saving.discard)
+    return keepalive.slow_json(work)
+
+
+async def _grade_submission(student_id: str, case_id: str, case: dict, body: CaseSubmitRequest, background_tasks: BackgroundTasks) -> CaseSubmitResponse:
     messages = [{"role": m.role, "content": m.content} for m in _bounded(body.messages)]
     messages.append({
         "role": "user",

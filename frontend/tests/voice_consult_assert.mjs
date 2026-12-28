@@ -238,6 +238,7 @@ async function boot(b, { station = STATION, replies = [REPLY], observe = () => [
     const n = net.submit.length;
     net.submit.push(body(r));
     const status = submit[Math.min(n, submit.length - 1)];
+    if (status === "late") return r.fulfill({ status: 200, contentType: "application/json", body: `   ${JSON.stringify({ status: 503, detail: "grader unavailable" })}` });
     return status === 200 ? r.fulfill(J({ ...GRADE, ...grade })) : r.fulfill(J({ detail: status === 403 ? REMOVED : "grader unavailable" }, status));
   });
   const page = await ctx.newPage();
@@ -630,7 +631,7 @@ try {
 
   // ── 7. Graded once, by the same path. ──
   {
-    const { ctx, page, net, errors, forfeits } = await boot(b, { submit: [503, 200], observe: (sent) => (sent.already_ticked.includes(1) ? [] : [1]) });
+    const { ctx, page, net, errors, forfeits } = await boot(b, { submit: ["late", 200], observe: (sent) => (sent.already_ticked.includes(1) ? [] : [1]) });
     await start(page);
     await waitFloor(page, "you");
     await turn(page, net, "Good morning, may I have your name and NRIC?");
@@ -659,7 +660,7 @@ try {
     await press(page, "submit-key");
     await page.waitForSelector(T("submit-error"), { timeout: 8000 }).catch(() => {});
     check(net.submit.length === 1 && /grader didn't answer/.test(await text(page, "submit-error")) && (await page.locator(T("debrief")).count()) === 0,
-      "a 503 is 'not graded': the form stays, with no invented score", await text(page, "submit-error"));
+      "a grader that fails after a long wait is 'not graded': the form stays, with no invented score", await text(page, "submit-error"));
     check((await page.locator(T("handover-findings")).inputValue()).includes("haloes"), "and nothing typed is lost");
     await press(page, "submit-key");
     await page.waitForSelector(T("debrief"), { timeout: 10000 });

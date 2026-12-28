@@ -63,12 +63,12 @@ _SCORE = {
 }
 
 
-def _submit(client):
+def _submit(client, n=0):
     return client.post(
         "/api/cases/case_rl/submit",
         json={
             "messages": [{"role": "user", "content": "Good morning."}],
-            "findings": "IOP within range.",
+            "findings": f"IOP within range. Reading {n}.",  # the same handover twice is one submission
             "recommendation": "Hand over to the doctor.",
             "performed_steps": [],
         },
@@ -94,7 +94,7 @@ def test_submit_is_rate_limited_per_user():
         p(patch("tools.profile.update_profile.update_profile", new=AsyncMock(return_value=None)))
         p(patch("tools.api.routers.cases.db.get_case_results", new=AsyncMock(return_value=[])))
 
-        statuses = [_submit(client).status_code for _ in range(11)]
+        statuses = [_submit(client, n).status_code for n in range(11)]
 
     assert statuses[0] == 200, statuses
     assert 429 in statuses, f"expected a 429 once the per-minute cap is exceeded, got {statuses}"

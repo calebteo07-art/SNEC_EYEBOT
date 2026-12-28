@@ -210,6 +210,14 @@ def _reset_shared_api_state() -> None:
     except Exception:
         pass
 
+    # And the graded handovers. Submit answers the same one twice with one grade, and most
+    # tests send the same one, so without this a test would be handed another's grade.
+    try:
+        from tools.api.routers.cases import _submissions
+        _submissions.clear()
+    except Exception:
+        pass
+
 
 @pytest.fixture(autouse=True)
 def isolate_shared_api_state():
