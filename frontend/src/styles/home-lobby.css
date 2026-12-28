@@ -154,7 +154,7 @@ div.hl-obj__btn { cursor: default; }
   height: 100%;
   object-fit: contain;
 }
-.hl-chest[data-state="unknown"] .hl-obj__art img,
+.hl-chest:is([data-state="unknown"], [data-wait]) .hl-obj__art img,
 .hl-chest[data-state="loading"] .hl-obj__art img { opacity: 0.55; }
 .hl-obj__plate {
   position: relative;
@@ -279,7 +279,7 @@ button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
   background: var(--ct-white);
   box-shadow: 0 4px 0 var(--ct-paper-line);
 }
-.hl-quest[data-state="ready"] {
+.hl-quest[data-state="ready"]:not([data-wait]) {
   border-color: var(--ct-lumen-600);
   background: var(--ct-lumen-50);
   box-shadow: 0 4px 0 var(--ct-lumen-600);

@@ -45,11 +45,11 @@
   --lc-shade: color-mix(in oklch, var(--ct-brand-1000) 52%, var(--ct-danger-900));
 }
 /* A place's colour: its door, and the light that falls out of it. */
-:is(.lc-door, .lc-spill, .lc-card):is([data-place="home"], [data-place="quests"], [data-place="checkin"], [data-place="streak"]) { --pl: var(--ct-brand-500); }
-:is(.lc-door, .lc-spill, .lc-card)[data-place="cards"] { --pl: color-mix(in oklch, var(--ct-danger-500) 62%, var(--ct-brand-400)); }
-:is(.lc-door, .lc-spill, .lc-card):is([data-place="patients"], [data-place="consult"]) { --pl: color-mix(in oklch, var(--ct-success-500) 48%, var(--ct-brand-300)); }
-:is(.lc-door, .lc-spill, .lc-card)[data-place="tutor"] { --pl: color-mix(in oklch, var(--ct-success-500) 66%, var(--ct-lumen-500)); }
-:is(.lc-door, .lc-spill, .lc-card)[data-place="league"] { --pl: color-mix(in oklch, var(--ct-brand-500) 50%, var(--ct-danger-500)); }
+:is(.lc-door, .lc-spill, .lc-card, .lc-way):is([data-place="home"], [data-place="quests"], [data-place="checkin"], [data-place="streak"]) { --pl: var(--ct-brand-500); }
+:is(.lc-door, .lc-spill, .lc-card, .lc-way)[data-place="cards"] { --pl: color-mix(in oklch, var(--ct-danger-500) 62%, var(--ct-brand-400)); }
+:is(.lc-door, .lc-spill, .lc-card, .lc-way):is([data-place="patients"], [data-place="consult"]) { --pl: color-mix(in oklch, var(--ct-success-500) 48%, var(--ct-brand-300)); }
+:is(.lc-door, .lc-spill, .lc-card, .lc-way)[data-place="tutor"] { --pl: color-mix(in oklch, var(--ct-success-500) 66%, var(--ct-lumen-500)); }
+:is(.lc-door, .lc-spill, .lc-card, .lc-way)[data-place="league"] { --pl: color-mix(in oklch, var(--ct-brand-500) 50%, var(--ct-danger-500)); }
 
 :is(.lc, .lc-card, .lc-slip) :focus-visible { outline: 3px solid var(--ct-white); outline-offset: 5px; }
 
@@ -296,6 +296,8 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .lc-line { max-width: 56ch; margin: 0; color: var(--ct-ink-100); font: 400 var(--ct-size-19) / 1.4 var(--ct-font-text); text-wrap: balance; }
 .lc-keys { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
 .lc-way { display: flex; }
+/* Each room's key carries a chip of its own door's colour. */
+.lc-way:not([data-gold]) img { padding: 2px; border-radius: 7px; background: color-mix(in oklab, var(--pl) 62%, var(--ct-white)); box-shadow: 0 0 0 2px var(--lc-ink); }
 .lc-foot:not(.lc-keys) { display: grid; justify-items: center; gap: 12px; width: 100%; }
 .lc-ref { margin: 0; color: var(--ct-ink-300); font: 400 var(--ct-size-14) / 1.3 var(--ct-font-text); }
 .lc-ref b { color: var(--ct-white); }
@@ -312,14 +314,14 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   width: 100%;
   max-width: 920px;
   overflow: clip;
+  /* The lip is the border's own foot, not a shadow: a shadow under a rounded corner leaves a
+     pale hairline between the two on a light floor. */
   border: 3px solid var(--lc-ink);
+  border-bottom-width: 10px;
   border-radius: var(--ct-radius-lg);
   background: var(--lc-plate);
-  box-shadow: 0 7px 0 var(--lc-ink);
   text-align: center;
 }
-/* A hairline of the ink closes the seam between the rounded border and the lip below it. */
-.lc-card, .lc-slip { outline: 1px solid var(--lc-ink); outline-offset: -0.5px; }
 .lc-card__art { position: relative; height: 236px; overflow: hidden; border-bottom: 3px solid var(--lc-ink); background: var(--lc-wall); }
 .lc-set { position: absolute; inset: 0 0 var(--fl); font-size: var(--u); }
 .lc-set > .lc-motes { left: 70%; }
@@ -381,9 +383,13 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .lc-hang > .lc-card { position: relative; }
 
 /* ── The slip: the dark door and the words, on a screen Iris already stands in. ── */
-.lc-slip { position: relative; container: lc-slip / inline-size; align-self: start; width: 100%; overflow: clip; border: 3px solid var(--lc-ink); border-radius: var(--ct-radius-lg); background: var(--lc-plate); box-shadow: 0 6px 0 var(--lc-ink); }
+.lc-slip { position: relative; container: lc-slip / inline-size; align-self: start; width: 100%; overflow: clip; border: 3px solid var(--lc-ink); border-bottom-width: 9px; border-radius: var(--ct-radius-lg); background: var(--lc-plate); }
 .lc-slip__art { --u: 6.4px; position: absolute; inset: 0 auto 0 0; width: 116px; overflow: hidden; box-shadow: 3px 0 0 var(--lc-ink); background: linear-gradient(var(--lc-line), var(--lc-line)) 0 60% / 100% 1px no-repeat, linear-gradient(transparent 60%, var(--lc-wall-hi) 60%), var(--lc-wall); font-size: var(--u); }
 .lc-slip__art .lc-set__floor { top: auto; bottom: 0; height: 14px; box-shadow: 0 -3px 0 var(--lc-ink); }
+.lc-slip__art .lc-set__shade { inset: 0; }
+/* Her torch, held just out of the picture: only its head and its light are in it. */
+.lc-slip__art .lc-torch { inset: auto auto 4px calc(100% - 12px); width: 118px; height: 118px; stroke-width: 11; }
+.lc-slip__art .lc-torch__beam { opacity: 0.72; }
 .lc-slip__art .lc-door { --fh: 16.4em; --sign: var(--ct-size-12); position: absolute; left: 50%; bottom: 14px; gap: 5px; margin-left: -5.5em; }
 .lc-slip__art .lc-door__sign { height: 21px; padding: 0 7px; border-width: 2px; letter-spacing: 0.02em; }
 .lc-slip .lc-say { justify-items: start; gap: 6px; min-height: 160px; margin-left: 116px; padding: var(--ct-space-3) var(--ct-space-4) var(--ct-space-4); text-align: left; }
@@ -468,8 +474,8 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .lc[data-doors] .lc-hall { bottom: 160px; }
   .lc-tap { position: absolute; top: 54cqh; left: calc(50% - var(--W) * 0.31 - 22px); display: block; width: 44px; height: 32cqh; -webkit-tap-highlight-color: transparent; }
   .lc-tap[data-place="patients"] { left: auto; right: calc(50% - var(--W) * 0.31 - 22px); }
-  /* A side door's name is squeezed past reading here: its sign keeps the colour, the keys keep the name. */
-  .lc-wall .lc-door:is(a, span) .lc-door__sign { color: transparent; -webkit-text-stroke: 0; }
+  /* A side door's name is squeezed past reading here, so it goes without: the keys have the names. */
+  .lc-wall .lc-door__sign { visibility: hidden; }
   .lc-stand--iris { --near: 1.12em; font-size: var(--near); }
   .lc-front { position: static; justify-content: space-between; width: 100%; min-height: var(--screen, 100dvh); margin: 0; padding: 40px 14px 18px; border: 0; background: none; box-shadow: none; }
   .lc-sign { position: relative; z-index: var(--ct-z-raised); width: 100%; padding: 26px 14px 16px; border: 3px solid var(--lc-ink); border-radius: var(--ct-radius-lg); background: var(--lc-plate); box-shadow: 0 6px 0 var(--lc-ink); }
@@ -479,6 +485,7 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .lc-front .lc-keys { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .lc-front .lc-keys > :is([data-gold], .gm-key--gold) { grid-column: 1 / -1; }
   .lc-front .lc-keys > .gm-key { display: flex; }
+  .lc-front .lc-keys:has(> .gm-key + .gm-key) > .gm-key { grid-column: auto; }
   .lc-ref { padding: 2px 8px; border-radius: var(--ct-radius-sm); background: var(--lc-deep); }
   .lc-rods { left: 12px; right: 12px; }
   .lc--shell .lc-hall { --vy: 60cqh; bottom: 150px; }
@@ -520,7 +527,7 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
   .lc-hall { --vy: 56cqh; --em: min(2.9cqh, calc(var(--W) * 0.0234)); --gap: 2.2em; left: 46%; }
   :is(.lc-stand--wet, .lc-shadow--wet, .lc-clock, .lc-rod, .lc-rods) { display: none; }
-  .lc-wall .lc-door:is(a, span) .lc-door__sign { color: transparent; -webkit-text-stroke: 0; }
+  .lc-wall .lc-door__sign { visibility: hidden; }
   .lc-tap { position: absolute; top: 44cqh; left: calc(50% - var(--W) * 0.3 - 22px); display: block; width: 44px; height: 39cqh; -webkit-tap-highlight-color: transparent; }
   .lc-tap[data-place="patients"] { left: auto; right: calc(50% - var(--W) * 0.3 - 22px); }
   .lc-front { justify-content: center; gap: 12px; width: 46%; min-height: var(--screen, 100dvh); margin: 0; padding: 26px 14px 14px; border-width: 0 3px 0 0; border-radius: 0; box-shadow: none; }

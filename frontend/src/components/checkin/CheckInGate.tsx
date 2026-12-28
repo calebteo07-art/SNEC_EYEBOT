@@ -167,17 +167,17 @@ export function CheckInGate() {
 
   const right = result && q ? q.options.indexOf(result.answer) : -1;
   const laneState = (i: number) => {
-    if (!answered) return phase === "failed" ? "is-dim" : "";
+    if (!answered) return phase === "failed" || offline ? "is-dim" : "";
     if (i === right) return i === picked ? "is-open is-chosen" : "is-open";
     if (i === picked) return "is-shut is-chosen";
     return "is-dim";
   };
   const verdict = answered && result ? (result.correct ? "right" : "wrong") : null;
-  // With the question down she waves: the pose she asks in has its thumb up.
-  const pose = verdict === "right" ? POSES.right : verdict === "wrong" || phase === "failed" ? POSES.wrong : POSES.ask;
+  // With the question or the signal down she waves: the pose she asks in has its thumb up.
+  const pose = verdict === "right" ? POSES.right : verdict === "wrong" || phase === "failed" || (offline && !answered) ? POSES.wrong : POSES.ask;
   const say = verdict === "right" ? "Beep beep! You're through!"
     : verdict === "wrong" ? (right >= 0 ? `So close! Gate ${letter(right)} was the way.` : "So close! It still counts.")
-    : `${hello()}, ${firstNameOf(user?.fullName)}! ${phase === "failed" ? "The gates are dark. Try a reload." : "Which gate today?"}`;
+    : `${hello()}, ${firstNameOf(user?.fullName)}! ${phase === "failed" ? "The lights are out. Try a reload." : "Which gate today?"}`;
   // With no signal an answer cannot be counted, so the gates dim and Iris says to wait. A tap is
   // still tried: a browser can call itself offline and be wrong, and that must lock nobody out.
   const waiting = offline && phase === "question";
@@ -185,7 +185,7 @@ export function CheckInGate() {
   const stampCode = line.todayCode != null ? ` · IR ${line.todayCode}` : "";
 
   return (
-    <div className="ci" ref={root} data-phase={phase} data-verdict={verdict ?? undefined}>
+    <div className="ci" ref={root} data-phase={phase} data-dark={phase === "failed" || (offline && !answered) || undefined} data-verdict={verdict ?? undefined}>
       <StationScene />
       <header className="ci-top">
         <span className="ci-logo"><span aria-hidden="true"><Logo size={26} /></span>EyeBot</span>
@@ -273,7 +273,7 @@ export function CheckInGate() {
           </div>
         )}
         <figure className="ci-iris">
-          <figcaption className="ci-iris__say">{waiting ? "No signal yet. Hold that tap!" : say}</figcaption>
+          <figcaption className="ci-iris__say">{waiting ? "Wait for signal, then tap in!" : say}</figcaption>
           <img src={pose} alt="" width={220} height={220} />
         </figure>
         <footer className="ci-foot">

@@ -2888,7 +2888,8 @@ was shown the mock and have not commented on it, so this is **not my sign-off on
 look stays open to my changes until I say otherwise. I formed it over four rounds of
 questions; the mock went through one fresh adversarial review (6/10), and every blocker and
 should-fix it raised is fixed. The built screens went to a second reviewer who had not seen the
-work: 7.5/10 the first time, and SCORE_TBD once what it found was fixed. The bar to ship was 8.
+work, then to others as new to it each time what they found was fixed: 7.5/10, 7.5/10, SCORE_TBD.
+The bar to ship was 8.
 
 **Where it lives.** `frontend/src/components/lost/` (`lostModel.ts` holds every word and rule),
 `frontend/src/styles/lost.css`, `src/app/not-found.tsx`, the three `error.tsx` boundaries and
@@ -2930,7 +2931,8 @@ found; the 404's doors can be tapped as well as its keys; the staff room gets a 
    consult). One door of the corridor, and Iris. Empty: the lamp is on. Failed: the lamp is out, the
    walls are dark, and her torch is the only light, so the two never look alike.
 3. *The slip*: one part of a screen failed and Iris already stands there (Home's quests, check-in,
-   the deck wall, the streak sheet). The dark door and the words only: one Iris a screen.
+   the deck wall, the streak sheet). The dark door, her torch shone in from outside the picture, and
+   the words: one Iris a screen.
 4. *The signal pill* (offline): it takes the streak pill's place in the HUD row, so it can stay up
    for minutes and never covers a control. A page with no HUD (check-in, the 404) gets a strip in its
    own row above it, for the same reason.
@@ -2952,7 +2954,9 @@ from the art already in the app: no new image and no paid call.
   is chosen, and I left it alone.
 - *Crash:* the boundary sits inside the shell, so the HUD and tabs keep working. The screen never
   shows the error's own message; it shows a short code, and the console logs the same code with the
-  full error. RELOAD reloads the page, which also clears a stale chunk after a deploy.
+  full error. RELOAD reloads the page, which also clears a stale chunk after a deploy. Outside the
+  shell there are no tabs, so a blue key is the way out: GO HOME, or on check-in the SKIP TODAY it
+  always offers, because check-in stands in front of every other screen and would shut a student out.
 - *Failed load:* the sentence comes from `apiErrorMessage()`: what failed, what is safe ("Your
   Lumens are safe."), then "Reload the page to try again."
 - *Which door, decided by what the server said:* a patient the tiers have not opened (403) is a lit
@@ -2978,8 +2982,8 @@ check-in, decks and streak sheet failed; offline on, off, and outside the shell;
 5. Iris never gives a thumbs-up in a failure, and there is never a second Iris on a screen.
 6. The 404's three end doors show whole, with their signs, at 1440x900, 390x844, 740x360 and
    667x375, and all five doors hit-test to themselves. A door that cannot show whole is left out. On a
-   phone the two side doors are slivers, so each has a flat 44 px strip over it for a finger, and its
-   sign keeps the colour without the name.
+   phone the two side doors are slivers, so each has a flat 44 px strip over it for a finger, and no
+   sign. Each room's key carries a chip of its door's colour.
 7. The primary key is in view without scrolling at those four sizes. One exception: on an upright
    phone the deck wall's slip sits under Tonight's deck, whose START is in view.
 8. The four scenes run at 24 fps or better with the processor slowed 4x. Nothing flashes more than
@@ -2994,9 +2998,9 @@ check-in, decks and streak sheet failed; offline on, off, and outside the shell;
 - *Flashcards:* when the deck list fails, the lone Review mix poster leaves the wall; Tonight's deck
   beside it is already that deck. "The review mix still plays" stays.
 - *The League:* the error plate and the empty plate become its door card, in the League's own violet.
-- *Check-in:* when the question fails, Iris says "The gates are dark. Try a reload." instead of
+- *Check-in:* when the question fails, Iris says "The lights are out. Try a reload." instead of
   asking which gate, and on a laptop the gates stand shut with their lights out. Offline, the four
-  answers go grey and she says "No signal yet. Hold that tap!". A tap is still tried, because a
+  answers, the gates and SKIP TODAY go grey and she says "Wait for signal, then tap in!". A tap is still tried, because a
   browser can be wrong about being offline; one that cannot be sent says it did not count. On a
   sideways phone the line gives the offline strip its place. On a phone with no gates up (loading, or failed) her bubble takes its own room in
   the column, because it used to reach up over the board; and each stop on the line is 4 to 8 px
@@ -3004,6 +3008,8 @@ check-in, decks and streak sheet failed; offline on, off, and outside the shell;
   over the sound key and took its taps; the key is above it now, and with no gates up Iris, SKIP and
   the key stand beside the board.
 - *Home:* while the quests are down Iris keeps waving, because her idle pose has its thumb up.
+  Offline she says "Signal’s gone. Hold on!" in place of the greeting, CLAIM gives up its gold and
+  the chest reads "Needs signal". A tap on either is still tried.
 - *The game shell:* the streak pill gives way to the signal pill while offline.
 
 **Unchanged.** The Tutor's failed reply on the board; the waiting room's own "no match" notes for a

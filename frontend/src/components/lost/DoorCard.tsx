@@ -1,13 +1,13 @@
 "use client";
 /* One door of the corridor, inside a screen. DoorCard is for a screen whose main read failed
  * (the door is dark, the lamp is out and her torch is the only light) or came back empty (the
- * door is lit, with a sign on it, and she stands under the lamp). DoorSlip is the small one, for a part of a screen she already stands in: the dark door
- * and the words, so there is never a second Iris. The words are lostModel's NOTES. */
+ * door is lit, with a sign on it, and she stands under the lamp). DoorSlip is the small one, for a part of a screen she already stands in: the dark door,
+ * her torch shone in from the side, and the words, so there is never a second Iris. The words are lostModel's NOTES. */
 import { useRef, useState, type ReactNode } from "react";
 import { useIdlePause } from "@/components/craft/useIdlePause.ts";
 import { Dust, Lamp } from "./Corridor.tsx";
 import { Door } from "./Door.tsx";
-import { LostIris } from "./LostIris.tsx";
+import { LostIris, Torch } from "./LostIris.tsx";
 import { ReloadKey } from "./ReloadKey.tsx";
 import type { Note } from "./lostModel.ts";
 
@@ -72,7 +72,9 @@ export function DoorSlip(props: Props) {
       data-testid={props["data-testid"] ?? "door-slip"} role="alert">
       <div className="lc-slip__art" aria-hidden="true">
         <i className="lc-set__floor" />
+        {relit ? null : <i className="lc-set__shade" />}
         <Door place={props.note.place} lit={relit} />
+        {relit ? null : <Torch />}
       </div>
       <Say {...props} onLights={() => setRelit(true)} />
     </section>

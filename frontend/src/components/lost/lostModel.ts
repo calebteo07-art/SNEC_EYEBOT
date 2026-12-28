@@ -84,7 +84,7 @@ export const NOTES = {
   questsFailed: failed("quests", "Today’s quests", "Couldn’t load today’s quests. Nothing is lost."),
   streakFailed: failed("streak", "Your streak", "Couldn’t load your streak. Nothing is lost."),
   checkinFailed: failed("checkin", "Tap in for today", "Couldn’t load today’s question. Nothing is lost."),
-  decksFailed: failed("cards", "All decks", "Couldn’t load your decks. The review mix still plays."),
+  decksFailed: failed("cards", "All decks", "Couldn’t load your decks. Nothing is lost, and the review mix still plays."),
   casesEmpty: empty("patients", "Waiting room", "Back soon", "No patients yet",
     "Nobody is in the waiting room right now. Warm up with some cards."),
   leagueEmpty: empty("league", "The League", "Open", "First one in!",

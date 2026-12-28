@@ -38,6 +38,12 @@ function readCheckInDone(): boolean {
   return typeof window !== "undefined" && localStorage.getItem(CHECKIN_DATE_KEY) === todayKey();
 }
 
+/** Mark today's check-in as passed on this device. Exported for the one screen that has lost this
+ *  context: a crashed check-in, whose SKIP TODAY must still let the student into the app. */
+export function markCheckInDone(): void {
+  localStorage.setItem(CHECKIN_DATE_KEY, todayKey());
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   /* Initializers must survive server prerendering — storage only exists in the browser. */
   const [user, setUser] = useState<User | null>(() => {
@@ -185,7 +191,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const setCheckInDone = (done: boolean) => {
     setIsCheckInDone(done);
     if (done) {
-      localStorage.setItem(CHECKIN_DATE_KEY, todayKey());
+      markCheckInDone();
     } else {
       localStorage.removeItem(CHECKIN_DATE_KEY);
     }

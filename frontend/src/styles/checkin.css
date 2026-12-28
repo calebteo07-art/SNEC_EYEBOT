@@ -331,8 +331,10 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
 :is(.ci-lane.is-dim, .ci-lane.is-off) .ci-lane__key { background: var(--ct-ink-600); box-shadow: 0 0 0 var(--ci-out) var(--ct-ink-700); -webkit-text-stroke: 0; }
 .ci-lane.is-dim .ci-lane__text { color: var(--ct-ink-700); font-weight: 500; }
 :is(.ci-lane.is-dim, .ci-lane.is-off) .ci-lane__tap { visibility: hidden; }
-/* The question did not load: the gates stand shut, every reader's light out. */
-.ci[data-phase="failed"] .ci-gate__post::after { background: var(--ct-ink-600); }
+/* The question did not load, or there is no signal: the gates stand shut, every reader's light
+   out, and SKIP TODAY goes as quiet as the answers, so it never looks like the thing to press. */
+.ci[data-dark] .ci-gate__post::after { background: var(--ct-ink-600); }
+.ci[data-dark]:has(.ci-lane.is-off) .ci-skip { background: var(--ct-paper-sunk); box-shadow: 0 0 0 2px var(--ct-ink-500), 0 3px 0 2px var(--ct-ink-500); color: var(--ct-ink-700); }
 
 /* The gate line: steel cabinets with a reader and a lamp, paddles that meet in each lane. */
 .ci-gate__row {

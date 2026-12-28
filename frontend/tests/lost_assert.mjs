@@ -214,6 +214,22 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
       return { h: b.height, hid: over.some((r) => Math.min(r.right, b.right) > Math.max(r.left, b.left) && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 1) };
     });
     check(red.h > 0 && !red.hid, `crash, ${c.name}, ${size}: the red light is in view`, JSON.stringify(red));
+    // Outside the shell there are no tabs, and check-in stands in front of every other screen: with
+    // the question still broken, its own skip must get the student into the app.
+    const out = page.locator(T("crash-out"));
+    check((await out.count()) === (c.hud ? 0 : 1), `crash, ${c.name}, ${size}: ${c.hud ? "the tabs are the way out" : "it brings its own way out"}`);
+    if (!c.hud) {
+      const box = await out.boundingBox(), win = page.viewportSize();
+      check(box && box.x >= 0 && box.x + box.width <= win.width && box.y + box.height <= win.height, `crash, ${c.name}, ${size}: and it is in view`, JSON.stringify(box));
+      if (size === "phone") {
+        const other = await ctx.newPage();
+        await go(other, c.path); await ready(other, T("crash"));
+        await other.locator(T("crash-out")).click({ force: true });
+        await other.waitForSelector(T("quest-board"), { timeout: 30000 }).then(() => ok(`crash, ${c.name}: SKIP TODAY gets out to Home while check-in is still broken`), () => bad(`crash, ${c.name}: SKIP TODAY did not get out (${other.url()})`));
+        await other.close();
+        await page.evaluate(() => localStorage.removeItem("eyebot_checkin_date"));
+      }
+    }
     if (size === "laptop") {
       const code = await page.locator(T("crash-code")).innerText();
       check(/^[0-9A-F]{6}$/.test(code), `crash, ${c.name}: a six-character code to read out`, code);
@@ -382,7 +398,7 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
       check(m.over === 0 && !m.off, `${at}: Iris's bubble is on screen and off the board`, JSON.stringify(m));
       check(m.cut.length === 0, `${at}: every stop's sign shows whole`, m.cut.join(", "));
       check(m.buried.length === 0, `${at}: nothing lies over the sound key or SKIP TODAY`, m.buried.join(", "));
-      if (state === "failed") check(/gates are dark/i.test(m.say) && !/which gate/i.test(m.say), `${at}: she does not ask for a gate that is not there`, m.say);
+      if (state === "failed") check(/lights are out/i.test(m.say) && !/which gate/i.test(m.say), `${at}: she does not ask for a gate that is not there`, m.say);
       await ctx.close();
     }
   }
@@ -407,6 +423,13 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     }, T("signal-lost"));
     check(o.n === 1 && o.inHud && o.inView && o.clash === 0 && o.overflow <= 0, `offline ${size}: one pill, in the HUD, covering nothing`, JSON.stringify(o));
     check(o.risk === 0 && /signal lost/i.test(o.text) && /can’t save/i.test(o.text), `offline ${size}: it says what stops working, in the streak clock's place`, o.text);
+    const home = await page.evaluate(() => ({
+      golds: document.querySelectorAll('[data-testid^="quest-claim"].gm-key--gold').length, claims: document.querySelectorAll('[data-testid^="quest-claim"]').length,
+      chest: document.querySelector('[data-testid="chest-tile"]').innerText, say: document.querySelector('[data-testid="greeting"]').innerText,
+      pose: document.querySelector('[data-testid="iris"]').dataset.mood,
+    }));
+    check(home.claims > 0 && home.golds === 0 && /needs signal/i.test(home.chest) && !/tap to open/i.test(home.chest), `offline ${size}: nothing that needs the signal glows`, JSON.stringify(home));
+    check(/signal’s gone/i.test(home.say) && home.pose !== "idle" && home.pose !== "groove", `offline ${size}: Iris says so, with no thumbs-up`, JSON.stringify(home));
     await signal(page, true);
     await page.waitForFunction((sel) => !document.querySelector(sel), T("signal-lost"), { timeout: 5000 })
       .then(() => ok(`offline ${size}: the pill goes when the signal is back`), () => bad(`offline ${size}: the pill stayed after the signal came back`));
@@ -434,7 +457,7 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     }, `.lc-signal-top:has(${T("signal-lost")})`);
     check(strip && strip.top === 0 && strip.page >= strip.bottom && strip.wide <= 0 && strip.fits, `offline check-in ${size}: a strip in its own row at the top, over nothing`, JSON.stringify(strip));
     check(strip?.cut === 0, `offline check-in ${size}: SKIP TODAY and the sound key are still whole and in view`, JSON.stringify(strip));
-    check(strip?.off && /no signal/i.test(strip.say) && !/which gate/i.test(strip.say) && /until you’re back/.test(strip.text), `offline check-in ${size}: the gates dim, and Iris says to wait`, JSON.stringify(strip));
+    check(strip?.off && /wait for signal/i.test(strip.say) && !/which gate/i.test(strip.say) && /until you’re back/.test(strip.text), `offline check-in ${size}: the gates dim, and Iris says to wait`, JSON.stringify(strip));
     await page.locator("button.ci-lane").first().click({ force: true });
     await page.getByText("that tap didn’t count").first().waitFor({ timeout: 5000 }).catch(() => {});
     const told = (await page.getByText("that tap didn’t count").count()) > 0, reload = await page.getByText("Reload the page").count();

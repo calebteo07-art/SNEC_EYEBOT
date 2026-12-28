@@ -16,6 +16,7 @@ import { chestReveal, type ChestState } from "@/aurora/lib/hud";
 import { useClaimChest } from "@/hooks/useHome";
 import { apiErrorMessage } from "@/aurora/lib/apiError";
 import { cue } from "@/lib/feedback.ts";
+import { useOffline } from "@/components/lost/SignalLost.tsx";
 import { ChestCeremony } from "./ChestCeremony.tsx";
 
 const ART = "/brand/home/";
@@ -26,6 +27,7 @@ export function Chest({ chest, loading }: { chest: ChestState | null; loading?: 
   const [failed, setFailed] = useState(false);
   const claim = useClaimChest();
   const inFlight = useRef(false);
+  const offline = useOffline(); // it dims and says why; a tap is still tried
   const tile = useRef<HTMLElement | null>(null);
   const setTile = (el: HTMLElement | null) => {
     tile.current = el;
@@ -66,7 +68,7 @@ export function Chest({ chest, loading }: { chest: ChestState | null; loading?: 
   const art = <img src={`${ART}${state === "spent" ? "chest-open" : "chest-closed"}.webp`} alt="" width={132} height={132} />;
 
   return (
-    <div className="hl-obj hl-chest" data-state={state}>
+    <div className="hl-obj hl-chest" data-state={state} data-wait={(offline && state === "sealed") || undefined}>
       {state === "sealed" ? (
         <button
           ref={setTile}
@@ -79,10 +81,10 @@ export function Chest({ chest, loading }: { chest: ChestState | null; loading?: 
           onClick={open}
         >
           <span className="hl-obj__art">{art}</span>
-          <span className="hl-obj__badge" aria-hidden="true">!</span>
+          {offline ? null : <span className="hl-obj__badge" aria-hidden="true">!</span>}
           <span className="hl-obj__plate">
             <b>Daily chest</b>
-            <small>{claim.isPending ? "Opening" : failed ? "Tap to try again" : "Tap to open"}</small>
+            <small>{claim.isPending ? "Opening" : offline ? "Needs signal" : failed ? "Tap to try again" : "Tap to open"}</small>
           </span>
         </button>
       ) : (

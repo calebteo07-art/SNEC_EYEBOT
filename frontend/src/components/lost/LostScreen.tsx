@@ -26,7 +26,7 @@ export function LostScreen() {
   const root = useRef<HTMLElement>(null);
   useIdlePause(root);
   const way = (room: Room) => ({
-    className: "lc-way",
+    className: "lc-way", "data-place": room,
     onPointerEnter: () => setOpen(room), onPointerLeave: () => setOpen(null),
     onFocus: () => setOpen(room), onBlur: () => setOpen(null),
   });
