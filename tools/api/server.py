@@ -19,9 +19,11 @@ import asyncio
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import anyio
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -92,6 +94,16 @@ async def _warmup() -> None:
         _startup_log.info("warmup: case index not ready (%s)", exc)
 
 
+def _size_thread_pool(tokens: int) -> None:
+    """Let `tokens` blocking calls run at once, in both of the pools they can go to."""
+    # asyncio.to_thread, which nearly every call here uses. Its own default is the CPU count
+    # plus four, so on a small server a few slow AI calls held up every password check.
+    asyncio.get_running_loop().set_default_executor(
+        ThreadPoolExecutor(max_workers=tokens, thread_name_prefix="blocking"))
+    # Starlette's, for sync routes and background tasks.
+    anyio.to_thread.current_default_thread_limiter().total_tokens = tokens
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Fail closed: refuse to start in production on an insecure/incomplete env
@@ -106,9 +118,8 @@ async def lifespan(_app: FastAPI):
     # off the event loop, so a load spike queues instead of exhausting the
     # instance while the event loop stays free to serve /health and stream.
     try:
-        import anyio
         tokens = int(os.getenv("THREAD_POOL_TOKENS", "64"))
-        anyio.to_thread.current_default_thread_limiter().total_tokens = tokens
+        _size_thread_pool(tokens)
         _startup_log.info("thread-pool tokens set to %d", tokens)
     except Exception as exc:  # never block startup on this
         _startup_log.warning("could not set thread-pool tokens: %s", exc)

@@ -51,6 +51,8 @@ _COACH_TIMEOUT_S = float(os.getenv("OSCE_COACH_TIMEOUT_S", "30"))
 # the backstop. asyncio.to_thread is not cancellable, so the thread runs on until the
 # transport gives up — but the student's request is freed either way.
 _GRADE_TIMEOUT_S = float(os.getenv("OSCE_GRADE_TIMEOUT_S", "90"))
+# The examiner reads along on every turn, so a hung one would tie up a thread per turn.
+_OBSERVE_TIMEOUT_S = 20.0
 
 # The action panel grades the typed technique against the case's crafted model answer
 # in REAL TIME and deterministically (grade_action) — never a hardcoded "good job"
@@ -840,10 +842,18 @@ async def observe_case(case_id: str, request: Request, body: ObserveRequest,
     # A DUAL-SOURCE step is the exception: its second half is the consult (see
     # examiner_excluded_steps), and body.record_done says its chart half is already done.
     excluded = examiner_excluded_steps(_case_actions(case, cl["steps"]))
-    newly = await asyncio.to_thread(
-        observe, cl["steps"], messages, body.already_ticked, excluded, body.focus_step,
-        body.record_done,
-    )
+    try:
+        newly = await asyncio.wait_for(
+            asyncio.to_thread(
+                observe, cl["steps"], messages, body.already_ticked, excluded, body.focus_step,
+                body.record_done,
+            ),
+            timeout=_OBSERVE_TIMEOUT_S,
+        )
+    except asyncio.TimeoutError:
+        # What observe answers when the AI fails: nothing ticked yet. The next turn asks again.
+        logger.warning("examiner took over %ss on %s; nothing ticked this turn", _OBSERVE_TIMEOUT_S, case_id)
+        newly = []
     return ObserveResponse(newly_satisfied=newly)
 
 
