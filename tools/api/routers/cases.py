@@ -401,6 +401,16 @@ class ActionResponse(BaseModel):
 
 # ── Case endpoints ─────────────────────────────────────────────────────────
 
+async def _progress_or_503(student_id: str) -> dict:
+    """What the student has done, for a list. Unread is an error: shown as empty, it put every
+    finished patient back in the queue and told them to unlock what they already had."""
+    try:
+        return await get_case_progress(student_id)
+    except Exception as exc:
+        logger.error("case progress could not be read student=%s: %s", student_id, exc)
+        raise HTTPException(status_code=503, detail="Your patients could not be loaded. Try again in a moment.")
+
+
 @router.get("/api/cases", response_model=CasesResponse)
 async def get_cases(topic_set: str | None = None, current_user: CurrentUser = Depends(get_current_user)):
     student_id = current_user["sub"]
@@ -432,12 +442,7 @@ async def get_cases(topic_set: str | None = None, current_user: CurrentUser = De
             pass
 
     # Compute difficulty unlock status
-    case_progress = {}
-    if student_id:
-        try:
-            case_progress = await get_case_progress(student_id)
-        except Exception:
-            pass
+    case_progress = await _progress_or_503(student_id) if student_id else {}
 
     # Per-topic difficulty gate (tools/cases/tier_gate.py): a case's Developing/Advanced tier
     # unlocks from progress in its OWN topic-set (or, for a topic with no case of the tier
@@ -492,11 +497,8 @@ async def get_case_topics(current_user: CurrentUser = Depends(get_current_user))
     # chip-row's tick and the cards beneath it are the same claim about the same cases, so
     # counting them differently showed a set as fully done over cards that still read as
     # outstanding.
-    try:
-        completed = {cid for cid, row in (await get_case_progress(student_id)).items()
-                     if _row_passed(row)}
-    except Exception:
-        completed = set()
+    completed = {cid for cid, row in (await _progress_or_503(student_id)).items()
+                 if _row_passed(row)}
 
     total: dict[str, int] = {}
     done: dict[str, int] = {}
@@ -559,10 +561,15 @@ async def _check_case_access(
     if not tier or difficulty not in ("intermediate", "advanced"):
         return
 
+    # An unread history lets the student through. This runs on every turn, so refusing would
+    # end a station that was open and earned a moment ago, and the gate only sets the order
+    # patients are met in: it guards no one's data.
     try:
         progress = await get_case_progress(student_id)
-    except Exception:
-        progress = {}
+    except Exception as exc:
+        logger.error("tier gate skipped, progress could not be read student=%s case_id=%s: %s",
+                     student_id, case.get("case_id"), exc)
+        return
 
     items = []
     for cid in list_available_cases():

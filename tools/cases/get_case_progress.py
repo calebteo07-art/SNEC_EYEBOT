@@ -18,18 +18,15 @@ from tools.shared import db
 async def get_case_progress(student_id: str) -> dict:
     """Return dict of case_id -> row for a student.
     If a case was attempted multiple times, a passing result takes precedence.
-    Returns {} on error.
+    Raises when the read fails: {} means "has done nothing", which locks cases.
     """
-    try:
-        results = await db.get_case_results(student_id)
-        progress: dict = {}
-        for row in results:
-            case_id = row["case_id"]
-            existing = progress.get(case_id)
-            # Keep passing result if we already have one
-            if existing and existing.get("passed"):
-                continue
-            progress[case_id] = row
-        return progress
-    except Exception:
-        return {}
+    results = await db.get_case_results(student_id)
+    progress: dict = {}
+    for row in results:
+        case_id = row["case_id"]
+        existing = progress.get(case_id)
+        # Keep passing result if we already have one
+        if existing and existing.get("passed"):
+            continue
+        progress[case_id] = row
+    return progress

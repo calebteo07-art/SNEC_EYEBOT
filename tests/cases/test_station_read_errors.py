@@ -60,3 +60,31 @@ def test_a_checklist_that_could_not_be_read_is_never_swapped_for_another(station
     r = _call(what)
     assert r.status_code == 503, r.text
     graded.assert_not_called()
+
+
+# ── The unlock gate ───────────────────────────────────────────────────────────
+
+_ADVANCED = {**_CASE, "difficulty": "advanced"}
+
+
+@pytest.mark.parametrize("what", _CALLS)
+def test_a_blip_never_locks_a_student_out_of_the_station_they_are_in(station, what):
+    """Developing and Advanced stations re-check their unlock on every turn. An unread
+    history counted as an empty one, so the next word to the patient answered "locked"."""
+    station.enter_context(patch.dict("tools.api.shared._case_cache", {"case_blip": _ADVANCED}))
+    station.enter_context(patch("tools.shared.db.get_case_results", new=AsyncMock(side_effect=_down)))
+    station.enter_context(patch("tools.api.routers.cases.get_checklist_by_name", return_value={
+        "procedure_name": "NCT", "steps": {"steps": [{"step_number": 1, "action": "Greet", "critical": False}]}}))
+    station.enter_context(patch("tools.api.routers.cases.observe", return_value=[]))
+    station.enter_context(patch("tools.api.routers.cases._persist_submit", new=AsyncMock()))
+    station.enter_context(patch("tools.api.routers.cases._pay_station", new=AsyncMock(return_value=True)))
+    r = _call(what)
+    assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize("route", ["/api/cases", "/api/cases/topics"])
+def test_a_list_built_on_an_unread_history_is_an_error(station, route):
+    """It showed every finished patient as unseen and every Developing one as locked."""
+    station.enter_context(patch("tools.shared.db.get_case_results", new=AsyncMock(side_effect=_down)))
+    r = TestClient(app).get(route, cookies={"eyebot_token": create_access_token("stu_blip", "student", "OA")})
+    assert r.status_code == 503, r.text
