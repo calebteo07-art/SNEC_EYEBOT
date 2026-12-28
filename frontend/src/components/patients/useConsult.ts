@@ -60,7 +60,7 @@ export interface DomainResult {
   checklist_coverage: number; checklist_coverage_max: number;
   consult_technique: number; consult_technique_max: number;
   judgement_safety: number; judgement_safety_max: number;
-  safe: boolean; missed_critical: string[];
+  safe: boolean | null; missed_critical: string[];
   breakdown?: ScoreBreakdown;
 }
 export interface Coaching { highlights: string[]; did_wrong: string[]; missed: string[]; focus: string }
@@ -825,7 +825,7 @@ export function useConsult(caseId: string) {
         const sc = data.result.score_100 ?? 0;
         const ids = ["first_station",
           ...(sc >= 60 ? ["station_pass"] : []),
-          ...(sc >= 100 && data.result.safe && data.result.missed_critical.length === 0 ? ["flawless_station"] : [])];
+          ...(sc >= 100 && data.result.missed_critical.length === 0 ? ["flawless_station"] : [])];
         grantAchievements(user?.studentId ?? "", ids, data.lumens_awarded ?? 0).forEach(enqueue);
       } catch { /* graded and shown: an achievement hiccup is not the student's problem */ }
     } catch {

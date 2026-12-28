@@ -999,7 +999,7 @@ try {
     const { ctx, page, net, errors } = await boot(b, {
       station: HANDS,
       observe: (sent) => (sent.focus_step ? [] : sent.already_ticked.includes(1) ? [] : [1]),
-      grade: { lumens_awarded: 0, lumens_saved: false },
+      grade: { lumens_awarded: 0, lumens_saved: false, result: { ...GRADE.result, safe: null, critical_hit: 0, critical_total: 0 } },
     });
     await startTyped(page);
     await waitFloor(page, "you");
@@ -1039,6 +1039,8 @@ try {
     const hands = net.submit[0].messages.filter((m) => m.content.startsWith("[Examination performed: "));
     check(net.submit.length === 1 && hands.length === 2 && hands[1].content === `[Examination performed: Measure IOP → ${technique} · Result: R 18 mmHg, L 19 mmHg]`,
       "a typed consult is graded by the same /submit, in the same words", JSON.stringify(hands.map((m) => m.content)));
+    check(/Safety was not checked/.test(await text(page, "safety")) && !/passed/i.test(await text(page, "safety")),
+      "a station that marks no critical step never says a safety check passed", await text(page, "safety"));
     check((await page.evaluate(() => sessionStorage.getItem("eyebot_session_complete"))) === "1", "a graded consult tells Home it finished one");
     check(/did not save/.test(await text(page, "debrief-lumens")), "Lumens the server could not store are not explained away as nothing to earn", await text(page, "debrief-lumens"));
     const s = await sp(page);

@@ -131,8 +131,9 @@ def compute_station_score(domain_scores: dict, steps: list[dict], performed,
     consult_exact = (SCHEME_MAX * (hist + inv) / 20) if has_manual else (SCHEME_MAX * hist / 10)
 
     # Bucket 3 — Clinical Judgement & Safety (0-30), gated by the critical-miss safety flag.
-    safe = not missed_critical
-    gate = 1.0 if safe else SAFETY_CAP
+    # None when the checklist marks no critical step: nothing was checked, which is not a pass.
+    safe = not missed_critical if crit_total else None
+    gate = SAFETY_CAP if missed_critical else 1.0
     judgement_exact = SCHEME_MAX * (dia + mng) / 20 * gate
 
     # ── Round ONCE, on the total. ────────────────────────────────────────────────
@@ -195,7 +196,7 @@ def compute_station_score(domain_scores: dict, steps: list[dict], performed,
                 {"label": "Handover & escalation", "pts": mng, "max": 10},
             ],
             "total": judgement_safety, "max": SCHEME_MAX,
-            "capped": not safe, "cap_reason": cap_reason, "note": "",
+            "capped": bool(missed_critical), "cap_reason": cap_reason, "note": "",
         },
     }
 

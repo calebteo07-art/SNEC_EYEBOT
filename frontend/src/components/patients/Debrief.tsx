@@ -4,6 +4,7 @@
  * buckets and their maths, the safety line, the Lumens. Nothing is recomputed, so a spoken
  * consult's debrief can never disagree with the typed station's for the same grade. */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { safetyRead } from "@/aurora/lib/safetyRead";
 import { scoreBuckets, type BucketSource } from "@/aurora/lib/scoreBuckets";
 import { flyLumens } from "@/components/game/flight.ts";
 import { GameKey } from "@/components/game/GameKey.tsx";
@@ -17,7 +18,7 @@ const TONE: Record<string, string> = {
 };
 
 export interface DebriefProps {
-  result: BucketSource & { score_100: number; verdict: string; safe: boolean; missed_critical: string[] };
+  result: BucketSource & { score_100: number; verdict: string; safe: boolean | null; missed_critical: string[] };
   coaching: { highlights: string[]; did_wrong: string[]; missed: string[]; focus: string } | null;
   /** Safe to name now the consult is over; it stayed hidden throughout. */
   topic: string;
@@ -59,6 +60,7 @@ export function Debrief(p: DebriefProps) {
   }, [p.lumens]);
 
   const passed = score >= PASS;
+  const safety = safetyRead(p.result.safe, p.result.missed_critical);
   const buckets = scoreBuckets(p.result);
   const c = p.coaching;
 
@@ -100,13 +102,9 @@ export function Debrief(p: DebriefProps) {
           <p>Pass line {PASS}. {passed ? "You passed this consult." : `${PASS - score} more to pass.`}</p>
         </div>
 
-        <p className="pt-safety" data-safe={p.result.safe} data-testid="safety">
-          <Glyph name={p.result.safe ? "tick" : "miss"} />
-          <span>
-            {p.result.safe
-              ? "Safety check passed: no critical step missed."
-              : `Critical step missed: ${p.result.missed_critical[0] ?? "a must-do safety step"}.`}
-          </span>
+        <p className="pt-safety" data-tone={safety.tone} data-testid="safety">
+          <Glyph name={safety.tone === "ok" ? "tick" : safety.tone === "bad" ? "miss" : "ring"} />
+          <span>{safety.line}</span>
         </p>
 
         <div className="pt-buckets">

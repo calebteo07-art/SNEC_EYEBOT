@@ -22,6 +22,7 @@
 // Type-only: the pace RULE lives with the timer that owns it (stationTimer.paceRead) and the
 // caller passes the computed read in. `import type` is erased, so this module stays free of
 // any runtime dependency and keeps running under Node's type-stripping in the harness.
+import { safetyRead } from "./safetyRead.ts";
 import type { PaceRead } from "./stationTimer";
 
 /** One bucket of the grade. The scheme is the backend's to change — two /50 at the time of
@@ -52,7 +53,7 @@ export interface SessionExportData {
       elapsed time and makes no claim about the pace, rather than inventing a verdict. */
   pace?: PaceRead;
   score: {
-    score100: number; verdict: string; safe: boolean; missedCritical: string[];
+    score100: number; verdict: string; safe: boolean | null; missedCritical: string[];
     /** Preferred. When absent the legacy two-scheme pair below is used instead. */
     buckets?: ScoreBucket[];
     consult?: number; consultMax?: number; judgement?: number; judgementMax?: number;
@@ -189,9 +190,12 @@ export function buildSessionHtml(data: SessionExportData): string {
 
   const buckets = resolveBuckets(score);
   const passed = Number(score.score100) >= PASS_MARK;
-  const safetyLine = score.safe
-    ? "Safety check passed — no critical step was missed."
-    : `Critical step missed: ${esc(score.missedCritical[0] ?? "a must-do safety step")}.`;
+  const safety = safetyRead(score.safe, score.missedCritical);
+  const [safetyEdge, safetyFill, safetyInk, safetyMark] = {
+    ok: ["#bfe3ce", "var(--ok-soft)", "var(--ok)", "🛡 "],
+    bad: ["#f2c9c3", "var(--bad-soft)", "var(--bad)", "⚠ "],
+    none: ["var(--line)", "#fdfdff", "var(--ink-2)", ""],
+  }[safety.tone];
 
   // Checklist ledger, grouped the way the station grouped it. A row that is not done is red
   // and carries "!" whether it was given up on or never reached — both are the same thing on
@@ -299,9 +303,9 @@ export function buildSessionHtml(data: SessionExportData): string {
   .note { margin: 7px 0 0; padding-left: 11px; border-left: 2px solid var(--line);
           font-size: 12.5px; color: var(--ink-2); }
   .safety { margin: 12px 0 0; padding: 10px 13px; border-radius: 9px; font-weight: 600; font-size: 13px;
-            border: 1px solid ${score.safe ? "#bfe3ce" : "#f2c9c3"};
-            background: ${score.safe ? "var(--ok-soft)" : "var(--bad-soft)"};
-            color: ${score.safe ? "var(--ok)" : "var(--bad)"}; }
+            border: 1px solid ${safetyEdge};
+            background: ${safetyFill};
+            color: ${safetyInk}; }
 
   /* ── Pace ─────────────────────────────────────────────────────────── */
   .pace-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
@@ -410,10 +414,10 @@ export function buildSessionHtml(data: SessionExportData): string {
       <b>${esc(takenLabel)}</b>
       <span class="tn">${pace?.guide ? `guide ${esc(pace.guide)} · ${esc(pace.headline.toLowerCase())}` : "no time guide for this case"}</span>
     </div>
-    <div class="tile ${score.safe ? "is-ok" : "is-bad"}">
+    <div class="tile ${safety.tone === "none" ? "" : `is-${safety.tone}`}">
       <span class="tk">Safety</span>
-      <b>${score.safe ? "Passed" : "Flagged"}</b>
-      <span class="tn">${score.safe ? "no critical step missed" : esc(score.missedCritical[0] ?? "a critical step was missed")}</span>
+      <b>${safety.word}</b>
+      <span class="tn">${esc(safety.note)}</span>
     </div>
   </section>
 
@@ -423,7 +427,7 @@ export function buildSessionHtml(data: SessionExportData): string {
     <span class="passline"><b>${esc(score.score100)}</b> of 100 · pass line ${PASS_MARK} · ${passed ? "passed" : "not yet passed"}</span>
   </div>
   <div class="buckets">${buckets.map(bucketCard).join("")}</div>
-  <div class="safety">${score.safe ? "🛡 " : "⚠ "}${safetyLine}</div>
+  <div class="safety">${safetyMark}${esc(safety.line)}</div>
 
   ${pace ? `<h2>Pace — and what it means</h2>
   <section data-testid="pace">

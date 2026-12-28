@@ -862,8 +862,10 @@
   font: 600 var(--ct-size-14) / 1.4 var(--ct-font-text);
 }
 .pt-safety svg { width: 20px; height: 20px; color: var(--ct-success-700); }
-.pt-safety[data-safe="false"] { border-color: var(--ct-danger-600); background: var(--ct-danger-50); color: var(--ct-danger-700); }
-.pt-safety[data-safe="false"] svg { color: inherit; }
+.pt-safety[data-tone="bad"] { border-color: var(--ct-danger-600); background: var(--ct-danger-50); color: var(--ct-danger-700); }
+.pt-safety[data-tone="none"] { border-color: var(--gm-ink); background: var(--ct-white); }
+.pt-safety[data-tone="bad"] svg,
+.pt-safety[data-tone="none"] svg { color: inherit; }
 .pt-buckets,
 .pt-coaches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--ct-space-3); }
 .pt-bucket {

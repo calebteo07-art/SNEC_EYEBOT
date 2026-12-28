@@ -114,7 +114,7 @@ def test_empty_checklist_awards_the_full_bucket_and_does_not_divide_by_zero():
     """A case with no resolved checklist has nothing to be thorough about — the student
     must not be capped at 60 by a data gap (0 of 155 cases hit this today)."""
     s = compute_station_score(FULL, [], performed=[])
-    assert s["safe"] is True
+    assert s["safe"] is None
     assert s["checklist_coverage"] == 40
     assert s["consult_technique"] == 30
     assert s["judgement_safety"] == 30

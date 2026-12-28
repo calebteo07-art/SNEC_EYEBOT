@@ -283,7 +283,7 @@ class DomainScore(BaseModel):
     consult_technique_max: int = 30
     judgement_safety: int = 0         # Clinical Judgement & Safety (0-30), safety-gated
     judgement_safety_max: int = 30
-    safe: bool = True
+    safe: bool | None = True          # None: the station marks no critical step to check
     missed_critical: list[str] = []
     # Why each bucket scored what it did — sub-scores + the safety cap. Additive with a
     # default, so an older frontend during a deploy window simply ignores it.
@@ -1232,7 +1232,7 @@ async def _persist_submit(
         await log_case_completion(
             student_id, case_id, score["total_score"], passed,
             score_100=int(score["score_100"]),
-            safe=bool(score["safe"]),
+            safe=score["safe"],
             consult_technique=int(score["consult_technique"]),
             judgement_safety=int(score["judgement_safety"]),
             missed_critical=list(score["missed_critical"]),
