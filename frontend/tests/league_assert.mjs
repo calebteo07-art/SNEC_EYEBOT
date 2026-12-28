@@ -100,7 +100,7 @@ function pinClock(t0) {
   Pinned.UTC = Real.UTC;
   Pinned.parse = Real.parse;
   globalThis.Date = Pinned;
-  try { localStorage.setItem("eyebot_checkin_date", new Pinned().toLocaleDateString("en-CA")); } catch { /* storage off */ }
+  try { localStorage.setItem("eyebot_checkin_date", new Pinned(Pinned.now() + 8 * 3600_000).toISOString().slice(0, 10)); } catch { /* storage off */ }
 }
 
 /* What the screen did, as it did it: every data-phase (with the time and the lanes it showed),

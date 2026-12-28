@@ -638,6 +638,15 @@
   color: var(--ct-text-muted);
   font: 400 var(--ct-size-14) / 1.3 var(--ct-font-text);
 }
+.gm-menu__warn {
+  margin: 0;
+  padding: var(--ct-space-3) var(--ct-space-4);
+  border: 2px solid var(--ct-danger-600);
+  border-radius: var(--ct-radius-md);
+  background: var(--ct-danger-50);
+  color: var(--ct-danger-900);
+  font-size: var(--ct-size-16);
+}
 .gm-menu__snec {
   display: flex;
   align-items: center;

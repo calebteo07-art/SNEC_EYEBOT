@@ -77,7 +77,7 @@ function ArrowRight({ size = 14 }: { size?: number }) {
 export function OnboardingScreen() {
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
-  const { login, setMustChangePassword, user } = useAuth();
+  const { login, setMustChangePassword, user, checkFailed } = useAuth();
   const gazeRef = useRef<GazeHandle>(null);
   /* App Router navigations are async: login() re-renders this screen with a
    * user BEFORE the route swap commits. Suppress the signed-in redirect while
@@ -100,7 +100,9 @@ export function OnboardingScreen() {
   const [resetError, setResetError]     = useState("");
   const [resetSuccess, setResetSuccess] = useState(false);
 
-  if (user && !loggingInRef.current) return <Navigate to="/homepage" replace />;
+  /* A saved identity goes home. When the check can't reach the server and this screen is still up,
+     the route guard sent it back for want of a cookie, so they need the form, not a blank page. */
+  if (user && !checkFailed && !loggingInRef.current) return <Navigate to="/homepage" replace />;
 
   /* ── Login ────────────────────────────────────────────── */
   const handleLogin = async (e: React.FormEvent) => {

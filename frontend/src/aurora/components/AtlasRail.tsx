@@ -5,10 +5,10 @@
    on mobile (see aurora.css @media), where the base becomes a sheet raised by the
    trailing account button — the bar has no room for it inline, and hiding it (as
    this rail used to) left phone users with no way to sign out at all. */
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useAuth } from "@/screens/AuthContext";
+import { usePathname } from "next/navigation";
+import { useAuth, useSignOut } from "@/screens/AuthContext";
 import { useProgress } from "@/hooks/useProgress";
 import { useAvatar } from "@/hooks/useAvatar";
 import { Eyecon } from "@/aurora/avatar/Eyecon";
@@ -36,8 +36,7 @@ const ADMIN_NAV: NavItem[] = [
 
 export function AtlasRail({ pinned, onTogglePin }: { pinned?: boolean; onTogglePin?: () => void }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { data: progress } = useProgress();
   const { data: avatar } = useAvatar((user?.role ?? "student") === "student");
 
@@ -72,7 +71,7 @@ export function AtlasRail({ pinned, onTogglePin }: { pinned?: boolean; onToggleP
     return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
   }, [acctOpen]);
 
-  const signOut = useCallback(() => { void logout(); router.push("/"); }, [logout, router]);
+  const { signOut } = useSignOut();
 
   /* The visible text is the short form on phones and the full label on desktop (CSS picks
      one); both are aria-hidden so the accessible name comes solely from aria-label —

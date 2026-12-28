@@ -13,7 +13,7 @@ await navCtx.addInitScript((u) => {
   if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.resolve({ scope: "/" });
   try { indexedDB.deleteDatabase("eyebot"); } catch {}
   localStorage.setItem("eyebot_user_v1", JSON.stringify(u));
-  localStorage.setItem("eyebot_checkin_date", new Date().toLocaleDateString("en-CA"));
+  localStorage.setItem("eyebot_checkin_date", new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10));
   localStorage.setItem("eyebot_tour_seen", "true");
   localStorage.setItem("eyebot_rail_pinned", "1"); // pin the auto-collapsing rail open so nav items are clickable
 }, studentUser);
@@ -775,7 +775,7 @@ await staleCtx.addInitScript((u) => {
   if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.resolve({ scope: "/" });
   try { indexedDB.deleteDatabase("eyebot"); } catch {}
   localStorage.setItem("eyebot_user_v1", JSON.stringify(u));
-  localStorage.setItem("eyebot_checkin_date", new Date().toLocaleDateString("en-CA"));
+  localStorage.setItem("eyebot_checkin_date", new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10));
   localStorage.setItem("eyebot_tour_seen", "true");
   localStorage.setItem("eyebot_rail_pinned", "1");
 }, studentUser);

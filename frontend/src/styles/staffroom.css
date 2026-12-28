@@ -100,6 +100,13 @@
 .sr-tab-sep { width: 1px; height: 22px; background: var(--ct-paper-line); align-self: center; margin: 0 6px; }
 .sr-bar-right { margin-left: auto; align-self: center; display: flex; align-items: center; gap: var(--ct-space-3); }
 
+/* Sign-out that never reached the server: a strip under the bar, on every staff page. */
+.sr-stay {
+  display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px var(--ct-gutter);
+  background: var(--ct-danger-50); color: var(--ct-danger-700); font-size: var(--ct-size-16); font-weight: 700;
+}
+.sr-stay p { margin: 0; }
+
 /* The discipline switch. The bar's copy shows on a wide screen; the page's copy on a narrow one. */
 .sr-seg {
   display: flex; padding: 3px; gap: 2px; border-radius: var(--ct-radius-full);

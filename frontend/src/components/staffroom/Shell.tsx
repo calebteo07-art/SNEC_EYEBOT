@@ -10,7 +10,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAuth } from "@/screens/AuthContext";
+import { SIGN_OUT_FAILED, useAuth, useSignOut } from "@/screens/AuthContext";
 import { useAtRisk, useRoster } from "@/hooks/useAdmin";
 import { Logo } from "@/aurora/Logo";
 import { DisciplineProvider, DisciplineSwitch, useDiscipline } from "./discipline";
@@ -53,7 +53,8 @@ function PriorityCount() {
 
 function Bar() {
   const path = usePathname() ?? "/admin";
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const { signOut, signingOut, signOutFailed } = useSignOut();
   const tab = (t: { href: string; label: string }) => {
     const active = isActive(path, t.href);
     return (
@@ -64,6 +65,7 @@ function Bar() {
     );
   };
   return (
+    <>
     <header className="sr-bar">
       <div className="sr-plate">
         <Logo size={22} tone="white" title="EyeBot" />
@@ -84,12 +86,25 @@ function Bar() {
           <Icon name="left" />
           <span>Student app</span>
         </Link>
-        <button type="button" className="sr-btn sr-btn--sm" onClick={logout} data-testid="sr-signout">
+        <button
+          type="button"
+          className="sr-btn sr-btn--sm"
+          aria-busy={signingOut || undefined}
+          onClick={() => void signOut()}
+          data-testid="sr-signout"
+        >
           <Icon name="out" />
-          <span>Sign out</span>
+          <span>{signingOut ? "Signing out…" : "Sign out"}</span>
         </button>
       </div>
     </header>
+    {signOutFailed && (
+      <div className="sr-stay" role="alert" data-testid="sr-signout-failed">
+        <Icon name="alert" />
+        <p>{SIGN_OUT_FAILED}</p>
+      </div>
+    )}
+    </>
   );
 }
 
