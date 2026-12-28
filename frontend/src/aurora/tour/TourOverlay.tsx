@@ -2,18 +2,17 @@
 /* Presentational tour overlay: scrim + spotlight + Eyecon-narrated tooltip card, with
    keyboard/focus/a11y. Anchors resolve via useTourAnchor; a missing anchor degrades to a
    centered card. Portal to <body>, z in the fx.css GuidedTour band. */
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import { confetti } from "@/fx/confetti";
 import { useAvatar } from "@/hooks/useAvatar";
 import { useReducedMotion } from "@/aurora/motion";
 import { Eyecon } from "@/aurora/avatar/Eyecon";
-import { waitForElement, useAnchorRect } from "./useTourAnchor";
+import { placeCard, useAnchorRect, useSizes, waitForElement } from "./useTourAnchor";
 import type { TourStep } from "./tourSteps";
 
-const CARD_W = 360;
-const CARD_H = 200;
+const CARD = { w: 360, h: 200 }; // until the card has been measured, before its first paint
 const PAD = 10;   // spotlight padding around the anchor
 const GAP = 16;   // gap between spotlight and card / viewport edges
 
@@ -50,6 +49,7 @@ export function TourOverlay({
   }, [step.id]);
 
   const rect = useAnchorRect(anchorEl);
+  const { card, view } = useSizes(cardRef, CARD);
 
   /* Move focus into the card each step (a11y). */
   useEffect(() => { cardRef.current?.focus(); }, [step.id]);
@@ -79,19 +79,7 @@ export function TourOverlay({
     : null;
   const centered = !spot;
 
-  /* Card placement: below the spotlight if it fits, else above; clamp to viewport. Centered
-     when there's no anchor. */
-  let cardStyle: CSSProperties;
-  if (centered) {
-    cardStyle = { top: `calc(50% - ${CARD_H / 2}px)`, left: `calc(50% - ${CARD_W / 2}px)` };
-  } else {
-    const below = spot!.top + spot!.height + GAP;
-    const above = spot!.top - GAP - CARD_H;
-    const top = below + CARD_H < window.innerHeight ? below : Math.max(GAP, above);
-    let left = spot!.left + spot!.width / 2 - CARD_W / 2;
-    left = Math.max(GAP, Math.min(left, window.innerWidth - CARD_W - GAP));
-    cardStyle = { top, left };
-  }
+  const cardStyle = placeCard(spot, card, view, GAP);
 
   return createPortal(
     <div className={`tour-scrim${centered ? " tour-scrim--center" : ""}`} data-testid="tour" data-step={step.id}>

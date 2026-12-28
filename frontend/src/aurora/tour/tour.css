@@ -25,6 +25,8 @@
 
 .tour-card {
   position: fixed; z-index: 103; width: 360px; max-width: calc(100vw - 32px);
+  /* Taller than the screen (large text, a sideways phone): the words scroll, the Next button stays. */
+  max-height: calc(100dvh - 32px); display: flex; flex-direction: column;
   background: var(--surface); color: var(--ink);
   border: 1px solid var(--border); border-radius: 20px;
   box-shadow: 0 24px 60px rgba(20, 20, 50, .28);
@@ -36,7 +38,8 @@
 .tour-name { font-size: 13px; font-weight: 800; color: var(--ink); line-height: 1.1; }
 .tour-role { font-size: 11px; color: var(--ink-muted); }
 .tour-title { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; line-height: 1.25; }
-.tour-body { margin: 6px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink-muted); }
+.tour-head, .tour-title, .tour-foot { flex: none; }
+.tour-body { min-height: 0; overflow-y: auto; margin: 6px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink-muted); }
 .tour-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
 .tour-dots { display: flex; gap: 5px; }
 .tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--border); display: block;
