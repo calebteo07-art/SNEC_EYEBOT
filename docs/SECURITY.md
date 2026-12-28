@@ -72,8 +72,11 @@ request body.
 `slowapi` limits keyed by the **real caller** — the JWT subject when
 authenticated, otherwise the leftmost `X-Forwarded-For` client IP — not the Next
 reverse-proxy peer. In production the store is Redis (`REDIS_URL`) so limits are
-correct and shared across workers. Login `5/min`, reset `3/min`, AI endpoints
-`10–40/min`.
+correct and shared across workers. AI endpoints `10–40/min`.
+
+Before sign-in there is no subject, and a class on one Wi-Fi shares one address. So
+sign-in (`5/min`), the reset code (`3/min`) and the reset (`5/min`) are counted per
+account *and* address (`limit_account`), under a ceiling of `100/min` per address.
 
 ## Transport & headers
 

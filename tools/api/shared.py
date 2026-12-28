@@ -1,6 +1,9 @@
 """Shared singletons and constants for all EyeBot API routers."""
+import hashlib
 import os
 
+from fastapi import HTTPException
+from limits import parse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 
 from tools.shared.config import is_production, super_admin_email
@@ -59,6 +62,20 @@ limiter = (
     if _storage
     else Limiter(key_func=rate_limit_key)
 )
+
+# What one address may send to each route used before sign-in, whoever it is for. A hospital's
+# Wi-Fi is one address, so this has to let a whole class through; limit_account is the tight one.
+PER_ADDRESS = "100/minute"
+
+
+def limit_account(request, email: str, rule: str) -> None:
+    """Hold tries at one account, from one address, to `rule`. By address as well, so that a
+    stranger guessing at an account cannot lock its owner out."""
+    who = hashlib.sha256(email.encode()).hexdigest()  # a fixed size, and no address in the store
+    if not limiter.limiter.hit(parse(rule), "account", request.url.path, _client_ip(request), who):
+        raise HTTPException(status_code=429, detail="Too many tries for this account. "
+                                                    "Wait a minute, then try again.")
+
 
 SUPER_ADMIN_EMAIL = super_admin_email()
 
