@@ -19,12 +19,12 @@ export function useCrashCode(error: unknown): string {
 }
 
 const never = () => () => {};
+const usePath = () => useSyncExternalStore(never, () => window.location.pathname, () => "/");
 
 /** With no tabs to leave by, the page brings its own way out. Check-in stands in front of every
  *  other screen, so if it keeps crashing its way out is the skip it always offers: a plain link
  *  home would only be sent back here. Sign-in has nowhere to go but itself. */
-function WayOut() {
-  const path = useSyncExternalStore(never, () => window.location.pathname, () => "/");
+function WayOut({ path }: { path: string }) {
   if (path === "/" || path === "/login") return null;
   const checkin = path === "/checkin";
   return (
@@ -36,6 +36,7 @@ function WayOut() {
 
 export function PowerCut({ error, inShell = false }: { error: unknown; inShell?: boolean }) {
   const code = useCrashCode(error);
+  const path = usePath();
   const [relit, setRelit] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useIdlePause(root);
@@ -49,10 +50,10 @@ export function PowerCut({ error, inShell = false }: { error: unknown; inShell?:
           {inShell ? null : <><i className="lc-rod" /><i className="lc-rod" /></>}
           <p className="lc-ribbon">{CRASH.ribbon}</p>
           <h1 className="lc-title">{CRASH.title}</h1>
-          <p className="lc-line">{CRASH.line}</p>
+          <p className="lc-line">{path === "/checkin" ? CRASH.checkin : CRASH.line}</p>
         </div>
         <div className="lc-foot">
-          <div className="lc-keys"><ReloadKey onLights={() => setRelit(true)} />{inShell ? null : <WayOut />}</div>
+          <div className="lc-keys"><ReloadKey onLights={() => setRelit(true)} />{inShell ? null : <WayOut path={path} />}</div>
           <p className="lc-ref">Still dark? Show staff this code: <b data-testid="crash-code">{code}</b></p>
         </div>
       </div>

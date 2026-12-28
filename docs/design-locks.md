@@ -2882,14 +2882,16 @@ The mocks and the review added these:
 - New art.
 - The shell's HUD plate on other screens (this lock gives the HUD a plate only here).
 
-## 404, error and empty states, "After hours" — BUILT 2026-12-24
+## 404, error and empty states, "After hours" — BUILT 2026-12-28
 Built under my general go-ahead of 2026-12-24 ("continue everything … take full autonomy"). I
 was shown the mock and have not commented on it, so this is **not my sign-off on the drawing**: the
 look stays open to my changes until I say otherwise. I formed it over four rounds of
 questions; the mock went through one fresh adversarial review (6/10), and every blocker and
 should-fix it raised is fixed. The built screens went to a second reviewer who had not seen the
-work, then to others as new to it each time what they found was fixed: 7.5/10, 7.5/10, SCORE_TBD.
-The bar to ship was 8.
+work, then to another as new to it each time what the last one found was fixed: 7.5/10, 7.5/10,
+then **8/10** with no blockers. The bar to ship was 8. A few of the last one's wording notes went in
+after that score and were not scored again: the check-in crash's line, Iris's lines on Home and at
+check-in, and the streak sheet's gold RELOAD.
 
 **Where it lives.** `frontend/src/components/lost/` (`lostModel.ts` holds every word and rule),
 `frontend/src/styles/lost.css`, `src/app/not-found.tsx`, the three `error.tsx` boundaries and
@@ -2957,6 +2959,7 @@ from the art already in the app: no new image and no paid call.
   full error. RELOAD reloads the page, which also clears a stale chunk after a deploy. Outside the
   shell there are no tabs, so a blue key is the way out: GO HOME, or on check-in the SKIP TODAY it
   always offers, because check-in stands in front of every other screen and would shut a student out.
+  That page says it was the check-in that broke, and that skipping can cost the streak.
 - *Failed load:* the sentence comes from `apiErrorMessage()`: what failed, what is safe ("Your
   Lumens are safe."), then "Reload the page to try again."
 - *Which door, decided by what the server said:* a patient the tiers have not opened (403) is a lit
@@ -2978,7 +2981,7 @@ check-in, decks and streak sheet failed; offline on, off, and outside the shell;
 3. Every failed state says what failed and offers a reload; every empty state never says "failed".
    A failed read is never drawn as empty, or as a zero.
 4. At most one gold key a view. Where the screen already has one (Home's PLAY, Cards' START), RELOAD
-   is blue.
+   is blue. A sheet is a view of its own: the streak sheet's RELOAD is gold.
 5. Iris never gives a thumbs-up in a failure, and there is never a second Iris on a screen.
 6. The 404's three end doors show whole, with their signs, at 1440x900, 390x844, 740x360 and
    667x375, and all five doors hit-test to themselves. A door that cannot show whole is left out. On a
@@ -3000,16 +3003,17 @@ check-in, decks and streak sheet failed; offline on, off, and outside the shell;
 - *The League:* the error plate and the empty plate become its door card, in the League's own violet.
 - *Check-in:* when the question fails, Iris says "The lights are out. Try a reload." instead of
   asking which gate, and on a laptop the gates stand shut with their lights out. Offline, the four
-  answers, the gates and SKIP TODAY go grey and she says "Wait for signal, then tap in!". A tap is still tried, because a
-  browser can be wrong about being offline; one that cannot be sent says it did not count. On a
+  answers, the gates and SKIP TODAY go grey and she says "Wait for signal, so it counts!". A tap is still tried, because
+  a browser can be wrong about being offline; one that cannot be sent says it did not count. On a
   sideways phone the line gives the offline strip its place. On a phone with no gates up (loading, or failed) her bubble takes its own room in
   the column, because it used to reach up over the board; and each stop on the line is 4 to 8 px
   taller, because the foot of every "IR 7" sign was cut off. On a sideways phone the gate row lay
   over the sound key and took its taps; the key is above it now, and with no gates up Iris, SKIP and
   the key stand beside the board.
 - *Home:* while the quests are down Iris keeps waving, because her idle pose has its thumb up.
-  Offline she says "Signal’s gone. Hold on!" in place of the greeting, CLAIM gives up its gold and
-  the chest reads "Needs signal". A tap on either is still tried.
+  Her greeting gives way too: "Not your fault. Reload!", and offline "No signal. Saved work is
+  safe." Offline, CLAIM gives up its gold and the chest reads "Needs signal"; a tap on either is
+  still tried.
 - *The game shell:* the streak pill gives way to the signal pill while offline.
 
 **Unchanged.** The Tutor's failed reply on the board; the waiting room's own "no match" notes for a

@@ -273,7 +273,7 @@ export function CheckInGate() {
           </div>
         )}
         <figure className="ci-iris">
-          <figcaption className="ci-iris__say">{waiting ? "Wait for signal, then tap in!" : say}</figcaption>
+          <figcaption className="ci-iris__say">{waiting ? "Wait for signal, so it counts!" : say}</figcaption>
           <img src={pose} alt="" width={220} height={220} />
         </figure>
         <footer className="ci-foot">

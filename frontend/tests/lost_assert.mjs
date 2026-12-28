@@ -214,6 +214,10 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
       return { h: b.height, hid: over.some((r) => Math.min(r.right, b.right) > Math.max(r.left, b.left) && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 1) };
     });
     check(red.h > 0 && !red.hid, `crash, ${c.name}, ${size}: the red light is in view`, JSON.stringify(red));
+    if (c.name === "check-in") {
+      const line = await page.locator(".lc-line").innerText();
+      check(/check-in/i.test(line) && /skipping can cost your streak/i.test(line), `crash, check-in, ${size}: it names what SKIP TODAY skips and what that can cost`, line);
+    }
     // Outside the shell there are no tabs, and check-in stands in front of every other screen: with
     // the question still broken, its own skip must get the student into the app.
     const out = page.locator(T("crash-out"));
@@ -429,7 +433,7 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
       pose: document.querySelector('[data-testid="iris"]').dataset.mood,
     }));
     check(home.claims > 0 && home.golds === 0 && /needs signal/i.test(home.chest) && !/tap to open/i.test(home.chest), `offline ${size}: nothing that needs the signal glows`, JSON.stringify(home));
-    check(/signal’s gone/i.test(home.say) && home.pose !== "idle" && home.pose !== "groove", `offline ${size}: Iris says so, with no thumbs-up`, JSON.stringify(home));
+    check(/no signal\. saved work is safe/i.test(home.say) && home.pose !== "idle" && home.pose !== "groove", `offline ${size}: Iris says so, with no thumbs-up`, JSON.stringify(home));
     await signal(page, true);
     await page.waitForFunction((sel) => !document.querySelector(sel), T("signal-lost"), { timeout: 5000 })
       .then(() => ok(`offline ${size}: the pill goes when the signal is back`), () => bad(`offline ${size}: the pill stayed after the signal came back`));

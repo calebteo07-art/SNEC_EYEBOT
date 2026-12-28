@@ -102,6 +102,8 @@ export const CRASH = {
   ribbon: "Error",
   title: "Power cut!",
   line: "Something broke on this screen. Anything already saved is safe. Reload to switch the lights back on.",
+  /** Its way out is SKIP TODAY, so it names what is skipped and what that can cost. */
+  checkin: "Something broke in today’s check-in. Anything already saved is safe. Reload first: skipping can cost your streak.",
 };
 export const STAFF_404 = {
   title: "This page isn’t in the staff room",

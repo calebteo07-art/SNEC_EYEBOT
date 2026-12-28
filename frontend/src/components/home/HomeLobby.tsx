@@ -106,10 +106,12 @@ export function HomeLobby() {
     bestStreak: detail?.best ?? 0,
   };
   const hello = pickGreeting(ctx, dayOfYear());
-  // Offline is no time to nag about a streak she cannot help you save.
+  // Neither is a time to nag. The title carries it alone: phones have no room for the line below.
   const greeting = offline
-    ? { ...hello, title: "Signal’s gone. Hold on!", emphasis: "Hold on!", sub: "Everything you’ve saved is safe." }
-    : hello;
+    ? { ...hello, title: "No signal. Saved work is safe.", emphasis: "Saved work is safe.", sub: "Hold on till it’s back." }
+    : questsDown
+      ? { ...hello, title: "Not your fault. Reload!", emphasis: "Reload!", sub: "Your quests didn’t load. Nothing is lost." }
+      : hello;
 
   return (
     <div className="hl" data-testid="home-root">

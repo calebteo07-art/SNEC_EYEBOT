@@ -41,7 +41,7 @@ export function StreakSheet({ open, onClose, detail, loading }: {
       ) : loading ? (
         <p className="gm-menu__sub" role="status">Loading your streak…</p>
       ) : (
-        <DoorSlip note={NOTES.streakFailed} as="h3" reload="blue" data-testid="streak-failed" />
+        <DoorSlip note={NOTES.streakFailed} as="h3" data-testid="streak-failed" />
       )}
     </Sheet>
   );

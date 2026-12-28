@@ -40,7 +40,7 @@ at `86b8686`, when Home, the Tutor and the first version of the voice consult we
 | S1 | Eyecon Studio | Tile grid | Iris's wardrobe: a mirror and hanging outfits | 2 | | Planned: propose a mock first |
 | S2 | Sign-in and first-run tour | Iris photo and a form | Iris's front door: you knock, Iris peeks through the peephole | 2 | | Planned: propose a mock first |
 | A | Staff console | Basic admin | Staff room: calm, data first, in the craft system | 3 | | Planned: propose a mock first |
-| E | 404, error and empty states | Plain pages | Iris lost in the corridors, "After hours": a dark clinic corridor where the door tells the truth | 3 | Caleb | **Built** (2026-12-24, look still open to my changes) |
+| E | 404, error and empty states | Plain pages | Iris lost in the corridors, "After hours": a dark clinic corridor where the door tells the truth | 3 | Caleb | **Built** (2026-12-28, look still open to my changes) |
 | | Cleanup | | Delete the legacy code the lanes freed on `competition`; a full harness sweep | 3 | Caleb | Planned (mine) |
 | G | Grounded sources in the Tutor | | Inside Iris's classroom, within the Tutor lock | | | **Open** |
 | T | Adaptive tutor: next activity, revision, readiness | | Home's quest board, within the Home lock | | | **Open** (flashcard hints wait for F) |
