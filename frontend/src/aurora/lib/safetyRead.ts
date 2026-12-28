@@ -3,6 +3,13 @@
  * critical step missed" would read as a pass. */
 export interface SafetyRead { tone: "ok" | "bad" | "none"; word: string; note: string; line: string }
 
+/** What the score means against the pass line. Over it with a critical step missed is a fact
+ *  about the marks, not a clean pass. */
+export function passLine(score: number, mark: number, safe: boolean | null): string {
+  if (score < mark) return `${mark - score} more to pass.`;
+  return safe === false ? "Your marks clear it, but you missed a critical step." : "You passed this consult.";
+}
+
 export function safetyRead(safe: boolean | null, missedCritical: string[]): SafetyRead {
   if (safe === null) {
     return { tone: "none", word: "Not checked", note: "this station marks no critical step",

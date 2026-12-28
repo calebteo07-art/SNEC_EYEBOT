@@ -4,7 +4,7 @@
    Some stations mark no critical step. The debrief and the downloaded report both read that as
    "Safety check passed", though nothing had been checked. */
 import assert from "node:assert";
-import { safetyRead } from "../src/aurora/lib/safetyRead.ts";
+import { passLine, safetyRead } from "../src/aurora/lib/safetyRead.ts";
 import { buildSessionHtml } from "../src/aurora/lib/sessionExport.ts";
 
 const none = safetyRead(null, []);
@@ -20,6 +20,13 @@ assert.strictEqual(bad.tone, "bad");
 assert.match(bad.line, /Critical step missed: Confirm the patient's identity\./);
 assert.match(safetyRead(false, []).line, /Critical step missed/, "unsafe with no name still says so");
 
+// A score over the line with a critical step missed is not congratulated as a clean pass.
+assert.strictEqual(passLine(78, 60, true), "You passed this consult.");
+assert.strictEqual(passLine(78, 60, null), "You passed this consult.");
+assert.ok(!/you passed/i.test(passLine(86, 60, false)) && /critical step/.test(passLine(86, 60, false)));
+assert.strictEqual(passLine(48, 60, false), "12 more to pass.");
+assert.strictEqual(passLine(60, 60, true), "You passed this consult.");
+
 const report = (safe, missedCritical = []) => buildSessionHtml({
   meta: { caseId: "C1", caseTitle: "t", patientName: "p", patientAge: 50, topic: "Red eye", difficulty: "beginner", studentName: "s", dateStr: "d" },
   score: { score100: 78, verdict: "Solid", safe, missedCritical, buckets: [] },
@@ -28,6 +35,7 @@ const report = (safe, missedCritical = []) => buildSessionHtml({
 assert.ok(!/Safety check passed|no critical step (was )?missed/i.test(report(null)), "the report must not claim a check either");
 assert.match(report(null), /Not checked/);
 assert.match(report(true), /Safety check passed/);
+assert.ok(!/passed/i.test(report(false, ["x"]).replace(/<style[\s\S]*?<\/style>/, "")), "an unsafe report says passed nowhere");
 assert.match(report(false, ["Check <allergy>"]), /Critical step missed: Check &lt;allergy&gt;/, "and it still escapes the step");
 
 console.log("safety_read_logic: all assertions passed");

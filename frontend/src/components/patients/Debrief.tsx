@@ -4,7 +4,7 @@
  * buckets and their maths, the safety line, the Lumens. Nothing is recomputed, so a spoken
  * consult's debrief can never disagree with the typed station's for the same grade. */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { safetyRead } from "@/aurora/lib/safetyRead";
+import { passLine, safetyRead } from "@/aurora/lib/safetyRead";
 import { scoreBuckets, type BucketSource } from "@/aurora/lib/scoreBuckets";
 import { flyLumens } from "@/components/game/flight.ts";
 import { GameKey } from "@/components/game/GameKey.tsx";
@@ -14,7 +14,7 @@ import { Glyph } from "./glyphs.tsx";
 
 const PASS = 60;
 const TONE: Record<string, string> = {
-  "Exam-ready": "great", "Solid": "good", "Developing": "ok", "Keep practising": "low",
+  "Exam-ready": "great", "Solid": "good", "Developing": "ok", "Keep practising": "low", "Not yet safe": "low",
 };
 
 export interface DebriefProps {
@@ -59,7 +59,7 @@ export function Debrief(p: DebriefProps) {
     cue("reward");
   }, [p.lumens]);
 
-  const passed = score >= PASS;
+  const passed = score >= PASS && p.result.safe !== false;
   const safety = safetyRead(p.result.safe, p.result.missed_critical);
   const buckets = scoreBuckets(p.result);
   const c = p.coaching;
@@ -99,7 +99,7 @@ export function Debrief(p: DebriefProps) {
             <span className="gm-bar__fill" />
           </span>
           <i className="pt-pass__line" aria-hidden="true" />
-          <p>Pass line {PASS}. {passed ? "You passed this consult." : `${PASS - score} more to pass.`}</p>
+          <p>Pass line {PASS}. {passLine(score, PASS, p.result.safe)}</p>
         </div>
 
         <p className="pt-safety" data-tone={safety.tone} data-testid="safety">

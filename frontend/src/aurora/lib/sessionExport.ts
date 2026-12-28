@@ -189,7 +189,8 @@ export function buildSessionHtml(data: SessionExportData): string {
   const takenLabel = pace?.taken || meta.timeTaken || "—";
 
   const buckets = resolveBuckets(score);
-  const passed = Number(score.score100) >= PASS_MARK;
+  const overLine = Number(score.score100) >= PASS_MARK;
+  const passed = overLine && score.safe !== false;
   const safety = safetyRead(score.safe, score.missedCritical);
   const [safetyEdge, safetyFill, safetyInk, safetyMark] = {
     ok: ["#bfe3ce", "var(--ok-soft)", "var(--ok)", "🛡 "],
@@ -400,7 +401,7 @@ export function buildSessionHtml(data: SessionExportData): string {
     <div class="tile ${passed ? "is-ok" : "is-bad"}">
       <span class="tk">Result</span>
       <b>${esc(score.verdict)}</b>
-      <span class="tn">${esc(score.score100)}/100 · ${passed ? `passed, pass line ${PASS_MARK}` : `${PASS_MARK - Number(score.score100)} short of the ${PASS_MARK} pass line`}</span>
+      <span class="tn">${esc(score.score100)}/100 · ${passed ? `passed, pass line ${PASS_MARK}` : overLine ? `over the ${PASS_MARK} pass line, with a critical step missed` : `${PASS_MARK - Number(score.score100)} short of the ${PASS_MARK} pass line`}</span>
     </div>
     <div class="tile ${outstanding ? "is-bad" : "is-ok"}" data-testid="ledger-checklist">
       <span class="tk">Checklist</span>
@@ -424,7 +425,7 @@ export function buildSessionHtml(data: SessionExportData): string {
   <h2>How the grade was built</h2>
   <div class="verdict-row">
     <span class="verdict">${esc(score.verdict)}</span>
-    <span class="passline"><b>${esc(score.score100)}</b> of 100 · pass line ${PASS_MARK} · ${passed ? "passed" : "not yet passed"}</span>
+    <span class="passline"><b>${esc(score.score100)}</b> of 100 · pass line ${PASS_MARK} · ${passed ? "passed" : overLine ? "critical step missed" : "not yet passed"}</span>
   </div>
   <div class="buckets">${buckets.map(bucketCard).join("")}</div>
   <div class="safety">${safetyMark}${esc(safety.line)}</div>

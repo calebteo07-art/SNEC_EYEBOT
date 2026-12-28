@@ -44,7 +44,9 @@ _VERDICTS = (
 )
 
 
-def _verdict(score_100: int) -> str:
+def _verdict(score_100: int, safe: bool | None) -> str:
+    if safe is False:
+        return "Not yet safe"  # whatever the marks: no OSCE calls that ready
     for threshold, label in _VERDICTS:
         if score_100 >= threshold:
             return label
@@ -209,7 +211,7 @@ def compute_station_score(domain_scores: dict, steps: list[dict], performed,
         "consult_technique_max": SCHEME_MAX,
         "judgement_safety": judgement_safety,
         "judgement_safety_max": SCHEME_MAX,
-        "verdict": _verdict(score_100),
+        "verdict": _verdict(score_100, safe),
         "safe": safe,
         "missed_critical": missed_critical,
         "total_score": round(score_100 * 0.4),

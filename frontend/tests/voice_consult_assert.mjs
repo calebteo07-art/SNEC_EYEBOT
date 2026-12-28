@@ -691,7 +691,9 @@ try {
 
   // ── 7b. SUBMIT pressed twice in one task. ──
   {
-    const { ctx, page, net } = await boot(b);
+    const { ctx, page, net } = await boot(b, {
+      grade: { result: { ...GRADE.result, score_100: 86, verdict: "Not yet safe", safe: false, missed_critical: ["Confirm the patient's identity"], critical_hit: 0 } },
+    });
     await start(page);
     await waitFloor(page, "you");
     await press(page, "end-key");
@@ -703,6 +705,9 @@ try {
     await page.waitForSelector(T("debrief"), { timeout: 10000 });
     await page.waitForTimeout(300);
     check(net.submit.length === 1, "two presses of SUBMIT in one task grade once", String(net.submit.length));
+    const unsafe = await text(page, "debrief");
+    check((await text(page, "verdict")) === "Not yet safe" && /Critical step missed: Confirm the patient's identity/.test(unsafe) && !/you passed/i.test(unsafe),
+      "a high score with a critical step missed is not called a pass", unsafe.replace(/\s+/g, " ").slice(0, 200));
     await ctx.close();
   }
 
