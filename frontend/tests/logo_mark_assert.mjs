@@ -3,7 +3,8 @@
    Asserts the OLD Spark-Eye sparkle is gone from every logo copy, the new glyph
    paints with currentColor (so "black vs white" is the inherited/tone colour),
    the favicon flips with the OS theme, and the mascot no longer stands in as the
-   mark in CoBrand / BrandSplash. Run: node frontend/tests/logo_mark_assert.mjs */
+   mark in CoBrand. (The light BrandSplash went with the old shell on 2026-12-29; the
+   loading screen is GameSplash, held in part 6.) Run: node frontend/tests/logo_mark_assert.mjs */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -43,11 +44,6 @@ has(onb, /\bLogo\b/, "OnboardingScreen: login reuses the shared <Logo> mark");
 const cob = read("src/aurora/components/CoBrand.tsx");
 not(cob, /EyeconLogo/, "CoBrand: mascot EyeconLogo no longer used as the mark");
 has(cob, /<Logo\b/, "CoBrand: renders the mono <Logo> mark");
-
-// 5. BrandSplash — mono mark + wordmark, not the grooving mascot
-const spl = read("src/aurora/components/BrandSplash.tsx");
-not(spl, /EyeconLogo/, "BrandSplash: grooving mascot removed");
-has(spl, /<Logo\b|<Wordmark\b/, "BrandSplash: renders the mono mark / wordmark");
 
 // 6. Home is in the game shell — its tab rail and its loading screen carry the mono mark
 const gnav = read("src/components/game/GameNav.tsx");

@@ -5,8 +5,6 @@
 @import "../aurora/breakpoints.css";
 @import "../aurora/aurora.css";
 @import "../aurora/tour/tour.css";
-@import "../aurora/motion.css";
-@import "../aurora/brand-mascot.css";
 @import "../aurora/eyecon.css";
 @import './fonts.css';
 @import './eyebot.css';
@@ -21,8 +19,7 @@
 /* Each screen's own file is NOT imported here: a route file of the route that draws a screen
    (its layout, or its page) imports its stylesheet (home-lobby, tutor, patients, waiting,
    checkin, flashcards, league, the staff room's seven, the studio), so a route's HTML names
-   only the rules it can use. The old shell's file, aurora/rail.css, is on no route: none
-   draws that shell since the studio left it. They now load after everything in this file, the rules below included
+   only the rules it can use. They now load after everything in this file, the rules below included
    (they used to sit above those); no rule of theirs ties with one of these.
    tests/route_styles_logic.mjs holds every route to exactly the files its screens need. */
 

@@ -6,7 +6,7 @@
  * chat, the old flashcards, the dark console, the screen wipe): every student downloaded
  * and parsed them on every visit. What is left styles the sign-in, the change-password
  * card, the command palette, the API failure notice and the staff drill-down helpers.
- * (The old shell's rules, aurora/rail.css, load on no route now: tests/route_styles_logic.mjs.)
+ * (The old shell's rules went with the shell on 2026-12-29: tests/route_styles_logic.mjs.)
  *
  * This holds every stylesheet under src/ to that, the redesign's own files too (they
  * already passed). A rule is kept only if an element can carry every class its selector
@@ -69,7 +69,7 @@ const words = new Set(strings.match(/[A-Za-z_][\w-]*/g));
 const prefixes = [...new Set([...code.matchAll(/(?<![\w-])([A-Za-z_][\w-]*-)(?:\$\{|["'`]\s*\+)/g)].map((m) => m[1]))];
 const written = (cls) => HELD_BY_A_HARNESS.has(cls) || !NOT_CLASSES.has(cls) && (words.has(cls) || prefixes.some((p) => cls.startsWith(p)));
 assert.ok(words.size > 2000, `read ${words.size} words from the source's strings, expected thousands`);
-assert.ok(written("aurora-rail") && written("login-card"), "the source writes the classes the shell and the sign-in are known to use");
+assert.ok(written("aurora-palette") && written("login-card"), "the source writes the classes the palette and the sign-in are known to use");
 assert.ok(!written("aurora-no-such-class"), "a class the source never writes is not counted as written");
 
 /** Every selector of a stylesheet, with the @keyframes it defines. Keyframe steps are not

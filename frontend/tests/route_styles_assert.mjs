@@ -23,7 +23,7 @@
  *   4. The studio. It left the old shell on 2026-12-17 and is a screen like the others
  *      (styles/studio.css, on its own route). From Home, through the profile menu, inside
  *      one page: Home has none of its rules, and they are there when it is first drawn.
- *      The old shell's own rules (aurora/rail.css) are on no route at all now.
+ *      The old shell's own rules went with it on 2026-12-29, and stay in no document.
  *
  * Run: node frontend/tests/route_styles_assert.mjs [base] */
 import { chromium } from "playwright";
@@ -37,7 +37,7 @@ const check = (cond, msg) => { if (cond) console.log("PASS:", msg); else { faile
 /* A screen's root class. The consult room opens on its briefing card (.pt-doc); its room
    (.pt) is drawn only once the consult starts, and stands for the stylesheet below. */
 const ROOTS = ["hl", "tu", "fc", "wr", "pt", "du", "ci", "sr", "vs", "cd", "ps"];
-/* The old shell's rail: drawn on no route, so its rules are in no document. */
+/* The old shell's rail: gone, so its rules are in no document. */
 const OLD_SHELL = ["aurora-rail"];
 const WATCHED = [...ROOTS, "pt-doc", "du-cer", ...OLD_SHELL];
 

@@ -85,23 +85,29 @@ Line counts as of 2026-12-14 (frontend/src).
       Studio lives in `(auth)/studio`, outside the shell, like the check-in.
 - [ ] `aurora/eyecon.css` (14): NOT the Studio's. It lays out `<Eyecon>`'s composite, which the
       Studio still draws for a pre-preset look; it goes when the composite does.
-- [ ] `aurora/brand-mascot.css` (60): NOT the Studio's. `BrandSplash` uses it; it goes with that.
+- [x] `aurora/brand-mascot.css` (60): NOT the Studio's. `BrandSplash` uses it; it goes with that.
+      Gone 2026-12-29 on `solo`, with `BrandSplash` and the old shell.
 - [ ] `aurora/tour/tour.css` (51): onboarding, Phase 7
 - [ ] `styles/eyebot.css` (1,304 lines, ~83% dead): login, Phase 7
 - [x] `aurora/console/console.css` (435): staff console, Phase 8. Gone with the staff room.
-- [ ] `aurora/motion.css` (113), `fx/fx.css` (110): when the last Reveal/fx consumer is gone
+- [ ] `aurora/motion.css` (113), `fx/fx.css` (110): when the last Reveal/fx consumer is gone.
+      `motion.css` and `fx/Reveal.tsx` went 2026-12-29 on `solo`: the old shell's page-enter was
+      their last user. `fx/fx.css` stays: the focus ring, the sign-in's stage and the global reduced-motion rule.
 - [ ] `aurora/breakpoints.css` (45, documentation only)
 
 ## Freed by Phase 1 (Home), not deleted yet
-- [ ] `aurora/brand-mascot.css` `.eyecon-logo*` rules (its only consumer, `EyeconLogo.tsx`, is gone;
+- [x] `aurora/brand-mascot.css` `.eyecon-logo*` rules (its only consumer, `EyeconLogo.tsx`, is gone;
       `.brand-splash` in the same file is still the loading screen of every unmigrated route)
 - [x] `aurora/lib/hoverPause.ts` is down to one consumer (the flashcards fan); it goes in Phase 3. Gone in Phase 3.
 - [ ] `public/media/loops/greeting-crew.mp4` + `.jpg`: Home no longer plays the picnic loop
-- [ ] `aurora/AppShell.tsx` Atlas Rail branch, `AtlasRail`, `BrandSplash`: when the last screen joins
+- [x] `aurora/AppShell.tsx` Atlas Rail branch, `AtlasRail`, `BrandSplash`: when the last screen joins
       `components/game/screens.ts`. **Now unreachable** (2026-12-17): the Studio was the rail's
       last route and left the shell for `(auth)/studio`, so every `(shell)` route is a game
       screen and none renders the rail or the light splash. `aurora_assert.mjs` no longer drives
       them. They go in one sweep with `aurora/brand-mascot.css` and the rail rules in `aurora.css`.
+      Gone 2026-12-29 on `solo`, with `aurora/rail.css` (where the rail's rules had moved),
+      `Wordmark` in `Logo.tsx` and the palette's `crafted` switch. `tests/route_styles_logic.mjs`
+      part 5 fails if any of it comes back.
 
 ## Freed by Phase 2 (Tutor), not deleted yet
 - [ ] `public/media/loops/tutor-mascot.mp4`: the old landing's mascot loop; nothing plays it now

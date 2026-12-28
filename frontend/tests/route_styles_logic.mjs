@@ -22,19 +22,13 @@
  * stylesheet with it, so this test stops at it on every route, and holds that nothing
  * reaches it any other way.
  *
- * The old shell (the Atlas Rail, the mesh behind it, the phone's bottom bar) is drawn on no
- * route. The studio was the last screen in it; on 2026-12-17 it was rebuilt as a screen of
- * its own (components/studio, styles/studio.css) outside the shell, and it is held here like
- * every other screen. The shell's code is still in AppShell, past the branch that hands a
- * game screen to the game shell, and its rules are in aurora/rail.css, which no route
- * imports. Part 2 holds that: a route AppShell wraps and gives no game screen would draw the
- * rail, and would have to import rail.css. Part 5 reads AppShell's branch, and holds
- * rail.css to rules that name a class only the rail writes, so that nothing another screen
- * needs is stranded in a file no route loads. That is a floor, like
- * tests/dead_styles_logic.mjs: a class is read from a line's first quote mark to its last,
- * so one written on a line with no quote mark is not seen, and any `name-${…}` in the
- * source makes every class under that prefix count as shared (a false failure, never a
- * false pass).
+ * The old shell (the Atlas Rail, the mesh behind it, the phone's bottom bar) is gone. The
+ * studio was the last screen in it and left on 2026-12-17; its code and its 510 lines of
+ * rules stayed, reachable by no route, until 2026-12-29. AppShell now draws the game shell
+ * and nothing else, so a route it wraps and gives no game screen would have no shell at
+ * all: part 2 fails on one by name. Part 5 holds that nothing of the old shell comes back
+ * (its files, and the classes only it wrote: tests/dead_styles_logic.mjs then fails on any
+ * rule left for one of them).
  *
  * One thing the import graph cannot see is written down here and checked:
  *   - the scene behind a screen is chosen by the route's scene name (screens.ts). Scene.tsx
@@ -73,11 +67,9 @@ const SCREENS = {
     "staffroom-topics.css", "staffroom-accounts.css", "staffroom-audit.css"],
   studio: ["studio.css"],
 };
-/* The one stylesheet that belongs to no folder under src/components: the old shell's. */
-const RAIL_SHEET = "rail.css";
 const STUDIO = "components/studio/EyeconStudio.tsx", STUDIO_PAGE = "app/(auth)/studio/page.tsx";
-const RAIL = "aurora/components/AtlasRail.tsx", SHELL = "aurora/AppShell.tsx";
-const ORDER = [...Object.values(SCREENS).flat(), RAIL_SHEET];
+const SHELL = "aurora/AppShell.tsx";
+const ORDER = Object.values(SCREENS).flat();
 /* The stylesheet that paints each scene. The lobby is the game shell's own (game.css). */
 const SCENE_ART = { lobby: null, classroom: "tutor.css", theatre: "flashcards.css", consult: "patients.css", waiting: "waiting.css", night: "league.css", dim: "vision.css", sheet: "day.css" };
 const CEREMONY = "components/league/Ceremony.tsx";
@@ -197,8 +189,8 @@ for (const page of pages) {
     if (m && SCREENS[m[1]]) SCREENS[m[1]].forEach((s) => need.add(s));
   }
   if (SCENE_ART[sceneOf[route]]) need.add(SCENE_ART[sceneOf[route]]);
-  /* The old shell is drawn on a route AppShell wraps and gives no game screen (part 5). */
-  if (layouts.includes(path.join(APP, "(shell)/layout.tsx")) && !sceneOf[route]) need.add(RAIL_SHEET);
+  /* AppShell draws the game shell, and only for a path screens.ts knows (part 5). */
+  if (layouts.includes(path.join(APP, "(shell)/layout.tsx"))) assert.ok(sceneOf[route], `${route} is under app/(shell) and screens.ts gives it no game screen: AppShell has no other shell to draw it in`);
   need.forEach((s) => neededAnywhere.add(s));
 
   const served = [...layouts, page].flatMap(sheetsImportedBy).filter((s) => ORDER.includes(s));
@@ -210,10 +202,7 @@ for (const page of pages) {
   const ranks = served.map((s) => ORDER.indexOf(s));
   assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b), `${route} imports its stylesheets out of order (${served.join(", ")}): keep the order index.css had`);
 }
-for (const sheet of ORDER) if (sheet !== RAIL_SHEET) assert.ok(servedAnywhere.has(sheet), `${sheet} is imported by no route`);
-/* The old shell: every route under app/(shell) is a game screen now, so none draws the rail
-   and none loads its rules. (A route that did would have failed above, by name.) */
-assert.ok(!neededAnywhere.has(RAIL_SHEET) && !servedAnywhere.has(RAIL_SHEET), "no route draws the old shell, and none imports rail.css");
+for (const sheet of ORDER) assert.ok(servedAnywhere.has(sheet), `${sheet} is imported by no route`);
 assert.ok(neededAnywhere.has("studio.css"), "the studio's route is seen to draw the studio (if its folder moved, SCREENS has to move with it)");
 
 /* Scene.tsx itself draws with two screens' classes; a third needs its row checked above. */
@@ -238,86 +227,45 @@ for (const f of readdirSync(path.join(SRC, "styles")).filter((f) => f.endsWith("
   assert.ok(global.includes(f) || ORDER.includes(f), `styles/${f} is neither imported by index.css nor mapped to a screen in this test`);
 }
 
-/* ── 5 · the old shell's rules are drawn by nothing else ──
-   rail.css on no route is right only while the rail is drawn exactly where part 2 says: in
-   AppShell, past the branch that hands a game screen to the game shell. */
-const gameBranch = shell.indexOf("if (game) {");
-const oldShell = shell.indexOf('<div className="aurora-shell"');
-assert.ok(gameBranch > 0 && oldShell > gameBranch, "AppShell returns the game shell for a game screen before it draws the old shell");
-assert.match(shell.slice(gameBranch, oldShell), /return \(\s*<>\s*<GameShell\b[\s\S]*\);\s*\}\s*return \(\s*$/, "nothing stands between the game branch's return and the old shell's");
-assert.match(shell, /const game = gameScreen\(pathname\);\s*if \(game\) \{/, "the branch is taken on screens.ts's own answer for the path");
-assert.match(scenes, /export function gameScreen\(pathname: string\): GameScreen \| undefined \{\s*return GAME_SCREENS\[pathname\] \?\? \(TALK\.test\(pathname\) \? CONSULT : undefined\);\s*\}/,
-  "gameScreen answers from the map and the consult room's shape, and from nothing else (part 2 reads the same two)");
-for (const key of Object.keys(sceneOf)) if (key !== "/cases/[caseId]/talk") assert.ok(!key.includes("["), `screens.ts lists "${key}": the map is looked up by the real path, so a folder's [segment] never matches and the old shell would be drawn there`);
-for (const f of sources) if (importsOf(f).some((s) => { const r = resolve(f, s); return r && rel(r) === SHELL; })) assert.equal(rel(f), "app/(shell)/layout.tsx", `${rel(f)} imports AppShell: part 2 gives rail.css to the routes under app/(shell) only`);
-assert.ok(!shell.slice(0, oldShell).includes("<AtlasRail") && shell.slice(oldShell).includes("<AtlasRail"), "AppShell draws the rail inside the old shell only");
-for (const f of sources) if (rel(f) !== SHELL) assert.ok(!/<AtlasRail\b/.test(stripComments(read(f))), `${rel(f)} draws the rail: only the old shell in AppShell may, or rail.css is missing where it is drawn`);
-assert.ok(existsSync(path.join(SRC, STUDIO)) && existsSync(path.join(SRC, STUDIO_PAGE)), "the studio and its page are where this test reads them");
-assert.ok(sources.every((f) => rel(f) === STUDIO_PAGE || !importsOf(f).some((s) => { const r = resolve(f, s); return r && rel(r) === STUDIO; })), "only the studio's page imports the studio");
-
-/* Which file writes a class: the name stands as a whole word inside a string of that file
-   (read from a line's first quote mark to its last, as tests/dead_styles_logic.mjs does). */
+/* ── 5 · the game shell is the only shell, and nothing of the old one is left ── */
 const stringsOf = (src) => stripComments(src).split("\n").map((l) => {
   const at = [...l.matchAll(/["'`]/g)].map((m) => m.index);
   return at.length ? l.slice(at[0], at[at.length - 1] + 1) : "";
 }).join("\n");
-const wordsOf = (src) => new Set(stringsOf(src).match(/[A-Za-z_][\w-]*/g) ?? []);
-const wordsBy = new Map(sources.filter((f) => rel(f) !== SHELL).map((f) => [rel(f), wordsOf(read(f))]));
-const shellGame = wordsOf(shell.slice(0, oldShell)), shellOld = wordsOf(shell.slice(oldShell));
-const builtPrefixes = [...new Set(sources.flatMap((f) => [...stripComments(read(f)).matchAll(/(?<![\w-])([A-Za-z_][\w-]*-)(?:\$\{|["'`]\s*\+)/g)].map((m) => m[1])))];
-/** True when only `owner` (and, for the rail, the old shell's part of AppShell) writes the class. */
-function ownedBy(cls, owner) {
-  if (builtPrefixes.some((p) => cls.startsWith(p)) || shellGame.has(cls)) return false;
-  const writers = [...wordsBy].filter(([, w]) => w.has(cls)).map(([f]) => f);
-  if (owner === RAIL && shellOld.has(cls)) return writers.every((f) => f === RAIL);
-  return !shellOld.has(cls) && writers.length === 1 && writers[0] === owner;
+assert.match(shell, /const game = gameScreen\(pathname\);/, "AppShell asks screens.ts for the path's game screen");
+assert.equal((stripComments(shell).match(/<GameShell\b/g) ?? []).length, 1, "AppShell draws the game shell, once");
+assert.match(scenes, /export function gameScreen\(pathname: string\): GameScreen \| undefined \{\s*return GAME_SCREENS\[pathname\] \?\? \(TALK\.test\(pathname\) \? CONSULT : undefined\);\s*\}/,
+  "gameScreen answers from the map and the consult room's shape, and from nothing else (part 2 reads the same two)");
+for (const key of Object.keys(sceneOf)) if (key !== "/cases/[caseId]/talk") assert.ok(!key.includes("["), `screens.ts lists "${key}": the map is looked up by the real path, so a folder's [segment] never matches and no shell would be drawn there`);
+for (const f of sources) if (importsOf(f).some((s) => { const r = resolve(f, s); return r && rel(r) === SHELL; })) assert.equal(rel(f), "app/(shell)/layout.tsx", `${rel(f)} imports AppShell: part 2 holds only the routes under app/(shell) to a game screen`);
+assert.ok(existsSync(path.join(SRC, STUDIO)) && existsSync(path.join(SRC, STUDIO_PAGE)), "the studio and its page are where this test reads them");
+assert.ok(sources.every((f) => rel(f) === STUDIO_PAGE || !importsOf(f).some((s) => { const r = resolve(f, s); return r && rel(r) === STUDIO; })), "only the studio's page imports the studio");
+
+/* The old shell's files, the light splash that was its loading screen, and the page-enter
+   wrapper only it drew. */
+const GONE = ["aurora/rail.css", "aurora/components/AtlasRail.tsx", "aurora/components/BrandSplash.tsx", "aurora/brand-mascot.css", "fx/Reveal.tsx", "aurora/motion.css"];
+for (const f of GONE) assert.ok(!existsSync(path.join(SRC, f)), `${f} is back: the old shell went on 2026-12-29, and no route can draw it`);
+/* The classes only the old shell wrote, by their stems. No source string holds one, so
+   tests/dead_styles_logic.mjs fails on any rule that names one. */
+const OLD_SHELL = /^(aurora-(shell|rail|main|mesh|navitem|profile|handle|signout|streak|avatar|snec-wrap|page-enter|reveal|wordmark)|brand-splash)(-|$)/;
+for (const probe of ["aurora-shell", "aurora-rail-foot", "aurora-main-scroll", "brand-splash-sr"]) assert.match(probe, OLD_SHELL);
+for (const probe of ["aurora-snec", "aurora-palette", "aurora-api-error", "aurora-railing"]) assert.doesNotMatch(probe, OLD_SHELL);
+let read5 = 0;
+for (const f of sources) {
+  const words = stringsOf(read(f)).match(/[A-Za-z_][\w-]*/g) ?? [];
+  read5 += words.length;
+  for (const w of words) assert.doesNotMatch(w, OLD_SHELL, `${rel(f)} writes "${w}", a class of the old shell: nothing styles it`);
 }
-/** The selector lists of a stylesheet's rules. Keyframe steps and at-rule preludes are not selectors. */
-function rulesOf(css) {
-  const rules = [];
-  let stack = [], start = 0;
-  for (let i = 0; i < css.length; i++) {
-    const c = css[i];
-    if (c === ";") { start = i + 1; continue; }
-    if (c === "}") { stack.pop(); start = i + 1; continue; }
-    if (c !== "{") continue;
-    const prelude = css.slice(start, i).trim();
-    start = i + 1;
-    const inKeyframes = stack.some((s) => /^@(-webkit-)?keyframes\b/.test(s));
-    stack.push(prelude);
-    if (!prelude.startsWith("@") && !inKeyframes) rules.push(prelude.split(",").map((s) => s.trim()).filter(Boolean));
-  }
-  assert.strictEqual(stack.length, 0, "the stylesheet's braces balance");
-  return rules;
-}
-const classesOf = (selector) => [...selector.replace(/\[[^\]]*\]/g, "").matchAll(/\.([A-Za-z_][\w-]*)/g)].map((m) => m[1]);
-/* The classes an element has to carry: what stands inside :not() is one it must not. */
-const requiredOf = (selector) => classesOf(selector.replace(/:not\([^()]*(?:\([^()]*\)[^()]*)*\)/g, ""));
+assert.ok(read5 > 20000, `read ${read5} words from the source's strings, expected tens of thousands`);
+
+/* And no screen's stylesheet reaches every route through index.css. */
 const stripCss = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "");
-const OWN = [["aurora/rail.css", RAIL, "the rail and the old shell"]];
-const ownedByEither = (sel) => requiredOf(sel).some((c) => OWN.some(([, owner]) => ownedBy(c, owner)));
-let ownRules = 0;
-for (const [file, owner, what] of OWN) {
-  assert.ok(existsSync(path.join(SRC, file)), `${file} holds the rules only ${what} can match`);
-  const rules = rulesOf(stripCss(read(path.join(SRC, file))));
-  assert.ok(rules.length >= 40, `${file} has ${rules.length} rules, expected at least 40`);
-  for (const sel of rules.flat()) {
-    assert.ok(requiredOf(sel).some((c) => ownedBy(c, owner)), `${file}: "${sel}" names no class that only ${what} writes. Another screen could need this rule on a route that does not load it: keep it in a stylesheet index.css imports.`);
-  }
-  ownRules += rules.length;
-}
-/* And the other way: nothing every route loads is a rule only those two can match. */
 const importedBy = (file) => [...stripCss(read(file)).matchAll(/@import\s+(?:url\()?["']([^"']+)["']/g)].map((m) => m[1]).filter((s) => s.startsWith(".")).map((s) => path.resolve(path.dirname(file), s));
 /* index.css itself and everything it imports, however deep. */
 const everyRoute = [];
 for (const todo = [path.join(SRC, "styles/index.css")]; todo.length;) { const f = todo.pop(); if (!everyRoute.includes(f)) { everyRoute.push(f); todo.push(...importedBy(f)); } }
 assert.ok(everyRoute.length >= 13, `index.css reaches ${everyRoute.length} stylesheets of this repo, expected at least 13`);
 for (const f of everyRoute) assert.ok(!ORDER.includes(path.basename(f)), `${rel(f)} is a screen's stylesheet and index.css reaches it through an @import: every route would load it`);
-for (const f of everyRoute) {
-  for (const rule of rulesOf(stripCss(read(f)))) {
-    assert.ok(!rule.every(ownedByEither), `${rel(f)}: "${rule.join(", ")}" can match only the old shell, and every route loads it. Move it to aurora/rail.css.`);
-  }
-}
 
-console.log(`route styles: ${ownRules} rules of the old shell load on no route — OK`);
+console.log(`route styles: the game shell is the only shell, and no source writes a class of the old one — OK`);
 console.log(`route styles: ${pages.length} routes, ${ORDER.length} screen stylesheets, each on its own route — OK`);
