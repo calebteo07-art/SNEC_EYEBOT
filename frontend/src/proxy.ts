@@ -17,7 +17,9 @@ export const config = {
     "/chat",
     "/cases/:path*",
     "/flashcards",
-    "/admin",
+    "/admin/:path*",
     "/checkin",
+    "/studio",
+    "/leaderboard",
   ],
 };

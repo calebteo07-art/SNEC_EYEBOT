@@ -3,7 +3,8 @@
    then sees to the lock's acceptance criteria, against a mocked /api.
 
      1. THE 404 never redirects in silence: status 404, one sentence, one gold key, signed in and
-        out. Staff get the staff room's note, anyone else the corridor.
+        out. Staff get the staff room's note, anyone else signed in the corridor, and nobody
+        signed out gets past the door of /admin.
      2. NO RAW ERROR on screen, ever: a short code, and the console holds the same code.
      3. FAILED IS NOT EMPTY: a failed read says what failed and reloads; an empty one never says
         it failed; an unknown count is dashes, never 0.
@@ -199,7 +200,7 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     check(d.filter((x) => x.lit).map((x) => x.place).join() === "home", `404 signed out ${size}: only Home's door is lit`, d.filter((x) => x.lit).map((x) => x.place).join());
     await ctx.close();
   }
-  for (const [who, user] of [["admin", admin], ["trainer", trainer], ["student", student], ["nobody", null]]) {
+  for (const [who, user] of [["admin", admin], ["trainer", trainer], ["student", student]]) {
     const { ctx, page } = await boot("laptop", { user });
     const res = await go(page, "/admin/no-such-page");
     const staff = who === "admin" || who === "trainer";
@@ -211,6 +212,15 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
       const s = await look(page, T("staff-note"));
       check(s.h1 === 1 && s.mains === 1 && s.irises === 0 && (await page.locator(T("sr-room")).count()) === 1, `${who}: it is inside the staff room, one h1, no Iris`, JSON.stringify({ h1: s.h1, mains: s.mains, irises: s.irises }));
     }
+    await ctx.close();
+  }
+  {
+    // Signed out, every /admin address is guarded before a page is chosen (src/proxy.ts).
+    const { ctx, page } = await boot("laptop", { user: null });
+    await go(page, "/admin/no-such-page");
+    const door = await page.locator("#email").waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    check(door && new URL(page.url()).pathname === "/" && (await page.locator(`${T("staff-note")}, ${T("lost")}`).count()) === 0,
+      "a wrong /admin link asks a signed-out visitor to sign in first", page.url());
     await ctx.close();
   }
 

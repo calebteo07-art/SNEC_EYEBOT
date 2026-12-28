@@ -24,7 +24,7 @@ export const queryClient = new QueryClient({
  * it, a pre-MCQ flashcards deck ({front,back}, no `options`) cached under the same
  * ["flashcards", …] key was rehydrated and painted by the new MCQ card, whose
  * options.map() white-screened the page (prod incident 2026-06-27). */
-const PERSIST_SCHEMA_VERSION = "11";  // bumped: ["admin","roster"] rows gained station_score, stations_scored, recall, recall_answers
+const PERSIST_SCHEMA_VERSION = "12";  // bumped: ["admin", …] left the disk, so every stored copy of it is thrown away on the next load
 
 /** Which queries are safe to write to the offline cache. The flashcards study DECK
  *  (["flashcards", …]) is deliberately excluded: it's ephemeral per-session content,
@@ -42,9 +42,14 @@ const PERSIST_SCHEMA_VERSION = "11";  // bumped: ["admin","roster"] rows gained 
  *  a rehydrated copy could open a ceremony already burned on another device. It also carries
  *  last week's field (classmates' names and faces), which has no business on disk. No bump
  *  either: no persisted shape changed, and a copy stored before this rule is read back at most
- *  once, then the mount's own refetch (staleTime 0) replaces it and the next write drops it. */
+ *  once, then the mount's own refetch (staleTime 0) replaces it and the next write drops it.
+ *
+ *  ["admin", …] is other people's records: the roster, who needs help, one student's file, the
+ *  audit log. A trainer who closed the browser without signing out left all of it on that computer
+ *  for a day, readable by whoever sat down next. */
+const NEVER_ON_DISK = new Set<unknown>(["flashcards", "home", "league-result", "admin"]);
 export function shouldPersistQueryKey(queryKey: readonly unknown[]): boolean {
-  return queryKey[0] !== "flashcards" && queryKey[0] !== "home" && queryKey[0] !== "league-result";
+  return !NEVER_ON_DISK.has(queryKey[0]);
 }
 
 /* Persistence is browser-only — this module is also evaluated during server

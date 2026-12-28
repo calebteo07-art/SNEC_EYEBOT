@@ -2965,9 +2965,9 @@ from the art already in the app: no new image and no paid call.
   twice. Pointing at a key or a door swings that door open. It stands outside the shell, so it has
   no HUD or tab bar: the keys are the way back. *Signed out:* only Home's door is lit, and the one
   key is SIGN IN. An unknown `/admin/…` link gets the staff note, for staff; anyone else
-  gets the corridor, like any other wrong link. A signed-out visitor to an unknown link under
-  `/homepage/` or `/cases/` is still sent to sign in first: `src/proxy.ts` does that before any page
-  is chosen, and I left it alone.
+  signed in gets the corridor, like any other wrong link. A signed-out visitor to an unknown link
+  under `/homepage/`, `/cases/` or (since 2026-12-29) `/admin/` is sent to sign in first:
+  `src/proxy.ts` does that before any page is chosen.
 - *Crash:* the boundary sits inside the shell, so the HUD and tabs keep working. The screen never
   shows the error's own message; it shows a short code, and the console logs the same code with the
   full error. RELOAD reloads the page, which also clears a stale chunk after a deploy. Outside the
