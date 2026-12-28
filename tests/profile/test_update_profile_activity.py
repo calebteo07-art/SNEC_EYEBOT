@@ -21,8 +21,7 @@ TODAY = date(2026, 8, 4)
 
 
 def _writes(mock_update):
-    """Merge every guarded write into one dict — they are dispatched concurrently as
-    disjoint column groups, so the test should not care which call carried which field."""
+    """Merge every write into one dict, so a test does not care which call carried a field."""
     merged = {}
     for call in mock_update.call_args_list:
         merged.update(call.kwargs)

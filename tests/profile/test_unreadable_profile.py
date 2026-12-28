@@ -9,6 +9,7 @@ The database here is one in-memory row, so each test compares what is stored bef
 """
 import copy
 from contextlib import ExitStack
+from datetime import date
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -106,11 +107,26 @@ async def test_a_write_that_failed_is_not_reported_as_saved(store):
 
 
 @pytest.mark.asyncio
-async def test_a_balance_that_landed_is_saved_even_if_a_tally_beside_it_did_not(store):
-    """"Not saved" makes the page send the round again, which would pay it twice."""
-    store.broken_column = "coins_earned"
-    await update_profile(SID, xp_delta=20)
-    assert store.row["xp"] == 8440
+@pytest.mark.parametrize("what, broken_column", [
+    ("an earn", "xp"), ("an earn", "coins_earned"), ("an earn", "daily_state"),
+    ("a station grade", "xp_week"), ("a check-in", "checkin_history"), ("a check-in", "xp"),
+])
+async def test_a_save_that_half_fails_stores_nothing_so_sending_it_again_pays_once(
+        store, what, broken_column, monkeypatch):
+    """"Not saved" makes the page send the round again. With one part stored and another not,
+    the second send added the weekly and lifetime points twice."""
+    # The day after the last stored check-in, so checking in extends the streak and pays.
+    monkeypatch.setattr("tools.profile.update_profile.app_today", lambda: date(2026, 1, 21))
+    store.broken_column = broken_column
+    with pytest.raises(ProfileNotSaved):
+        await update_profile(SID, **_WRITES[what])
+    assert store.row == _ROW
+    store.broken_column = None
+    await update_profile(SID, **_WRITES[what])
+    paid = store.row["xp"] - _ROW["xp"]
+    assert paid > 0
+    assert store.row["coins_earned"] - _ROW["coins_earned"] == paid
+    assert store.row["session_count"] == _ROW["session_count"] + 1
 
 
 @pytest.mark.asyncio

@@ -1,4 +1,3 @@
-import asyncio
 import pytest
 from datetime import date, timedelta
 from unittest.mock import AsyncMock, patch
@@ -24,14 +23,7 @@ def _profile(**kwargs):
 
 
 def _main_update_kwargs(mock_update):
-    """Return the kwargs of the main profile-update db call.
-
-    update_profile() persists the session fields in one db.update_profile call
-    (session_count, retention_scores, weak_topics, missed_findings, and — on a
-    check-in — streak), then makes separate trailing db.update_profile calls for
-    the new streak columns and the daily hearts reset. Locate the call that
-    actually persists the session fields.
-    """
+    """Return the kwargs of the db.update_profile call that persists the session fields."""
     for call in mock_update.call_args_list:
         if "session_count" in call.kwargs:
             return call.kwargs
@@ -39,7 +31,7 @@ def _main_update_kwargs(mock_update):
 
 
 def _streak_cols_kwargs(mock_update):
-    """Return the kwargs of the separate streak-columns db call (freezes/best/history)."""
+    """Return the kwargs of the db call carrying the streak columns (freezes/best/history)."""
     for call in mock_update.call_args_list:
         if "streak_freezes" in call.kwargs:
             return call.kwargs
@@ -68,7 +60,7 @@ async def _run(profile, today, **kwargs):
 
 
 def _xp_week_kwargs(mock_update):
-    """Return the kwargs of the separate xp_week (weekly-leaderboard tally) db call."""
+    """Return the kwargs of the db call carrying xp_week (weekly-leaderboard tally)."""
     for call in mock_update.call_args_list:
         if "xp_week" in call.kwargs:
             return call.kwargs
@@ -319,34 +311,10 @@ async def test_update_profile_writes_nothing_and_says_so_on_a_read_error():
 
 
 @pytest.mark.asyncio
-async def test_update_profile_dispatches_writes_concurrently():
-    """Latency: the independent profile writes touch DISJOINT columns (session /
-    xp+hearts / xp_today / xp_week / coins), so they must be gathered — not awaited
-    one-after-another. Hot callers (flashcard XP, check-in) otherwise pay N sequential
-    Supabase round-trips on the single Render worker. Proven by peak in-flight > 1."""
+async def test_an_earn_is_one_write_carrying_every_tally():
+    """One round-trip on the hot path (it was five), and no way for half of it to land."""
     profile = _profile(xp=200, xp_week=120, xp_week_start="2026-05-04", hearts=5, coins_earned=0)
-    inflight = 0
-    peak = 0
-    calls: list[dict] = []
-
-    async def _upd(_sid, **k):
-        nonlocal inflight, peak
-        inflight += 1
-        peak = max(peak, inflight)
-        calls.append(k)
-        await asyncio.sleep(0)  # yield so concurrently-dispatched writes overlap
-        inflight -= 1
-
-    week_start = WED - timedelta(days=WED.weekday())
-    with patch("tools.profile.update_profile.get_profile", new=AsyncMock(return_value=profile)), \
-         patch("tools.shared.db.update_profile", new=_upd), \
-         patch("tools.profile.update_profile.app_today", return_value=WED), \
-         patch("tools.profile.update_profile.app_week_start", return_value=week_start):
-        from tools.profile.update_profile import update_profile
-        await update_profile("stu-001", xp_delta=30)
-
-    # xp_delta=30 → main + xp/hearts + xp_today + xp_week + coins = 5 writes.
-    assert peak >= 2, f"writes ran sequentially (peak in-flight={peak}); expected them gathered"
-    # ...and none were dropped by the refactor.
-    cols = set().union(*(set(c) for c in calls))
-    assert {"session_count", "xp", "xp_today", "xp_week", "coins_earned"} <= cols
+    mock_update = await _run(profile, WED, xp_delta=30, source="flashcards")
+    assert mock_update.await_count == 1
+    assert {"session_count", "daily_state", "xp", "hearts", "xp_today", "xp_week",
+            "coins_earned"} <= set(mock_update.call_args.kwargs)

@@ -5,7 +5,6 @@ Usage:
     from tools.profile.update_profile import update_profile
     await update_profile(student_id, topic="glaucoma", score=0.75)
 """
-import asyncio
 import logging
 import sys
 from datetime import date
@@ -190,33 +189,8 @@ async def update_profile(
         updates["checkin_done_today"] = True
     if role:
         updates["role"] = role
-
-    # ── Persist. The writes below touch DISJOINT column groups (session / streak /
-    #    xp+hearts / xp_today / xp_week / coins) and are all computed from the single
-    #    profile read above, so dispatch them CONCURRENTLY (asyncio.gather) instead of
-    #    one-after-another: a hot caller (flashcard XP, check-in) otherwise pays N
-    #    sequential Supabase round-trips on the single worker. Each write stays
-    #    individually guarded — a column still pending its migration must never sink the
-    #    others (same fault isolation as the previous sequential calls). _write notes
-    #    per-write errors in `failed`, so the gather always completes cleanly.
-    failed: set[str] = set()
-
-    async def _write(label: str, feature: str, **fields) -> None:
-        try:
-            await db.update_profile(student_id, **fields)
-        except Exception as exc:
-            failed.add(label)
-            log(label, student_id=student_id, feature=feature, detail=str(exc))
-
-    writes = [_write("profile_write_error", "profile", **updates)]
-
-    # New gamification columns (streak_freezes / best_streak / checkin_history) —
-    # a missing column (pre-migration) never breaks the others.
     if checkin_done:
-        writes.append(_write(
-            "streak_write_error", "gamification",
-            streak_freezes=new_freezes, best_streak=best_streak, checkin_history=history,
-        ))
+        updates.update(streak_freezes=new_freezes, best_streak=best_streak, checkin_history=history)
 
     # Streak bonus for completing the daily check-in — computed up-front so it applies even
     # when the check-in carries no xp_delta of its own. (The bug this replaces left the bonus
@@ -241,90 +215,54 @@ async def update_profile(
                                 boost_multiplier(profile, app_now()))
 
     # The daily activity tally — the substrate every Home quest computes from. One writer,
-    # so a quest bar can never disagree with what the student actually did. Its own guarded
-    # write, so a column still pending migration 018 cannot sink the XP writes beside it.
+    # so a quest bar can never disagree with what the student actually did.
     if source:
         try:
-            state = record_activity(read_daily_state(profile, today), source, topic)
-            writes.append(_write(
-                "daily_state_write_error", "gamification",
-                daily_state=state, daily_state_date=today_iso,
-            ))
+            updates.update(daily_state=record_activity(read_daily_state(profile, today), source, topic),
+                           daily_state_date=today_iso)
         except Exception as exc:
             log("daily_state_error", student_id=student_id, feature="gamification", detail=str(exc))
 
-    # XP / hearts / daily + weekly tallies / lifetime Lumens. Values are pure functions
-    # of the profile read above; each lands in its own guarded write. Guard the
-    # computation too so update_profile keeps its never-raises contract.
-    # Every tally below spends `gain`, never the raw delta: three of four scaled would give
-    # a student a weekly rank and a level that disagree.
+    # XP / hearts / daily + weekly tallies / lifetime Lumens. Every tally spends `gain`,
+    # never the raw delta: three of four scaled would give a student a weekly rank and a
+    # level that disagree.
+    last_reset = _parse_date(profile.get("hearts_reset_date"))
     if xp_delta != 0 or hearts_used != 0 or streak_bonus > 0:
-        try:
-            current_xp = int(profile.get("xp") or 0)
-            new_xp = max(0, current_xp + gain)
-            last_reset = _parse_date(profile.get("hearts_reset_date"))
-            current_hearts = 5 if last_reset != today else int(profile.get("hearts") or 5)
-            new_hearts = max(0, current_hearts - hearts_used)
-            writes.append(_write(
-                "xp_write_error", "gamification",
-                xp=new_xp, hearts=new_hearts, hearts_reset_date=today_iso,
-            ))
+        current_hearts = 5 if last_reset != today else int(profile.get("hearts") or 5)
+        updates.update(xp=max(0, int(profile.get("xp") or 0) + gain),
+                       hearts=max(0, current_hearts - hearts_used), hearts_reset_date=today_iso)
 
-            # xp_today (the daily-goal ring source) — resets each SGT day.
-            xtd = _parse_date(profile.get("xp_today_date"))
-            base_today = int(profile.get("xp_today") or 0) if xtd == today else 0
-            new_xp_today = max(0, base_today + gain)
-            writes.append(_write(
-                "xp_today_write_error", "gamification",
-                xp_today=new_xp_today, xp_today_date=today_iso,
-            ))
+        # xp_today (the daily-goal ring source) — resets each SGT day.
+        xtd = _parse_date(profile.get("xp_today_date"))
+        base_today = int(profile.get("xp_today") or 0) if xtd == today else 0
+        updates.update(xp_today=max(0, base_today + gain), xp_today_date=today_iso)
 
-            # xp_week (the weekly-leaderboard tally) — resets each SGT week (Monday).
-            week_start = app_week_start()
-            # Seal the OUTGOING week before the tally below discards it: xp_week is ignored
-            # at the boundary, not cleared, so this is the last moment last week's score
-            # exists anywhere. No-ops (no I/O) except on the one earn that crosses a Monday.
-            await seal_outgoing_week(profile, week_start)
-            new_xp_week = weekly_tally(profile.get("xp_week"), profile.get("xp_week_start"),
-                                       week_start, gain)
-            writes.append(_write(
-                "xp_week_write_error", "gamification",
-                xp_week=new_xp_week, xp_week_start=week_start.isoformat(),
-            ))
+        # xp_week (the weekly-leaderboard tally) — resets each SGT week (Monday).
+        week_start = app_week_start()
+        # Seal the OUTGOING week before the tally below discards it: xp_week is ignored
+        # at the boundary, not cleared, so this is the last moment last week's score
+        # exists anywhere. No-ops (no I/O) except on the one earn that crosses a Monday.
+        await seal_outgoing_week(profile, week_start)
+        updates.update(xp_week=weekly_tally(profile.get("xp_week"), profile.get("xp_week_start"),
+                                            week_start, gain),
+                       xp_week_start=week_start.isoformat())
 
-            # coins_earned (lifetime Lumens, monotonic) — only ever increases (never on a
-            # forfeit/penalty), drives the home Lumens badge tiers.
-            earned_gain = max(0, gain)
-            if earned_gain > 0:
-                current_earned = int(profile.get("coins_earned") or 0)
-                writes.append(_write(
-                    "coins_earned_write_error", "gamification",
-                    coins_earned=current_earned + earned_gain,
-                ))
-        except Exception as exc:
-            failed.add("xp_write_error")
-            log("gamification_write_error", student_id=student_id, feature="gamification", detail=str(exc))
-    else:
+        # coins_earned (lifetime Lumens, monotonic) — only ever increases (never on a
+        # forfeit/penalty), drives the home Lumens badge tiers.
+        if gain > 0:
+            updates["coins_earned"] = int(profile.get("coins_earned") or 0) + gain
+    elif last_reset != today:
         # Still reset hearts daily even when xp_delta/hearts_used are both 0.
-        try:
-            last_reset = _parse_date(profile.get("hearts_reset_date"))
-            if last_reset != today:
-                writes.append(_write(
-                    "hearts_reset_error", "gamification",
-                    hearts=5, hearts_reset_date=today_iso,
-                ))
-        except Exception:
-            pass
+        updates.update(hearts=5, hearts_reset_date=today_iso)
 
-    await asyncio.gather(*writes)
-
-    # Raise only for what the student is told: the balance for an earn, the day and its streak
-    # for a check-in, else the session itself. If the balance landed but a tally beside it did
-    # not, "not saved" would have them send it again and be paid twice.
-    if failed:
-        logger.error("profile writes failed student=%s failed=%s", student_id, sorted(failed))
-    told = {"xp_write_error"} if xp_delta else {"profile_write_error"}
-    if checkin_done:
-        told |= {"profile_write_error", "streak_write_error"}
-    if failed & told:
-        raise ProfileNotSaved(", ".join(sorted(failed & told)))
+    # ONE write, so it all lands or none of it does. "Not saved" makes the page send the round
+    # again, and every value here is worked out from the row: with the week stored and the
+    # balance not, the second send added the weekly and lifetime points twice. The price is that
+    # a new column goes in this dict only once its migration is applied.
+    try:
+        await db.update_profile(student_id, **updates)
+    except Exception as exc:
+        log("profile_write_error", student_id=student_id, feature="profile", detail=str(exc))
+        logger.error("profile NOT updated, the write failed student=%s xp_delta=%s checkin=%s: %s",
+                     student_id, xp_delta, checkin_done, exc)
+        raise ProfileNotSaved("profile could not be written") from exc
