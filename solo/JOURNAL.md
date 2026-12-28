@@ -2,6 +2,68 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-29: the old shell is gone (fifty-ninth cloud run)
+
+- **Orient:** CI green at `99ea3c9` (run 52164955097). No note from Caleb. A Tuesday;
+  `competition` six commits ahead, all fixes to the API and its tests (a profile, a league
+  week or an Eyecon that could not be read; a station that marked safety down), none of
+  them the sweep, and under the twenty that make a sync. Nobody else pushed during the
+  run (fetched before the build and before the push).
+- **Item:** backlog item 2, "the old shell has no screen left". Its check:
+  `route_styles_logic.mjs` red on the tree with the shell and green without it, then
+  typecheck, `dead_styles_logic.mjs`, the build, every harness, then CI.
+- **Shipped:** `d1f9d67`. No dependency, no request added, nothing new on screen.
+  - *What went:* `aurora/rail.css` (510 lines, on no route), `AtlasRail.tsx` (190), the
+    branch of `AppShell.tsx` past the game screens with its pin state and its edge handle,
+    `BrandSplash.tsx` with `brand-mascot.css` (the light loading screen of a route with
+    no game screen), `fx/Reveal.tsx` with `aurora/motion.css` (the page-enter only the old
+    shell drew, and a reveal-on-scroll nothing imported), `Wordmark` in `Logo.tsx`, and
+    the palette's `crafted` switch with the two font declarations it overrode.
+  - *What holds it:* part 2 of `route_styles_logic.mjs` fails on a route under
+    `app/(shell)` that `screens.ts` gives no game screen (it used to ask such a route to
+    import `rail.css`). Part 5 holds that the six files are not back, that `AppShell`
+    draws the game shell once, and that no source string writes a class only the old
+    shell wrote, by fifteen stems; `dead_styles_logic.mjs` then fails on any rule for one.
+- **Decided:**
+  - *A path with no game screen is drawn bare,* inside the palette and the ceremony's
+    gate, not left blank. No route can reach that line today and the test fails on one
+    that could; a bare page is a fault a student can still use.
+  - *`BrandSplash` and `Reveal` went too,* though the backlog named only the rail. Both
+    were reachable only through the branch I cut, and leaving them would have left their
+    rules on every route with nothing to match.
+  - *The check that no `.aurora-rail` rule is in any document stays* in
+    `route_styles_assert.mjs` (the backlog said delete its row). It costs nothing and it
+    is the browser's own word for what part 5 reads from the source.
+  - *No independent review.* Nothing here is new behaviour: every line cut was
+    unreachable, and 28 browser harnesses drive every route. I read the whole diff before the push instead.
+- **Two harness edits, and why they are not a weakened gate:** `logo_mark_assert.mjs`
+  lost its two checks of `BrandSplash` (the file is gone; its checks of `GameSplash`, the
+  loading screen every route has, stay). `dead_styles_logic.mjs` proved it can read
+  classes by asking for `aurora-rail`; it asks for `aurora-palette` now.
+- **Seen red:** the rewritten test on the old tree ("aurora/rail.css is back"). Then four
+  planted faults on the new tree, each failing by name: `rail.css` back; a route
+  `(shell)/zz` with no game screen; `aurora-rail-foot` written by the palette; the game
+  shell not drawn.
+- **My mistake:** I undid the fourth fault with `git checkout src/aurora/AppShell.tsx`,
+  which put back the file as committed, old shell and all: my rewrite was not staged.
+  The test went red on the next line and said so; I made the edit again. A lesson is in
+  the playbook.
+- **Numbers:** 898 lines of source deleted, 29 added. Every route's CSS is 1.2 kB raw
+  lighter (`/homepage` 111.9 to 110.7, `/vision` 100.6 to 99.4, the sign-in 91.5 to
+  90.3; gzip 0.2 to 0.3 less). The build's JavaScript is 9.5 kB raw smaller in all
+  (1,686,866 bytes to 1,677,138), and a shell route names 0.7 kB less at first load
+  (810.3 to 809.6). Both builds measured on this box, old tree first. Typecheck clean,
+  logic harnesses 70 of 70, slop detector clean (38 sources), build clean. Browser
+  harnesses 28 of 28 on one build, no check failed: `craft_gate_assert` 1,413 passes,
+  `outside_faces_assert` 70, `route_styles_assert` 44, `aurora_assert` 35,
+  `mobile_signout_assert` 34. Pytest not run here: no Python file changed; CI runs it.
+- **CI:** run 52367121403 on `d1f9d67` is green, watched to its end: pytest, the audit,
+  typecheck, the logic harnesses, the slop detector, the build and every browser harness.
+- Next: the clinic epic's open ends, first a link from a miss in the day's summary to its
+  deck. Of what this sweep left (backlog item 2): the harness lines that still seed or
+  wait for the old shell, and the palette's white plate over the arcade, which needs
+  concepts and a lock.
+
 ## 2026-12-28: Iris's two lines fit on CI, and the check that widens her letters now widens them (fifty-eighth cloud run)
 
 - **Orient:** CI red at `3e3a670` (runs 51999387685 and 52003775144), on the two lines the

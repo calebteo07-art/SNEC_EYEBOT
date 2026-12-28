@@ -63,13 +63,28 @@ journal. Epics ship one phase per run, and every phase works on its own.
    - Done 2026-12-27 (the merge of `competition`): the studio left the old shell for a
      screen of its own (`components/studio`, `styles/studio.css`, on `/studio` alone), so
      `aurora/studio.css` and its springs are gone and `rail.css` is on no route.
-   - **The old shell has no screen left.** `aurora/rail.css`, `AtlasRail.tsx`, the old
-     shell's branch in `AppShell.tsx` and the palette drawn without `crafted` can be
-     reached by no route. `competition` lists the same sweep in
-     `docs/notes/crafted-toy-deletion-list.md` and has not done it: look there first, and
-     if it has landed the Sunday merge brings it. Otherwise delete them together, with
-     part 5 of `route_styles_logic.mjs` and the rail's row in `route_styles_assert.mjs`.
-     Check: typecheck, build, `dead_styles_logic.mjs` and `route_styles_logic.mjs` green.
+   - Done 2026-12-29: the old shell is gone. `aurora/rail.css`, `AtlasRail.tsx`, the old
+     branch of `AppShell.tsx`, `BrandSplash` with `brand-mascot.css`, `fx/Reveal.tsx` with
+     `aurora/motion.css`, `Wordmark` and the palette's `crafted` switch: 898 lines of
+     source. `route_styles_logic.mjs` part 5 fails if a file, a class or a route without a
+     game screen comes back. What it left:
+     - `competition` still has all of it. The next merge will conflict in `AppShell.tsx`,
+       `(shell)/layout.tsx`, `CommandPalette.tsx` and `index.css` if those change there:
+       keep the deletion, and part 5 says by name what came back.
+     - Harnesses still seed `eyebot_rail_pinned` (`aurora_assert`, `tour_assert`), wait for
+       `.aurora-shell` beside the roots that exist (`mobile_audit`,
+       `font_fallback_assert`), or read `brand-splash` in a diagnosis
+       (`flashcards_forfeit_assert`). Harmless, and dead: sweep them in one commit, each
+       harness run before and after. The checks that no `.aurora-rail` or `.aurora-shell`
+       is drawn (`aurora_assert`, `console_assert`, `route_styles_assert`) are live: keep them.
+     - A device that used the rail keeps `eyebot_rail_pinned` in its storage for ever
+       (one key, a character). Not worth a migration.
+     - `docs/design-locks.md` still describes the Atlas Rail, `motion.css` and
+       `BrandSplash` in the locks from before the redesign (lines near 163 and 4562). They
+       are history; a line saying so at the first of them would stop a reader building on it.
+     - The palette is the last thing drawn in `--surface`, `--hairline` and `--ink-2` on a
+       game screen: its plate is the old shell's white card over the arcade. Its face was
+       fixed on 2026-12-22; its look needs concepts and a lock.
    - `ApiErrorNotice` is drawn by the studio alone, and its rules load on every route
      (about 1 kB, in `aurora.css`). Move them to `styles/studio.css`.
      Check: `route_styles_assert.mjs` finds no `.aurora-api-error` rule on Home (read the class in `ApiErrorNotice.tsx` first).

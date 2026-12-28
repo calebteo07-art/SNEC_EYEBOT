@@ -210,7 +210,9 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   And a pattern found twice in a file is a "no match" too: anchor it to the line before.
 - A mutation script rewrites its files and writes them back at the end: never edit them
   while it runs, never start pytest beside it. A mutant a correct ledger hides is a rule
-  with no test of its own.
+  with no test of its own. And a fault planted by hand is undone by its inverse edit, never
+  by `git checkout <file>`: on 2026-12-29 that took my unstaged rewrite of the file with it.
+  `git add` before planting, and `git stash pop` unstages again (`--index` keeps it).
 - A field is not yet a sentence. On 2026-12-24 I wrote "you have done this, what comes
   next" over a step that is done, and the reviewer measured 3.5 steps between it and the
   answer. Before a comment words what a screen will say, print the cases and read the
