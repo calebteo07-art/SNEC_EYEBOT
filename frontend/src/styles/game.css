@@ -372,6 +372,8 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+/* In the ticker the 44px target reaches past the row, so the row stays as tall as its pills. */
+.gm-hud__ticker .gm-pillbtn { margin-block: -4px; }
 .gm-pill__obj {
   position: absolute;
   left: -16px;

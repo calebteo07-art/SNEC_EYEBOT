@@ -490,6 +490,9 @@ async function newDay() {
     const { ctx, p } = await dayPage({ now: late, doneOn: "2026-12-28" });
     const home = await p.locator(tid("hud-profile")).waitFor({ timeout: 15_000 }).then(() => true, () => false);
     check(home && at(p) === "/homepage", "new day: checked in today, so Home opens", at(p));
+    const pill = p.locator(tid("streak-checkin"));
+    const size = await pill.boundingBox({ timeout: 6000 }).catch(() => null);
+    check(size && size.height >= 44 && await pill.getAttribute("href") === "/checkin", "new day: the streak's clock is a 44px link to the check-in", size);
     await p.clock.fastForward("08:00:00");
     check(await arrive(p, "/checkin"), "new day: left open overnight, the app offers the new day's check-in", at(p));
     await ctx.close();
@@ -510,6 +513,9 @@ async function newDay() {
     await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await p.waitForTimeout(1500);
     check(live && at(p) === "/flashcards" && await p.locator(tid("flash-round")).isVisible(), "new day: a round in progress is never interrupted", at(p));
+    await p.locator(tid("streak-checkin")).click({ timeout: 6000 }).catch(() => {});
+    const asks = await p.locator(tid("flash-leave-overlay")).waitFor({ timeout: 6000 }).then(() => true, () => false);
+    check(asks && at(p) === "/flashcards", "new day: leaving a round by the streak's clock asks first, like every other way out", at(p));
     await ctx.close();
   }
 }

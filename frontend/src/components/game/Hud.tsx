@@ -11,6 +11,7 @@
  *    no streak on screen, and a failed read says so in words;
  *  - the clocks tick under reduced motion (they are information, not decoration), never read
  *    Date.now() during render, and stay silent while `done_today` is unknown. */
+import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import { useAuth } from "@/screens/AuthContext";
 import { useAvatar } from "@/hooks/useAvatar";
@@ -18,6 +19,7 @@ import { useHome } from "@/hooks/useHome";
 import { useProgress } from "@/hooks/useProgress";
 import { Eyecon } from "@/aurora/avatar/Eyecon";
 import { boostRemaining, formatCountdown, streakRisk } from "@/aurora/lib/hud";
+import { leaveGuard } from "@/aurora/lib/leaveGuard";
 import { XP_PER_LEVEL } from "@/lib/legacy/gamification";
 import { rankForLevel } from "@/lib/rank";
 import { cue } from "@/lib/feedback.ts";
@@ -113,12 +115,24 @@ export function Hud() {
             </span>
           ) : null}
           {offline ? <SignalPill /> : risk.atRisk ? (
-            <span className="gm-pill gm-pill--risk" data-testid="streak-risk">
-              <img className="gm-pill__obj" src="/brand/home/streak-flame.webp" alt="" width={44} height={44} />
-              <span data-testid="risk-timer">{now === null ? "" : formatCountdown(risk.msLeft)}</span>
-              <small className="gm-pill__long">{(detail?.current ?? 0) > 0 ? "to save your streak" : "to start your streak"}</small>
-              <small className="gm-pill__short">left<span className="gm-sr"> for your streak</span></small>
-            </span>
+            // Only a check-in moves the streak, so its clock is the way there.
+            <Link
+              href="/checkin"
+              className="gm-pillbtn"
+              data-testid="streak-checkin"
+              onClick={(e) => {
+                if (leaveGuard.intercept("/checkin")) e.preventDefault();
+                else cue("tap");
+              }}
+            >
+              <span className="gm-sr">Check in. </span>
+              <span className="gm-pill gm-pill--risk" data-testid="streak-risk">
+                <img className="gm-pill__obj" src="/brand/home/streak-flame.webp" alt="" width={44} height={44} />
+                <span data-testid="risk-timer">{now === null ? "" : formatCountdown(risk.msLeft)}</span>
+                <small className="gm-pill__long">{(detail?.current ?? 0) > 0 ? "to save your streak" : "to start your streak"}</small>
+                <small className="gm-pill__short">left<span className="gm-sr"> for your streak</span></small>
+              </span>
+            </Link>
           ) : null}
         </div>
       ) : null}
