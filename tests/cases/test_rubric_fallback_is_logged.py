@@ -1,15 +1,15 @@
 # tests/cases/test_rubric_fallback_is_logged.py
 """A station that falls back to the case's own rubric must say so.
 
-_station_checklist funnels three DIFFERENT failures into one silent `return`:
+_station_checklist funnels two DIFFERENT failures into one silent `return` (a third, a read
+that failed, is now a 503: test_station_read_errors.py):
 
   1. no keyword rule matched and the case names no checklist  -> name is None
   2. the name isn't in Supabase (typo'd, or authored but never seeded)
-  3. get_checklist_by_name threw and swallowed the exception into None
 
-All three degrade the station to a checklist built from rubric.key_points — which are
+Both degrade the station to a checklist built from rubric.key_points — which are
 third-person marking descriptors ("Asks about fasting status"), not steps a student
-performs, so the action panel comes out near-empty. None of them raise, and the endpoint
+performs, so the action panel comes out near-empty. Neither raises, and the endpoint
 still returns 200, so the only signal is a station that quietly teaches nothing.
 
 Measured on the real bank when this was written: rubric-derived steps are 87% unmatched

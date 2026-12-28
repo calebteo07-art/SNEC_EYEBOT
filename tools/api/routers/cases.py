@@ -710,16 +710,27 @@ def _station_checklist(case: dict) -> dict:
             }
     # Reaching here is a DEGRADED station, never the intent: rubric.key_points are
     # marking descriptors ("Asks about fasting status"), not steps to perform, so the
-    # action panel comes out near-empty. Three different faults land here — no rule
-    # matched, the name isn't in Supabase (typo'd, or authored but never seeded), or
-    # get_checklist_by_name swallowed an exception into None — and none of them raise.
-    # Without this line they are indistinguishable from a healthy station.
+    # action panel comes out near-empty. Two different faults land here — no rule matched,
+    # or the name isn't in Supabase (typo'd, or authored but never seeded) — and neither
+    # raises. Without this line they are indistinguishable from a healthy station.
     print(
         f"[station-rubric-fallback] case={case.get('case_id')!r} "
         f"resolved={name!r} how={how} — no database checklist; serving the case's rubric",
         flush=True,
     )
     return build_rubric_checklist(case)
+
+
+async def _read_checklist(case: dict) -> dict:
+    """_station_checklist off the event loop (its Supabase client is sync), or a 503. The
+    step numbers a student ticks only mean something against the list the station opened with,
+    so one that cannot be read stops the request instead of being replaced."""
+    try:
+        return await asyncio.to_thread(_station_checklist, case)
+    except Exception as exc:
+        logger.error("station checklist could not be read case_id=%s: %s", case.get("case_id"), exc)
+        raise HTTPException(status_code=503, detail="This station's checklist could not be loaded. "
+                                                    "Nothing is lost: try again in a moment.")
 
 
 def _identity_record(case: dict) -> str:
@@ -757,8 +768,7 @@ async def get_case_station(case_id: str, current_user: CurrentUser = Depends(get
     # Fail closed on a locked difficulty tier, matching chat/submit — the station serves
     # the full checklist + examination reveal_text, so it must honour the progression gate.
     await _check_case_access(current_user["sub"], case, current_user["student_role"] or "OA", current_user["role"])
-    # async handler now, so keep the sync Supabase checklist fetch off the event loop.
-    cl = await asyncio.to_thread(_station_checklist, case)
+    cl = await _read_checklist(case)
     steps = cl["steps"]
 
     parsed_steps = [
@@ -814,8 +824,7 @@ async def observe_case(case_id: str, request: Request, body: ObserveRequest,
         require_ai_access(current_user),
         _check_case_access(current_user["sub"], case, current_user["student_role"] or "OA", current_user["role"]),  # fail closed on a locked case
     )
-    # _station_checklist hits the sync Supabase client; keep it off the event loop.
-    cl = await asyncio.to_thread(_station_checklist, case)
+    cl = await _read_checklist(case)
     messages = [{"role": m.role, "content": m.content} for m in _bounded(body.messages)]
     # Hands-on procedures tick ONLY via the action panel — the conversational examiner must
     # never auto-tick them, so exclude every manual step number from what it may satisfy.
@@ -846,10 +855,7 @@ async def case_action(case_id: str, request: Request, body: ActionRequest,
 
     # Resolve the same checklist the station showed so the model answer can fall back to
     # the exact step text when the rubric has no matching investigations point.
-    try:
-        steps = (await asyncio.to_thread(_station_checklist, case)).get("steps", [])
-    except Exception:
-        steps = []
+    steps = (await _read_checklist(case)).get("steps", [])
     grade = grade_action(case, body.action_label, body.satisfies_steps, steps, body.technique)
 
     user_msg = (
@@ -1251,29 +1257,22 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
     #    only on the checklist + performed steps — NOT on the grade — so build them now
     #    and let the coaching call run CONCURRENTLY with grading.
     checklist_comparison: list[ChecklistStepResult] = []
-    _cl_compare: dict = {}
+    _cl_compare = await _read_checklist(case)
     # A skipped step reached the gate without being done, so it is not performed — anywhere.
     # The client already strips them; doing it here too means no client version, old or
     # hand-rolled, can buy credit (or clear the safety gate) by giving up on a step.
     _skipped_set = set(body.skipped_steps)
     performed_set = set(body.performed_steps) - _skipped_set
     performed_list = sorted(performed_set)
-    _cl_steps: list[dict] = []
-    try:
-        _cl_compare = await asyncio.to_thread(_station_checklist, case)
-        _cl_steps = list(_cl_compare.get("steps") or [])
-        for s in (_cl_compare.get("steps") or []):
-            step_num = int(s.get("step_number", 0))
-            performed = step_num in performed_set
-            critical = bool(s.get("critical", False))
-            checklist_comparison.append(ChecklistStepResult(
-                step_number=step_num,
-                action=str(s.get("action", "")),
-                critical=critical,
-                performed=performed,
-            ))
-    except Exception:
-        pass
+    _cl_steps: list[dict] = list(_cl_compare.get("steps") or [])
+    for s in _cl_steps:
+        step_num = int(s.get("step_number", 0))
+        checklist_comparison.append(ChecklistStepResult(
+            step_number=step_num,
+            action=str(s.get("action", "")),
+            critical=bool(s.get("critical", False)),
+            performed=step_num in performed_set,
+        ))
 
     # ── The coaching prompt is built AFTER the grade (below): it used to run CONCURRENTLY
     #    with grading and was deliberately denied the numeric score, so its prose could

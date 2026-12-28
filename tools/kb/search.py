@@ -96,6 +96,9 @@ def get_checklist_by_name(name: str) -> dict | None:
     Tries exact match first, then falls back to a case-insensitive partial match.
     Returns {procedure_name, steps, total_steps} or None if not found. Successful
     lookups are cached per worker (see _CHECKLIST_CACHE).
+
+    Raises when the read fails. "Not found" sends a station to its rubric, which is another
+    set of steps, so a blip answered as None marked a student against a different checklist.
     """
     if not _SUPABASE_ENABLED or not name:
         return None
@@ -105,26 +108,22 @@ def get_checklist_by_name(name: str) -> dict | None:
         return cached
 
     from tools.kb.supabase_client import get_client
-    try:
-        client = get_client()
-        # Exact match
-        result = client.table("checklists").select(
-            "procedure_name, steps, total_steps"
-        ).eq("procedure_name", name).limit(1).execute()
-        if result.data:
-            _CHECKLIST_CACHE[name] = result.data[0]
-            return result.data[0]
-        # Fuzzy fallback — match if name is a substring of procedure_name
-        result = client.table("checklists").select(
-            "procedure_name, steps, total_steps"
-        ).ilike("procedure_name", f"%{name}%").limit(1).execute()
-        if result.data:
-            _CHECKLIST_CACHE[name] = result.data[0]
-            return result.data[0]
-        return None
-    except Exception as exc:
-        print(f"[get-checklist-error] {exc}", flush=True)
-        return None
+    client = get_client()
+    # Exact match
+    result = client.table("checklists").select(
+        "procedure_name, steps, total_steps"
+    ).eq("procedure_name", name).limit(1).execute()
+    if result.data:
+        _CHECKLIST_CACHE[name] = result.data[0]
+        return result.data[0]
+    # Fuzzy fallback — match if name is a substring of procedure_name
+    result = client.table("checklists").select(
+        "procedure_name, steps, total_steps"
+    ).ilike("procedure_name", f"%{name}%").limit(1).execute()
+    if result.data:
+        _CHECKLIST_CACHE[name] = result.data[0]
+        return result.data[0]
+    return None
 
 
 if __name__ == "__main__":
