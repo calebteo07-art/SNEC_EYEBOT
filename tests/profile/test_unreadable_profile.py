@@ -130,6 +130,25 @@ async def test_a_save_that_half_fails_stores_nothing_so_sending_it_again_pays_on
 
 
 @pytest.mark.asyncio
+async def test_a_write_that_landed_without_an_answer_is_not_paid_twice(store):
+    """The database can store a save and its reply still time out. Called "not saved", the page
+    would send the round again on top of it."""
+    real, answers = store.update, []
+
+    async def lands_but_times_out_once(student_id, **fields):
+        await real(student_id, **fields)
+        answers.append(fields)
+        if len(answers) == 1:
+            raise TimeoutError("the read operation timed out")
+
+    store.update = lands_but_times_out_once
+    with patch("tools.shared.db.update_profile", new=store.update):
+        await update_profile(SID, xp_delta=20)
+    assert store.row["xp"] == _ROW["xp"] + 20
+    assert answers[0] == answers[1], "the second try must write the same values, not add again"
+
+
+@pytest.mark.asyncio
 async def test_a_check_in_whose_streak_did_not_land_is_not_reported_as_done(store):
     store.broken_column = "checkin_history"
     with pytest.raises(ProfileNotSaved):

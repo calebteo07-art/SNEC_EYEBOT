@@ -260,7 +260,12 @@ async def update_profile(
     # balance not, the second send added the weekly and lifetime points twice. The price is that
     # a new column goes in this dict only once its migration is applied.
     try:
-        await db.update_profile(student_id, **updates)
+        try:
+            await db.update_profile(student_id, **updates)
+        except Exception:
+            # A write can land and its answer still time out. The same values again settle it:
+            # they are totals, not additions, so landing twice changes nothing.
+            await db.update_profile(student_id, **updates)
     except Exception as exc:
         log("profile_write_error", student_id=student_id, feature="profile", detail=str(exc))
         logger.error("profile NOT updated, the write failed student=%s xp_delta=%s checkin=%s: %s",

@@ -14,9 +14,9 @@ import time
 from pathlib import Path
 
 from dotenv import load_dotenv
-from supabase import AsyncClient, acreate_client
+from supabase import AsyncClient, AsyncClientOptions, acreate_client
 
-from tools.shared.config import super_admin_email
+from tools.shared.config import DB_TIMEOUT_S, super_admin_email
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
@@ -33,7 +33,8 @@ async def _get_client() -> AsyncClient:
             raise RuntimeError(
                 "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in .env"
             )
-        _client = await acreate_client(url, key)
+        _client = await acreate_client(
+            url, key, options=AsyncClientOptions(postgrest_client_timeout=DB_TIMEOUT_S))
     return _client
 
 
