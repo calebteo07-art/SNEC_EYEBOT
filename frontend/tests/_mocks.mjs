@@ -412,11 +412,20 @@ export async function mockApis(ctx, user) {
   // 48,213 tokens is exactly what hid that — every test saw a number production never had.
 }
 
+/** Drop or restore the signal on a page made from seededContext. Its requests are the test's to fail. */
+export const signal = (page, on) => page.evaluate((v) => window.__signal(v), on);
+
 export async function seededContext(browser, base, user, viewport, extra = {}) {
   const ctx = await browser.newContext({ viewport: viewport ?? { width: 1440, height: 810 }, ...extra });
   await ctx.addInitScript(([u]) => {
     if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.resolve({ scope: "/" });
     try { indexedDB.deleteDatabase("eyebot"); } catch {}
+    /* The signal is the test's, never the laptop's: a dropped Wi-Fi once put "Signal lost" on
+       every screen of a run served from this same machine. Always on until signal() says not. */
+    let on = true;
+    Object.defineProperty(Navigator.prototype, "onLine", { configurable: true, get: () => on });
+    for (const type of ["online", "offline"]) addEventListener(type, (e) => { if (e.isTrusted) e.stopImmediatePropagation(); }, true);
+    window.__signal = (v) => { on = v; dispatchEvent(new Event(v ? "online" : "offline")); };
     if (u) {
       localStorage.setItem("eyebot_user_v1", JSON.stringify(u));
       localStorage.setItem("eyebot_checkin_date", new Date().toLocaleDateString("en-CA"));

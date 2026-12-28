@@ -16,6 +16,7 @@ import { apiErrorMessage } from "@/aurora/lib/apiError";
 import { firstNameOf } from "@/aurora/lib/displayName";
 import { Logo } from "@/aurora/Logo";
 import { cue } from "@/lib/feedback";
+import { useOffline } from "@/components/lost/SignalLost.tsx";
 import { isSoundOn, setSoundOn, subscribeSound } from "@/lib/sound";
 import { useIdlePause } from "@/components/craft/useIdlePause";
 import { DoorSlip } from "@/components/lost/DoorCard";
@@ -54,6 +55,7 @@ export function CheckInGate() {
   const [picked, setPicked] = useState<number | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const offline = useOffline();
   const sound = useSyncExternalStore(subscribeSound, isSoundOn, () => true);
 
   const today = useMemo(() => sgtToday(Date.now()), []);
@@ -136,7 +138,8 @@ export function CheckInGate() {
       setPhase("answered");
       if (data.correct) cue("correct");
     } catch {
-      toast.error(apiErrorMessage("Couldn’t submit your answer"));
+      // Offline, a reload would lose the page as well.
+      toast.error(offline ? "No signal, so that tap didn’t count. Try again when it’s back." : apiErrorMessage("Couldn’t submit your answer"));
       setPicked(null);
       setPhase("question");
       latch.current = false;
@@ -164,7 +167,7 @@ export function CheckInGate() {
 
   const right = result && q ? q.options.indexOf(result.answer) : -1;
   const laneState = (i: number) => {
-    if (!answered) return "";
+    if (!answered) return phase === "failed" ? "is-dim" : "";
     if (i === right) return i === picked ? "is-open is-chosen" : "is-open";
     if (i === picked) return "is-shut is-chosen";
     return "is-dim";
@@ -175,6 +178,9 @@ export function CheckInGate() {
   const say = verdict === "right" ? "Beep beep! You're through!"
     : verdict === "wrong" ? (right >= 0 ? `So close! Gate ${letter(right)} was the way.` : "So close! It still counts.")
     : `${hello()}, ${firstNameOf(user?.fullName)}! ${phase === "failed" ? "The gates are dark. Try a reload." : "Which gate today?"}`;
+  // With no signal an answer cannot be counted, so the gates dim and Iris says to wait. A tap is
+  // still tried: a browser can call itself offline and be wrong, and that must lock nobody out.
+  const waiting = offline && phase === "question";
   const showLanes = phase === "loading" || phase === "question" || phase === "sending" || answered;
   const stampCode = line.todayCode != null ? ` · IR ${line.todayCode}` : "";
 
@@ -223,7 +229,7 @@ export function CheckInGate() {
                   <span className="ci-board__topic">{q.topic}</span>
                 </p>
                 <p className="ci-board__q">{q.question}</p>
-                <p className="ci-board__hint">Pick the right gate to tap in. Any answer counts as today’s stop.</p>
+                <p className="ci-board__hint">{waiting ? "You’re offline. Wait for the signal, then tap in, so it counts." : "Pick the right gate to tap in. Any answer counts as today’s stop."}</p>
               </>
             ) : (
               <>
@@ -249,7 +255,7 @@ export function CheckInGate() {
               if (!q) return <div key={i} className="ci-lane is-loading" aria-hidden="true">{face}</div>;
               if (answered) return <div key={i} className={`ci-lane ${laneState(i)}`}>{face}</div>;
               return (
-                <button key={i} type="button" className="ci-lane" onClick={() => pick(i)}
+                <button key={i} type="button" className={waiting ? "ci-lane is-off" : "ci-lane"} onClick={() => pick(i)}
                   aria-busy={phase === "sending" && picked === i ? true : undefined}
                   aria-disabled={phase === "sending" ? true : undefined}>
                   {face}
@@ -258,7 +264,7 @@ export function CheckInGate() {
             })}
           </div>
         )}
-        {showLanes && (
+        {(showLanes || phase === "failed") && (
           <div className="ci-gate__row" aria-hidden="true">
             <span className="ci-gate__post" />
             {[0, 1, 2, 3].map((i) => (
@@ -267,7 +273,7 @@ export function CheckInGate() {
           </div>
         )}
         <figure className="ci-iris">
-          <figcaption className="ci-iris__say">{say}</figcaption>
+          <figcaption className="ci-iris__say">{waiting ? "No signal yet. Hold that tap!" : say}</figcaption>
           <img src={pose} alt="" width={220} height={220} />
         </figure>
         <footer className="ci-foot">

@@ -18,8 +18,8 @@
   isolation: isolate;
   /* On a laptop the station is exactly one screen tall, so the gate row gives before ALL ABOARD
      leaves it. Content longer still runs past the fold; the world is fixed, so the sky covers it. */
-  height: 100dvh;
-  min-height: 100dvh;
+  height: var(--screen, 100dvh);
+  min-height: var(--screen, 100dvh);
   display: grid;
   grid-template-rows: auto auto 1fr;
   grid-template-columns: minmax(0, 1fr);
@@ -327,10 +327,12 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
 .ci-lane.is-shut .ci-lane__screen { background: var(--ct-danger-50); box-shadow: 0 0 0 var(--ci-out) var(--gm-ink), 0 6px 0 var(--ci-out) var(--ct-danger-700); }
 .ci-lane.is-shut .ci-lane__key, .ci-lane.is-shut .ci-lane__tap { background: var(--ct-danger-600); color: var(--ct-white); border-radius: 50%; }
 .ci-lane.is-shut .ci-lane__text { color: var(--ct-danger-900); text-decoration: line-through 2px; }
-.ci-lane.is-dim .ci-lane__screen { background: var(--ct-paper-sunk); box-shadow: 0 0 0 var(--ci-out) var(--ct-ink-500), 0 6px 0 var(--ci-out) var(--ct-ink-500); }
-.ci-lane.is-dim .ci-lane__key { background: var(--ct-ink-600); box-shadow: 0 0 0 var(--ci-out) var(--ct-ink-700); -webkit-text-stroke: 0; }
+:is(.ci-lane.is-dim, .ci-lane.is-off) .ci-lane__screen { background: var(--ct-paper-sunk); box-shadow: 0 0 0 var(--ci-out) var(--ct-ink-500), 0 6px 0 var(--ci-out) var(--ct-ink-500); }
+:is(.ci-lane.is-dim, .ci-lane.is-off) .ci-lane__key { background: var(--ct-ink-600); box-shadow: 0 0 0 var(--ci-out) var(--ct-ink-700); -webkit-text-stroke: 0; }
 .ci-lane.is-dim .ci-lane__text { color: var(--ct-ink-700); font-weight: 500; }
-.ci-lane.is-dim .ci-lane__tap { visibility: hidden; }
+:is(.ci-lane.is-dim, .ci-lane.is-off) .ci-lane__tap { visibility: hidden; }
+/* The question did not load: the gates stand shut, every reader's light out. */
+.ci[data-phase="failed"] .ci-gate__post::after { background: var(--ct-ink-600); }
 
 /* The gate line: steel cabinets with a reader and a lamp, paddles that meet in each lane. */
 .ci-gate__row {
@@ -422,6 +424,7 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-lane__tap { align-self: center; width: 22px; height: 22px; }
   .ci-lanes, .ci-gate__row { --cab: 18px; }
   .ci-gate__row { margin: 46px 0 0 110px; height: 70px; }
+  .ci[data-phase="failed"] .ci-gate__row { display: none; }
   .ci-lane.is-dim { display: none; }
   .ci-gate__post { border-radius: 7px 7px 2px 2px; }
   .ci-gate__post::before { display: none; }

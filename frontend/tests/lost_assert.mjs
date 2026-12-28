@@ -18,7 +18,7 @@
    Run:  node frontend/tests/lost_assert.mjs [base]
 */
 import { chromium } from "playwright";
-import { admin, J, seededContext, student, trainer } from "./_mocks.mjs";
+import { admin, J, seededContext, signal, student, trainer } from "./_mocks.mjs";
 
 const base = process.argv[2] ?? `http://127.0.0.1:${process.env.HARNESS_PORT ?? 3000}`;
 const T = (id) => `[data-testid="${id}"]`;
@@ -34,6 +34,7 @@ const TOUCH = { hasTouch: true, isMobile: true };
 const SIZES = {
   laptop: [1440, 900], phone: [390, 844, TOUCH], "small phone": [360, 640, TOUCH],
   "sideways 740": [740, 360, TOUCH], "sideways 667": [667, 375, TOUCH], tablet: [820, 1180, TOUCH],
+  "short laptop": [1366, 768],
 };
 const LOCKED = ["laptop", "phone", "sideways 740", "sideways 667"]; // the lock's four
 
@@ -86,6 +87,26 @@ const ready = async (page, sel) => {
   });
   await page.waitForTimeout(350);
 };
+
+/* Is her torch PAINTED over the raised thumb? It was once in the document and visible to the DOM
+   while the screen showed the bare thumb, so this reads the pixels: the torch's body is a blue that
+   her skin and the red dark never are. */
+async function torchPainted(page) {
+  const clip = await page.evaluate(() => {
+    const r = document.querySelector(".lc-torch .t-body")?.getBoundingClientRect();
+    return r ? { x: r.left, y: r.top, width: r.width, height: r.height } : null;
+  });
+  if (!clip) return 0;
+  const png = (await page.screenshot({ clip })).toString("base64");
+  return page.evaluate(async (src) => {
+    const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode();
+    const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
+    const cx = cv.getContext("2d"); cx.drawImage(img, 0, 0);
+    const d = cx.getImageData(0, 0, cv.width, cv.height).data;
+    let blue = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 90 && d[i + 2] > d[i] * 1.5) blue++;
+    return blue / (d.length / 4);
+  }, png);
+}
 
 /* The doors that are drawn, and whether each one shows whole and answers to its own middle. */
 const doors = (page) => page.evaluate(() => [...document.querySelectorAll(".lc-hall .lc-door")]
@@ -177,7 +198,7 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     { name: "a student screen", path: "/homepage", hud: true, broken: ["**/api/home", { quests: [null], chest: null, boost: null, league: null }] },
     { name: "check-in", path: "/checkin", broken: ["**/api/checkin/question", { question_id: "X", question: "Q", topic: "T", options: 5 }] },
   ];
-  for (const c of CRASHES) for (const size of ["laptop", "phone", "small phone", "sideways 740", "sideways 667"]) {
+  for (const c of CRASHES) for (const size of ["laptop", "short laptop", "phone", "small phone", "sideways 740", "sideways 667"]) {
     let mended = false;
     const { ctx, page } = await boot(size, { setup: (x) => x.route(c.broken[0], (r) => (mended ? r.fallback() : r.fulfill(J(c.broken[1])))) });
     await go(page, c.path);
@@ -185,6 +206,14 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     const s = await look(page, T("crash"));
     check(s.keyInView && s.golds === 1 && /reload/i.test(s.keys[0]), `crash, ${c.name}, ${size}: RELOAD is the one gold key, in view`, `${s.keyInView} ${s.golds} ${s.keys.join(" | ")}`);
     check(s.overflow <= 0 && s.loops === 0, `crash, ${c.name}, ${size}: no overflow, no loops`, `${s.overflow} ${s.loops}`);
+    const torch = await torchPainted(page);
+    check(torch > 0.4, `crash, ${c.name}, ${size}: the torch is painted over her thumb`, `${Math.round(torch * 100)}% of it`);
+    const red = await page.evaluate(() => {
+      const b = document.querySelector(".lc-beacon").getBoundingClientRect();
+      const over = [...document.querySelectorAll(".lc-front, .lc-sign, .gm-hud > *")].filter((e) => getComputedStyle(e).backgroundImage !== "none").map((e) => e.getBoundingClientRect());
+      return { h: b.height, hid: over.some((r) => Math.min(r.right, b.right) > Math.max(r.left, b.left) && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 1) };
+    });
+    check(red.h > 0 && !red.hid, `crash, ${c.name}, ${size}: the red light is in view`, JSON.stringify(red));
     if (size === "laptop") {
       const code = await page.locator(T("crash-code")).innerText();
       check(/^[0-9A-F]{6}$/.test(code), `crash, ${c.name}: a six-character code to read out`, code);
@@ -217,7 +246,7 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
   const EMPTY_LEAGUE = { entries: [], you_hidden: false, roles: ["OA"], division: 2, division_name: "Volt", division_multiplier: 1.1, division_multipliers: [1, 1.1, 1.25, 1.5, 2], pool_size: 0, promote_count: 3 };
   const STATES = [
     { id: "cases-failed", path: "/cases", api: ["**/api/cases", down()], says: /patients/, golds: 1 },
-    { id: "cases-empty", path: "/cases", api: ["**/api/cases", (r) => r.fulfill(J({ cases: [] }))], empty: true, golds: 0 },
+    { id: "cases-empty", path: "/cases", api: ["**/api/cases", (r) => r.fulfill(J({ cases: [] }))], empty: true, golds: 1 },
     { id: "league-failed", path: "/leaderboard", api: ["**/api/leaderboard**", down()], says: /board/, golds: 1 },
     // The server's own fallback when it cannot read the cohort: 200, nobody, and no ladder.
     { id: "league-failed", name: "league-outage", path: "/leaderboard", api: ["**/api/leaderboard**", (r) => r.fulfill(J({ entries: [], you_hidden: false, roles: [], division: 1, division_name: "Ember", division_multiplier: 1, division_multipliers: [], pool_size: 0, promote_count: 0 }))], says: /board/, golds: 1 },
@@ -248,6 +277,13 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     if (st.empty) check(!/failed|couldn’t|could not|error|reload/i.test(s.text), `${at}: an empty place never says it failed`, s.text);
     else {
       check(st.says.test(s.text) && s.keys.some((k) => /reload/i.test(k)), `${at}: says what did not load, and offers a reload`, s.text);
+      check(/\b(safe|lost|still plays)\./.test(s.text), `${at}: says what is safe`, s.text);
+      if (!st.slip) {
+        const lamp = await page.evaluate((sel) => { const c = document.querySelector(sel); return { cone: !!c.querySelector(".lc-cone"), shade: !!c.querySelector(".lc-set__shade") }; }, T(st.id));
+        check(!lamp.cone && lamp.shade, `${at}: the lamp is out too`, JSON.stringify(lamp));
+        const torch = await torchPainted(page);
+        check(torch > 0.4, `${at}: her torch is painted`, `${Math.round(torch * 100)}% of it`);
+      }
       check(st.slip || s.torch, `${at}: Iris carries the torch, never the thumb`);
     }
     if (st.path === "/cases") {
@@ -357,7 +393,7 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     await go(page, "/homepage");
     await ready(page, T("quest-board"));
     check((await page.locator(T("signal-lost")).count()) === 0, `offline ${size}: no pill while the signal is good`);
-    await ctx.setOffline(true);
+    await signal(page, false);
     await page.waitForSelector(T("signal-lost"), { timeout: 5000 }).catch(() => {});
     const o = await page.evaluate((sel) => {
       const pills = [...document.querySelectorAll(sel)];
@@ -371,22 +407,43 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     }, T("signal-lost"));
     check(o.n === 1 && o.inHud && o.inView && o.clash === 0 && o.overflow <= 0, `offline ${size}: one pill, in the HUD, covering nothing`, JSON.stringify(o));
     check(o.risk === 0 && /signal lost/i.test(o.text) && /can’t save/i.test(o.text), `offline ${size}: it says what stops working, in the streak clock's place`, o.text);
-    await ctx.setOffline(false);
+    await signal(page, true);
     await page.waitForFunction((sel) => !document.querySelector(sel), T("signal-lost"), { timeout: 5000 })
       .then(() => ok(`offline ${size}: the pill goes when the signal is back`), () => bad(`offline ${size}: the pill stayed after the signal came back`));
     await ctx.close();
   }
-  {
-    const { ctx, page } = await boot("phone");
+  for (const size of ["laptop", "short laptop", "phone", "sideways 740", "sideways 667"]) {
+    const { ctx, page } = await boot(size);
+    let sent = 0, up = false;
+    await ctx.route("**/api/checkin/answer", (r) => { if (!up) return r.abort("internetdisconnected"); sent++; return r.fulfill(J({ correct: true, correct_answer: "Epithelium", feedback: "" })); });
     await go(page, "/checkin");
     await ready(page, "button.ci-lane");
-    await ctx.setOffline(true);
+    await signal(page, false);
     await page.waitForSelector(T("signal-lost"), { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(200);
     const strip = await page.evaluate((sel) => {
-      const r = document.querySelector(sel)?.getBoundingClientRect(), ci = document.querySelector(".ci").getBoundingClientRect();
-      return r ? { top: r.top, bottom: r.bottom, page: ci.top, wide: document.documentElement.scrollWidth - innerWidth } : null;
+      const box = (q) => document.querySelector(q)?.getBoundingClientRect();
+      const r = box(sel), ci = box(".ci"), skip = box(".ci-skip"), snd = box(".ci-sound"), pill = document.querySelector(`${sel} .gm-pill`);
+      const lanes = [...document.querySelectorAll("button.ci-lane")];
+      return r ? {
+        top: r.top, bottom: r.bottom, page: ci.top, wide: document.documentElement.scrollWidth - innerWidth, fits: pill.scrollWidth <= innerWidth,
+        cut: [skip, snd].filter((q) => q.bottom > innerHeight || q.top < r.bottom).length, foot: Math.round(skip.bottom - innerHeight),
+        off: lanes.length === 4 && lanes.every((l) => l.classList.contains("is-off")),
+        say: document.querySelector(".ci-iris__say").innerText, text: pill.innerText.replace(/\s+/g, " "),
+      } : null;
     }, `.lc-signal-top:has(${T("signal-lost")})`);
-    check(strip && strip.top === 0 && strip.page >= strip.bottom && strip.wide <= 0, "offline, no HUD: a strip in its own row at the top, over nothing", JSON.stringify(strip));
+    check(strip && strip.top === 0 && strip.page >= strip.bottom && strip.wide <= 0 && strip.fits, `offline check-in ${size}: a strip in its own row at the top, over nothing`, JSON.stringify(strip));
+    check(strip?.cut === 0, `offline check-in ${size}: SKIP TODAY and the sound key are still whole and in view`, JSON.stringify(strip));
+    check(strip?.off && /no signal/i.test(strip.say) && !/which gate/i.test(strip.say) && /until you’re back/.test(strip.text), `offline check-in ${size}: the gates dim, and Iris says to wait`, JSON.stringify(strip));
+    await page.locator("button.ci-lane").first().click({ force: true });
+    await page.getByText("that tap didn’t count").first().waitFor({ timeout: 5000 }).catch(() => {});
+    const told = (await page.getByText("that tap didn’t count").count()) > 0, reload = await page.getByText("Reload the page").count();
+    check(told && !reload && (await page.locator("button.ci-lane:not([aria-disabled])").count()) === 4, `offline check-in ${size}: a tap that cannot be sent says so, and the gates stay usable`, `${told} ${reload}`);
+    up = true;
+    await signal(page, true);
+    await page.waitForSelector(T("signal-lost"), { state: "detached", timeout: 5000 }).catch(() => {});
+    await page.locator("button.ci-lane").first().click({ force: true });
+    await page.getByText("All aboard").first().waitFor({ timeout: 8000 }).then(() => check(sent === 1, `offline check-in ${size}: and with the signal back the same tap counts, once`, String(sent)), () => bad(`offline check-in ${size}: the gates never opened again`));
     await ctx.close();
   }
 }

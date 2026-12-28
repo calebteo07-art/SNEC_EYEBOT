@@ -70,19 +70,20 @@ export interface Note {
   tag?: string;
 }
 
+/** The cause says what is safe as well as what did not load: that is a student's first worry. */
 const failed = (place: Place, ribbon: string, cause: string): Note =>
   ({ place, kind: "failed", ribbon, title: "Lights out!", line: apiErrorMessage(cause) });
 const empty = (place: Place, ribbon: string, tag: string, title: string, line: string): Note =>
   ({ place, kind: "empty", ribbon, tag, title, line });
 
 export const NOTES = {
-  casesFailed: failed("patients", "Waiting room", "Couldn’t load your patients"),
-  leagueFailed: failed("league", "The League", "Couldn’t load the board"),
+  casesFailed: failed("patients", "Waiting room", "Couldn’t load your patients. Your passes are safe."),
+  leagueFailed: failed("league", "The League", "Couldn’t load the board. Your Lumens are safe."),
   // It fails before the consult starts, so nothing can have been forfeited.
   consultFailed: failed("consult", "Consult room", "Couldn’t open the consult room. No Lumens lost."),
-  questsFailed: failed("quests", "Today’s quests", "Couldn’t load today’s quests"),
-  streakFailed: failed("streak", "Your streak", "Couldn’t load your streak"),
-  checkinFailed: failed("checkin", "Tap in for today", "Couldn’t load today’s question"),
+  questsFailed: failed("quests", "Today’s quests", "Couldn’t load today’s quests. Nothing is lost."),
+  streakFailed: failed("streak", "Your streak", "Couldn’t load your streak. Nothing is lost."),
+  checkinFailed: failed("checkin", "Tap in for today", "Couldn’t load today’s question. Nothing is lost."),
   decksFailed: failed("cards", "All decks", "Couldn’t load your decks. The review mix still plays."),
   casesEmpty: empty("patients", "Waiting room", "Back soon", "No patients yet",
     "Nobody is in the waiting room right now. Warm up with some cards."),

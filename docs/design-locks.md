@@ -2887,8 +2887,8 @@ Built under my general go-ahead of 2026-12-24 ("continue everything … take ful
 was shown the mock and have not commented on it, so this is **not my sign-off on the drawing**: the
 look stays open to my changes until I say otherwise. I formed it over four rounds of
 questions; the mock went through one fresh adversarial review (6/10), and every blocker and
-should-fix it raised is fixed. It ships only once a second reviewer scores the built screens 8/10
-or higher: SCORE_TBD.
+should-fix it raised is fixed. The built screens went to a second reviewer who had not seen the
+work: 7.5/10 the first time, and SCORE_TBD once what it found was fixed. The bar to ship was 8.
 
 **Where it lives.** `frontend/src/components/lost/` (`lostModel.ts` holds every word and rule),
 `frontend/src/styles/lost.css`, `src/app/not-found.tsx`, the three `error.tsx` boundaries and
@@ -2927,7 +2927,8 @@ found; the 404's doors can be tapped as well as its keys; the staff room gets a 
 1. *The corridor* (whole screen): the 404 and the crash. Five doors in their places' colours, each
    with its tab's own art in the window, one lamp, Iris in the pool.
 2. *The door card*: a screen whose main read failed or came back empty (waiting room, League,
-   consult). One door of the corridor, and Iris under the lamp.
+   consult). One door of the corridor, and Iris. Empty: the lamp is on. Failed: the lamp is out, the
+   walls are dark, and her torch is the only light, so the two never look alike.
 3. *The slip*: one part of a screen failed and Iris already stands there (Home's quests, check-in,
    the deck wall, the streak sheet). The dark door and the words only: one Iris a screen.
 4. *The signal pill* (offline): it takes the streak pill's place in the HUD row, so it can stay up
@@ -2952,8 +2953,8 @@ from the art already in the app: no new image and no paid call.
 - *Crash:* the boundary sits inside the shell, so the HUD and tabs keep working. The screen never
   shows the error's own message; it shows a short code, and the console logs the same code with the
   full error. RELOAD reloads the page, which also clears a stale chunk after a deploy.
-- *Failed load:* the sentence comes from `apiErrorMessage()`: what failed, then "Reload the page to
-  try again."
+- *Failed load:* the sentence comes from `apiErrorMessage()`: what failed, what is safe ("Your
+  Lumens are safe."), then "Reload the page to try again."
 - *Which door, decided by what the server said:* a patient the tiers have not opened (403) is a lit
   door marked Locked, with "Back to patients", because no reload would change it. The leaderboard
   answers 200 with nobody in it when it cannot read the cohort; with no multiplier ladder in the
@@ -2977,7 +2978,8 @@ check-in, decks and streak sheet failed; offline on, off, and outside the shell;
 5. Iris never gives a thumbs-up in a failure, and there is never a second Iris on a screen.
 6. The 404's three end doors show whole, with their signs, at 1440x900, 390x844, 740x360 and
    667x375, and all five doors hit-test to themselves. A door that cannot show whole is left out. On a
-   phone the two side doors are slivers, so each has a flat 44 px strip over it for a finger.
+   phone the two side doors are slivers, so each has a flat 44 px strip over it for a finger, and its
+   sign keeps the colour without the name.
 7. The primary key is in view without scrolling at those four sizes. One exception: on an upright
    phone the deck wall's slip sits under Tonight's deck, whose START is in view.
 8. The four scenes run at 24 fps or better with the processor slowed 4x. Nothing flashes more than
@@ -2993,7 +2995,10 @@ check-in, decks and streak sheet failed; offline on, off, and outside the shell;
   beside it is already that deck. "The review mix still plays" stays.
 - *The League:* the error plate and the empty plate become its door card, in the League's own violet.
 - *Check-in:* when the question fails, Iris says "The gates are dark. Try a reload." instead of
-  asking which gate. On a phone with no gates up (loading, or failed) her bubble takes its own room in
+  asking which gate, and on a laptop the gates stand shut with their lights out. Offline, the four
+  answers go grey and she says "No signal yet. Hold that tap!". A tap is still tried, because a
+  browser can be wrong about being offline; one that cannot be sent says it did not count. On a
+  sideways phone the line gives the offline strip its place. On a phone with no gates up (loading, or failed) her bubble takes its own room in
   the column, because it used to reach up over the board; and each stop on the line is 4 to 8 px
   taller, because the foot of every "IR 7" sign was cut off. On a sideways phone the gate row lay
   over the sound key and took its taps; the key is above it now, and with no gates up Iris, SKIP and

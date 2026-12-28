@@ -1,7 +1,7 @@
 "use client";
 /* One door of the corridor, inside a screen. DoorCard is for a screen whose main read failed
- * (the door is dark) or came back empty (lit, with a sign on it), and Iris stands under its
- * lamp. DoorSlip is the small one, for a part of a screen she already stands in: the dark door
+ * (the door is dark, the lamp is out and her torch is the only light) or came back empty (the
+ * door is lit, with a sign on it, and she stands under the lamp). DoorSlip is the small one, for a part of a screen she already stands in: the dark door
  * and the words, so there is never a second Iris. The words are lostModel's NOTES. */
 import { useRef, useState, type ReactNode } from "react";
 import { useIdlePause } from "@/components/craft/useIdlePause.ts";
@@ -43,16 +43,16 @@ export function DoorCard(props: Props) {
   useIdlePause(root);
   const lit = note.kind === "empty" || relit;
   return (
-    <section ref={root} className="lc-card gm-layer" data-place={note.place} data-kind={note.kind} data-here={here || undefined}
+    <section ref={root} className="lc-card gm-layer" data-place={note.place} data-kind={note.kind} data-dark={!lit || undefined} data-here={here || undefined}
       data-testid={props["data-testid"] ?? "door-card"} role={note.kind === "failed" ? "alert" : undefined}>
       <div className="lc-card__art" aria-hidden="true">
         <div className="lc-set">
           <i className="lc-set__floor" />
-          {lit ? <i className="lc-set__spill" /> : null}
+          {lit ? <i className="lc-set__spill" /> : <i className="lc-set__shade" />}
           <Lamp />
           <i className="lc-set__pool" />
           <Door place={note.place} lit={lit} tag={note.tag} />
-          <i className="lc-cone" />
+          {lit ? <i className="lc-cone" /> : null}
           <Dust />
           <span className="lc-set__iris">
             <LostIris found={note.kind === "empty"} onHere={() => setHere(true)} />

@@ -140,7 +140,7 @@ export function WaitingRoom() {
   } else if (failed) {
     hall = <DoorCard note={NOTES.casesFailed} data-testid="cases-failed" />;
   } else if (!cases.length) {
-    hall = <DoorCard note={NOTES.casesEmpty} data-testid="cases-empty"><GameKey href="/flashcards">Practise in Cards</GameKey></DoorCard>;
+    hall = <DoorCard note={NOTES.casesEmpty} data-testid="cases-empty"><GameKey tone="gold" href="/flashcards">Practise in Cards</GameKey></DoorCard>;
   } else if (!lensed.length) {
     hall = (
       <div className="wr-none" data-testid="nobody">

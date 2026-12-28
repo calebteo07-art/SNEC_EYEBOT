@@ -61,6 +61,7 @@ for (const [name, n] of Object.entries(NOTES)) {
   assert.ok(!/—|\boops\b|!!|sorry/i.test(`${n.title} ${n.line}`), `${name} is plain`);
 }
 // The consult fails before it starts, so nothing can be forfeited, and the card says so.
+for (const [name, n] of failed) assert.match(n.line, /\b(safe|lost|still plays)\./, `${name}: says what is safe`);
 assert.match(NOTES.consultFailed.line, /No Lumens lost\./);
 assert.match(NOTES.decksFailed.line, /review mix still plays/);
 
