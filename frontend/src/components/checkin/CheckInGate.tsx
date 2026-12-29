@@ -202,7 +202,7 @@ export function CheckInGate() {
         <div className="ci-gantry">
           <span className="ci-gantry__rod ci-gantry__rod--l" aria-hidden="true" />
           <span className="ci-gantry__rod ci-gantry__rod--r" aria-hidden="true" />
-          <h1 className="ci-gantry__sign">Tap in for today</h1>
+          <h1 className="ci-gantry__sign">{answered ? "Tapped in today" : "Tap in for today"}</h1>
           <section className="ci-board" aria-live="polite">
             {phase === "failed" ? (
               <DoorSlip note={NOTES.checkinFailed} data-testid="checkin-failed" />

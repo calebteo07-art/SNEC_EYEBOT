@@ -21,6 +21,7 @@
  * Run: node frontend/tests/checkin_gate_assert.mjs http://127.0.0.1:3000 */
 import { chromium } from "playwright";
 import { J, mockApis, progress, student, streakDetailFor, weekdaysBefore } from "./_mocks.mjs";
+import { covered, cut, onLaptops } from "./_laptops.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const host = new URL(base).hostname;
@@ -98,6 +99,7 @@ const b = await chromium.launch();
   await p.locator("button.ci-lane").nth(LANE.right).click({ force: true });
   await p.waitForSelector(".ci-go");
   check(await golds(s) === 1, "after an answer, exactly one gold key");
+  check((await p.locator("h1").textContent()).trim() === "Tapped in today", "and the sign no longer asks me to tap in");
   check(await p.evaluate(() => document.activeElement?.classList.contains("ci-go")), "focus moves to ALL ABOARD");
   check(await p.locator(".ci-lane.is-open").count() === 1 && await p.locator(".ci-lane").nth(LANE.right).evaluate((el) => el.classList.contains("is-open")), "a right pick opens its own lane");
   check(await p.locator(".ci-gate__lane.is-open .ci-gate__arrow").count() === 1, "the open gate shows its arrow");
@@ -346,6 +348,29 @@ for (const [tag, vp] of [["phone 390x844", { width: 390, height: 844 }], ["phone
   if (process.env.SHOT) await s.page.screenshot({ path: `${process.env.SHOT}ci-${vp.width}x${vp.height}-end.png` });
   await s.page.evaluate(() => window.scrollTo(0, 0));
   if (process.env.SHOT) await s.page.screenshot({ path: `${process.env.SHOT}ci-${vp.width}x${vp.height}.png` });
+  await s.ctx.close();
+}
+
+/* ── 1 + 5: on a small laptop the board once hung over the Iris Line, the sign went off the top of
+   the page, and the last stop ran off its plate. The board, the sign and the whole line, before
+   and after a tap, with an everyday question and the longest. ── */
+for (const [kind, long] of [["everyday question", false], ["longest question", true]]) {
+  const s = await station(b, { viewport: { width: 1366, height: 768 }, answer: { correct: false, correct_answer: long ? DROPS[1] : "Epithelium",
+    feedback: "The epithelium regenerates rapidly, within 24 to 48 hours, because its basal cells divide and slide across the gap; the stroma and the endothelium do not, which is why a deep scratch leaves a scar and a surface one does not." } });
+  if (long) await s.ctx.route("**/api/checkin/question", (r) => r.fulfill(J({ question_id: "OA-LONG", topic: "Pupil dilation", options: DROPS,
+    question: "A patient tells you that their left eye has been watering since this morning and that bright light hurts. What should you do first of all?" })));
+  await open(s);
+  const whole = async (when, keys) => onLaptops(s.page, async (at) => {
+    const over = await covered(s.page, ".ci-st__plate, .ci-st__name", ".ci-gantry__sign, .ci-board");
+    check(over.length === 0, `${kind} ${at}, ${when}: the board hangs clear of the line`, over.join(" | "));
+    const off = [...await cut(s.page, ".ci-gantry__sign"), ...await cut(s.page, ".ci-line > .ci-st:last-child .ci-st__plate"), ...await cut(s.page, keys)];
+    check(off.length === 0, `${kind} ${at}, ${when}: the sign, the last stop and the keys are whole`, off.join(" | "));
+  });
+  await whole("asking", ".ci-lane__text, .ci-skip");
+  await s.page.locator("button.ci-lane").nth(LANE.wrong).click({ force: true });
+  await s.page.waitForSelector(".ci-stamp", { timeout: 8000 });
+  await s.page.waitForTimeout(900);
+  await whole("answered", ".ci-board__verdict, .ci-go");
   await s.ctx.close();
 }
 
