@@ -430,6 +430,8 @@ button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
   text-transform: uppercase;
 }
 .gm-panel--dark .hl-plate__h { color: var(--ct-brand-200); }
+/* Today's flame stands taller than its disc: this keeps its tip off the heading. */
+.hl-plate .gm-week { margin-top: 6px; }
 .hl-plate__note { margin: 0; color: var(--ct-text-muted); font-size: var(--ct-size-14); line-height: 1.35; }
 .gm-panel--dark .hl-plate__note { color: var(--ct-brand-200); }
 .hl-plate__top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ct-space-2); }
@@ -498,6 +500,8 @@ button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
   .hl-quest__ico { width: 54px; height: 54px; }
   .hl-quest__ico img { width: 48px; height: 48px; }
   .hl-mode { aspect-ratio: 2 / 1; }
+  /* With PLAY on the first card they keep their full height: at 2:1 the plate cut the key in half. */
+  .hl-modes:has(.hl-mode__play) .hl-mode { aspect-ratio: 3 / 2; }
   .hl-board__reset { margin-top: var(--ct-space-2); }
 }
 

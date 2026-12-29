@@ -35,6 +35,7 @@
 */
 import { chromium } from "playwright";
 import { student, seededContext, J, progress } from "./_mocks.mjs";
+import { covered, onLaptops } from "./_laptops.mjs";
 
 const base = process.argv[2] ?? `http://127.0.0.1:${process.env.HARNESS_PORT ?? 3000}`;
 let failed = 0;
@@ -316,6 +317,26 @@ try {
       const moving = await banner.evaluate((d) => [d, ...d.querySelectorAll("*")].map((e) => getComputedStyle(e).animationName).filter((n) => n && n !== "none"));
       check(moving.length === 0, "and nothing in it animates", moving.join(", "));
     }
+    await ctx.close();
+  }
+
+  // ── A small laptop: with no quest to claim PLAY is the key, and its card once cut it in half;
+  //    and today's flame once stood on the words THIS WEEK. ──
+  console.log("\n══ small laptops ══");
+  {
+    const { ctx, p } = await boot(b, { viewport: { width: 1366, height: 768 }, extra: { reducedMotion: "reduce" } });
+    await ctx.route("**/api/home", (r) => r.fulfill(J({ error: "down" }, 500)));
+    await p.reload({ waitUntil: "domcontentloaded" });
+    await p.waitForSelector('[data-testid="free-play-primary"]', { timeout: 20000 });
+    await onLaptops(p, async (at) => {
+      const play = await p.evaluate(() => {
+        const key = document.querySelector(".hl-mode__play"), box = (e) => e.getBoundingClientRect();
+        return { plate: Math.round(box(key.closest(".hl-mode").querySelector(".hl-mode__plate")).top - box(key).bottom), top: Math.round(box(key).top - box(key.closest(".hl-mode")).top) };
+      });
+      check(play.plate >= 0 && play.top >= 0, `${at}: the PLAY key is whole on its card`, JSON.stringify(play));
+      const lit = await covered(p, ".hl-plate__h", ".gm-week img, .gm-week svg");
+      check(lit.length === 0, `${at}: today's flame stands clear of THIS WEEK`, lit.join(" | "));
+    });
     await ctx.close();
   }
 
