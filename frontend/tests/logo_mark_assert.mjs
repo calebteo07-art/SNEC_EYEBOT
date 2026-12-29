@@ -3,7 +3,7 @@
    Asserts the OLD Spark-Eye sparkle is gone from every logo copy, the new glyph
    paints with currentColor (so "black vs white" is the inherited/tone colour),
    the favicon flips with the OS theme, and the mascot no longer stands in as the
-   mark in CoBrand / BrandSplash. Run: node frontend/tests/logo_mark_assert.mjs */
+   mark on the loading screen. Run: node frontend/tests/logo_mark_assert.mjs */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -39,17 +39,7 @@ const onb = read("src/screens/OnboardingScreen.tsx");
 not(onb, SPARKLE, "OnboardingScreen: login EyeLogo no longer hand-draws the sparkle");
 has(onb, /\bLogo\b/, "OnboardingScreen: login reuses the shared <Logo> mark");
 
-// 4. CoBrand — the EyeBot mark is the mono <Logo>, not the mascot
-const cob = read("src/aurora/components/CoBrand.tsx");
-not(cob, /EyeconLogo/, "CoBrand: mascot EyeconLogo no longer used as the mark");
-has(cob, /<Logo\b/, "CoBrand: renders the mono <Logo> mark");
-
-// 5. BrandSplash — mono mark + wordmark, not the grooving mascot
-const spl = read("src/aurora/components/BrandSplash.tsx");
-not(spl, /EyeconLogo/, "BrandSplash: grooving mascot removed");
-has(spl, /<Logo\b|<Wordmark\b/, "BrandSplash: renders the mono mark / wordmark");
-
-// 6. Home is in the game shell — its tab rail and its loading screen carry the mono mark
+// 4. Home is in the game shell — its tab rail and its loading screen carry the mono mark
 const gnav = read("src/components/game/GameNav.tsx");
 has(gnav, /<Logo\b/, "GameNav: the tab rail carries the mono <Logo> mark");
 const gsplash = read("src/components/game/GameSplash.tsx");

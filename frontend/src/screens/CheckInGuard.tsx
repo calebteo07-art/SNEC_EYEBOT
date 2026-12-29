@@ -3,7 +3,7 @@ import { Navigate, useLocation } from "@/lib/nav";
 import { useAuth } from "./AuthContext";
 import { useAvatar } from "@/hooks/useAvatar";
 import { useTour } from "@/components/tour/TourProvider.tsx";
-import { ChangePasswordModal } from "./ChangePasswordModal";
+import { PasswordCard } from "./PasswordCard.tsx";
 import { onboardingStage, resolveCustomized, wantsAlwaysStudio } from "./onboarding";
 
 /** DEV convenience: force the welcome Studio to reappear on every load for iteration. STRICTLY
@@ -88,7 +88,7 @@ export function CheckInGuard({ children }: { children: React.ReactNode }) {
   /* A real gate now: it sits above every other stage on EVERY route, so a student can't
      navigate out of it (it used to render only on /dashboard, i.e. dead last). */
   if (stage === "password") {
-    return <ChangePasswordModal forced onSuccess={() => setMustChangePassword(false)} />;
+    return <PasswordCard forced wait={<Spinner />} onSuccess={() => setMustChangePassword(false)} />;
   }
 
   /* The tour covers the whole screen and marks itself seen the moment it starts, so the stage

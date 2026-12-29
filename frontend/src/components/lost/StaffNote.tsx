@@ -1,17 +1,14 @@
 "use client";
 /* The staff room's own lost and broken pages: a white note taped to the cork, in plain words,
- * under the room's own bar. No corridor, no arcade title and no Iris: this is a desk. */
-import dynamic from "next/dynamic";
+ * under the room's own bar. No corridor, no arcade title and no Iris: this is a desk. Its rules
+ * are the staff room's (staffroom.css). */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { LostScreen, useWho } from "./LostScreen.tsx";
-import { useCrashCode } from "./PowerCut.tsx";
-import { isStaffRole, STAFF_404, STAFF_CRASH } from "./lostModel.ts";
+import { STAFF_CRASH } from "./lostModel.ts";
+import { useCrashCode } from "./useCrashCode.ts";
 
-const StaffRoom = dynamic(() => import("@/components/staffroom/Shell").then((m) => m.StaffRoom), { ssr: false });
-
-function Note({ words, code, children }: { words: { title: string; line: string }; code?: string; children: ReactNode }) {
+export function Note({ words, code, children }: { words: { title: string; line: string }; code?: string; children: ReactNode }) {
   return (
     <div className="sr-wall">
       <div className="lc-cork">
@@ -35,18 +32,5 @@ export function StaffCrash({ error }: { error: unknown }) {
       <button type="button" className="sr-btn sr-btn--primary" onClick={() => window.location.reload()}>Reload</button>
       {onToday ? null : <Link className="sr-btn" href="/admin">Back to Today</Link>}
     </Note>
-  );
-}
-
-/** An unknown /admin link. Staff get the note in their own room; anyone else gets the corridor,
- *  like any other wrong link. Until the browser knows who it is, the wall and nothing on it. */
-export function StaffMissing() {
-  const who = useWho();
-  if (who === undefined) return <div className="sr"><div className="sr-wall" /></div>;
-  if (!isStaffRole(who?.role)) return <LostScreen />;
-  return (
-    <StaffRoom>
-      <Note words={STAFF_404}><Link className="sr-btn sr-btn--primary" href="/admin">Back to Today</Link></Note>
-    </StaffRoom>
   );
 }

@@ -4,7 +4,10 @@
  *
  * A native modal <dialog>, so focus stays inside and the page behind is inert. Each stop is
  * announced with its number, its name and Iris's line, and focus moves to its first key. Esc
- * skips. All motion is CSS, and with reduced motion the screen simply changes. */
+ * skips. All motion is CSS, and with reduced motion the screen simply changes.
+ *
+ * A chunk of its own (TourProvider imports it when a tour starts), drawn over whatever route is
+ * open, so it brings the rules it draws with: its own, and the patients' for the two of them in it. */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CheckGlyph, CrossGlyph } from "@/components/craft/glyphs.tsx";
 import { GameKey } from "@/components/game/GameKey.tsx";
@@ -13,6 +16,8 @@ import { Patient } from "@/components/patients/Patient.tsx";
 import { Glyph } from "@/components/waiting/glyphs.tsx";
 import { backTo, CARD, LINES, PICKS, stopCount, stopWords, TURNS, type TurnId } from "./lines.ts";
 import { BIG_RING, BODY, CHART, CorkBoard, LENS_AT, OCCLUDER, PADDLE, RAYS, SMALL_RING } from "./Machine.tsx";
+import "@/styles/patients.css";
+import "@/styles/tour.css";
 import { act, canGo, FIRST, forward, goTo, STOPS, type At, type Go } from "./tour.ts";
 
 const PLAY = <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l12.5-7.5z" /></svg>;

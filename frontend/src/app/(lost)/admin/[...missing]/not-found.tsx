@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { StaffMissing } from "@/components/lost/StaffNote.tsx";
+import { StaffMissing } from "@/components/lost/StaffMissing.tsx";
+import "@/styles/lost.css";
+import "@/styles/staffroom.css";
 
 export const metadata: Metadata = {
   title: "Page not found",

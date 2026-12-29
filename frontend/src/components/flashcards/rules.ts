@@ -128,18 +128,15 @@ export interface Flashcard {
   requiresExplanation: boolean;
   tag: string;
   difficulty: Difficulty | "";
-  /** Present only for free-text tutor-seeded cards (no options) → flip-to-reveal path. */
-  freeText?: boolean;
   card_id?: string;
 }
 
-/** A card is only renderable if the study UI can present it without crashing:
- *  free-text cards flip to a reveal (no options needed); every MCQ card MUST carry
- *  an `options` array (McqCard does `options.map(...)`). Guards malformed or
+/** A card is only renderable if the study UI can present it without crashing: it MUST
+ *  carry an `options` array (the round does `options.map(...)`). Guards malformed or
  *  stale-shaped data — e.g. a pre-MCQ {front,back} card rehydrated from the offline
- *  cache — from reaching McqCard and white-screening the page. */
+ *  cache — from reaching the round and white-screening the page. */
 export function isRenderableCard(c: Flashcard): boolean {
-  return c.freeText === true || Array.isArray(c.options);
+  return Array.isArray(c.options);
 }
 
 /** Deterministic, instant MCQ grading. All-or-nothing for multi-select. */
@@ -147,21 +144,6 @@ export function gradeSelection(card: Flashcard, selected: number[]): boolean {
   const a = [...selected].sort((x, y) => x - y);
   const b = [...card.correct].sort((x, y) => x - y);
   return a.length === b.length && a.every((v, i) => v === b[i]);
-}
-
-/** Cards handed in from a Tutor session via sessionStorage → free-text reveal cards. */
-export function loadSessionCards(): Flashcard[] {
-  try {
-    const s = JSON.parse(sessionStorage.getItem("eyebot_session") || "{}");
-    if (Array.isArray(s.cards) && s.cards.length > 0) {
-      return s.cards.map((c: { front: string; back: string; topic_tag: string }, i: number) => ({
-        id: i + 1, stem: c.front, options: [], correct: [], qtype: "single" as QType,
-        kind: "theory" as const, explanation: c.back, requiresExplanation: false,
-        tag: c.topic_tag, difficulty: "" as const, freeText: true,
-      }));
-    }
-  } catch { /* fall through */ }
-  return [];
 }
 
 /** Per cent right that clears a deck: 6 of its 10. Mirrors DECK_PASS_MARK in
@@ -192,9 +174,9 @@ export function heatFor(combo: number): Heat {
 }
 
 /** What a right answer to this card pays now, combo included: the number on the board
- *  before I answer. A tutor hand-off card is marked by me, so it never multiplies. */
+ *  before I answer. */
 export function stakeFor(card: Flashcard, combo: number): number {
-  return card.freeText ? cardBase(card.difficulty) : cardPoints(card.difficulty, true, combo + 1);
+  return cardPoints(card.difficulty, true, combo + 1);
 }
 
 /** What flies to the HUD at the curtain call. The server decides what a deck pays (it adds

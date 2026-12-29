@@ -5,7 +5,7 @@
  * Every action checks the phase it belongs to and returns the SAME state when it does not, so
  * a double press, a key repeat or a stale timer is a no-op by construction rather than by a
  * flag somebody has to remember to set. Dependency-free: the logic harness runs it in Node. */
-import { type Flashcard, XP_ATTEMPT, cardBase, cardPoints, gradeSelection } from "./rules.ts";
+import { type Flashcard, cardPoints, gradeSelection } from "./rules.ts";
 
 /** ask: waiting for an answer. reason: scored, waiting for the typed reason and REVEAL.
  *  roll: the drum roll. verdict: the board has turned. done: the curtain call. */
@@ -42,10 +42,8 @@ export interface RoundState {
 
 export type RoundAction =
   | { type: "lock"; selected: number[] }
-  | { type: "show" }
   | { type: "reveal" }
   | { type: "rolled" }
-  | { type: "mark"; got: boolean }
   | { type: "next" };
 
 /** A fresh round. Cards are renumbered from one, so a drill of the missed cards is a new
@@ -60,10 +58,7 @@ export function startRound(cards: Flashcard[]): RoundState {
 
 function score(s: RoundState, card: Flashcard, correct: boolean): RoundState {
   const combo = correct ? s.combo + 1 : 0;
-  // A hand-off card is marked by me, so it pays its base and never multiplies.
-  const paid = card.freeText
-    ? (correct ? cardBase(card.difficulty) : XP_ATTEMPT)
-    : cardPoints(card.difficulty, correct, combo);
+  const paid = cardPoints(card.difficulty, correct, combo);
   // The server files an attempt only when it carries a topic, and its own default is "general".
   const tag = card.tag || "general";
   const seen = s.byTopic[tag] ?? { seen: 0, missed: 0 };
@@ -91,21 +86,16 @@ export function roundReducer(s: RoundState, a: RoundAction): RoundState {
   if (!card) return s;
   switch (a.type) {
     case "lock": {
-      if (s.phase !== "ask" || card.freeText || a.selected.length === 0) return s;
+      if (s.phase !== "ask" || a.selected.length === 0) return s;
       const scored = score(s, card, gradeSelection(card, a.selected));
       return { ...scored, picked: [...a.selected], phase: card.requiresExplanation ? "reason" : "roll" };
     }
-    case "show":
-      return s.phase === "ask" && card.freeText ? { ...s, phase: "roll" } : s;
     case "reveal":
       return s.phase === "reason" ? { ...s, phase: "roll" } : s;
     case "rolled":
       return s.phase === "roll" ? { ...s, phase: "verdict" } : s;
-    case "mark":
-      // Marking a hand-off card is its answer and its NEXT in one press.
-      return s.phase === "verdict" && card.freeText && s.correct === null ? advance(score(s, card, a.got)) : s;
     case "next":
-      return s.phase === "verdict" && s.correct !== null ? advance(s) : s;
+      return s.phase === "verdict" ? advance(s) : s;
     default:
       return s;
   }

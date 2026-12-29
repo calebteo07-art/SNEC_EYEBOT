@@ -17,9 +17,8 @@
         pressed; the conversation is filed as a note; the greeting comes back; leaving then
         posts nothing more. RESUME restores the whole thread, pays nothing, and logs again
         only if something was added.
-     6. THE STATES THE BRIEF LISTS: a failed reply, a question handed over from another
-        screen, the attachment limit, a reopened thread whose images were not saved, a long
-        thread, a tally past five, reduced motion.
+     6. THE STATES THE BRIEF LISTS: a failed reply, the attachment limit, a reopened thread whose
+        images were not saved, a long thread, a tally past five, reduced motion.
      7. ITS OWN PLACE. /chat asks for none of Home's room art, and every text and background
         pair on the board measures 4.5:1 or better.
 
@@ -373,17 +372,6 @@ try {
     check(await lumens(p) === paid, "asking again pays nothing twice", await lumens(p));
     check(await count(p, T("tutor-again")) === 0, "a whole reply has nothing to try again");
     check(await attr(p, T("tutor-lesson"), "aria-live") === "off" && (await text(p, T("tutor-spoken"))).includes("Normal is 10 to 21"), "a screen reader is given the finished reply, not the board as it is written", await text(p, T("tutor-spoken")));
-    await ctx.close();
-  }
-
-  // ── A question handed over from another screen. ──
-  console.log("\n══ a question from another screen ══");
-  {
-    const { ctx, p, net } = await boot(b, { init: () => { try { sessionStorage.setItem("eyebot_tutor_seed", "Schiotz tonometry"); } catch {} } });
-    await p.waitForFunction(() => document.querySelector('[data-testid="tutor-field"]')?.value?.length > 0, null, { timeout: 5000 }).catch(() => {});
-    const v = await p.locator(T("tutor-field")).inputValue();
-    check(v.startsWith("Please explain this") && v.endsWith("Schiotz tonometry"), "the handed-over question arrives in the field", v);
-    check(net.chat.length === 0 && (await goldKeys(p)).pulse.join() === "Ask", "…ready to send, not sent");
     await ctx.close();
   }
 

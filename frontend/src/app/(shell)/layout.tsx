@@ -1,26 +1,17 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { BrandSplash } from "@/aurora/components/BrandSplash";
 import { GameSplash } from "@/components/game/GameSplash.tsx";
-import { gameScreen } from "@/components/game/screens.ts";
+/* "After hours": every screen in here can fail or come back empty, and the crash is error.tsx. */
+import "@/styles/lost.css";
 
-/* The AURORA shell (Atlas Rail + command palette + drifting mesh) persists
- * across all authenticated routes — App Router layouts don't remount on child
- * navigations. While the shell chunk loads on first paint, show the branded
- * Eyecon splash (logo→raster brief). */
-/* A route that has moved to the game shell loads on the game's own dark screen, so the
- * first frame already belongs to it; every other route keeps the light brand splash. */
-function ShellSplash() {
-  const pathname = usePathname();
-  return gameScreen(pathname) ? <GameSplash /> : <BrandSplash />;
-}
-
+/* The shell (the game shell, the jump box, the ceremony's gate) persists across every signed-in
+ * route: App Router layouts don't remount on a child navigation. Every route here is a game
+ * screen, so while the shell's chunk loads the first frame is the game's own dark screen. */
 const AppShell = dynamic(
   () => import("@/aurora/AppShell").then((m) => m.AppShell),
-  { ssr: false, loading: () => <ShellSplash /> },
+  { ssr: false, loading: () => <GameSplash /> },
 );
 
 export default function ShellLayout({ children }: { children: ReactNode }) {

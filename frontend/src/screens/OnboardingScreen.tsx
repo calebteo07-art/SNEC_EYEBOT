@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react";
 import { Navigate, useNavigate } from "@/lib/nav";
 import { motion, AnimatePresence } from "motion/react";
 import { useAuth } from "./AuthContext";
-import { ChangePasswordModal } from "./ChangePasswordModal";
+import { PasswordCard } from "./PasswordCard.tsx";
 import { useReducedMotion } from "@/aurora/motion";
 import { EyeHero, type GazeHandle } from "./EyeHero";
 import { errorDetail } from "@/lib/errorDetail";
@@ -204,7 +204,7 @@ export function OnboardingScreen() {
 
       {/* Forced password change modal (floats on top) */}
       {step === "change_password" && loginResult && (
-        <ChangePasswordModal
+        <PasswordCard
           forced
           onSuccess={() => {
             setMustChangePassword(false);

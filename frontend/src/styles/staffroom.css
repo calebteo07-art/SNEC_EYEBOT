@@ -272,3 +272,35 @@
   .sr-link, .sr-linkbtn { min-height: 44px; min-width: 44px; }
 }
 
+/* ── The staff room's note, taped to the cork. ── */
+.lc-cork {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  width: min(1060px, calc(100% - 32px));
+  min-height: min(520px, calc(100dvh - 160px));
+  margin: 0 auto;
+  padding: 64px 20px 40px;
+  translate: 0 24px;
+  border-radius: 6px;
+  background-color: var(--sr-cork);
+  background-image: radial-gradient(circle at 30% 40%, var(--sr-cork-dk) 0 1.1px, transparent 1.6px), radial-gradient(circle at 70% 70%, var(--sr-cork-lt) 0 1px, transparent 1.5px), radial-gradient(circle at 50% 10%, var(--sr-cork-dk) 0 0.8px, transparent 1.3px);
+  background-size: 9px 9px, 13px 13px, 17px 11px;
+  box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--sr-cork-dk) 70%, transparent), 0 var(--ct-edge-md) 0 color-mix(in oklab, var(--sr-wall-lo) 80%, var(--ct-ink-500));
+}
+.lc-note { position: relative; display: grid; gap: 10px; width: min(460px, 100%); padding: 30px 32px 24px; border-radius: 3px; background: var(--ct-white); color: var(--ct-ink-950); }
+.lc-note::after { content: ""; position: absolute; inset: 100% 0 auto; height: 4px; background: color-mix(in oklch, var(--sr-cork-dk) 75%, transparent); }
+.lc-note::before { content: ""; position: absolute; top: -4px; left: -20px; width: 76px; height: 20px; rotate: -36deg; background: var(--sr-tape); box-shadow: inset 0 0 0 1px var(--sr-tape-edge); }
+.lc-note h1 { margin: 0; font-size: var(--ct-size-24); font-weight: 800; line-height: 1.25; text-wrap: balance; }
+.lc-note p { margin: 0; color: var(--ct-ink-800); font-size: var(--ct-size-16); line-height: 1.5; }
+.lc-note__keys { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.lc-note .lc-note__ref { color: var(--ct-ink-700); font-size: var(--ct-size-14); }
+.lc-note__ref b { font-family: var(--ct-font-code); font-weight: 700; font-variant-numeric: slashed-zero; }
+@media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
+  .lc-cork { width: calc(100% - 24px); min-height: 380px; padding: 40px 12px 28px; translate: 0 12px; }
+  .lc-note { padding: 28px 22px 22px; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .lc-cork { min-height: 0; padding: 26px 16px 20px; translate: 0 12px; }
+  .lc-note { gap: 6px; padding: 18px 26px 16px; }
+}

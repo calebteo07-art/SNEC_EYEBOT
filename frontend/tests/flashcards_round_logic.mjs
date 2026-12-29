@@ -100,27 +100,7 @@ const wrong = [{ type: "lock", selected: [1] }, { type: "rolled" }, { type: "nex
   assert.strictEqual(run(s, { type: "reveal" }).phase, "roll");
 }
 
-// 7) A tutor hand-off card: show, then mark yourself. Base pay only, marked once.
-{
-  const free = deck(2, { options: [], correct: [], freeText: true });
-  let s = run(startRound(free), { type: "lock", selected: [0] });
-  assert.strictEqual(s.phase, "ask", "there is nothing to lock on a hand-off card");
-  s = run(s, { type: "show" }, { type: "rolled" });
-  assert.strictEqual(s.phase, "verdict");
-  assert.strictEqual(run(s, { type: "next" }), s, "it must be marked first");
-  const marked = run(s, { type: "mark", got: true });
-  assert.strictEqual(marked.idx, 1);
-  assert.strictEqual(marked.pot, 6);
-  assert.strictEqual(marked.combo, 1);
-  const again = run(marked, { type: "mark", got: true });
-  assert.strictEqual(again, marked, "the second card is not on its answer yet");
-  // Two in a row would be x2 on a scored card; a self-marked card never multiplies.
-  const two = run(marked, { type: "show" }, { type: "rolled" }, { type: "mark", got: true });
-  assert.strictEqual(two.pot, 12);
-  assert.strictEqual(two.phase, "done");
-}
-
-// 8) A drill is a new round: the pot and the combo start again.
+// 7) A drill is a new round: the pot and the combo start again.
 {
   const s = run(startRound(deck(3)), ...right, ...right, ...wrong);
   const drill = startRound(s.missed);
@@ -129,7 +109,7 @@ const wrong = [{ type: "lock", selected: [1] }, { type: "rolled" }, { type: "nex
   assert.deepStrictEqual(drill.cards.map((c) => c.id), [1], "drill cards are renumbered from one");
 }
 
-// 9) What goes to /complete is one row a card, each with its topic and what it paid.
+// 8) What goes to /complete is one row a card, each with its topic and what it paid.
 {
   const s = run(startRound([card({ tag: "" }), card({ id: 2, card_id: "c2" })]), ...right, ...wrong);
   assert.deepStrictEqual(s.results.map((r) => [r.card_id, r.correct, r.topic_tag, r.score]),
@@ -137,10 +117,10 @@ const wrong = [{ type: "lock", selected: [1] }, { type: "rolled" }, { type: "nex
   assert.deepStrictEqual(s.byTopic, { general: { seen: 1, missed: 0 }, glaucoma: { seen: 1, missed: 1 } });
 }
 
-// 10) Heat: one a multiplier.
+// 9) Heat: one a multiplier.
 assert.deepStrictEqual([0, 1, 2, 4, 5, 9].map(heatFor), [0, 0, 1, 1, 2, 2]);
 
-// 11) Coins fly by what the server paid, never for a practice round.
+// 10) Coins fly by what the server paid, never for a practice round.
 assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 1387, practice: false }), 147, "a boost pays more than was sent");
 assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 1240, practice: false }), 0, "the server paid nothing");
 assert.strictEqual(lumensPaid({ sent: 98, before: null, after: 1338, practice: false }), 98, "no balance to compare: what was sent");
@@ -149,7 +129,7 @@ assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 140, practice: fa
 assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 9000, practice: false }), 98, "an impossible jump is a stale balance too");
 assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 1338, practice: true }), 0);
 
-// 12) Tonight's deck: asked for, then cards due for review, the first weak spot not cleared,
+// 11) Tonight's deck: asked for, then cards due for review, the first weak spot not cleared,
 //     started, fresh, review.
 {
   const sets = [
@@ -177,7 +157,7 @@ assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 1338, practice: t
 assert.deepStrictEqual([[6, 10], [10, 10], [5, 10], [0, 10], [3, 5], [1, 2], [0, 0]].map(([r, n]) => roundPassed(r, n)),
   [true, true, false, false, true, false, false]);
 
-// 13) Iris says what just happened, in words, and names the burst at the old counts.
+// 12) Iris says what just happened, in words, and names the burst at the old counts.
 {
   const say = (combo, correct) => hostLine({ phase: "verdict", correct, combo, idx: 3, total: 10 });
   assert.match(say(2, true), /DOUBLE UP/);

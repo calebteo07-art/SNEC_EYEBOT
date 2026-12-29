@@ -7,7 +7,7 @@ import { useState, useSyncExternalStore } from "react";
 import { SIGN_OUT_FAILED, useAuth, useSignOut } from "@/screens/AuthContext";
 import { useAvatar } from "@/hooks/useAvatar";
 import { Eyecon } from "@/aurora/avatar/Eyecon";
-import { ChangePasswordModal } from "@/screens/ChangePasswordModal";
+import { PasswordCard } from "@/screens/PasswordCard.tsx";
 import { displayName } from "@/aurora/lib/displayName";
 import { Sheet } from "@/components/craft/Sheet.tsx";
 import { cue } from "@/lib/feedback.ts";
@@ -98,7 +98,7 @@ export function AccountSheet({ open, onClose }: { open: boolean; onClose: () => 
         </div>
       </Sheet>
       {changingPassword ? (
-        <ChangePasswordModal onClose={() => setChangingPassword(false)} onSuccess={() => setChangingPassword(false)} />
+        <PasswordCard onClose={() => setChangingPassword(false)} onSuccess={() => setChangingPassword(false)} />
       ) : null}
     </>
   );

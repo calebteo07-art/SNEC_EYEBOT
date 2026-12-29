@@ -1,5 +1,5 @@
 /* No position:fixed element may resolve its containing block to a route wrapper.
-   .aurora-page-enter (RouteReveal) had `animation-fill-mode: both` over keyframes
+   .aurora-page-enter (the old shell's page entrance, gone 2026-12-30) had `animation-fill-mode: both` over keyframes
    containing a transform; a filling transform stays a containing block for fixed
    descendants forever, so every overlay silently pinned to the page box instead of
    the viewport (rotate gate, station report, Studio popup -> commit 6a1813a).
@@ -8,8 +8,8 @@
    transform behind. Two things are deliberately NOT the bug, and the check separates
    them by cause rather than by name, so it stays honest as the app grows:
 
-   1. A still-running INFINITE animation (decorative drift: .aurora-mesh span,
-      hm-flame-flicker, badge-float, aurora-readout-nudge). That is live motion.
+   1. A still-running INFINITE animation (decorative drift: a flame that flickers, a badge
+      that floats). That is live motion.
    2. A STATIC BASE transform authored in the stylesheet (e.g. .bm-ray centres the
       league's light shaft with `transform:translateX(-50%)`). That element is a containing
       block by intent, at every moment, with or without its animation — fill-mode has

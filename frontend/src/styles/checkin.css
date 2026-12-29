@@ -553,3 +553,12 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-flap, .ci-lane__screen { transition: none; }
 }
 html[data-motion="reduce"] :is(.ci-flap, .ci-lane__screen) { transition: none; }
+
+/* ── Offline: the station gives the strip above it its row (signal.css). ── */
+.lc-signal-top + div .ci { --screen: calc(100dvh - 40px - env(safe-area-inset-top, 0px)); }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  /* The line gives the strip its place, so the gates and SKIP stay on the glass. */
+  .lc-signal-top + div .ci { grid-template-rows: 1fr; }
+  .lc-signal-top + div .ci-map { display: none; }
+  .lc-signal-top + div .ci-gate { padding-top: 8px; }
+}

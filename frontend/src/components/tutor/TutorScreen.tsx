@@ -208,17 +208,6 @@ export function TutorScreen() {
     return () => window.clearTimeout(t);
   }, [visit]);
 
-  // "Explain this" on a flashcard arrives as a question already in the field.
-  useEffect(() => {
-    try {
-      const seed = sessionStorage.getItem("eyebot_tutor_seed");
-      if (seed) {
-        sessionStorage.removeItem("eyebot_tutor_seed");
-        setInput(`Please explain this and the key concepts behind it: ${seed}`);
-      }
-    } catch { /* ignore */ }
-  }, []);
-
   /* Keep the newest line on the board. Only the lesson scrolls, never the page. A reopened
      conversation opens at its end instead of scrolling the whole way there. The end of a
      stream counts: that is when a nudge is circled and "Your turn!" is drawn under it. */

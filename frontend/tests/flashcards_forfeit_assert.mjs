@@ -26,21 +26,23 @@ import { seededContext, student } from "./_mocks.mjs";
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const b = await chromium.launch();
 
-// A one-card free-text deck seeded via sessionStorage (loadSessionCards) so the page jumps
-// straight into an active round — no need to drive the topic fan.
-const SESSION = { cards: [{ front: "Normal IOP range?", back: "10–21 mmHg.", topic_tag: "iop_nct" }] };
+// A one-card deck, so a round can be finished in one answer. START fetches it, as it does for
+// a student.
+const DECK = [{ card_id: "f1", stem: "Normal IOP range?", options: ["10-21 mmHg", "0-9 mmHg"], correct: [0],
+  qtype: "single", kind: "theory", explanation: "10 to 21 mmHg.", requires_explanation: false,
+  topic_tag: "iop_nct", difficulty: "easy" }];
 
 async function makeCtx() {
   // reducedMotion collapses the card's chained JS timers (Round.tsx: the 900ms drum roll,
   // the 220ms half-flip and the 850ms settle) to 250ms + 850ms. They sit under an 8s wait
-  // for the Got it key (scenario 3), which at full length was barely 3x
+  // for the Finish key (scenario 3), which at full length was barely 3x
   // headroom on timers Chromium is free to throttle on a page that isn't focused — and
   // this suite churns contexts, so pages lose focus constantly. Forfeit accounting is
   // motion-independent, so nothing under test changes; only the animation budget does.
   const ctx = await seededContext(b, base, student, undefined, { reducedMotion: "reduce" });
-  await ctx.addInitScript((s) => {
-    sessionStorage.setItem("eyebot_session", JSON.stringify(s));
-  }, SESSION);
+  await ctx.route("**/api/flashcards/generate*", (r) => r.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(DECK),
+  }));
   // The shared mocks report the student as customized:true, so the mandatory first-login
   // gate never redirects off /flashcards (no local onboarding flag exists any more).
   // The forfeit charge is counted IN THE PAGE, not from playwright's request stream, because
@@ -108,20 +110,19 @@ const ROUND_LIVE = () => {
 
 const diagnose = (page) => page.evaluate(() => ({
   path: location.pathname,
-  splash: !!document.querySelector("[data-testid=brand-splash]"),   // app chunk never loaded
+  splash: !!document.querySelector("[data-testid=game-splash]"),    // app chunk never loaded
   spinner: !!document.querySelector(".spinner"),                    // stuck in CheckInGuard
   root: !!document.querySelector("[data-testid=flash-stage]"),
   shell: !!document.querySelector(".gm[data-screen=flashcards]"),
   stage: !!document.querySelector("[data-testid=flash-round]"),
   pause: !!document.querySelector("[data-testid=flash-pause]"),
-  sess: !!sessionStorage.getItem("eyebot_session"),
   text: document.body.innerText.replace(/\s+/g, " ").slice(0, 140),
 })).catch((e) => ({ evalError: String(e) }));
 
 /* Booting the app is the harness's PRECONDITION, not the thing under test — and it has two
    known transient failure modes that a bare wait can neither survive nor explain:
      - a lost /_next chunk: every screen here is dynamic(ssr:false), which NEVER retries a
-       rejected import, so one dropped request strands the page on BrandSplash forever;
+       rejected import, so one dropped request strands the page on the splash forever;
      - the harness server going away mid-suite: if it dies after the HTML but before the
        chunks, goto() still resolves and this wait times out looking like a UI regression.
    Both poison exactly one scenario and clear on the next — which is why a different
@@ -131,11 +132,15 @@ const diagnose = (page) => page.evaluate(() => ({
    assert that rather than assume it. */
 async function enterRound(ctx, count) {
   const page = await ctx.newPage();
-  await page.goto(base + "/flashcards", { waitUntil: "domcontentloaded" });
-  try {
+  const live = async () => {
+    await page.locator("[data-testid=flash-start]:not([disabled])").click({ timeout: 20000 });
     // NB the signature is (fn, arg, options) — passing options as `arg` silently falls back
     // to the 30s default, which is how a "20s" budget reported a 30s timeout.
     await page.waitForFunction(ROUND_LIVE, null, { timeout: 20000 });
+  };
+  await page.goto(base + "/flashcards", { waitUntil: "domcontentloaded" });
+  try {
+    await live();
   } catch (first) {
     const diag = await diagnose(page);
     const serverUp = await fetch(base + "/", { redirect: "manual" }).then(() => true).catch(() => false);
@@ -149,7 +154,7 @@ async function enterRound(ctx, count) {
     console.warn(`    ! app never reached the study round; reloading once. DIAG ${JSON.stringify(diag)}`);
     await page.reload({ waitUntil: "domcontentloaded" });
     try {
-      await page.waitForFunction(ROUND_LIVE, null, { timeout: 20000 });
+      await live();
     } catch {
       throw new Error(`${first.message.split("\n")[0]} — twice, so this is not a transient boot. `
         + `DIAG ${JSON.stringify(await diagnose(page))}`);
@@ -233,9 +238,8 @@ await scenario("Pause → Quit → confirm charges exactly one forfeit", async (
 //    the identifier left dangling in a comment, or a second push site added elsewhere.
 await scenario("Complete the deck → Home charges zero forfeits", async (ctx, count, completeBody) => {
   const page = await enterRound(ctx, count);
-  await page.click("[data-testid=flash-reveal]");                 // "Show answer" (free-text card)
-  await page.waitForSelector("[data-testid=flash-mark-got]:not([disabled])", { timeout: 8000 });
-  await page.click("[data-testid=flash-mark-got]");                            // "Got it" → finish (1-card deck) → results
+  await page.click('[data-testid=flash-option][data-opt="0"]');
+  await page.click("[data-testid=flash-advance]:not([disabled])", { timeout: 8000 });   // FINISH (1-card deck) → results
   await page.waitForSelector("[data-testid=flash-done]", { timeout: 8000 });
   await page.click("[data-testid=flash-done]");                   // DONE at the curtain call
   // Anchor the settle to the event that would carry a stray charge: leaving /flashcards
@@ -310,7 +314,6 @@ await scenario("A tab pressed mid-round → confirm charges exactly one forfeit"
 
 // 8) Before START there is no round: leaving by a tab is free and asks nothing.
 await scenario("Leaving from the deck pick charges zero forfeits", async (ctx, count) => {
-  await ctx.addInitScript(() => sessionStorage.removeItem("eyebot_session"));
   const page = await ctx.newPage();
   await page.goto(base + "/flashcards", { waitUntil: "domcontentloaded" });
   await page.waitForSelector("[data-testid=flash-start]", { timeout: 20000 });

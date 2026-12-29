@@ -20,7 +20,7 @@
  *   6. a card that asks for my reason takes it BEFORE the verdict and sends it for marking
  *      once, and an empty reason is not sent;
  *   7. the deck pick survives its two failures (topics down, deck down);
- *   8. cards handed over by the Tutor start at once and save without a rung;
+ *   8. the review link starts its deck at once and saves without a rung;
  *   9. every piece of type on the stage, in every state, meets WCAG AA on what is behind it.
  *
  * The leave-forfeit rule has its own harness (flashcards_forfeit_assert.mjs), and whether
@@ -479,24 +479,16 @@ await scenario("deck pick: a deck that fails to load says so and START works aga
 });
 
 // ── 8 ────────────────────────────────────────────────────────────────────────────
-await scenario("cards handed over by the Tutor start at once and save without a rung", {}, async (ctx, seen) => {
-  await ctx.addInitScript(() => sessionStorage.setItem("eyebot_session", JSON.stringify({
-    cards: [{ front: "Normal IOP range?", back: "10 to 21 mmHg.", topic_tag: "iop_nct" }],
-  })));
+await scenario("the review deck starts at once and saves without a rung", { cards: deck(1) }, async (ctx, seen) => {
   const page = await ctx.newPage();
-  await page.goto(base + "/flashcards", { waitUntil: "domcontentloaded" });
+  await page.goto(base + "/flashcards?mode=review", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(t("flash-round"), { timeout: 30000 });
-  assert.strictEqual(seen.generate.length, 0, "hand-off cards are played as given");
-  assert.strictEqual(await page.locator(OPT).count(), 0, "a hand-off card has no options");
-  await page.locator(t("flash-reveal")).click({ force: true });
-  await page.waitForSelector(`${t("flash-mark-got")}:not([disabled])`, { timeout: 8000 });
-  assert.match(await text(page, "flash-why"), /10 to 21/);
-  await hammer(page, t("flash-mark-got"), 2);
+  assert.strictEqual(seen.generate.length, 1, "the review link fetches one deck");
+  await play(page, [true]);
   await page.waitForSelector(`${t("flash-results")}[data-payout="paid"]`, { timeout: 10000 });
   await page.waitForTimeout(300);
   assert.strictEqual(seen.complete.length, 1);
-  assert.strictEqual(seen.complete[0].results.length, 1, "Got it twice marked one card");
-  assert.ok(!("topic_key" in seen.complete[0]) && !("level" in seen.complete[0]), "hand-off cards climb no ladder");
+  assert.ok(!("topic_key" in seen.complete[0]) && !("level" in seen.complete[0]), "review cards climb no ladder");
 });
 
 // ── 9 ────────────────────────────────────────────────────────────────────────────

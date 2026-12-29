@@ -29,7 +29,7 @@ next SKIP_BUILD=1 run happily reused. Whatever later reaped that orphan killed
 it MID-SUITE, and the harness in flight failed on whichever wait it happened to
 be in — a different scenario each run, against an unchanged bundle. A server
 that dies after the HTML but before the /_next chunks strands the app on
-BrandSplash, so it surfaced as a UI wait timing out, not as "the server is
+its splash, so it surfaced as a UI wait timing out, not as "the server is
 gone". Contract locked here: an assert run reaps the server it started, on the
 red path as well as the green one; `serve` alone hands it to the operator; a
 second concurrent run in the same tree is refused rather than allowed to

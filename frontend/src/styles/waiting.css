@@ -692,7 +692,9 @@
   border-top: 12px solid var(--ct-brand-600);
 }
 /* Not yet: dozing in the chair, the ticket greyed with what opens it. */
-.wr-seat[data-state="locked"] .pt-pt__lid--up { translate: 0 92%; }
+/* One class more than the patients' own lids need: once the tour has been drawn, a second copy of
+   their file stands after this one. */
+.wr-seat[data-state="locked"] .wr-who .pt-pt__lid--up { translate: 0 92%; }
 .wr-seat[data-state="locked"] .wr-who .pt-pt__head { transform: rotate(6deg) translateY(4%); }
 .wr-seat[data-state="locked"] .wr-ticket { background: var(--ct-paper-sunk); }
 .wr-seat[data-state="locked"] .wr-ticket__num { background: var(--ct-ink-600); }

@@ -1,7 +1,8 @@
 /* The password card, for a new student's forced first step and for a change from the account menu
  * (docs/design-locks.md, "Bring it into focus"): a cream plate before the bay's round door.
  * A native <dialog>, like craft/Sheet.tsx: showModal() gives the focus trap and the inert page
- * behind, which the forced step needs, since nothing behind it may be reached until it is done. */
+ * behind, which the forced step needs, since nothing behind it may be reached until it is done.
+ * Fetched when it opens (PasswordCard.tsx), so it brings its own rules with it. */
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Eye, EyeOff } from "lucide-react";
@@ -9,6 +10,7 @@ import { AlertGlyph, CrossGlyph } from "@/components/craft/glyphs.tsx";
 import { GameKey } from "@/components/game/GameKey.tsx";
 import { useAuth } from "./AuthContext";
 import { errorDetail } from "@/lib/errorDetail";
+import "@/styles/password.css";
 
 interface Props {
   forced?: boolean;

@@ -3,7 +3,7 @@
      node --experimental-strip-types frontend/tests/leave_guard_logic.mjs
 
    The leave guard lets an active session (a flashcards deck / a virtual-patient
-   station) intercept IN-APP navigation — the Atlas Rail links and the ⌘K palette,
+   station) intercept IN-APP navigation — the game shell's tabs and the ⌘K palette,
    which sit on top of every route — so leaving mid-session routes through the same
    forfeit confirm the in-screen buttons show, instead of silently escaping the
    penalty. Its one invariant: while ARMED, intercept(href) fires the armed handler

@@ -41,7 +41,7 @@
 #   that orphan (a parent shell exiting, a terminal closing, another run's `stop`) it died
 #   MID-SUITE, and the harness in flight failed on whatever it happened to be waiting for:
 #   a different scenario each run, against an unchanged bundle. Worse, a server that dies
-#   after the HTML but before the /_next chunks leaves the app stranded on BrandSplash, so
+#   after the HTML but before the /_next chunks leaves the app stranded on its splash, so
 #   the failure surfaces as a UI wait timing out rather than as "the server is gone".
 #   The single-run lock below is the other half: two concurrent runs in this tree would
 #   `rm -rf .next/standalone/.next/static` out from under each other's live server, which
@@ -320,7 +320,7 @@ done
 
 # A harness only means something if the server was there for all of it. Check before each
 # one so a mid-suite death is named at the point it happened, instead of cascading into the
-# next harness as a phantom UI failure (the app strands on BrandSplash when its chunks 404).
+# next harness as a phantom UI failure (the app strands on its splash when its chunks 404).
 require_alive() {
   if alive; then return 0; fi
   echo "" >&2

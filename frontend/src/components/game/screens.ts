@@ -2,9 +2,9 @@ import type { SceneName } from "./Scene.tsx";
 
 /* Screens that have migrated to the game shell (docs/design-locks.md, "Full arcade" amendment
  * 2026-12-14): the scene they happen in, and the name their stylesheet keys on. A screen
- * joins this map in its own redesign phase. Until then it keeps the Atlas Rail, so no screen
- * that has not been redesigned is re-laid-out by accident. Kept out of AppShell so the shell
- * layout can pick the right loading screen before the shell chunk arrives. */
+ * joined this map in its own redesign phase, and every route under app/(shell) is in it now:
+ * the Atlas Rail shell that held the others is gone, so a route there without a row has no
+ * shell (tests/route_styles_logic.mjs fails on one). */
 export interface GameScreen { scene: SceneName; screen: string }
 
 export const GAME_SCREENS: Record<string, GameScreen> = {

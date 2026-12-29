@@ -43,26 +43,12 @@ export function HomeLobby() {
   const homeLoading = !home && !homeFailed;
   const quests = home?.quests ?? null;
 
-  // The one-shot "session complete" toast: a flashcard deck or station sets the flag on its
+  // The one-shot "session complete" toast: a graded consult sets the flag on its
   // way back here. Read once, cleared at once, so a reload cannot replay it.
   useEffect(() => {
     if (sessionStorage.getItem("eyebot_session_complete") !== "1") return;
     sessionStorage.removeItem("eyebot_session_complete");
-    let earnedXp = 0;
-    let cardsReviewed = 0;
-    try {
-      const s = JSON.parse(sessionStorage.getItem("eyebot_session") || "");
-      earnedXp = Number(s.earnedXp) || 0;
-      cardsReviewed = Number(s.cardsReviewed) || 0;
-    } catch {
-      /* no session summary: the plain toast still fires */
-    }
-    toast(earnedXp > 0 ? `Session complete: +${earnedXp} Lumens` : "Session complete", {
-      tone: "success",
-      body: cardsReviewed > 0
-        ? `${cardsReviewed} card${cardsReviewed === 1 ? "" : "s"} reviewed. Added to your running total.`
-        : undefined,
-    });
+    toast("Session complete", { tone: "success" });
     if (!motionOk()) return;
     const t = setTimeout(() => {
       confetti({

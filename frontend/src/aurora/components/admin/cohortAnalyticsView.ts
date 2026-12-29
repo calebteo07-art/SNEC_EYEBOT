@@ -1,6 +1,6 @@
 /* Pure view-model for the cohort-analytics panels: CohortAnalytics -> BarSeries rows
    + the text summary each chart is paired with. No React and no DOM imports, so the
-   Node harness can type-strip and unit-test it (mirrors chartGeometry.ts).
+   Node harness can type-strip and unit-test it.
 
    It exists because every honesty rule in this slice is a DATA rule, not a rendering
    one — nulls stay null, low-confidence groups sort last, denominators travel with

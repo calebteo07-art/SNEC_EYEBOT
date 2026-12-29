@@ -449,12 +449,9 @@ async function disk() {
 }
 
 /* 11. A new day in an app left open, counted in Singapore whatever the device's clock says. */
-async function dayPage({ now, doneOn, route = "/homepage", timezoneId = "Asia/Singapore", seed }) {
+async function dayPage({ now, doneOn, route = "/homepage", timezoneId = "Asia/Singapore" }) {
   const ctx = await seededContext(b, base, student, PHONE, { timezoneId, reducedMotion: "reduce" });
-  await ctx.addInitScript(([day, s]) => {
-    localStorage.setItem("eyebot_checkin_date", day);
-    if (s) sessionStorage.setItem("eyebot_session", JSON.stringify(s));
-  }, [doneOn, seed]);
+  await ctx.addInitScript((day) => localStorage.setItem("eyebot_checkin_date", day), doneOn);
   await ctx.clock.install({ time: new Date(now) });
   const p = await ctx.newPage();
   await p.goto(base + route, { waitUntil: "domcontentloaded" });
@@ -482,8 +479,8 @@ async function newDay() {
     await ctx.close();
   }
   {
-    const { ctx, p } = await dayPage({ now: late, doneOn: "2026-12-28", route: "/flashcards",
-      seed: { cards: [{ front: "Normal IOP range?", back: "10–21 mmHg.", topic_tag: "iop_nct" }] } });
+    const { ctx, p } = await dayPage({ now: late, doneOn: "2026-12-28", route: "/flashcards" });
+    await p.locator(`${tid("flash-start")}:not([disabled])`).click({ timeout: 15_000 }).catch(() => {});
     const live = await p.locator(tid("flash-round")).waitFor({ timeout: 15_000 }).then(() => true, () => false);
     await p.clock.fastForward("00:30:00");
     await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));

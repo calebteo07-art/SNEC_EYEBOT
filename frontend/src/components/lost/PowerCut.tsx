@@ -3,20 +3,15 @@
  * the HUD and the tabs stay up and still work; without a shell it is the whole page. The error's
  * own words never reach the screen: it shows a short code, and the console carries the same code
  * beside the full error, so staff can match the two. */
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { markCheckInDone } from "@/screens/AuthContext";
 import { GameKey } from "@/components/game/GameKey.tsx";
 import { useIdlePause } from "@/components/craft/useIdlePause.ts";
 import { cx } from "@/components/craft/cx.ts";
 import { Corridor, Rods } from "./Corridor.tsx";
 import { ReloadKey } from "./ReloadKey.tsx";
-import { CRASH, errorCode, ROOMS } from "./lostModel.ts";
-
-export function useCrashCode(error: unknown): string {
-  const code = errorCode(error);
-  useEffect(() => { console.error(`[EyeBot ${code}]`, error); }, [code, error]);
-  return code;
-}
+import { CRASH, ROOMS } from "./lostModel.ts";
+import { useCrashCode } from "./useCrashCode.ts";
 
 const never = () => () => {};
 const usePath = () => useSyncExternalStore(never, () => window.location.pathname, () => "/");

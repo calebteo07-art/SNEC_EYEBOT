@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LostScreen } from "@/components/lost/LostScreen.tsx";
+import { Lost } from "@/components/lost/Lost.tsx";
 
 /* The 404 (docs/design-locks.md, "404, error and empty states"). It used to send every wrong
  * link to sign-in without a word; now it says the room is not there and lights the way out. */
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function NotFound() {
-  return <LostScreen />;
+  return <Lost />;
 }

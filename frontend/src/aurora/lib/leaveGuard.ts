@@ -1,4 +1,4 @@
-/* In-app leave guard — the choke point that makes the persistent Atlas Rail and the ⌘K
+/* In-app leave guard — the choke point that makes the persistent tab bar and the ⌘K
    command palette respect an active flashcards deck / virtual-patient station. Those nav
    surfaces are rendered by the AppShell ON TOP of every route (including the immersive
    session screens), so a student could click a rail link (or a palette result) and slip out
@@ -50,6 +50,6 @@ export function createLeaveGuard(): LeaveGuard {
   };
 }
 
-/** The app-wide instance shared by the nav surfaces (AtlasRail, CommandPalette) and the
+/** The app-wide instance shared by the nav surfaces (GameNav, CommandPalette) and the
  *  active session screen (Flashcards, CaseSession). */
 export const leaveGuard = createLeaveGuard();

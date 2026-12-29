@@ -29,7 +29,7 @@ import { cue } from "@/lib/feedback.ts";
 import { oneTimeId, sendForfeit } from "@/lib/rewards";
 import {
   type Difficulty, type Flashcard, comboCallout, comboMultiplier, heatFor, hostLine, isRenderableCard,
-  loadSessionCards, lumensPaid, roundPassed, sessionBonus, tonightsDeck, weakKeys,
+  lumensPaid, roundPassed, sessionBonus, tonightsDeck, weakKeys,
 } from "./rules.ts";
 import { roundReducer, startRound, type RoundAction, type RoundState } from "./round.ts";
 import { TAUNTS } from "./taunts.ts";
@@ -50,7 +50,7 @@ function toCard(c: FlashcardItem, i: number): Flashcard {
 /** What the round in play is a round OF. */
 interface Meta {
   key: string | null;
-  /** The rung the server served (0 for the review deck and for hand-off cards). */
+  /** The rung the server served (0 for the review deck). */
   served: number;
   deck: string;
   rung: string;
@@ -157,14 +157,12 @@ export function FlashcardsScreen() {
     }
   };
 
-  // Cards handed over by the Tutor start at once; so does ?mode=review. Once, on arrival.
+  // ?mode=review starts at once. Once, on arrival.
   const arrived = useRef(false);
   useEffect(() => {
     if (arrived.current) return;
     arrived.current = true;
-    const handoff = loadSessionCards();
-    if (handoff.length > 0) begin(handoff, { ...NO_META, deck: "From your tutor" });
-    else if (query.get("mode") === "review") void start(null);
+    if (query.get("mode") === "review") void start(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -269,7 +267,6 @@ export function FlashcardsScreen() {
   };
 
   const toRack = () => {
-    try { sessionStorage.removeItem("eyebot_session"); } catch { /* private mode */ }
     setDialog(null);
     setPicked(undefined);
     setLevel(null);

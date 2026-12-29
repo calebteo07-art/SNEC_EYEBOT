@@ -8,23 +8,27 @@ Line counts as of 2026-12-14 (frontend/src).
 
 ## Delete now: no live consumer
 - [x] `Playfair_Display` in `app/layout.tsx`: went when the fonts became files in the repo
-      (2026-12-30). Its five readers in `aurora.css` match no element and are still to delete.
+      (2026-12-30). Its five readers in `aurora.css` matched no element and went the same day.
 - [x] `Bungee` in `app/layout.tsx`: went the same day (0 consumers of `--font-arcade`)
-- [ ] `components/ui/button.tsx` (67 lines, orphaned shadcn button; `craft/Button` replaces it)
+- [x] `components/ui/button.tsx` (67 lines, orphaned shadcn button; `craft/Button` replaces it): gone
+      2026-12-30 with the other files nothing imported (`lib/utils.ts`, `fx/index.ts`,
+      `fx/TransitionProvider.tsx`, `hooks/useCountUp.ts`, `components/game/index.ts`,
+      `aurora/icons.tsx`, `aurora/MotionSurface.tsx`, and in `aurora/components/` `StatCard`,
+      `ProgressBar`, `Heatmap`, `Lumen`, `EngagementBlock`)
 - [ ] `index.css` `@theme inline` font aliases pointing at `--font-dm-sans`, `--font-jetbrains`,
       `--font-instrument` (none exist; the same trap shipped Times New Roman once)
 
 ## Token layers (go when the last legacy screen migrates)
 - [ ] `aurora/tokens.css` (76 lines; Phase 3 took the four `--flash-*` surfaces): `--ink`, `--paper`, `--surface-*`, `--radius*`, `--dur-*`, `--ease-*`
 - [ ] `styles/index.css` `:root` + `@theme inline` colour/radius blocks (176 lines in the file)
-- [ ] `styles/gemini-gradients.css` (372 lines, ~77% dead, 131 `!important`)
+- [ ] `styles/gemini-gradients.css` (its dead rules went 2026-12-30; `dead_styles_logic.mjs` keeps them out)
 - [ ] `styles/fonts.css` (46 lines, relic of the PHOTOPIC type stack)
 - [ ] Then drop the `--ct-` prefix from `styles/tokens.crafted.css` in one rename commit
 
 ## Fonts (go with the screens that use them)
 - [ ] `Inter` (`--font-sans-src`): app-wide body until every screen migrates
 - [ ] JetBrains Mono (`--font-mono-src`): 53 `var(--font-mono)` refs in aurora/eyebot CSS (the console's went in Phase 8)
-- [ ] `Outfit` (`--font-outfit`): login only (Phase 7)
+- [ ] `Outfit` (`--font-outfit`): login only; declared by its own page since 2026-12-30
 - [x] `Bricolage_Grotesque` (`--font-bricolage-src`): went with the Studio (Phase 7,
       2026-12-17), its last user. Home stopped using it in Phase 1 and the League in Phase 6.
 - [x] `Manrope` (`--font-manrope-src`): went with `aurora/studio.css` when the Studio moved to
@@ -72,7 +76,8 @@ Line counts as of 2026-12-14 (frontend/src).
       consult room; `/cases/<id>` redirects there. `stationGate`, `streamMessages`,
       `stationTurn`, `dualStep`, `stationTimer`, `submitError`, `sessionExport`, `scoreBuckets`,
       `stationResume`, `forfeitGuard`, `leaveGuard` and `caseFilter` stay: the room reads them.
-- [ ] `aurora/aurora.css` (1,354 lines after Phases 3 and 5 and Patients): the shell; split as each migrates
+- [ ] `aurora/aurora.css`: the jump box, the API error notice and the RICOE tokens. The old shell's
+      rules went 2026-12-30.
 - [x] `aurora/leaderboard.css` (2,268 lines): the League, Phase 6 (2026-12-17). With it went
       `aurora/screens/Leaderboard.tsx`, the eight components in `aurora/components/leaderboard/`
       (the podium, the rows, the tier band, the tier road, the you-bar, the row and rules sheets,
@@ -85,24 +90,22 @@ Line counts as of 2026-12-14 (frontend/src).
       Studio lives in `(auth)/studio`, outside the shell, like the check-in.
 - [ ] `aurora/eyecon.css` (14): NOT the Studio's. It lays out `<Eyecon>`'s composite, which the
       Studio still draws for a pre-preset look; it goes when the composite does.
-- [ ] `aurora/brand-mascot.css` (60): NOT the Studio's. `BrandSplash` uses it; it goes with that.
+- [x] `aurora/brand-mascot.css` (60): NOT the Studio's. Went with `BrandSplash` (2026-12-30).
 - [x] `aurora/tour/tour.css` (51): the first-login tour (2026-12-29, "Bring it into focus";
       `components/tour/` and `styles/tour.css` now). The whole `aurora/tour/` folder went with it.
-- [ ] `styles/eyebot.css` (1,304 lines, ~83% dead): login, Phase 7
+- [ ] `styles/eyebot.css`: login. Its dead rules went 2026-12-30.
 - [x] `aurora/console/console.css` (435): staff console, Phase 8. Gone with the staff room.
-- [ ] `aurora/motion.css` (113), `fx/fx.css` (110): when the last Reveal/fx consumer is gone
+- [x] `aurora/motion.css` and `fx/Reveal.tsx`: gone 2026-12-30, with the old shell that used them.
+- [ ] `fx/fx.css`: when the last fx consumer is gone
 - [ ] `aurora/breakpoints.css` (45, documentation only)
 
 ## Freed by Phase 1 (Home), not deleted yet
-- [ ] `aurora/brand-mascot.css` `.eyecon-logo*` rules (its only consumer, `EyeconLogo.tsx`, is gone;
-      `.brand-splash` in the same file is still the loading screen of every unmigrated route)
+- [x] `aurora/brand-mascot.css` `.eyecon-logo*` rules: gone with the file (2026-12-30).
 - [x] `aurora/lib/hoverPause.ts` is down to one consumer (the flashcards fan); it goes in Phase 3. Gone in Phase 3.
 - [ ] `public/media/loops/greeting-crew.mp4` + `.jpg`: Home no longer plays the picnic loop
-- [ ] `aurora/AppShell.tsx` Atlas Rail branch, `AtlasRail`, `BrandSplash`: when the last screen joins
-      `components/game/screens.ts`. **Now unreachable** (2026-12-17): the Studio was the rail's
-      last route and left the shell for `(auth)/studio`, so every `(shell)` route is a game
-      screen and none renders the rail or the light splash. `aurora_assert.mjs` no longer drives
-      them. They go in one sweep with `aurora/brand-mascot.css` and the rail rules in `aurora.css`.
+- [x] `aurora/AppShell.tsx` Atlas Rail branch, `AtlasRail`, `BrandSplash`: gone 2026-12-30. The
+      Studio had been the rail's last route; every `(shell)` route is a game screen.
+      `route_styles_logic.mjs` fails if any of it comes back.
 
 ## Freed by Phase 2 (Tutor), not deleted yet
 - [ ] `public/media/loops/tutor-mascot.mp4`: the old landing's mascot loop; nothing plays it now
@@ -110,13 +113,11 @@ Line counts as of 2026-12-14 (frontend/src).
 - [x] `aurora/AppShell.tsx` `immersive` branch is down to `/flashcards`; it goes in Phase 3. Gone in Phase 3.
 
 ## Freed by Phases 3 and 5 (Flashcards, the check-in), not deleted yet
-- [ ] `aurora/components/CoBrand.tsx` and the `.aurora-cobrand*` rules in `aurora.css`: the
-      rail-less lockup. Flashcards and the check-in were its last two screens; both are in the
-      game shell now, whose lockup is in the profile sheet.
+- [x] `aurora/components/CoBrand.tsx` and the `.aurora-cobrand*` rules: gone 2026-12-30.
 
 ## Freed by Patients, not deleted yet
-- [ ] `aurora/media.ts` `PLATE.flashScene` (`flashcards-scene.png`) has no consumer; it was an
-      orphan before Patients, so it goes with the Flashcards lane's own sweep
+- [x] `aurora/media.ts`: gone 2026-12-30, nothing imported it. **The picture it named,
+      `media/accents/flashcards-scene.png`, stays: it is of my friends.**
 
 ## Freed by Phase 8 (the staff room), not deleted yet
 - [x] `aurora/console/*` (shell, panels, tables, Overview, TopicDetail, discipline context) and
@@ -124,9 +125,8 @@ Line counts as of 2026-12-14 (frontend/src).
       `aurora/components/admin/DivergingBar.tsx`: gone with the staff room.
 - [x] `aurora/components/charts/{TrendChart,BarSeries}.tsx` and their `.aurora-bar*`,
       `.aurora-unavail` and `.aurora-trend` rules: gone. `BarRow` and `Series` moved into
-      `cohortAnalyticsView` and `performanceTrendView`; `chartGeometry.ts` stays (`charts_logic.mjs`).
-- [ ] `aurora.css`'s `.console-dark` scope: no element carries the class since the old console
-      went, so every rule in it is dead.
+      `cohortAnalyticsView` and `performanceTrendView`; `chartGeometry.ts` had no reader left and went 2026-12-30.
+- [x] `aurora.css`'s `.console-dark` scope: gone 2026-12-30.
 - [ ] `masteryView.ts` `deltaPct`: it sized DivergingBar; the folder states the delta in words.
 
 ## Already replaced in Phase 0

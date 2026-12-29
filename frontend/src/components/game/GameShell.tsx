@@ -1,8 +1,7 @@
 "use client";
 /* The game shell: the scene, the tabs, the HUD and the screen, in that order front to back.
- * A screen gets this shell the day it migrates (AppShell decides, per route); screens that
- * have not migrated keep the Atlas Rail until their own phase, so nothing is re-laid-out by
- * accident. */
+ * AppShell draws it for every route screens.ts knows, which is every route under
+ * app/(shell): it is the only shell there is. */
 import { useRef, type ReactNode } from "react";
 import { useIdlePause } from "@/components/craft/useIdlePause.ts";
 import { GameNav } from "./GameNav.tsx";

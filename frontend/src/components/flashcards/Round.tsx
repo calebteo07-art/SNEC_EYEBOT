@@ -171,7 +171,7 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
   }, [face, s.correct, s.paid]);
 
   const pick = (i: number) => {
-    if (locked || card.freeText || i >= card.options.length) return;
+    if (locked || i >= card.options.length) return;
     if (!multi) { dispatch({ type: "lock", selected: [i] }); return; }
     setPicks((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]));
   };
@@ -195,13 +195,13 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT")) return;
-      if (s.phase === "ask" && !card.freeText) {
+      if (s.phase === "ask") {
         const k = e.key.toLowerCase();
         const i = /^[1-6]$/.test(k) ? Number(k) - 1 : LETTERS.indexOf(k);
         if (i >= 0 && i < card.options.length) { e.preventDefault(); pick(i); }
         return;
       }
-      if (verdict && ready && !card.freeText && (e.key === "Enter" || e.key === "ArrowRight")) {
+      if (verdict && ready && (e.key === "Enter" || e.key === "ArrowRight")) {
         e.preventDefault();
         dispatch({ type: "next" });
       }
@@ -213,7 +213,7 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
   const last = s.idx === s.cards.length - 1;
   const stake = stakeFor(card, combo);
   const base = s.correct ? cardBase(card.difficulty) : XP_ATTEMPT;
-  const mult = s.correct && !card.freeText ? comboMultiplier(s.combo) : 1;
+  const mult = s.correct ? comboMultiplier(s.combo) : 1;
   const back = face === "back";
 
   return (
@@ -250,7 +250,7 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
           </>
         ) : (
           <>
-            {!card.freeText && s.correct !== null && (
+            {s.correct !== null && (
               <>
                 <span className="fc-verdict" data-verdict={s.correct ? "right" : "wrong"} data-testid="flash-verdict">
                   {s.correct ? <Tick /> : <Cross />}{s.correct ? "Perfect!" : "Miss"}
@@ -261,7 +261,7 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
                 </p>
               </>
             )}
-            <span className="fc-why__label">{card.freeText ? "Answer" : "Why"}</span>
+            <span className="fc-why__label">Why</span>
             <p className="fc-why" data-testid="flash-why">{card.explanation}</p>
             {card.requiresExplanation && reasonNote && <p className="fc-note" data-testid="flash-reason-note">{reasonNote}</p>}
           </>
@@ -270,7 +270,7 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
       </section>
 
       <div className="fc-answers" role={multi ? "group" : "radiogroup"} aria-label={multi ? "Answers: select all that apply" : "Answers"}>
-        {!card.freeText && card.options.map((text, i) => {
+        {card.options.map((text, i) => {
           const mine = picked.includes(i);
           const v = verdict ? (card.correct.includes(i) ? "right" : mine ? "wrong" : "other") : undefined;
           const say = v === "right" ? (mine ? "Your answer · correct" : multi ? "Correct · you missed it" : "Correct answer") : v === "wrong" ? "Your answer" : null;
@@ -295,19 +295,10 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
           <GameKey tone="gold" size="lg" disabled={picks.length === 0} data-testid="flash-lock"
             onClick={(e) => { e.stopPropagation(); dispatch({ type: "lock", selected: picks }); }}>Lock in</GameKey>
         )}
-        {s.phase === "ask" && card.freeText && (
-          <GameKey tone="gold" size="lg" data-testid="flash-reveal" onClick={(e) => { e.stopPropagation(); dispatch({ type: "show" }); }}>Show answer</GameKey>
-        )}
         {s.phase === "reason" && (
           <GameKey tone="gold" size="lg" data-testid="flash-reveal-model" onClick={(e) => { e.stopPropagation(); reveal(); }}>Reveal</GameKey>
         )}
-        {verdict && card.freeText && (
-          <>
-            <GameKey tone="cream" size="lg" disabled={!ready} data-testid="flash-mark-miss" onClick={() => dispatch({ type: "mark", got: false })}>Missed it</GameKey>
-            <GameKey tone="gold" size="lg" disabled={!ready} data-testid="flash-mark-got" onClick={() => dispatch({ type: "mark", got: true })}>Got it</GameKey>
-          </>
-        )}
-        {verdict && !card.freeText && (
+        {verdict && (
           <GameKey tone="gold" size="lg" pulse={ready} disabled={!ready} data-testid="flash-advance" onClick={next}>{last ? "Finish" : "Next"}</GameKey>
         )}
         {below && <span className="fc-more" data-testid="flash-more" aria-hidden="true">{below}</span>}

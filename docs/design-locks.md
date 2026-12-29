@@ -172,11 +172,12 @@ The glyph is a **rounded eye outline + iris ring + pupil** (refined from the leg
 "Spark-Eye" sparkle — criterion changed: *glyph interior*). At ≤20px the ring collapses to a
 solid iris disc for legibility (favicon/rail). The **favicon** (`public/icon.svg`) flips
 black↔white via `@media (prefers-color-scheme: dark)`. The wordmark "EyeBot" is live mono
-text in the app font (not a gradient). This is the mark on: rails (`Wordmark`), favicon,
-login (`EyeLogo` → shared `<Logo>`), the CoBrand mark, and `BrandSplash`.
+text in the app font (not a gradient). This is the mark on: the favicon, login
+(`EyeLogo` → shared `<Logo>`), and the loading screen (`GameSplash`). The rails, the CoBrand mark
+and `BrandSplash` carried it too, until they went on 2026-12-30.
 - **Out of scope (stays as-is)**: the Iris/Selena **mascot character** (Home greeting,
   dancing-Iris video, reply-bubble, Selena Studio, leaderboard headshots), the photoreal
-  "Living Eye" login hero (`login-eye.png`), and the **SNEC** institutional logo.
+  "Living Eye" login hero (`login-eye.webp`), and the **SNEC** institutional logo.
 - **Acceptance criteria when refining**: one source glyph (no second copy of the eye path
   anywhere); every surface solid black-on-light / white-on-dark, no colour on the mark;
   favicon flips with OS theme; mascot + Living-Eye hero + SNEC unchanged; WCAG-legible at
@@ -1625,7 +1626,7 @@ keyboard only (signs, the chart's labels, search, seats, the counter, in that or
 **Decided.**
 - **The eye in the chart is the old atlas plate (my call, 2026-12-16), replacing the eye drawn
   in code that I first approved.** The Virtual Patients eye stays the one students know: the
-  same picture (`eye-atlas-plate-00.png`, the sagittal section fused with a fundus view) and its
+  same picture (`eye-atlas-plate-00`, the sagittal section fused with a fundus view) and its
   six pins at the old calibrated spots. The names sit beside the plate as the chart's labels,
   each with a leader line to its pin, rather than as chips on the picture: on a phone the
   Cornea, Iris and Lens chips crowded one fifth of the plate's width and overlapped. Pressing a

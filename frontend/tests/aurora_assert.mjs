@@ -3,7 +3,7 @@ import { monthCells } from "./_mocks.mjs";
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const b = await chromium.launch();
 
-// authenticated shell: the Atlas Rail renders role-gated nav and routes on click.
+// authenticated shell: the game shell draws the tabs and routes on click.
 const studentUser = {
   full_name: "Test Student", email: "student@snec.com.sg", student_id: "S001",
   role: "student", student_role: "OA", must_change: false,
@@ -15,7 +15,6 @@ await navCtx.addInitScript((u) => {
   localStorage.setItem("eyebot_user_v1", JSON.stringify(u));
   localStorage.setItem("eyebot_checkin_date", new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10));
   localStorage.setItem("eyebot_tour_seen", "true");
-  localStorage.setItem("eyebot_rail_pinned", "1"); // pin the auto-collapsing rail open so nav items are clickable
 }, studentUser);
 await navCtx.addCookies([{ name: "eyebot_token", value: "pw-harness", domain: new URL(base).hostname, path: "/" }]);
 const JSON_OK = (body) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -779,7 +778,6 @@ await staleCtx.addInitScript((u) => {
   localStorage.setItem("eyebot_user_v1", JSON.stringify(u));
   localStorage.setItem("eyebot_checkin_date", new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10));
   localStorage.setItem("eyebot_tour_seen", "true");
-  localStorage.setItem("eyebot_rail_pinned", "1");
 }, studentUser);
 await staleCtx.addCookies([{ name: "eyebot_token", value: "pw-harness", domain: new URL(base).hostname, path: "/" }]);
 await staleCtx.route("**/api/**", (r) => r.fulfill(JSON_OK({})));

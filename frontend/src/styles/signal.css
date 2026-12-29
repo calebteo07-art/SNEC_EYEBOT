@@ -1,0 +1,39 @@
+/* "Signal lost" (docs/design-locks.md, "404, error and empty states"): a pill in the HUD's own
+ * row, or a strip above a page that has no HUD. It can come up on any route, so it is the one
+ * part of "After hours" that styles/index.css loads for all of them; the rest is lost.css. A page
+ * that is one screen tall gives the strip its row in its own file. */
+.gm-pill.lc-signal { gap: 9px; margin-left: 0; padding-left: 12px; }
+@media (max-width: 340px) {
+  .gm-pill.lc-signal { gap: 6px; padding-left: 8px; font-size: var(--ct-size-16); }
+}
+.lc-signal__bars { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--ct-ink-300); stroke-width: 3.6; stroke-linecap: round; }
+.lc-signal__bars .x { stroke: color-mix(in oklch, var(--ct-danger-500) 80%, var(--ct-white)); }
+.lc-signal-top { --strip: calc(40px + env(safe-area-inset-top, 0px)); position: sticky; top: 0; z-index: var(--ct-z-toast); display: grid; align-items: end; justify-items: center; height: var(--strip); background: var(--ct-brand-1000); }
+.lc-signal-top .gm-pill { min-width: 0; height: 40px; padding: 0; border: 0; background: none; box-shadow: none; }
+.lc-signal-top .gm-pill__long { display: inline; }
+.lc-signal-top .gm-pill__short { display: none; }
+@media (pointer: fine) and (min-width: 701px) {
+  .lc-signal small { font-size: var(--ct-size-14); }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
+  .lc-signal .gm-pill__long { display: inline; }
+  .lc-signal .gm-pill__short { display: none; }
+}
+
+/* The crash page before its own chunk is here, and in its place if that cannot be fetched
+   (components/lost/Crash.tsx). */
+.lc-dark {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  background: var(--ct-brand-1000);
+  color: var(--ct-white);
+  font-family: var(--ct-font-text);
+  font-size: var(--ct-size-16);
+  text-align: center;
+}
+.lc-dark__title { font-size: var(--ct-size-32); font-weight: 700; }
+.lc-dark__code { font-size: var(--ct-size-14); }
