@@ -1,57 +1,52 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Inter, JetBrains_Mono, Outfit, Playfair_Display, Bungee } from "next/font/google";
 import localFont from "next/font/local";
 import "@/styles/index.css";
 import { Providers } from "./providers";
 
-/* AURORA type system — Google Sans isn't on the public Google Fonts CDN, so
- * we use the documented analog (path b): Inter (display/body) + JetBrains
- * Mono (mono), both via next/font/google (zero external CDN at runtime).
- * Swappable to self-hosted Google Sans later without touching consumers,
- * since they read the --font-sans / --font-mono CSS vars. */
-const sans = Inter({
-  subsets: ["latin"],
+/* Every face is self-hosted from src/fonts, so a build never reaches out to Google Fonts:
+ * that download failed CI on 2026-12-16 and again on 2026-12-29, and it sat in the Render
+ * deploy too. The three older families below are Google Fonts' own latin files, byte for byte
+ * what next/font/google fetched. Each keeps its CSS variable and the exact weights it declared
+ * there (one face per weight, never a range), so a weight outside the list still draws as it
+ * did. The family takes the const's name: a `font-family` override in `declarations` names the
+ * face but not Turbopack's fallback stack, which then points at a family that isn't there. */
+
+/* AURORA type system: Inter (display and body) and JetBrains Mono, standing in for Google
+ * Sans. Consumers read the --font-sans / --font-mono CSS vars. */
+const inter = localFont({
+  src: "../fonts/inter-latin-wght.woff2",
+  weight: "100 900",
+  style: "normal",
   variable: "--font-sans-src",
   display: "swap",
 });
-const mono = JetBrains_Mono({
-  weight: ["400", "500"],
-  subsets: ["latin"],
+const jetbrainsMono = localFont({
+  src: [
+    { path: "../fonts/jetbrains-mono-latin-wght.woff2", weight: "400" },
+    { path: "../fonts/jetbrains-mono-latin-wght.woff2", weight: "500" },
+  ],
+  style: "normal",
   variable: "--font-mono-src",
   display: "swap",
 });
 /* Sleek geometric display face for the login (larger, smoother wordmark + card). */
-const display = Outfit({
-  weight: ["300", "400", "500", "600"],
-  subsets: ["latin"],
+const outfit = localFont({
+  src: [
+    { path: "../fonts/outfit-latin-wght.woff2", weight: "300" },
+    { path: "../fonts/outfit-latin-wght.woff2", weight: "400" },
+    { path: "../fonts/outfit-latin-wght.woff2", weight: "500" },
+    { path: "../fonts/outfit-latin-wght.woff2", weight: "600" },
+  ],
+  style: "normal",
   variable: "--font-outfit",
-  display: "swap",
-});
-/* Flamboyant high-contrast editorial serif — the dashboard greeting flourish
-   (italic) and the Flashcards "Living Retina" plates (upright display + italic
-   accents), so both styles are loaded. */
-const flourish = Playfair_Display({
-  weight: ["600", "700", "800"],
-  style: ["normal", "italic"],
-  subsets: ["latin"],
-  variable: "--font-flourish",
-  display: "swap",
-});
-/* Bungee — loud arcade signage face for the Leaderboard hero (title + filter chips), the
-   "game scoreboard" aesthetic. Single-weight (400) display font; scoped via --font-arcade. */
-const arcade = Bungee({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-arcade",
   display: "swap",
 });
 
 /* Crafted toy type (docs/design-locks.md, 2026-12-14): the three faces the new system
-   allows, self-hosted from src/fonts (OFL, latin, variable weight) so the build never
-   fetches them. preload:false keeps them off legacy pages until a screen migrates and
-   actually uses them; the old families above go once their last consumer does
-   (docs/notes/crafted-toy-deletion-list.md). */
+   allows (OFL, latin, variable weight). preload:false keeps them off legacy pages until a
+   screen migrates and actually uses them; the old families above go once their last consumer
+   does (docs/notes/crafted-toy-deletion-list.md). */
 const ctDisplay = localFont({
   src: "../fonts/fredoka-wght.woff2",
   weight: "300 700",
@@ -128,7 +123,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${mono.variable} ${display.variable} ${flourish.variable} ${arcade.variable} ${ctDisplay.variable} ${ctText.variable} ${ctCode.variable}`}
+      className={`${inter.variable} ${jetbrainsMono.variable} ${outfit.variable} ${ctDisplay.variable} ${ctText.variable} ${ctCode.variable}`}
       data-motion=""
     >
       <body>

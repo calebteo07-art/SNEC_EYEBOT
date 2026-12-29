@@ -7,8 +7,9 @@ Tick it off in the commit that deletes it, and say which screen freed it.
 Line counts as of 2026-12-14 (frontend/src).
 
 ## Delete now: no live consumer
-- [ ] `Playfair_Display` in `app/layout.tsx` (6 font files; every consumer is a dead selector in `aurora.css`)
-- [ ] `Bungee` in `app/layout.tsx` (0 consumers of `--font-arcade`)
+- [x] `Playfair_Display` in `app/layout.tsx`: went when the fonts became files in the repo
+      (2026-12-30). Its five readers in `aurora.css` match no element and are still to delete.
+- [x] `Bungee` in `app/layout.tsx`: went the same day (0 consumers of `--font-arcade`)
 - [ ] `components/ui/button.tsx` (67 lines, orphaned shadcn button; `craft/Button` replaces it)
 - [ ] `index.css` `@theme inline` font aliases pointing at `--font-dm-sans`, `--font-jetbrains`,
       `--font-instrument` (none exist; the same trap shipped Times New Roman once)
@@ -22,7 +23,7 @@ Line counts as of 2026-12-14 (frontend/src).
 
 ## Fonts (go with the screens that use them)
 - [ ] `Inter` (`--font-sans-src`): app-wide body until every screen migrates
-- [ ] `JetBrains_Mono` (`--font-mono-src`): 53 `var(--font-mono)` refs in aurora/eyebot CSS (the console's went in Phase 8)
+- [ ] JetBrains Mono (`--font-mono-src`): 53 `var(--font-mono)` refs in aurora/eyebot CSS (the console's went in Phase 8)
 - [ ] `Outfit` (`--font-outfit`): login only (Phase 7)
 - [x] `Bricolage_Grotesque` (`--font-bricolage-src`): went with the Studio (Phase 7,
       2026-12-17), its last user. Home stopped using it in Phase 1 and the League in Phase 6.
