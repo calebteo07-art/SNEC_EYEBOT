@@ -21,7 +21,7 @@ from tools.gamification import streak as streak_engine
 from tools.gamification.chest import boost_multiplier
 from tools.gamification.daily_state import RECEIPTS_KEPT, read_daily_state, receipt_mark, record_activity
 from tools.gamification.leaderboard import weekly_tally
-from tools.gamification.league import apply_division_bonus
+from tools.gamification.league import apply_division_bonus, division_multiplier, division_name
 from tools.gamification.quests import todays_topic
 from tools.profile.get_profile import get_profile
 from tools.shared import db
@@ -171,10 +171,25 @@ async def count_tutor_question(student_id: str) -> None:
         log("daily_state_error", student_id=student_id, feature="gamification", detail=str(exc))
 
 
-async def update_profile(student_id: str, *, receipt: str | None = None, **what) -> None:
-    """Store what a student has just done, or raise ProfileNotSaved. `what` is `earned`'s."""
+async def update_profile(student_id: str, *, receipt: str | None = None, **what) -> dict | None:
+    """Store what a student has just done, or raise ProfileNotSaved. `what` is `earned`'s.
+
+    Returns the Lumens it paid and the two multipliers that were on them, for a page to say
+    why the figure is not the one it sent. None when this receipt had already been paid."""
+    pay: dict | None = None
+
+    def work(profile: dict, today: date) -> dict:
+        nonlocal pay
+        boost = boost_multiplier(profile, app_now())
+        fields = earned(profile, today, boost=boost, **what)
+        had, division = int(profile.get("coins_earned") or 0), profile.get("division")
+        pay = {"paid": int(fields.get("coins_earned", had)) - had, "league": division_name(division),
+               "league_multiplier": division_multiplier(division), "boost": boost}
+        return fields
+
     try:
-        await change_profile(student_id, lambda profile, today: earned(profile, today, **what), receipt)
+        await change_profile(student_id, work, receipt)
+        return pay
     except ProfileNotSaved as exc:
         log("profile_update_error", student_id=student_id, feature="profile", detail=str(exc))
         logger.error("profile NOT updated student=%s xp_delta=%s checkin=%s: %s: %s", student_id,
@@ -196,11 +211,13 @@ def earned(
     source: str | None = None,
     one_answer: bool = False,
     finished: bool = False,
+    boost: float | None = None,
 ) -> dict:
     """The columns to store for what was just done, worked out from `profile`. No I/O.
 
     `finished`: a session that ended without a `source`, a deck below its pass mark.
     `one_answer`: `score` is one question (the check-in), not a round of them.
+    `boost`: the chest's multiplier, when the caller has read it. Otherwise it is read here.
 
     Every one is an absolute value, so it is right only for the row it was worked out from:
     change_profile stores it only onto that row."""
@@ -303,8 +320,9 @@ def earned(
     # The boost rides the SAME single multiplier site as the division bonus, and rounds
     # once with it. It is an expiry, not a banked charge, so nothing is consumed here —
     # there is no read-modify-write and therefore no race between concurrent submits.
-    gain = apply_division_bonus(xp_delta + streak_bonus, profile.get("division"),
-                                boost_multiplier(profile, app_now()))
+    if boost is None:
+        boost = boost_multiplier(profile, app_now())
+    gain = apply_division_bonus(xp_delta + streak_bonus, profile.get("division"), boost)
 
     # The daily activity tally — the substrate every Home quest computes from. A tutor question
     # is counted as it is answered (count_tutor_question), so ending the conversation is not

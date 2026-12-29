@@ -13,7 +13,7 @@ import { Coin, Confetti, Cross, Host, Stars, Tick } from "./parts.tsx";
 
 export type Payout =
   | { state: "saving" }
-  | { state: "paid"; lumens: number; cleared: boolean }
+  | { state: "paid"; lumens: number; cleared: boolean; why: string | null }
   | { state: "practice" }
   | { state: "failed" };
 
@@ -71,6 +71,7 @@ export const CurtainCall = forwardRef<HTMLLIElement, CurtainCallProps>(function 
             <span>{p.payout.state === "paid" ? "Paid to you" : p.payout.state === "saving" ? "Saving" : "Paid to you"}</span>
           </li>
         </ul>
+        {saved?.why && <p className="fc-call__line fc-call__why" data-testid="flash-paid-why">{saved.why}</p>}
         {p.payout.state === "practice" && (
           <p className="fc-call__line" data-testid="flash-practice">
             Practice round: this topic is already cleared, so it pays no Lumens.
@@ -83,7 +84,7 @@ export const CurtainCall = forwardRef<HTMLLIElement, CurtainCallProps>(function 
         )}
         {p.rung && !passed && (
           <p className="fc-call__line" data-testid="flash-not-cleared">
-            Not cleared yet: a deck needs 6 out of 10. Drill the ones you missed, then play it again.
+            A deck needs 6 out of 10 to clear. Drill your misses, then play again.
           </p>
         )}
         {p.rung && passed && saved && !saved.cleared && (

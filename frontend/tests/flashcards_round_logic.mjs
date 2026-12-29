@@ -8,7 +8,7 @@ import assert from "node:assert";
 import { startRound, roundReducer } from "../src/components/flashcards/round.ts";
 import {
   roundPassed,
-  tonightsDeck, weakKeys, heatFor, stakeFor, lumensPaid, hostLine,
+  tonightsDeck, weakKeys, heatFor, stakeFor, lumensPaid, payLine, hostLine,
 } from "../src/components/flashcards/rules.ts";
 
 const card = (over = {}) => ({
@@ -129,7 +129,17 @@ assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 140, practice: fa
 assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 9000, practice: false }), 98, "an impossible jump is a stale balance too");
 assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 1338, practice: true }), 0);
 
-// 11) Tonight's deck: asked for, then cards due for review, the first weak spot not cleared,
+// 11) The tally adds up, or one line says why not, from what the server says it used.
+{
+  const pay = (paid, league, league_multiplier, boost) => ({ paid, league, league_multiplier, boost });
+  assert.strictEqual(payLine({ sent: 90, paid: 90, pay: pay(90, "Ember", 1, 1) }), null, "it adds up: nothing to explain");
+  assert.strictEqual(payLine({ sent: 90, paid: 113, pay: pay(113, "Solar", 1.25, 1) }), "90 ×1.25 Solar league");
+  assert.strictEqual(payLine({ sent: 90, paid: 225, pay: pay(225, "Solar", 1.25, 2) }), "90 ×1.25 Solar league ×2 chest boost");
+  assert.strictEqual(payLine({ sent: 90, paid: 180, pay: pay(180, "Ember", 1, 2) }), "90 ×2 chest boost");
+  assert.match(payLine({ sent: 90, paid: 113, pay: null }), /already saved, with your bonus/i, "the first answer was lost, so its reason is too");
+}
+
+// 12) Tonight's deck: asked for, then cards due for review, the first weak spot not cleared,
 //     started, fresh, review.
 {
   const sets = [

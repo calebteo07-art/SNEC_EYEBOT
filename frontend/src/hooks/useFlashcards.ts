@@ -53,7 +53,12 @@ export interface CompleteResponse {
   level: number;
   /** This round earned its deck's star, and the star is stored. */
   cleared?: boolean;
+  /** The topic was already cleared, so the round paid nothing. */
+  practice?: boolean;
+  /** What the server paid and the multipliers it used; null when the round had already been saved. */
+  pay?: DeckPay | null;
 }
+export interface DeckPay { paid: number; league: string; league_multiplier: number; boost: number }
 
 export interface FlashcardSetInfo {
   set_key: string;

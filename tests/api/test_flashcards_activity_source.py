@@ -25,7 +25,7 @@ def test_a_multi_topic_deck_records_exactly_one_flashcard_completion():
     # update_card_sm2 and db.insert_flashcard_attempt are real DB writes the handler
     # fires for every result carrying a card_id / topic_tag -- mocked so this test never
     # touches the (production) database, matching the pattern in test_flashcards_complete.py.
-    with patch("tools.api.routers.student.update_profile", AsyncMock()) as upd, \
+    with patch("tools.api.routers.student.update_profile", AsyncMock(return_value=None)) as upd, \
          patch("tools.api.routers.student.get_profile", AsyncMock(return_value={"xp": 0})), \
          patch("tools.api.routers.student.get_card_states", new_card_states), \
          patch("tools.api.routers.student.update_card_sm2", AsyncMock()), \
@@ -43,7 +43,7 @@ def test_a_multi_topic_deck_records_exactly_one_flashcard_completion():
 
 
 def _post(body, states=new_card_states):
-    with patch("tools.api.routers.student.update_profile", AsyncMock()) as upd, \
+    with patch("tools.api.routers.student.update_profile", AsyncMock(return_value=None)) as upd, \
          patch("tools.api.routers.student.get_profile", AsyncMock(return_value={"xp": 0})), \
          patch("tools.api.routers.student.get_card_states", states), \
          patch("tools.api.routers.student.update_card_sm2", AsyncMock()), \

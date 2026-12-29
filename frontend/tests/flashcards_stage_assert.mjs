@@ -32,7 +32,7 @@
 import assert from "node:assert";
 import { chromium } from "playwright";
 import { seededContext, student, progress } from "./_mocks.mjs";
-import { installFlash, openRack, start, answer, next, play, deck, num } from "./_flash_fixtures.mjs";
+import { installFlash, openRack, start, answer, next, play, deck, num, paidFor } from "./_flash_fixtures.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const b = await chromium.launch();
@@ -251,8 +251,9 @@ await scenario("a round of ten: every press counts once, the combo and the pay a
 
   // The curtain call says what the SERVER paid, and only now does the HUD move.
   assert.match((await text(page, "flash-results-score")).replace(/\s/g, ""), /^8\/10/);
-  assert.strictEqual(await num(page, "flash-paid-total"), 111, "the tally shows the server's figure, not the 120 the page sent");
-  await hudIs(page, hud0 + 111);
+  assert.strictEqual(await num(page, "flash-paid-total"), 132, "the tally shows the server's figure, not the 120 the page sent");
+  assert.strictEqual(await text(page, "flash-paid-why"), "120 ×1.1 Volt league", "and says what the other 12 are");
+  await hudIs(page, hud0 + 132);
   assert.match(await text(page, "flash-drill"), /drill the 2 you missed/i);
   assert.strictEqual(await page.getAttribute(t("flash-stage"), "data-view"), "results");
   assert.match(await text(page, "flash-star"), /glaucoma deck 2 of 5 cleared/i, "8 of 10 clears the deck");
@@ -299,11 +300,12 @@ await scenario("five out of ten clears nothing: no star, no cheer, paid all the 
   await page.waitForTimeout(500);
   assert.strictEqual(await page.locator(t("reward-banner")).filter({ hasText: /first deck down/i }).count(), 0, "a deck I did not clear is not my first cleared deck");
   await clearBanner(page);
-  assert.match(await text(page, "flash-not-cleared"), /not cleared yet/i);
+  assert.match(await text(page, "flash-results"), /not cleared yet/i, "the ribbon says it");
+  assert.match(await text(page, "flash-not-cleared"), /6 out of 10/i, "and the line says what clears a deck");
   assert.strictEqual(await page.locator(t("flash-star")).count(), 0, "no star below the mark");
   assert.doesNotMatch(await text(page, "flash-results"), /\bof 5 cleared/i, "nothing on the call says cleared");
   assert.notStrictEqual(await page.getAttribute(t("flash-stage"), "data-crowd"), "hop", "the audience does not cheer");
-  assert.strictEqual(await num(page, "flash-paid-total"), 111, "what I got right still pays");
+  assert.strictEqual(await num(page, "flash-paid-total"), paidFor(seen.complete[0].xp_delta), "what I got right still pays");
   assert.strictEqual(await goldKey(page), "flash-drill", "the main key is the cards I missed");
   await page.locator(t("flash-drill")).click({ force: true });
   await asking(page);
@@ -376,19 +378,65 @@ await scenario("a failed save says so and pays nothing; Save again twice pays on
   await page.waitForTimeout(400);
   assert.strictEqual(seen.complete.length, 2, `one failed save and one good one, not ${seen.complete.length}`);
   assert.strictEqual(await page.locator(t("flash-save-retry")).count(), 0, "a round that is saved cannot be saved again");
-  assert.strictEqual(await num(page, "flash-paid-total"), 111);
-  await hudIs(page, hud0 + 111);
+  assert.strictEqual(await num(page, "flash-paid-total"), paidFor(seen.complete[1].xp_delta));
+  await hudIs(page, hud0 + paidFor(seen.complete[1].xp_delta));
 });
 
-await scenario("a save the server pays nothing for shows nothing paid, whatever the page sent", { cards: deck(2), pays: 0 }, async (ctx, seen) => {
+await scenario("a save the server pays nothing for shows nothing paid and says why, whatever the page sent", { cards: deck(2), pays: 0 }, async (ctx, seen) => {
+  const page = await openRack(ctx, base);
+  await start(page);
+  await answer(page, 0); await next(page); await answer(page, 0); await next(page);
+  await page.waitForSelector(`${t("flash-results")}[data-payout="practice"]`, { timeout: 10000 });
+  await clearBanner(page);
+  assert.ok(seen.complete[0].xp_delta > 0, "the page did send a figure");
+  assert.strictEqual(await num(page, "flash-paid-total"), 0, "the tally is what the server paid: nothing");
+  assert.match(await text(page, "flash-practice"), /already cleared, so it pays no lumens/i, "and it says why");
+});
+
+// ── The sum on the tally: From cards + Accuracy bonus = Paid to you, or a line that says why. ──
+for (const [name, opts, line] of [
+  ["a chest boost on top of a league", { boost: 2 }, /^(\d+) ×1\.1 Volt league ×2 chest boost$/],
+  ["a chest boost alone", { league: ["Ember", 1], boost: 2 }, /^(\d+) ×2 chest boost$/],
+  ["no bonus at all", { league: ["Ember", 1] }, null],
+]) await scenario(`the tally adds up, or says why not: ${name}`, { cards: deck(2), ...opts }, async (ctx, seen) => {
   const page = await openRack(ctx, base);
   await start(page);
   await answer(page, 0); await next(page); await answer(page, 0); await next(page);
   await page.waitForSelector(`${t("flash-results")}[data-payout="paid"]`, { timeout: 10000 });
   await clearBanner(page);
-  assert.ok(seen.complete[0].xp_delta > 0, "the page did send a figure");
-  assert.strictEqual(await num(page, "flash-paid-total"), 0, "the tally is what my balance moved by: nothing");
+  const sent = seen.complete[0].xp_delta;
+  const cells = await page.locator(".fc-tally li b").allInnerTexts();
+  assert.strictEqual(Number(cells[0]) + Number(cells[1]), sent, "the first two are what the round made");
+  assert.strictEqual(Number(cells[2]), paidFor(sent, opts.league?.[1], opts.boost));
+  if (!line) { assert.strictEqual(await page.locator(t("flash-paid-why")).count(), 0, "it adds up, so nothing is explained"); return; }
+  const why = (await text(page, "flash-paid-why")).match(line);
+  assert.strictEqual(Number(why?.[1]), sent, "the line starts from the sum of the first two");
 });
+for (const [name, right] of [["a cleared deck", 8], ["a deck not cleared", 4]]) {
+  await scenario(`${name} on a short phone: the whole board shows, and the gold key stands under it`, { league: ["Solar", 1.25], boost: 2 }, async (ctx) => {
+    const page = await openRack(ctx, base);
+    await start(page);
+    await play(page, Array.from({ length: 10 }, (_, i) => i < right));
+    await page.waitForSelector(`${t("flash-results")}[data-payout="paid"]`, { timeout: 10000 });
+    await clearBanner(page);
+    const bad = [];
+    for (const [width, height] of [[390, 844], [390, 664], [360, 640], [320, 640]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(250);
+      const m = await page.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        const call = box(".fc-call"), board = box(".fc-board"), key = box(".fc-foot .gm-key--gold");
+        const nav = box(".gm-nav"), floor = nav.top > innerHeight / 2 ? nav.top : innerHeight;
+        return { over: board.bottom - key.top, off: key.top + key.height / 2 - floor, bulbs: call.top - box(".fc-pips .fc-bulb").top, wide: Math.max(board.right, box(".fc-tally").right) - call.right };
+      });
+      if (m.over > 0) bad.push(`${width}x${height}: the gold key covers ${Math.round(m.over)}px of the board`);
+      if (m.off > 0) bad.push(`${width}x${height}: less than half the gold key shows`);
+      if (m.bulbs > 1) bad.push(`${width}x${height}: the result bulbs are cut off by ${Math.round(m.bulbs)}px`);
+      if (m.wide > 1) bad.push(`${width}x${height}: the board is ${Math.round(m.wide)}px wider than the stage`);
+    }
+    assert.deepStrictEqual(bad, []);
+  });
+}
 
 // ── 5 ────────────────────────────────────────────────────────────────────────────
 await scenario("a cleared topic is a practice round: it says so before and after, pays nothing, and lets me pick its rung", { cards: deck(2), pays: 0 }, async (ctx, seen) => {

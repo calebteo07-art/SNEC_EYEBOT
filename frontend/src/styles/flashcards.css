@@ -912,6 +912,8 @@
 .fc-tally b img { width: 26px; height: 26px; object-fit: contain; }
 .fc-tally span { color: var(--ct-ink-700); font: 600 var(--ct-size-12) / 1.2 var(--ct-font-display); letter-spacing: 0.06em; text-transform: uppercase; }
 .fc-call__line { max-width: 34em; color: var(--ct-ink-800); font-size: var(--ct-size-16); }
+/* The sum under the tally, close enough to read as part of it. */
+.fc-call__why { margin-top: calc(-1 * var(--ct-space-1)); color: var(--ct-ink-950); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ── Tablets and upright phones: one column; Iris and the sign share a row above the board. ── */
 @media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
@@ -1013,7 +1015,8 @@
 
   .fc-call { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; padding-bottom: var(--ct-space-3); overflow: hidden auto; }
   .fc-call .fc-board { grid-column: 1; grid-row: 2; align-self: start; margin-top: var(--ct-space-3); }
-  .fc-call .fc-foot { grid-column: 1; grid-row: 3; flex-direction: column; align-items: stretch; }
+  /* As tall as its keys: a shorter row lets them spill up over the board's last line. */
+  .fc-call .fc-foot { grid-column: 1; grid-row: 3; flex-direction: column; align-items: stretch; min-height: max-content; }
   .fc-score { font-size: var(--ct-size-44); }
 }
 /* A phone: the gold key stands on a shelf of its own, and the answers go behind it. */
@@ -1219,6 +1222,21 @@
 }
 .fc-call__line--bad { color: var(--ct-danger-900); font-weight: 600; }
 .fc-call__line .fc-stars { vertical-align: -3px; }
+/* A short phone, upright or on its side: the board closes up, so the sum under the tally never
+   pushes the gold key under the tab bar. */
+@media (max-width: 480px) and (max-height: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .fc-call .fc-board { gap: var(--ct-space-1) var(--ct-space-4); }
+  .fc-call .fc-coach, .fc-call .fc-call__line { font-size: var(--ct-size-16); line-height: 1.3; }
+  .fc-call .fc-call__why { margin-top: 0; }
+}
+@media (max-width: 480px) and (max-height: 700px) {
+  .fc-call { row-gap: var(--ct-space-3); }
+  .fc-call .fc-board { margin-top: var(--ct-space-2); padding: var(--ct-space-4) var(--ct-space-3) var(--ct-space-3); }
+}
+@media (max-width: 359px) {
+  .fc-call .fc-verdict { padding-inline: var(--ct-space-3); font-size: var(--ct-size-19); }
+  .fc-call .fc-call__why { font-size: var(--ct-size-14); }
+}
 /* The pause and leave dialogs stack their keys. */
 .gm[data-screen="flashcards"] .ct-sheet__actions { display: grid; gap: var(--ct-space-3); }
 

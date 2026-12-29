@@ -10,9 +10,12 @@ Every tally has its own assertion. `xp`, `xp_today`, `xp_week` and `coins_earned
 separate writes computed from the same gain, and scaling three of them is a bug nobody
 would notice until a student's weekly rank disagreed with their level.
 """
+from datetime import timedelta
+
 import pytest
 
 from tools.gamification.league import DIVISION_MULTIPLIERS
+from tools.shared.clock import app_now
 
 GOLD = 3          # 1.25x
 DIAMOND = 5       # 2.0x
@@ -37,6 +40,20 @@ async def _run(monkeypatch, profile, **kwargs):
     monkeypatch.setattr(mod.db, "update_profile", _upd)
     await mod.update_profile("s1", **kwargs)
     return writes
+
+
+async def _paid(monkeypatch, profile, **kwargs):
+    mod = _mod()
+
+    async def _get(_sid, **_):
+        return profile
+
+    async def _upd(_sid, **k):
+        pass
+
+    monkeypatch.setattr(mod, "get_profile", _get)
+    monkeypatch.setattr(mod.db, "update_profile", _upd)
+    return await mod.update_profile("s1", **kwargs)
 
 
 def _field(writes, key):
@@ -98,6 +115,16 @@ async def test_the_streak_bonus_scales_too(monkeypatch):
                          "checkin_history": [], "streak": 0},
                         xp_delta=0, checkin_done=True)
     assert _field(writes, "xp") == mod.CHECKIN_BONUS * 2
+
+
+@pytest.mark.asyncio
+async def test_it_says_what_it_paid_and_why(monkeypatch):
+    """The page shows what I scored and what I was paid. Only this write knows what was between."""
+    until = (app_now() + timedelta(minutes=5)).isoformat()
+    paid = await _paid(monkeypatch, {"student_id": "s1", "division": 3, "xp": 10, "boosts": {"xp2x_until": until}}, xp_delta=90)
+    assert paid == {"paid": 225, "league": "Solar", "league_multiplier": 1.25, "boost": 2.0}
+    paid = await _paid(monkeypatch, {"student_id": "s1", "division": None}, xp_delta=90)
+    assert paid == {"paid": 90, "league": "Ember", "league_multiplier": 1.0, "boost": 1.0}
 
 
 @pytest.mark.asyncio

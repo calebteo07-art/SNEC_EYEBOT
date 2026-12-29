@@ -1,6 +1,8 @@
 /* The flashcards rules: what a card is, what it pays and when a pick is right. Moved from the
    old screen (aurora/components/flashcards/types.ts) with every number untouched; the stage
    reads them and decides nothing. Dependency-free, so the logic harness runs it in Node. */
+import type { DeckPay } from "@/hooks/useFlashcards";
+
 export type Difficulty = "easy" | "medium" | "hard";
 export type QType = "single" | "multi";
 
@@ -179,10 +181,10 @@ export function stakeFor(card: Flashcard, combo: number): number {
   return cardPoints(card.difficulty, true, combo + 1);
 }
 
-/** What flies to the HUD at the curtain call. The server decides what a deck pays (it adds
- *  the streak bonus and my division's boost, and pays nothing for a cleared topic), and its
- *  reply carries only my new balance, so the payout is the difference from the balance I had.
- *  Without two balances that can be compared it is what the round sent. */
+/** What flies to the HUD when the reply does not say what was paid: a round saved again after
+ *  its first answer was lost. The server decides what a deck pays (it multiplies by my league
+ *  and a chest boost, and pays nothing for a cleared topic), so the payout is the difference
+ *  from the balance I had. Without two balances that can be compared it is what the round sent. */
 export function lumensPaid(o: { sent: number; before: number | null; after: number | null; practice: boolean }): number {
   if (o.practice) return 0;
   const { sent, before, after } = o;
@@ -192,6 +194,19 @@ export function lumensPaid(o: { sent: number; before: number | null; after: numb
   // A balance that fell, or jumped by more than any boost allows, was read before something
   // else moved it: it proves nothing about this round.
   return paid < 0 || paid > sent * 4 + 50 ? sent : paid;
+}
+
+/** Why the payout is not the cards plus the accuracy bonus, or null when it is. Only from what
+ *  the server says it used; a null `pay` is a round it had already paid. */
+export function payLine(o: { sent: number; paid: number; pay: DeckPay | null }): string | null {
+  const { sent, paid, pay } = o;
+  if (paid <= sent) return null;
+  if (!pay) return "Already saved, with your bonus in it.";
+  const why = [
+    pay.league_multiplier > 1 && `×${pay.league_multiplier} ${pay.league} league`,
+    pay.boost > 1 && `×${pay.boost} chest boost`,
+  ].filter(Boolean);
+  return why.length ? [sent, ...why].join(" ") : null;
 }
 
 export interface DeckSet { topic_key: string; label: string; decks_completed: number; deck_count: number }

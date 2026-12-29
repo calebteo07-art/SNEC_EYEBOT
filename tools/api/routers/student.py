@@ -469,10 +469,18 @@ class FlashcardCompleteRequest(Sent):
     topic_key: str | None = None        # ladder topic (absent for the Mixed deck)
     level: int | None = None            # which rung, 1..DECK_COUNT
 
+class DeckPay(BaseModel):
+    paid: int                           # Lumens this round added to the balance
+    league: str                         # and the two multipliers that were on them
+    league_multiplier: float
+    boost: float                        # the daily chest's, 1.0 when none is running
+
 class FlashcardCompleteResponse(BaseModel):
     xp: int
     level: int
     cleared: bool = False               # this round earned its deck's star, and it is stored
+    practice: bool = False              # the topic was already cleared, so it pays nothing
+    pay: DeckPay | None = None          # None when this round had already been saved
 
 
 @router.post("/api/flashcards/complete", response_model=FlashcardCompleteResponse)
@@ -494,7 +502,8 @@ async def flashcards_complete(
     #    state BEFORE this submission, so clearing the final deck is itself paid and only
     #    the replay after it is free. Server-owned: the client sends an amount but never
     #    decides whether it counts. The Mixed deck sends no topic_key and is never capped.
-    if body.topic_key and len(await _completed_levels(student_id, body.topic_key)) >= DECK_COUNT:
+    practice = bool(body.topic_key) and len(await _completed_levels(student_id, body.topic_key)) >= DECK_COUNT
+    if practice:
         xp_delta = 0
 
     # ── Feed per-topic flashcard accuracy into retention_scores (the mastery signal).
@@ -520,22 +529,24 @@ async def flashcards_complete(
     #    cards already answered today a deck, unless it is the whole deck again.
     passed = sum(r.correct for r in body.results) * 100 >= DECK_PASS_MARK * len(body.results)
     whole_deck = len(body.results) >= DECK_SIZE
-    practice = bool(body.results) and all(r.card_id in answered_today for r in body.results)
-    is_deck = whole_deck or not practice
+    again = bool(body.results) and all(r.card_id in answered_today for r in body.results)
+    is_deck = whole_deck or not again
     clears = bool(body.topic_key and body.level) and whole_deck and passed
     if clears and not first:
         first = {"topic": body.topic_key}
     # ── Pay first. If that is not stored then nothing below is either, so the page can offer
     #    to save again. If it IS stored and only the answer was lost, the receipt is known, and
     #    every write below is one that a second time leaves as it was.
+    pay = None
     if accuracy or xp_delta:
         try:
             # source="flashcards" on this one write only: one cleared deck is ONE completion,
             # and tagging every topic in it would let a three-topic deck clear a three-deck
             # quest. A deck whose results carry no topic_tag (reachable through the API) still
             # counts, because the student still finished it.
-            await update_profile(student_id, **first, xp_delta=xp_delta,
-                                 source="flashcards" if passed and is_deck else None, finished=is_deck, receipt=body.receipt)
+            pay = await update_profile(
+                student_id, **first, xp_delta=xp_delta,
+                source="flashcards" if passed and is_deck else None, finished=is_deck, receipt=body.receipt)
         except ProfileNotSaved:
             raise HTTPException(status_code=503, detail="This deck didn't save. Please try again.")
 
@@ -599,7 +610,7 @@ async def flashcards_complete(
         xp = int(profile.get("xp") or 0)
     except Exception:
         xp = 0
-    return FlashcardCompleteResponse(xp=xp, level=(xp // 500) + 1, cleared=cleared)
+    return FlashcardCompleteResponse(xp=xp, level=(xp // 500) + 1, cleared=cleared, practice=practice, pay=pay)
 
 
 @router.post("/api/flashcards/forfeit", response_model=FlashcardCompleteResponse)

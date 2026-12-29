@@ -37,6 +37,10 @@ export function deck(n = 10, over = {}, { long = false } = {}) {
   }));
 }
 
+/** tools/gamification/league.py's own sum: both multipliers, rounded once. */
+export const VOLT = ["Volt", 1.1];
+export const paidFor = (sent, league = VOLT[1], boost = 1) => Math.floor(sent * league * boost + 0.5);
+
 /** Route the flashcards endpoints for one scenario and count what the page asks for. */
 export async function installFlash(ctx, opts = {}) {
   const seen = { generate: [], complete: [], check: 0, paid: 0, other: [] };
@@ -65,13 +69,15 @@ export async function installFlash(ctx, opts = {}) {
     const sent = r.request().postDataJSON();
     seen.complete.push(sent);
     if (opts.completeFail?.(seen.complete.length)) return r.fulfill(J({ detail: "down" }, 500));
-    // What the server pays is its own business (it adds the streak and league bonuses), so
-    // it is deliberately not what the page sent.
-    seen.paid += typeof opts.pays === "function" ? opts.pays(seen.complete.length) : opts.pays ?? 111;
+    // What the server pays is its own business: it multiplies by the league and a chest boost,
+    // once, and says so. So by default it is not what the page sent.
+    const [league, boost] = [opts.league ?? VOLT, opts.boost ?? 1];
+    const pay = { paid: opts.pays ?? paidFor(sent.xp_delta, league[1], boost), league: league[0], league_multiplier: league[1], boost };
+    seen.paid += pay.paid;
     // The server's own rule: a whole ladder deck with 6 of its 10 right, and the star stored.
     const right = sent.results.filter((x) => x.correct).length;
     const cleared = !!sent.level && sent.results.length >= 10 && right >= 6 && !opts.starFail;
-    return r.fulfill(J({ xp: progress.xp + seen.paid, level: 3, cleared }));
+    return r.fulfill(J({ xp: progress.xp + seen.paid, level: 3, cleared, practice: pay.paid === 0, pay }));
   });
   return seen;
 }

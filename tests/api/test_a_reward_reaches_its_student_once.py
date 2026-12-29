@@ -14,8 +14,9 @@ from httpx import ASGITransport, AsyncClient
 from tests.fake_supabase import SID, FakeSupabase, student
 from tools.api.server import app
 from tools.checkin.question_pool import checkin_pool, question_id
+from tools.flashcards.card_levels import DECK_COUNT
 from tools.flashcards.flashcard_sets import topics_for
-from tools.shared.clock import app_today
+from tools.shared.clock import app_now, app_today
 from tools.shared.jwt_utils import create_access_token
 
 OTHER = "00000000-0000-4000-8000-000000000002"
@@ -108,11 +109,30 @@ async def test_a_page_opened_before_this_change_still_works(store):
 @pytest.mark.asyncio
 async def test_a_deck_saved_again_is_paid_and_logged_once(store):
     first, second = await _post("/api/flashcards/complete", _deck()), await _post("/api/flashcards/complete", _deck())
-    assert first.json() == second.json() == {"xp": 1100, "level": 3, "cleared": True}
+    kept = {"xp": 1100, "level": 3, "cleared": True, "practice": False}
+    assert first.json() == {**kept, "pay": {"paid": 100, "league": "Ember", "league_multiplier": 1.0, "boost": 1.0}}
+    assert second.json() == {**kept, "pay": None}, "the second pays nothing, so it has no reason to give"
     row = store.row(SID)
     assert row["daily_state"]["activity"]["flashcards"] == 1 and row["session_count"] == 1
     assert len(store.tables["flashcard_attempts"]) == len(CARDS)
     assert len(store.tables["flashcard_deck_progress"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_deck_says_which_bonuses_it_was_paid_with(store):
+    store.row(SID).update(division=2, boosts={"xp2x_until": (app_now() + timedelta(minutes=5)).isoformat()})
+    pay = (await _post("/api/flashcards/complete", _deck())).json()["pay"]
+    assert pay == {"paid": 220, "league": "Volt", "league_multiplier": 1.1, "boost": 2.0}
+    assert store.row(SID)["xp"] == 1000 + pay["paid"], "the figure is what went into the balance"
+
+
+@pytest.mark.asyncio
+async def test_a_topic_already_cleared_says_it_was_practice(store):
+    store.tables["flashcard_deck_progress"] = [
+        {"student_id": SID, "topic_key": TOPIC, "level": n} for n in range(1, DECK_COUNT + 1)]
+    reply = (await _post("/api/flashcards/complete", _deck())).json()
+    assert reply["practice"] is True and reply["pay"]["paid"] == 0
+    assert store.row(SID)["xp"] == 1000
 
 
 @pytest.mark.asyncio

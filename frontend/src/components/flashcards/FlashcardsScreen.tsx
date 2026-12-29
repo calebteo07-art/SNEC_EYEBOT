@@ -29,7 +29,7 @@ import { cue } from "@/lib/feedback.ts";
 import { oneTimeId, sendForfeit } from "@/lib/rewards";
 import {
   type Difficulty, type Flashcard, comboCallout, comboMultiplier, heatFor, hostLine, isRenderableCard,
-  lumensPaid, roundPassed, sessionBonus, tonightsDeck, weakKeys,
+  lumensPaid, payLine, roundPassed, sessionBonus, tonightsDeck, weakKeys,
 } from "./rules.ts";
 import { roundReducer, startRound, type RoundAction, type RoundState } from "./round.ts";
 import { TAUNTS } from "./taunts.ts";
@@ -228,8 +228,12 @@ export function FlashcardsScreen() {
     }, {
       onSuccess: (d) => {
         balance.current = d.xp > 0 ? d.xp : null;
-        setPayout(practice ? { state: "practice" }
-          : { state: "paid", lumens: lumensPaid({ sent, before, after: d.xp, practice }), cleared: d.cleared === true });
+        const lumens = d.pay?.paid ?? lumensPaid({ sent, before, after: d.xp, practice });
+        // The server has the last word on practice: another tab may have cleared the topic since.
+        setPayout(practice || (d.practice && lumens === 0) ? { state: "practice" } : {
+          state: "paid", lumens, cleared: d.cleared === true,
+          why: d.pay === undefined ? null : payLine({ sent, paid: lumens, pay: d.pay }),
+        });
       },
       onError: () => { saved.current = false; setPayout({ state: "failed" }); },
     });
