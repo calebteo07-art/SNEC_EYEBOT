@@ -4,7 +4,7 @@
    Some stations mark no critical step. The debrief and the downloaded report both read that as
    "Safety check passed", though nothing had been checked. */
 import assert from "node:assert";
-import { passLine, safetyRead } from "../src/aurora/lib/safetyRead.ts";
+import { debriefTitle, passLine, safetyRead } from "../src/aurora/lib/safetyRead.ts";
 import { buildSessionHtml } from "../src/aurora/lib/sessionExport.ts";
 
 const none = safetyRead(null, []);
@@ -26,6 +26,11 @@ assert.strictEqual(passLine(78, 60, null), "You passed this consult.");
 assert.ok(!/you passed/i.test(passLine(86, 60, false)) && /critical step/.test(passLine(86, 60, false)));
 assert.strictEqual(passLine(48, 60, false), "12 more to pass.");
 assert.strictEqual(passLine(60, 60, true), "You passed this consult.");
+
+// The debrief's title says how it went: a fail read "Consult complete" on the same gold as a pass.
+for (const safe of [true, null]) assert.strictEqual(debriefTitle(60, 60, safe), "Consult complete");
+for (const safe of [true, null, false]) assert.strictEqual(debriefTitle(59, 60, safe), "Not passed yet");
+assert.strictEqual(debriefTitle(86, 60, false), "Critical step missed", "the marks clear it, so it is not called a fail either");
 
 const report = (safe, missedCritical = []) => buildSessionHtml({
   meta: { caseId: "C1", caseTitle: "t", patientName: "p", patientAge: 50, topic: "Red eye", difficulty: "beginner", studentName: "s", dateStr: "d" },

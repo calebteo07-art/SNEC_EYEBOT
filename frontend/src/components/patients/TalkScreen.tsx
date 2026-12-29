@@ -174,6 +174,8 @@ export function TalkScreen() {
         lumensSaved={c.lumensSaved}
         saved={saved}
         onSave={save}
+        deck={c.deck}
+        onAgain={() => window.location.reload()} // the attempt is graded and cleared, so this starts a new one
         onMore={() => c.requestLeave("/cases")}
         onHome={() => c.requestLeave("/homepage")}
       />

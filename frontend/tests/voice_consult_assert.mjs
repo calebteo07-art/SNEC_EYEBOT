@@ -680,6 +680,8 @@ try {
     check((await page.locator(T("submit-key")).count()) === 0 && (await page.locator(T("mic-key")).count()) === 0, "after the debrief nothing is left that could post");
     const snap = await page.evaluate(() => sessionStorage.getItem("eyebot_station_v1_C001"));
     check(snap === null, "a graded consult leaves no snapshot to resume");
+    check(/^consult complete$/i.test(await text(page, "debrief-title")) && (await page.locator(`${T("debrief")} .gm-key--gold`).innerText()).toLowerCase() === "more patients"
+      && (await page.locator(`${T("debrief-again")}, ${T("debrief-cards")}`).count()) === 0, "a pass moves on: the gold key is More patients, and nothing is offered again", await text(page, "debrief-title"));
     await press(page, "debrief-more");
     await page.waitForURL(/\/cases$/, { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(400);
@@ -708,6 +710,41 @@ try {
     const unsafe = await text(page, "debrief");
     check((await text(page, "verdict")) === "Not yet safe" && /Critical step missed: Confirm the patient's identity/.test(unsafe) && !/you passed/i.test(unsafe),
       "a high score with a critical step missed is not called a pass", unsafe.replace(/\s+/g, " ").slice(0, 200));
+    check(/^critical step missed$/i.test(await text(page, "debrief-title")) && (await page.locator(`${T("debrief")} .gm-ribbon--gold`).count()) === 0,
+      "nor does its title or its ribbon read as one", await text(page, "debrief-title"));
+    await ctx.close();
+  }
+
+  // ── 7b2. A failed patient leads back to the patient, or to the cards. ──
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const at = `${viewport.width}x${viewport.height}`;
+    const { ctx, page, net, errors, forfeits } = await boot(b, {
+      viewport,
+      grade: { result: { ...GRADE.result, score_100: 31, verdict: "Keep practising" }, lumens_awarded: 0, deck: { key: "ocular_emergencies", label: "Ocular Emergencies" } },
+    });
+    await start(page);
+    await waitFloor(page, "you");
+    await press(page, "end-key");
+    await page.waitForSelector(T("handover"));
+    await page.locator(T("handover-findings")).fill("Nothing abnormal found.");
+    await page.locator(T("handover-recommendation")).fill("Routine, patient follows appointment time.");
+    await press(page, "submit-key");
+    await page.waitForSelector(T("debrief"), { timeout: 10000 });
+    await closeRewards(page);
+    const failed = await text(page, "debrief");
+    check(/^not passed yet$/i.test(await text(page, "debrief-title")) && (await page.locator(`${T("debrief")} .gm-ribbon--gold`).count()) === 0 && /29 more to pass/.test(failed),
+      `${at}: a fail is not titled like a pass`, failed.replace(/\s+/g, " ").slice(0, 120));
+    const gold = await page.locator(`${T("debrief")} .gm-key--gold`).allInnerTexts();
+    check(same(gold.map((g) => g.trim().toLowerCase()), ["same patient again"]), `${at}: the one gold key is the same patient again`, gold.join(","));
+    check((await page.locator(T("debrief-cards")).getAttribute("href")) === "/flashcards?topic=ocular_emergencies" && /Ocular Emergencies/.test(failed), `${at}: and the cards for it are one press away`);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const keys = await page.locator(".pt-card__keys .gm-key").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, b: r.bottom, h: r.height }; }));
+    check(wide <= 0 && keys.length === 3 && keys.every((k) => k.l >= 0 && k.r <= viewport.width && k.b <= viewport.height && k.h >= 44), `${at}: its three keys stay on the screen`, JSON.stringify({ wide, keys }));
+    await press(page, "debrief-again");
+    await page.waitForSelector(T("consult-before"), { timeout: 30000 });
+    check((await page.locator(T("debrief")).count()) === 0 && net.submit.length === 1 && (await forfeits()) === 0 && page.url().endsWith("/cases/C001/talk"),
+      `${at}: pressing it is the same patient from the start, and charges nothing`, `${page.url()} submits ${net.submit.length}`);
+    check(errors.length === 0, `${at}: no page error`, errors.join(" | "));
     await ctx.close();
   }
 

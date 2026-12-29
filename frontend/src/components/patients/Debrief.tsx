@@ -4,7 +4,7 @@
  * buckets and their maths, the safety line, the Lumens. Nothing is recomputed, so a spoken
  * consult's debrief can never disagree with the typed station's for the same grade. */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { passLine, safetyRead } from "@/aurora/lib/safetyRead";
+import { debriefTitle, passLine, safetyRead } from "@/aurora/lib/safetyRead";
 import { scoreBuckets, type BucketSource } from "@/aurora/lib/scoreBuckets";
 import { flyLumens } from "@/components/game/flight.ts";
 import { GameKey } from "@/components/game/GameKey.tsx";
@@ -27,6 +27,10 @@ export interface DebriefProps {
   lumensSaved: boolean;
   saved: boolean;
   onSave: () => void;
+  /** The cards that teach this station, or null when no deck does. */
+  deck: { key: string; label: string } | null;
+  /** The same patient from the start: a new attempt. */
+  onAgain: () => void;
   onMore: () => void;
   onHome: () => void;
 }
@@ -67,7 +71,9 @@ export function Debrief(p: DebriefProps) {
   return (
     <div className="pt-doc" data-testid="debrief">
       <section className="gm-panel pt-card pt-card--wide" data-tone={TONE[p.result.verdict] ?? "ok"} aria-labelledby="pt-debrief-title">
-        <h1 className="gm-ribbon gm-ribbon--gold pt-card__ribbon" id="pt-debrief-title">Consult complete</h1>
+        <h1 className={`gm-ribbon ${passed ? "gm-ribbon--gold " : ""}pt-card__ribbon`} id="pt-debrief-title" data-testid="debrief-title">
+          {debriefTitle(score, PASS, p.result.safe)}
+        </h1>
 
         <div className="pt-score">
           <p className="pt-score__num">
@@ -135,6 +141,13 @@ export function Debrief(p: DebriefProps) {
         ) : null}
         {c?.focus ? <p className="pt-focus"><b>One thing for next time:</b> {c.focus}</p> : null}
 
+        {!passed && p.deck ? (
+          <div className="pt-save">
+            <GameKey data-testid="debrief-cards" href={`/flashcards?topic=${p.deck.key}`}>Practise the cards</GameKey>
+            <p>{p.deck.label}: what this patient was testing.</p>
+          </div>
+        ) : null}
+
         <div className="pt-save">
           <GameKey data-testid="save-session" disabled={p.saved} onClick={p.onSave}>
             <Glyph name={p.saved ? "tick" : "chart"} />
@@ -149,7 +162,9 @@ export function Debrief(p: DebriefProps) {
 
         <div className="pt-card__keys">
           <GameKey tone="cream" data-testid="debrief-home" onClick={p.onHome}>Home</GameKey>
-          <GameKey tone="gold" size="lg" data-testid="debrief-more" onClick={p.onMore}>More patients</GameKey>
+          {/* After a fail the way on is the same patient; the gold key says so. */}
+          <GameKey tone={passed ? "gold" : "blue"} size={passed ? "lg" : "md"} data-testid="debrief-more" onClick={p.onMore}>More patients</GameKey>
+          {passed ? null : <GameKey tone="gold" size="lg" data-testid="debrief-again" onClick={p.onAgain}>Same patient again</GameKey>}
         </div>
       </section>
     </div>

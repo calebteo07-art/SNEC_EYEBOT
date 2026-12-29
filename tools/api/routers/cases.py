@@ -24,7 +24,9 @@ from tools.shared import db
 from tools.shared.audit_log import log as audit_log
 from tools.shared.gemini_client import ask, stream_ask, MOCK_MODE, MODEL
 from tools.shared.jwt_utils import get_current_user, require_ai_access, CurrentUser
+from tools.cases.station_deck import deck_for
 from tools.cases.topic_sets import resolve_set, sets_for, label_for, case_visible
+from tools.flashcards.flashcard_sets import label_for as deck_label
 from tools.cases.tier_gate import build_census, evaluate
 from tools.cases.resolve_checklist import (
     resolve_procedure_name, build_rubric_checklist, is_tally_sheet,
@@ -314,6 +316,10 @@ class Flashcard(BaseModel):
     back: str
     topic_tag: str
 
+class StationDeck(BaseModel):
+    key: str
+    label: str
+
 class CaseSubmitResponse(BaseModel):
     result: DomainScore
     cards: list[Flashcard]
@@ -326,6 +332,8 @@ class CaseSubmitResponse(BaseModel):
     # False when Lumens were due and could not be stored: lumens_awarded is then 0, and the
     # page must not explain that zero as "nothing new to earn".
     lumens_saved: bool = True
+    # The flashcard deck that teaches this station, or None when none does.
+    deck: StationDeck | None = None
 
 class ChecklistStepModel(BaseModel):
     step_number: int
@@ -1638,6 +1646,7 @@ async def _grade_submission(student_id: str, case_id: str, case: dict, body: Cas
         # so a scorer that predates it degrades to an empty explanation, never a 500.
         "breakdown": score.get("breakdown", {}),
     })
+    deck = deck_for(case)
     return CaseSubmitResponse(
         result=DomainScore(**domain_fields),
         cards=[Flashcard(**c) for c in cards],
@@ -1648,6 +1657,7 @@ async def _grade_submission(student_id: str, case_id: str, case: dict, body: Cas
         per_phase=[PhaseSummary(**p) for p in per_phase],
         lumens_awarded=award if paid else 0,
         lumens_saved=paid or award == 0,
+        deck=StationDeck(key=deck, label=deck_label(case.get("role") or "OA", deck)) if deck else None,
     )
 
 

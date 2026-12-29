@@ -1083,7 +1083,11 @@ planned for the station.
    each with a dictate key and a keyboard. SUBMIT grades it; BACK returns to the patient.
 5. **Debrief.** The score counts up to the server's `/100`, with its verdict, the pass line,
    the safety line, the three buckets and the coach's lists; Lumens the server awarded fly
-   to the HUD; the one-time report download is kept.
+   to the HUD; the one-time report download is kept. **Amended 2026-12-29 (my call):** only a
+   pass has the gold ribbon, "Consult complete", and More patients as its gold key. A fail is
+   titled "Not passed yet", and marks over the line with a critical step missed "Critical step
+   missed", both on the blue ribbon. The gold key is then Same patient again, a new attempt
+   from the start, and the deck that teaches the station is one press away.
 
 **Speech, decided on evidence.**
 - **No paid service.** Listening is the browser's `SpeechRecognition`; the voice is

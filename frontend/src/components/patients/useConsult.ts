@@ -168,6 +168,7 @@ export function useConsult(caseId: string) {
   const [coaching, setCoaching] = useState<Coaching | null>(null);
   const [lumens, setLumens] = useState(0);
   const [lumensSaved, setLumensSaved] = useState(true);
+  const [deck, setDeck] = useState<{ key: string; label: string } | null>(null);
   const submitLatch = useRef(false);
   const dictation = useRef<SpeechHandle | null>(null);
 
@@ -807,7 +808,7 @@ export function useConsult(caseId: string) {
         }),
       });
       if (!res.ok) { setSubmitError(submitErrorMessage(res.status, await refusalReason(res))); submitLatch.current = false; return; }
-      const data = (await res.json().catch(() => null)) as { result?: DomainResult; coaching?: Coaching; lumens_awarded?: number; lumens_saved?: boolean; status?: number } | null;
+      const data = (await res.json().catch(() => null)) as { result?: DomainResult; coaching?: Coaching; lumens_awarded?: number; lumens_saved?: boolean; deck?: { key: string; label: string } | null; status?: number } | null;
       // A slow grade has already answered 200 to keep the line open, so a failure is in the
       // reply itself. One that was cut off is a failure too, and submitting again is safe.
       if (!data?.result) { setSubmitError(submitErrorMessage(data?.status ?? 500)); submitLatch.current = false; return; }
@@ -816,6 +817,7 @@ export function useConsult(caseId: string) {
       setCoaching(data.coaching ?? null);
       setLumens(data.lumens_awarded ?? 0);
       setLumensSaved(data.lumens_saved ?? true);
+      setDeck(data.deck ?? null);
       setPhase("graded");
       clearStation(caseId, store);
       // Home greets a finished consult once (HomeLobby reads and clears this).
@@ -991,7 +993,7 @@ export function useConsult(caseId: string) {
     canSkip: canSkip(turn.turn, attempts, !!result), skipping,
     clock,
     findings, recommendation, setFindings, setRecommendation, dictating, submitting, submitError,
-    result, coaching, lumens, lumensSaved,
+    result, coaching, lumens, lumensSaved, deck,
     leaveConfirm,
     start, pressMic, toggleTyping, switchMode, send, end, backToPatient, dictate, submit,
     performAction, cancelProcedure, skipStep,

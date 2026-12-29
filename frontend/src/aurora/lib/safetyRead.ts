@@ -10,6 +10,12 @@ export function passLine(score: number, mark: number, safe: boolean | null): str
   return safe === false ? "Your marks clear it, but you missed a critical step." : "You passed this consult.";
 }
 
+/** The debrief's title. Only a pass is a consult complete. */
+export function debriefTitle(score: number, mark: number, safe: boolean | null): string {
+  if (score < mark) return "Not passed yet";
+  return safe === false ? "Critical step missed" : "Consult complete";
+}
+
 export function safetyRead(safe: boolean | null, missedCritical: string[]): SafetyRead {
   if (safe === null) {
     return { tone: "none", word: "Not checked", note: "this station marks no critical step",
