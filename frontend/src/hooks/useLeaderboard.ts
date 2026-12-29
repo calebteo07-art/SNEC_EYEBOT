@@ -73,6 +73,10 @@ export function useLeaderboard(role?: string | null) {
       // A body without its entries list is not a board. Failing here gives the League its
       // error plate and Try again; passing it on crashed the whole shell.
       if (!Array.isArray(body?.entries)) throw new Error("leaderboard: no entries");
+      // When the server cannot read the cohort it answers 200 with nobody in it. A real board
+      // always carries the multiplier ladder, so no ladder means the read failed, not that
+      // nobody is racing.
+      if (!body.entries.length && !body.division_multipliers?.length) throw new Error("leaderboard: unread");
       return body;
     },
     staleTime: 60_000,

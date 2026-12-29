@@ -21,16 +21,13 @@
 }
 
 /* ── What stands outside a screen, in that screen's face. ──
-   The offline banner and the command palette are drawn outside every screen's root, so they
-   inherit the body's font: Inter, the old shell's face, which a redesigned screen never
-   loads. Each used to fetch it when it first showed, and the banner shows when nothing can
-   be fetched. The component asks `craftedFace` (components/game/screens.ts) about the
-   route and writes this class, so the face is right from the first frame, before the
-   screen's own root has mounted. On the sign-in the banner does not write the class and
-   stays in the faces that screen has loaded; the palette opens only inside the shell, over
-   a redesigned screen, and always writes it (its face is set here alone). The palette's key hints are the
-   first mono glyphs on most screens, so opening it fetches Atkinson Mono (17.8 kB) where
-   it used to fetch JetBrains Mono (31.3 kB). tests/outside_faces_assert.mjs holds it. */
+   The command palette is drawn outside every screen's root, so it would inherit the body's
+   font: Inter, the old shell's face, which a redesigned screen never loads. It opens only
+   inside the shell, over a redesigned screen, and always writes this class (its face is set
+   here alone). Its key hints are the first mono glyphs on most screens, so opening it fetches
+   Atkinson Mono (17.8 kB) where it used to fetch JetBrains Mono (31.3 kB). The "Signal lost"
+   pill names its own face (.gm-pill, and .lc-signal-top--signin in lost.css).
+   tests/outside_faces_assert.mjs holds it. */
 .ct-face,
 .ct-face .aurora-palette-input { font-family: var(--ct-font-text); }
 .ct-face .aurora-palette-hint { font-family: var(--ct-font-code); }

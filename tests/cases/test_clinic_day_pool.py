@@ -19,6 +19,8 @@ import threading
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from tools.api.server import app
@@ -77,7 +79,7 @@ def _get(account="student", student_role="OA", progress=None, calls=None, thread
          patch.dict("tools.api.shared._case_cache", {}, clear=True), \
          patch.dict("tools.api.routers.cases._DAY_MISSING", {}, clear=True), \
          patch("tools.api.routers.cases.get_case_progress", new=read_progress), \
-         patch("tools.api.routers.cases.read_checklist_by_name", side_effect=_lookup(calls, threads)):
+         patch("tools.api.routers.cases.get_checklist_by_name", side_effect=_lookup(calls, threads)):
         client = TestClient(app)
         cookies = {"eyebot_token": create_access_token("stu-day", account, student_role)}
         return client.get("/api/cases/day", cookies=cookies)
@@ -113,7 +115,7 @@ def test_a_case_the_tier_gate_has_unlocked_is_in():
          patch.dict("tools.api.shared._case_cache", {}, clear=True), \
          patch("tools.api.routers.cases.get_case_progress", new=AsyncMock(return_value=done)), \
          patch("tools.api.routers.cases.get_profile", new=AsyncMock(return_value={"role": "OA"})), \
-         patch("tools.api.routers.cases.read_checklist_by_name", side_effect=_lookup([], [])):
+         patch("tools.api.routers.cases.get_checklist_by_name", side_effect=_lookup([], [])):
         client = TestClient(app)
         cookies = {"eyebot_token": create_access_token("stu-day", "student", "OA")}
         listed = {c["case_id"]: c["locked"] for c in client.get("/api/cases", cookies=cookies).json()["cases"]}
@@ -158,7 +160,7 @@ def _with(lookup, progress=None, student_role="OA", missing=None):
          patch.dict("tools.api.shared._case_cache", {}, clear=True), \
          patch.dict("tools.api.routers.cases._DAY_MISSING", missing if missing is not None else {}, clear=True), \
          patch("tools.api.routers.cases.get_case_progress", new=progress_read), \
-         patch("tools.api.routers.cases.read_checklist_by_name", side_effect=lookup):
+         patch("tools.api.routers.cases.get_checklist_by_name", side_effect=lookup):
         client = TestClient(app)
         return client.get("/api/cases/day", cookies={"eyebot_token": create_access_token("stu-day", "student", student_role)})
 
@@ -191,7 +193,7 @@ def test_a_name_the_database_does_not_have_is_not_asked_for_again():
          patch.dict("tools.api.shared._case_cache", {}, clear=True), \
          patch.dict("tools.api.routers.cases._DAY_MISSING", {}, clear=True), \
          patch("tools.api.routers.cases.get_case_progress", new=AsyncMock(return_value={})), \
-         patch("tools.api.routers.cases.read_checklist_by_name", side_effect=_lookup(calls, [])):
+         patch("tools.api.routers.cases.get_checklist_by_name", side_effect=_lookup(calls, [])):
         client = TestClient(app)
         first = client.get("/api/cases/day", cookies=token)
         asked_first = sorted(calls)
@@ -217,11 +219,6 @@ def test_a_checklist_with_a_step_that_cannot_be_read_leaves_its_cases_out():
         return DB.get(name)
     assert _ids(_with(odd)) == []
     assert _ids(_with(lambda name: {"procedure_name": name, "steps": None})) == []
-
-
-def test_a_progress_read_that_fails_leaves_the_gate_shut():
-    done = AsyncMock(side_effect=RuntimeError("away"))
-    assert _ids(_with(_lookup([], []), progress=done)) == ["oa_easy", "oa_easy_2"]
 
 
 def test_a_student_with_no_role_in_the_token_gets_the_first_pool():
@@ -298,6 +295,21 @@ def test_a_query_the_database_fails_is_a_503_and_no_name_is_held_as_missing():
     assert held == [], "a read that failed was taken for a checklist the database does not have"
 
 
+def test_progress_that_could_not_be_read_is_a_503_and_not_a_day_of_beginner_cases():
+    # Read as empty, it locked every case the student had unlocked and served a day of
+    # foundational patients as if that were all they had: the list answers 503, so does this.
+    calls = []
+    with patch("tools.api.routers.cases.list_available_cases", return_value=list(CASES)), \
+         patch("tools.api.routers.cases.load_case", side_effect=lambda cid: CASES[cid]), \
+         patch.dict("tools.api.shared._case_cache", {}, clear=True), \
+         patch.dict("tools.api.routers.cases._DAY_MISSING", {}, clear=True), \
+         patch("tools.api.routers.cases.get_case_progress", new=AsyncMock(side_effect=RuntimeError("timeout"))), \
+         patch("tools.api.routers.cases.get_checklist_by_name", side_effect=_lookup(calls, [])):
+        r = TestClient(app).get("/api/cases/day", cookies={"eyebot_token": create_access_token("stu-day", "student", "OA")})
+    assert r.status_code == 503, r.text
+    assert calls == [], "no checklist is read for a day that cannot be planned"
+
+
 def test_a_client_that_cannot_be_made_is_a_503_and_no_name_is_held_as_missing():
     def no_client():
         raise RuntimeError("no connection")
@@ -326,11 +338,12 @@ def test_after_a_failed_read_the_next_one_serves_the_pool():
     assert _ids(second) == ["oa_easy", "oa_easy_2"], "the failed read was held against the next one"
 
 
-def test_the_stations_lookup_still_answers_none_when_the_read_fails():
-    # Its other callers (the station, the checklist route) fall back to the case's rubric
-    # on None and log it: that is theirs to keep.
+def test_the_lookup_raises_when_the_read_fails():
+    # One lookup serves the day and the stations, and neither takes a failed read for
+    # "has none": a station would mark against its rubric, which is another set of steps.
     from tools.kb import search
     with patch.dict("tools.kb.search._CHECKLIST_CACHE", {}, clear=True), \
          patch.object(search, "_SUPABASE_ENABLED", True), \
          patch("tools.kb.supabase_client.get_client", return_value=_Database(fail=True)):
-        assert search.get_checklist_by_name("Distance Vision") is None
+        with pytest.raises(Exception):
+            search.get_checklist_by_name("Distance Vision")

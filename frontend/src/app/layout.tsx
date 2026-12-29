@@ -11,7 +11,7 @@ import { Providers } from "./providers";
    The three below are from before the redesign. The sign-in draws them, and so does the
    change-password card, which can open over any screen. The body's font is
    still Inter, so what is drawn outside a redesigned screen's root inherits it unless it
-   is given that screen's face: the offline banner, the tour and the command palette are
+   is given that screen's face: the "Signal lost" strip, the tour and the command palette are
    (tests/outside_faces_assert.mjs); the password card and the error screen are not yet.
    None is on every page, so none is preloaded: a page fetches one when its first glyph is drawn, and shows the fallback
    until then. The files are the latin ones next/font/google served, and each weight is

@@ -6,12 +6,14 @@ hold the single worker. conftest resets the counters between tests.
 """
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tools.api.server import app
 from tools.shared.jwt_utils import create_access_token
 
 client = TestClient(app)
+pytestmark = pytest.mark.usefixtures("cohort_read_each_visit")
 
 
 def _cookie(sub: str) -> dict:

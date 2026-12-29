@@ -212,6 +212,47 @@ CRAFT_STATES.push(
   { route: "/leaderboard", state: "monday", vps: ["phone"], ...league("monday") },
   { route: "/leaderboard", state: "ember", vps: ["phone"], ...league("ember") },
 );
+/* "After hours" (docs/design-locks.md, "404, error and empty states"): the 404, the crash, a door
+   card failed and empty, a slip and the staff note. lost_assert drives every other failure; these
+   are one of each piece. Breaking a read is what the audit is of, so `expects` names what that
+   breakage itself logs: the path that was broken on purpose, or the crash's own lines. An error
+   from anywhere else still fails. */
+const down = (r) => r.fulfill(J({ detail: "down" }, 500));
+const shows = (id) => (page) => page.waitForSelector(`[data-testid="${id}"]`, { timeout: 30000 });
+CRAFT_STATES.push(
+  { route: "/no/such/room", state: "404", enter: shows("lost"), expects: /\/no\/such\/room$/ },
+  {
+    route: "/homepage", state: "crash", enter: shows("crash"), expects: /^\[EyeBot [0-9A-F]{6}\]|^TypeError/,
+    setup: (ctx) => ctx.route("**/api/home", (r) => r.fulfill(J({ quests: [null], chest: null, boost: null, league: null }))),
+  },
+  { route: "/cases", state: "failed", enter: shows("cases-failed"), expects: /\/api\/cases$/, setup: (ctx) => ctx.route("**/api/cases", down) },
+  { route: "/cases", state: "empty", enter: shows("cases-empty"), setup: (ctx) => ctx.route("**/api/cases", (r) => r.fulfill(J({ cases: [] }))) },
+  { route: "/leaderboard", state: "failed", enter: shows("league-failed"), expects: /\/api\/leaderboard$/, setup: (ctx) => ctx.route("**/api/leaderboard**", down) },
+  // The line animates in first, like the other check-in states: audit it at rest.
+  { route: "/checkin", state: "failed", enter: async (page) => { await shows("checkin-failed")(page); await page.waitForTimeout(600); }, expects: /\/api\/checkin\/question$/, setup: (ctx) => ctx.route("**/api/checkin/question", down) },
+  { route: "/admin/no-such-page", state: "staff 404", user: admin, enter: shows("staff-note"), expects: /\/admin\/no-such-page$/ },
+);
+/* The first login (docs/design-locks.md, "Bring it into focus", 2026-12-29): the tour's chart, a
+   wrong answer, the board answered, the last stop, and the forced password card before it.
+   tour_assert walks the tour itself. */
+const firstLogin = (mustChange) => async (ctx) => {
+  await ctx.addInitScript(() => { try { localStorage.removeItem("eyebot_tour_seen"); } catch {} });
+  await ctx.route("**/api/avatar", (r) => r.fulfill(J({ config: {}, axes: {}, customized: false })));
+  if (mustChange) await ctx.route("**/api/auth/me", (r) => r.fulfill(J({ ...student, must_change: true })));
+};
+const tourTo = (keys) => async (page) => {
+  await page.waitForSelector('[data-testid="tour-pinhole"]', { timeout: 30000 });
+  for (const key of keys) await page.locator(`[data-testid="${key}"]`).click({ force: true });
+  await page.waitForTimeout(1500); // the lens turns and the chart sharpens: audit the resting stop
+};
+const TO_BOARD = ["tour-pinhole", "tour-next", "tour-answer-0", "tour-next", "tour-ask-0"];
+CRAFT_STATES.push(
+  { route: "/homepage", state: "tour, chart", setup: firstLogin(false), enter: tourTo([]) },
+  { route: "/homepage", state: "tour, wrong answer", setup: firstLogin(false), enter: tourTo(["tour-pinhole", "tour-next", "tour-answer-3"]) },
+  { route: "/homepage", state: "tour, board", setup: firstLogin(false), enter: tourTo(TO_BOARD) },
+  { route: "/homepage", state: "tour, your turn", setup: firstLogin(false), enter: tourTo([...TO_BOARD, "tour-next"]) },
+  { route: "/homepage", state: "set your password", setup: firstLogin(true), enter: shows("password-card") },
+);
 /* The staff room (docs/design-locks.md, "The staff room", 2026-12-16): every /admin route, as an
    admin so Accounts and Audit render, waiting until the room has read its data. */
 const roomReady = async (page) => {
@@ -225,7 +266,7 @@ const SCREENS = [...CRAFT_ROUTES.map((route) => (route === "/flashcards" ? { rou
 const METADATA_ROUTES = [
   "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001/talk", "/flashcards",
   "/leaderboard", "/studio", "/admin", "/admin/students", "/admin/students/S001", "/admin/topics",
-  "/admin/accounts", "/admin/audit", "/craft", "/vision", "/cases/day",
+  "/admin/accounts", "/admin/audit", "/craft", "/vision", "/cases/day", "/no/such/room", "/admin/no-such-page",
 ];
 const VIEWPORTS = [
   { tag: "phone", width: 390, height: 844, coarse: true },
@@ -267,7 +308,7 @@ check(distinct.size === METADATA_ROUTES.length, "every route has its own <title>
 
 /* ── 2. The per-viewport audit. ── */
 const b = await chromium.launch();
-for (const { route, state, enter, init, setup, user, vps } of SCREENS) {
+for (const { route, state, enter, init, setup, user, vps, expects } of SCREENS) {
   const name = state ? `${route} (${state})` : route;
   for (const vp of VIEWPORTS.filter((v) => !vps || vps.includes(v.tag))) {
     const at = `${name} @ ${vp.tag}`;
@@ -277,7 +318,7 @@ for (const { route, state, enter, init, setup, user, vps } of SCREENS) {
     if (setup) await setup(ctx);
     const page = await ctx.newPage();
     const errors = [];
-    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    page.on("console", (m) => { if (m.type() === "error") errors.push(/^Failed to load resource/.test(m.text()) ? `${m.text()} ${m.location().url}` : m.text()); });
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.goto(base + route, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
@@ -286,7 +327,8 @@ for (const { route, state, enter, init, setup, user, vps } of SCREENS) {
     await page.waitForTimeout(400);
     if (CANARY) await plantCanaries(page);
 
-    check(errors.length === 0, `${at}: no console errors on load`, errors);
+    const surprises = errors.filter((e) => !expects?.test(e));
+    check(surprises.length === 0, `${at}: no console errors on load`, surprises);
 
     const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
     check(coarse === vp.coarse, `${at}: pointer is ${vp.coarse ? "coarse" : "fine"} as emulated`);
@@ -359,7 +401,8 @@ for (const { route, state, enter, init, setup, user, vps } of SCREENS) {
     check(small.length === 0, `${at}: tap targets at least ${min}px`, small);
 
     // Keyboard pass: every tabbable element takes focus in turn and shows a 2px ring.
-    const tabbable = await page.evaluate(() => [...document.querySelectorAll("button, a[href], input, select, textarea, [tabindex]")]
+    // An open modal dialog makes the page behind it inert, so only what is inside it counts.
+    const tabbable = await page.evaluate(() => [...([...document.querySelectorAll("dialog:modal")].at(-1) ?? document).querySelectorAll("button, a[href], input, select, textarea, [tabindex]")]
       .filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length && !el.closest("[hidden],[inert],dialog:not([open])")).length);
     await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
     const seen = new Set();
@@ -371,7 +414,7 @@ for (const { route, state, enter, init, setup, user, vps } of SCREENS) {
         if (!el || el === document.body) return null;
         const cs = getComputedStyle(el);
         const ring = cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2;
-        const key = el.id || `${el.tagName}:${(el.textContent || el.getAttribute("aria-label") || el.getAttribute("name") || "").trim().slice(0, 40)}:${Math.round(el.getBoundingClientRect().top + scrollY)}`;
+        const key = el.id || `${el.tagName}:${(el.textContent || el.getAttribute("aria-label") || el.getAttribute("name") || "").trim().slice(0, 40)}:${Math.round(el.getBoundingClientRect().top + scrollY)}:${Math.round(el.getBoundingClientRect().left)}`;
         return { key, ring, label: `${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 30)}"` };
       });
       if (!f) continue;

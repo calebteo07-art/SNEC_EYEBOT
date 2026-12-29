@@ -10,6 +10,7 @@ All functions take dates explicitly so they're deterministic; call sites supply
 """
 from calendar import monthrange
 from datetime import date, timedelta
+from functools import lru_cache
 
 FREEZE_CAP = 1          # at most one freeze banked at a time
 FREEZE_EVERY = 5        # grant a freeze each time the streak hits a multiple of 5
@@ -120,13 +121,21 @@ def streak_state_from_history(history, today: date | None = None) -> dict:
             "last_checkin": last, "done_today": done_today}
 
 
+@lru_cache(maxsize=1024)
+def _replayed(history: tuple[str, ...], today: date) -> dict:
+    """The replay above, kept. A League board shows everybody's streak, and replaying every
+    history for every visitor was most of the time it took. All that the answer depends on is in
+    the key, so a kept one is never out of date. Read it, never change it."""
+    return streak_state_from_history(history, today)
+
+
 def resolve_streak(stored_streak, stored_freezes, history, today: date) -> dict:
     """The streak to DISPLAY. Trust the stored `streak` column when it persisted
     (>0, and it grows past the capped history); otherwise heal the count from
     `checkin_history` — the last_checkin_date bug meant the column never saved, so a
     real streak read back as 0. A lapsed streak is shown as zero. Returns
     {current, freezes, done_today, last_checkin}. Pure — no I/O."""
-    recon = streak_state_from_history(history, today)
+    recon = _replayed(tuple(str(day) for day in history or ()), today)
     stored = max(0, int(stored_streak or 0))
     freezes = max(0, int(stored_freezes or 0)) or recon["freezes"]
     current = stored if stored > 0 else recon["streak"]

@@ -1,9 +1,10 @@
 """The three daily quests — the PULL the Home never had.
 
-Generated, never stored: a quest set is a pure function of (student_id, date,
-weak_topics), and its progress is a pure function of the daily activity tally. That is
-deliberate. A stored quest with a stored progress counter is two things that can
-disagree, and the one that disagrees is always the one the student is looking at.
+Generated, not stored: a quest set is a pure function of (student_id, date, topic), and its
+progress is a pure function of the daily activity tally. That is deliberate. A stored quest
+with a stored progress counter is two things that can disagree, and the one that disagrees
+is always the one the student is looking at. The one thing kept is WHICH weak topic the day
+is about (todays_topic), because finishing the quest takes that topic off the weak list.
 
 ⚠ `role` IS REQUIRED, and the comment that used to sit here claiming otherwise ("weak_topics
 already comes from the student's own retention scores, so it is role-correct by
@@ -59,6 +60,26 @@ def _seed(student_id: str, day) -> int:
     """
     raw = f"{student_id}:{day.isoformat()}".encode()
     return int.from_bytes(hashlib.sha256(raw).digest()[:8], "big")
+
+
+def todays_topic(profile: dict, state: dict, student_id: str, day) -> str:
+    """The weak topic today's adaptive quest names, or "" when it names none.
+
+    Picked from the weak topics as they stood before the day's first save. That save keeps it
+    in daily_state (change_profile), so nothing done today can swap the quest for another.
+    Reading Home first or going straight to a deck gives the same one."""
+    if state["quest_topic"] is not None:
+        return state["quest_topic"]
+    in_scope = _in_scope(list(profile.get("weak_topics") or []), discipline(profile))
+    return in_scope[_seed(student_id, day) % len(in_scope)] if in_scope else ""
+
+
+def discipline(profile: dict) -> str:
+    """OA, PSA or OT, which is what student_profiles.role holds — the account role lives
+    elsewhere. Resolved exactly as checkin.py does, so the two features that pick a topic for a
+    student can never pick from different pools. An absent role falls through to the shared
+    clinical pool inside topics_for, the same as everywhere else."""
+    return str(profile.get("role") or "OA").upper()
 
 
 def daily_quests(student_id: str, day, weak_topics: list[str], role: str,

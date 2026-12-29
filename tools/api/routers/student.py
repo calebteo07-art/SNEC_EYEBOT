@@ -1,35 +1,39 @@
 """Student profile and learning endpoints."""
 import asyncio
 import json
+import logging
 import random
-import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
+from tools.api.sent import Sent
 from tools.api.shared import limiter, _case_cache, FORFEIT_PENALTY
 from tools.flashcards import fsrs
 from tools.flashcards.flashcard_store import (
-    get_card_fronts, get_card_states, get_review_states,
+    get_card_fronts, get_card_states, get_due_cards, get_review_states,
     get_served_static_card_ids, get_served_static_fronts, insert_cards,
     update_card_schedule, update_card_sm2,
 )
-from tools.flashcards.forecast import forecast, review_order, slipped
+from tools.flashcards.forecast import forecast, slipped
+from tools.flashcards.review import due_on, review_order, reviewed_on
 from tools.flashcards.sm2 import course_review, due_date
 from tools.flashcards.static_cards import (
     get_set_cards, get_all_cards, set_card_counts, mark_typed_cards, card_by_stem,
     topic_card_counts, shuffle_card_options,
 )
 from tools.flashcards.flashcard_sets import label_for, sets_for, split_set_key, topic_sets_for
-from tools.flashcards.card_levels import DECK_COUNT, DECK_SIZE, get_deck_cards
+from tools.flashcards.card_levels import DECK_COUNT, DECK_PASS_MARK, DECK_SIZE, get_deck_cards
 from tools.gamification.leaderboard import final_standings, rank_entries, would_be_rank_for
 from tools.gamification.league import (
     DIVISION_MULTIPLIERS, TOP_DIVISION, division_multiplier, division_name, promote_count,
 )
+from tools.gamification import league_cohort
 from tools.gamification.league_rollover import run_rollover
 from tools.profile.get_profile import get_profile
-from tools.profile.update_profile import update_profile
+from tools.profile.update_profile import ProfileNotSaved, update_profile
+from tools.shared.clock import app_today
 from tools.shared.config import flashcard_scheduler
 from tools.shared.gemini_client import ask, MOCK_MODE, MODEL, MODEL_SMALL
 from tools.shared.jwt_utils import get_current_user, require_ai_access, require_staff, CurrentUser
@@ -38,6 +42,7 @@ from tools.shared.static_pools import pick_next_unseen
 from tools.shared import db
 from tools.supervisor.topic_crosswalk import is_known_tag
 
+logger = logging.getLogger("eyebot.flashcards")
 router = APIRouter()
 
 
@@ -82,7 +87,7 @@ class StudySuggestionResponse(BaseModel):
 
 # ── Gamification sync ─────────────────────────────────────────────────────
 
-class GamificationSyncRequest(BaseModel):
+class GamificationSyncRequest(Sent):
     xp_delta: int = 0
     hearts_used: int = 0
     # `topic`/`score` land in student_profiles.retention_scores, which every staff-facing
@@ -113,20 +118,29 @@ async def sync_gamification(
     body: GamificationSyncRequest,
     current_user: CurrentUser = Depends(get_current_user),
 ):
+    body.refuse_if_not_from(current_user)
     student_id = current_user["sub"]
     # Clamp the client-supplied gain per request. This is the chat/tutor XP path (a few
     # Lumens per message); a single sync can't legitimately carry more, so a bound stops a
     # tampered payload injecting arbitrary Lumens through the one previously-unclamped
     # earning endpoint. Per-REQUEST anti-abuse ceiling, never a daily cap.
     xp_delta = max(0, min(body.xp_delta, 100))
-    await update_profile(
-        student_id,
-        topic=body.topic,
-        score=body.score,
-        xp_delta=xp_delta,
-        hearts_used=body.hearts_used,
-    )
-    profile = await get_profile(student_id)
+    try:
+        await update_profile(
+            student_id,
+            topic=body.topic,
+            score=body.score,
+            xp_delta=xp_delta,
+            hearts_used=body.hearts_used,
+            receipt=body.receipt,
+        )
+    except ProfileNotSaved:
+        # The page takes the points back off the balance and queues them to send again.
+        raise HTTPException(status_code=503, detail="Your points didn't save.")
+    try:
+        profile = await get_profile(student_id, strict=True)
+    except Exception:
+        return {}  # saved, but the new balance is unknown: the page keeps its own count
     xp = int(profile.get("xp") or 0)
     hearts = int(profile.get("hearts") or 5)
     # xp_today resets each SGT day; a stale date reads as zero.
@@ -297,48 +311,6 @@ async def flashcards_topics(current_user: CurrentUser = Depends(get_current_user
     return FlashcardTopicsResponse(sets=sets)
 
 
-# The review mix reads the text of my cards a page at a time, in serving order, until the
-# round is full: one page is five rounds of the largest deck, so one read is the rule. The
-# bound is for a student whose weakest rows have all lost their text from the bank.
-REVIEW_PAGE = 100
-REVIEW_PAGES = 3
-
-
-async def _review_cards(student_id: str, n: int, index: dict[str, dict], to_out) -> list[dict]:
-    """Up to `n` of the caller's own cards for the review mix, in `review_order`:
-    slipped first, weakest first, so the round serves what the forecast counts.
-
-    Only a card whose text is still in the bank (`index`, by stem) can be rebuilt as
-    a question; a row that can't is passed over and the next one takes its place.
-    A stem held on two rows is asked once. Non-critical: a failed read deals what
-    was found before it, and new cards after that, as a failed read always has.
-    """
-    out, asked = [], set()
-    try:
-        rows, _ = await get_review_states(student_id)
-        order = await asyncio.to_thread(
-            review_order, rows, datetime.now(timezone.utc), date.today())
-        by_id = {str(r["card_id"]): r for r in rows if isinstance(r, dict) and r.get("card_id")}
-        for start in range(0, min(len(order), REVIEW_PAGE * REVIEW_PAGES), REVIEW_PAGE):
-            page = order[start:start + REVIEW_PAGE]
-            fronts = await get_card_fronts(student_id, page)
-            for card_id in page:
-                stem = fronts.get(card_id)
-                pool_card = index.get(stem) if stem else None
-                if not pool_card or stem in asked:
-                    continue
-                asked.add(stem)
-                row = by_id[card_id]
-                out.append(to_out({**pool_card, "repetitions": row.get("repetitions") or 0,
-                                   "easiness": row.get("easiness") or 2.5,
-                                   "interval_days": row.get("interval_days") or 0}, card_id))
-                if len(out) == n:
-                    return out
-    except Exception as exc:
-        print(f"[flashcards_generate] review read failed: {type(exc).__name__}", flush=True)
-    return out
-
-
 # ── On-demand flashcard serving (static pool, per-user no-repeat) ───────────
 
 @router.get("/api/flashcards/generate", response_model=list[FlashcardOut])
@@ -438,8 +410,13 @@ async def flashcards_generate(
         out = await _persist([pool[i] for i in picks])
         return mark_typed_cards(out, n)
 
-    # Mixed / review → my own cards first, in `review_order`, then top up with new ones.
-    out = await _review_cards(student_id, n, card_by_stem(role), _to_out)
+    # Mixed / review → what is due, weakest first, then top up.
+    index = card_by_stem(role)
+    out: list[dict] = []
+    for d in (await _due_to_ask(student_id, role))[:n]:
+        merged = {**index[d["front"]], "repetitions": d["repetitions"],
+                  "easiness": d["easiness"], "interval_days": d["interval_days"]}
+        out.append(_to_out(merged, d["card_id"]))
     if len(out) < n:
         pool = get_all_cards(role)
         if pool:
@@ -455,18 +432,49 @@ async def flashcards_generate(
     return mark_typed_cards(out, n)
 
 
+async def _due_to_ask(student_id: str, role: str) -> list[dict]:
+    """The due rows the review round can ask, in its order: the question is still in the
+    role's bank, and a question held on two rows is asked once. The count that offers the
+    round reads them here too, so the two agree."""
+    try:
+        rows = await get_due_cards(student_id)
+    except Exception:
+        # A round of new cards would look like a review with nothing to review.
+        raise HTTPException(status_code=503, detail="Your review cards didn't load. Please try again.")
+    index = card_by_stem(role)
+    by_stem: dict[str, dict] = {}
+    for row in review_order(rows, app_today()):
+        if row["front"] in index:
+            by_stem.setdefault(row["front"], row)
+    return list(by_stem.values())
+
+
+class FlashcardDueResponse(BaseModel):
+    due: int
+
+
+@router.get("/api/flashcards/due", response_model=FlashcardDueResponse)
+@limiter.limit("30/minute")
+async def flashcards_due(request: Request, current_user: CurrentUser = Depends(get_current_user)):
+    """How many cards I have answered before are due today."""
+    student_id = current_user["sub"]
+    role = ""
+    try:
+        role = (await get_profile(student_id)).get("role", "")
+    except Exception:
+        pass
+    return FlashcardDueResponse(due=sum(1 for r in await _due_to_ask(student_id, role) if r["last_reviewed"]))
+
+
 # ── Batched deck completion (SM-2 + XP) ──────────────────────────────────────
 
 class CompleteCardResult(BaseModel):
     card_id: str | None = None
     correct: bool
-    repetitions: int = 0
-    easiness: float = 2.5
-    interval_days: int = 0
     topic_tag: str | None = None        # deck topic — feeds attempts + retention
     score: int = 0                      # per-card points (analytics only)
 
-class FlashcardCompleteRequest(BaseModel):
+class FlashcardCompleteRequest(Sent):
     results: list[CompleteCardResult] = []
     xp_delta: int = 0
     topic_key: str | None = None        # ladder topic (absent for the Mixed deck)
@@ -475,48 +483,7 @@ class FlashcardCompleteRequest(BaseModel):
 class FlashcardCompleteResponse(BaseModel):
     xp: int
     level: int
-
-
-def _card_uuid(card_id: str) -> str | None:
-    """A card id the way the database spells it, or None if it isn't a UUID."""
-    try:
-        return str(uuid.UUID(card_id))
-    except ValueError:
-        return None
-
-
-async def _schedule_fsrs(student_id: str, results: list) -> None:
-    """Plan each answered card's next showing with FSRS (FLASHCARD_SCHEDULER=fsrs).
-
-    The state comes from the caller's own rows, in one read for the deck, and never
-    from the request: a card that isn't theirs has no row here and is left alone. A
-    tap is right or wrong and says nothing about ease, so right is Good and wrong is
-    Again. Non-critical, like the SM-2 path: a bad id, an unreadable row or a failed
-    read or write costs that card its review and never the deck its response.
-    """
-    # Ids are normalised first, since one malformed id would fail the read for the
-    # whole deck. The read names every id in its URL, so it is bounded: the largest
-    # deck served is 20 cards.
-    answers = {cid: r.correct for r in results if r.card_id and (cid := _card_uuid(r.card_id))}
-    answers = dict(list(answers.items())[:100])
-    if not answers:
-        return
-    try:
-        states = await get_card_states(student_id, list(answers))
-    except Exception:
-        return
-    now = datetime.now(timezone.utc)
-    writes = []
-    for card_id, row in states.items():
-        if card_id not in answers:
-            continue
-        try:
-            plan = fsrs.schedule(row, fsrs.GOOD if answers[card_id] else fsrs.AGAIN, now)
-        except Exception:
-            continue
-        next_due = (now.date() + timedelta(days=plan.interval)).isoformat()
-        writes.append(update_card_schedule(student_id, card_id, plan, next_due, now.isoformat()))
-    await asyncio.gather(*writes, return_exceptions=True)
+    cleared: bool = False               # this round earned its deck's star, and it is stored
 
 
 @router.post("/api/flashcards/complete", response_model=FlashcardCompleteResponse)
@@ -526,6 +493,7 @@ async def flashcards_complete(
     body: FlashcardCompleteRequest,
     current_user: CurrentUser = Depends(get_current_user),
 ):
+    body.refuse_if_not_from(current_user)
     student_id = current_user["sub"]
     # Clamp client-supplied XP per request — a single deck can't legitimately earn
     # this much (a perfect ~20-card hard deck tops out well under 500), so a bound stops a
@@ -539,25 +507,86 @@ async def flashcards_complete(
     #    decides whether it counts. The Mixed deck sends no topic_key and is never capped.
     if body.topic_key and len(await _completed_levels(student_id, body.topic_key)) >= DECK_COUNT:
         xp_delta = 0
-    if body.topic_key and body.level:
+
+    # ── Feed per-topic flashcard accuracy into retention_scores (the mastery signal).
+    #    A study deck is normally one topic, so this is a single write; the XP delta rides
+    #    the first retention write to avoid an extra update_profile call. No topic present →
+    #    keep the legacy XP-only update.
+    #    Only a card's first answer of the day counts: a card I got wrong a minute ago and
+    #    now get right, its answer still on my mind, says nothing about what I will remember.
+    today = app_today()
+    # FLASHCARD_SCHEDULER=fsrs plans with FSRS from the same rows, read with their memory.
+    use_fsrs = flashcard_scheduler() == "fsrs"
+    now = datetime.now(timezone.utc)
+    try:
+        ids = [r.card_id for r in body.results if r.card_id]
+        states = await (get_card_states(student_id, ids, memory=True) if use_fsrs
+                        else get_card_states(student_id, ids))
+    except Exception:
+        raise HTTPException(status_code=503, detail="This deck didn't save. Please try again.")
+    answered_today = {cid for cid, row in states.items() if reviewed_on(row) == today}
+    by_topic: dict[str, list[bool]] = {}
+    for r in body.results:
+        if r.topic_tag and r.card_id not in answered_today:
+            by_topic.setdefault(r.topic_tag, []).append(bool(r.correct))
+    accuracy = [(topic, sum(hits) / len(hits)) for topic, hits in by_topic.items()]
+    first = {"topic": accuracy[0][0], "score": accuracy[0][1]} if accuracy else {}
+    # ── Below the pass mark a deck pays for what was right and is not cleared: no star, the
+    #    same rung next time, and nothing towards "Clear 2 decks" on Home. Nor is practising
+    #    cards already answered today a deck, unless it is the whole deck again.
+    passed = sum(r.correct for r in body.results) * 100 >= DECK_PASS_MARK * len(body.results)
+    whole_deck = len(body.results) >= DECK_SIZE
+    practice = bool(body.results) and all(r.card_id in answered_today for r in body.results)
+    is_deck = whole_deck or not practice
+    clears = bool(body.topic_key and body.level) and whole_deck and passed
+    if clears and not first:
+        first = {"topic": body.topic_key}
+    # ── Pay first. If that is not stored then nothing below is either, so the page can offer
+    #    to save again. If it IS stored and only the answer was lost, the receipt is known, and
+    #    every write below is one that a second time leaves as it was.
+    if accuracy or xp_delta:
+        try:
+            # source="flashcards" on this one write only: one cleared deck is ONE completion,
+            # and tagging every topic in it would let a three-topic deck clear a three-deck
+            # quest. A deck whose results carry no topic_tag (reachable through the API) still
+            # counts, because the student still finished it.
+            await update_profile(student_id, **first, xp_delta=xp_delta,
+                                 source="flashcards" if passed and is_deck else None, finished=is_deck, receipt=body.receipt)
+        except ProfileNotSaved:
+            raise HTTPException(status_code=503, detail="This deck didn't save. Please try again.")
+
+    cleared = False
+    if clears:
         try:
             await db.mark_deck_complete(student_id, body.topic_key, body.level)
+            cleared = True
         except Exception:
-            pass  # pre-migration 015 — the deck still grades, progress just doesn't stick
+            logger.exception("deck star NOT stored student=%s topic=%s level=%s",
+                             student_id, body.topic_key, body.level)
     # Deterministic SM-2 quality: correct -> 5, missed -> 2 (<3 triggers relearn).
     # Planned under the course cap, as FSRS is: no card waits more than 60 days.
     # Schedule all cards concurrently — a deck can be 20 cards, and sequential awaits
     # would hold the (single) worker for 20 Supabase round-trips at deck end.
+    # Planned from the card's own row, so a card that is not mine is never written.
     async def _schedule(res: CompleteCardResult) -> None:
-        quality = 5 if res.correct else 2
+        row = states[res.card_id]
+        # A right answer moves a card on only when it was due. Practising a card just missed,
+        # or replaying a deck early, must not send it weeks away.
+        if due_on(row) > today and (res.correct or not row["repetitions"]):
+            return
+        if use_fsrs:
+            # A tap is right or wrong and says nothing about ease: Good, or Again.
+            plan = fsrs.schedule(row, fsrs.GOOD if res.correct else fsrs.AGAIN, now)
+            await update_card_schedule(student_id, res.card_id, plan,
+                                       due_date(plan.interval), now.isoformat())
+            return
         new_interval, new_ease, new_reps = course_review(
-            quality, res.repetitions, res.easiness, res.interval_days)
+            5 if res.correct else 2, row["repetitions"], row["easiness"], row["interval_days"])
         await update_card_sm2(res.card_id, new_interval, new_ease,
                               new_reps, due_date(new_interval))
 
-    if flashcard_scheduler() == "fsrs":
-        await _schedule_fsrs(student_id, body.results)
-    elif sm2_tasks := [_schedule(r) for r in body.results if r.card_id]:
+    sm2_tasks = [_schedule(r) for r in body.results if r.card_id in states]
+    if sm2_tasks:
         # return_exceptions: scheduling is non-critical; one failure never fails the response.
         await asyncio.gather(*sm2_tasks, return_exceptions=True)
     # ── Persist per-card attempts (best-effort) so Analytics can compute true per-topic
@@ -574,42 +603,18 @@ async def flashcards_complete(
         db.insert_flashcard_attempt(
             student_id=student_id, card_id=r.card_id, topic_tag=r.topic_tag,
             correct=bool(r.correct), score=max(0, min(int(r.score), 100)),
+            once=body.receipt and f"{student_id}:{body.receipt}:{n}",
         )
-        for r in body.results if r.topic_tag
+        for n, r in enumerate(body.results) if r.topic_tag
     ]
     if attempt_tasks:
         await asyncio.gather(*attempt_tasks, return_exceptions=True)
 
-    # ── Feed per-topic flashcard accuracy into retention_scores (the mastery signal).
-    #    A study deck is normally one topic, so this is a single write; the XP delta rides
-    #    the first retention write to avoid an extra update_profile call (and an extra
-    #    session-count increment). No topic present → keep the legacy XP-only update.
-    by_topic: dict[str, list[bool]] = {}
-    for r in body.results:
-        if r.topic_tag:
-            by_topic.setdefault(r.topic_tag, []).append(bool(r.correct))
-    if by_topic:
-        for i, (topic, hits) in enumerate(by_topic.items()):
-            accuracy = sum(hits) / len(hits)
-            try:
-                await update_profile(
-                    student_id, topic=topic, score=accuracy,
-                    xp_delta=xp_delta if i == 0 else 0,
-                    # Same i == 0 guard as the XP award, and for the same reason: one
-                    # completed deck is ONE completion. Tagging every topic in the deck
-                    # would let a three-topic deck clear a three-deck quest.
-                    source="flashcards" if i == 0 else None,
-                )
-            except Exception:
-                pass
-    elif xp_delta:
-        # Tagged too. This fires when no result carried a topic_tag — rare from the real
-        # client, where the field is required, but reachable through the API and pinned by
-        # test_complete_without_topic_tag_writes_no_attempts. The student still finished a
-        # deck, so a "clear N decks" quest must still count it; leaving it untagged would
-        # be a completion that silently counts for nothing.
+    # The deck is paid, so a further topic whose score did not land is logged, not an error.
+    for topic, score in accuracy[1:]:
         try:
-            await update_profile(student_id, xp_delta=xp_delta, source="flashcards")
+            await update_profile(student_id, topic=topic, score=score,
+                                 receipt=body.receipt and f"{body.receipt}:{topic}")
         except Exception:
             pass
     try:
@@ -617,7 +622,7 @@ async def flashcards_complete(
         xp = int(profile.get("xp") or 0)
     except Exception:
         xp = 0
-    return FlashcardCompleteResponse(xp=xp, level=(xp // 500) + 1)
+    return FlashcardCompleteResponse(xp=xp, level=(xp // 500) + 1, cleared=cleared)
 
 
 # ── The memory forecast ─────────────────────────────────────────────────────
@@ -653,15 +658,21 @@ class FlashcardForecastResponse(BaseModel):
     next: list[ForecastCard]
 
 
+# How far down the slipped rows the forecast reads card text to see which can be asked.
+REVIEW_PAGE = 100
+REVIEW_PAGES = 3
+
+
 async def _unaskable_slipped(student_id: str, rows: list, now: datetime) -> tuple[set[str], dict[str, str], bool]:
     """The slipped rows the review mix can never ask, by the round's own rule
-    (`_review_cards`): the question must still be in the role's bank, and a question
-    held on two rows is asked once, on the weaker row. Such a row is never reviewed,
-    so it would be counted as slipping for good.
+    (`_due_to_ask`): the question must still be in the role's bank, and a question
+    held on two rows is asked once (the round and this may keep different rows of the
+    two: each keeps one). Such a row is never reviewed, so it would be counted as
+    slipping for good.
 
     Returns (their ids, the card text read on the way, whether every slipped row was
-    looked at). Like the round, it reads REVIEW_PAGES pages down the list and no
-    further. Any failed read is raised."""
+    looked at). It reads REVIEW_PAGES pages down the list and no further. Any failed
+    read is raised."""
     ids = await asyncio.to_thread(slipped, rows, now)
     if not ids:
         return set(), {}, True
@@ -700,7 +711,7 @@ async def flashcards_forecast(request: Request, current_user: CurrentUser = Depe
         raise HTTPException(status_code=503, detail="The forecast isn't available right now.")
     now = datetime.now(timezone.utc)
     # A slipped row the round can never ask is left out of the forecast altogether:
-    # counted, it would sit in "at least 14 slipped" for good.
+    # counted, it would pull the recall down for good.
     gone: set[str] = set()
     fronts: dict[str, str] = {}
     whole = True
@@ -734,10 +745,13 @@ async def flashcards_forecast(request: Request, current_user: CurrentUser = Depe
 
 @router.post("/api/flashcards/forfeit", response_model=FlashcardCompleteResponse)
 @limiter.limit("30/minute")
-async def flashcards_forfeit(request: Request, current_user: CurrentUser = Depends(get_current_user)):
+async def flashcards_forfeit(request: Request, body: Sent | None = None,
+                             current_user: CurrentUser = Depends(get_current_user)):
     """Quit-mid-deck penalty. The server owns the flat Lumens deduction (the client is
     never trusted for the amount). update_profile floors the balance at 0 and leaves the
     lifetime coins_earned counter untouched, so an earned badge is never lost."""
+    if body:
+        body.refuse_if_not_from(current_user)
     student_id = current_user["sub"]
     try:
         await update_profile(student_id, xp_delta=-FORFEIT_PENALTY)
@@ -812,22 +826,24 @@ async def leaderboard(request: Request, background: BackgroundTasks, role: str |
 
     Two once-per-period jobs ride on this traffic because the app has no cron: closing last
     week (promotions) and stamping today's ranks for tomorrow's movement arrows. Both are
-    seal-guarded in the DB and both run as BackgroundTasks — no student waits on them.
+    seal-guarded in the DB, offered once per shared cohort read rather than on every visit,
+    and run as BackgroundTasks — no student waits on them.
 
     Degrades to an empty board (never 500) until migration 008 lands, and to a single
     undivided ladder with no league jobs until 016 lands."""
     student_id = current_user["sub"]
     try:
-        # get_active_leaderboard_profiles = active students (access revoked → dropped
-        # immediately, same filter the admin roster uses) PLUS staff (trainers/admins,
-        # matched via supervisors). consent is still needed for the display-name map, so
-        # it is read once here and handed to the helper, which joins on the same table.
-        consent = await db.get_all_consent()
-        profiles = await db.get_active_leaderboard_profiles(consent=consent)
+        own = await db.get_profile(student_id)
+    except Exception:
+        own = None   # their row from the shared read, a few seconds old, still places them
+    try:
+        # Active students (access revoked → dropped, same filter the admin roster uses) PLUS
+        # staff (trainers/admins, matched via supervisors).
+        cohort = await league_cohort.league_cohort(own)
     except Exception:
         return LbResponse(entries=[], you_hidden=False, display_name=None, roles=[])
 
-    names = {r["student_id"]: (r.get("student_name") or "") for r in consent}
+    profiles, names = cohort.profiles, cohort.names
     from tools.shared.clock import app_today, app_week_start
     today, monday = app_today(), app_week_start()
     # Rank by XP earned this week once the xp_week columns exist; until migration 012
@@ -862,7 +878,8 @@ async def leaderboard(request: Request, background: BackgroundTasks, role: str |
 
     if league_ready:
         # Close last week (idempotent, seal-guarded inside) — never the live week.
-        background.add_task(run_rollover, profiles, monday - timedelta(days=7))
+        if cohort.first_to("close the week"):
+            background.add_task(run_rollover, profiles, monday - timedelta(days=7))
         # And stamp today's ranks exactly once per day: without the seal every read would
         # restamp rank_prev with the live rank and every arrow would read 0 forever.
         # ONE COHORT-WIDE PASS (2026-08-08). This looped per division, which was right while
@@ -874,7 +891,7 @@ async def leaderboard(request: Request, background: BackgroundTasks, role: str |
         # ⚠ `role is None` FIRST, and it guards the seal as well as the write: a filtered read
         # renumbers from 1 within one role, so it would stamp ranks that exist on no board —
         # and taking the seal would stop the real snapshot from running at all that day.
-        if role is None and await db.take_seal(f"day:{today.isoformat()}"):
+        if role is None and cohort.first_to("stamp the day") and await db.take_seal(f"day:{today.isoformat()}"):
             snapshot = {e["student_id"]: e["rank"] for e in entries}   # by id: names collide
             background.add_task(db.set_rank_prev_bulk, snapshot, today.isoformat())
 
@@ -927,6 +944,7 @@ async def leaderboard_prefs(request: Request, body: LbPrefs, current_user: Curre
         await db.update_profile(student_id, **fields)
     except Exception:
         raise HTTPException(status_code=503, detail="Leaderboard settings aren't available yet.")
+    league_cohort.forget()   # hidden means hidden on everybody's next look
     return {"ok": True, **fields}
 
 
@@ -988,19 +1006,12 @@ async def league_result(request: Request, current_user: CurrentUser = Depends(ge
     # own, so names and visibility match it by construction. Both keys land together or not
     # at all, so a card never pairs a league size with no field. A failure drops the replay,
     # never the ceremony.
-    # Consent is read once and handed to the board helper, which would otherwise scan the
-    # same table again for its own join.
-    async def cohort() -> tuple[list[dict], list[dict]]:
-        consent = await db.get_all_consent()
-        return await db.get_active_leaderboard_profiles(consent=consent), consent
-
     try:
-        sealed, (profiles, consent) = await asyncio.wait_for(asyncio.gather(
+        sealed, cohort = await asyncio.wait_for(asyncio.gather(
             db.get_league_week_all(last_week),
-            cohort(),
+            league_cohort.league_cohort(profile),
         ), timeout=_FIELD_TIMEOUT_S)
-        names = {r["student_id"]: (r.get("student_name") or "") for r in consent}
-        result.update(final_standings(sealed, profiles, names,
+        result.update(final_standings(sealed, cohort.profiles, cohort.names,
                                       viewer_id=student_id, division=from_div))
     except Exception:
         pass

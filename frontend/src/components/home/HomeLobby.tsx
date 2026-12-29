@@ -19,6 +19,7 @@ import { DAILY_XP_GOAL, XP_PER_LEVEL } from "@/lib/legacy/gamification";
 import { confetti } from "@/fx/confetti";
 import { toast } from "@/components/craft/Toast.tsx";
 import { motionOk, tokenColours } from "@/components/game/motion.ts";
+import { useOffline } from "@/components/lost/SignalLost.tsx";
 import { BadgesPlate } from "./BadgesPlate.tsx";
 import { Chest } from "./Chest.tsx";
 import { FreePlay } from "./FreePlay.tsx";
@@ -87,7 +88,10 @@ export function HomeLobby() {
     };
   }, [react]);
   const allClaimed = Boolean(quests?.length) && quests!.every((q) => q.claimed);
-  const shownMood: Mood = mood === "idle" && allClaimed ? "groove" : mood;
+  // Her idle pose has its thumb up, so while the quests or the signal are down she keeps waving.
+  const offline = useOffline();
+  const questsDown = !homeLoading && !quests;
+  const shownMood: Mood = mood !== "idle" ? mood : questsDown || offline ? "wave" : allClaimed ? "groove" : mood;
 
   const firstName = firstNameOf(user?.fullName);
   const track = (user?.studentRole as Track) || "OA";
@@ -101,7 +105,13 @@ export function HomeLobby() {
     xpToNext, goalMet: (progress?.xp_today ?? 0) >= (progress?.daily_goal ?? DAILY_XP_GOAL),
     bestStreak: detail?.best ?? 0,
   };
-  const greeting = pickGreeting(ctx, dayOfYear());
+  const hello = pickGreeting(ctx, dayOfYear());
+  // Neither is a time to nag. The title carries it alone: phones have no room for the line below.
+  const greeting = offline
+    ? { ...hello, title: "No signal. Saved work is safe.", emphasis: "Saved work is safe.", sub: "Hold on till it’s back." }
+    : questsDown
+      ? { ...hello, title: "Not your fault. Reload!", emphasis: "Reload!", sub: "Your quests didn’t load. Nothing is lost." }
+      : hello;
 
   return (
     <div className="hl" data-testid="home-root">

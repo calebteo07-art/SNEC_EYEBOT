@@ -74,6 +74,8 @@ const ORDER = Object.values(SCREENS).flat();
 const SCENE_ART = { lobby: null, classroom: "tutor.css", theatre: "flashcards.css", consult: "patients.css", waiting: "waiting.css", night: "league.css", dim: "vision.css", sheet: "day.css" };
 const CEREMONY = "components/league/Ceremony.tsx";
 const GATE = "components/game/CeremonyGate.tsx";
+/* The first-login tour: a chunk of its own, fetched when a tour plays, on any route. */
+const TOUR = "components/tour/Tour.tsx";
 
 /* ── imports, as the bundler follows them ── */
 const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
@@ -94,13 +96,13 @@ function resolve(from, spec) {
   }
   throw new Error(`${rel(from)} imports ${spec}, which resolves to no file`);
 }
-/** Every source file a set of entry files can pull in, never walking through `cut`. */
+/** Every source file a set of entry files can pull in, never walking through a file in `cut`. */
 function closure(entries, cut) {
   const seen = new Set();
   const todo = [...entries];
   while (todo.length) {
     const f = todo.pop();
-    if (seen.has(f) || rel(f) === cut) continue;
+    if (seen.has(f) || cut.includes(rel(f))) continue;
     seen.add(f);
     if (!/\.(ts|tsx)$/.test(f)) continue;
     for (const spec of importsOf(f)) { const r = resolve(f, spec); if (r) todo.push(r); }
@@ -152,6 +154,24 @@ assert.ok(reaches(path.join(SRC, GATE), dynamicImportsOf(path.join(SRC, GATE))),
 assert.deepEqual(sheetsImportedBy(path.join(SRC, CEREMONY)), SCREENS.league,
   "the ceremony's chunk imports the League's stylesheet itself: it is drawn over Home, whose route does not load it");
 
+/* The tour is the ceremony's case again: drawn over any route, it brings what it draws with.
+   Its own rules, and the consult room's for the patient it shows. */
+for (const f of sources) {
+  assert.ok(!staticImportsOf(f).some((s) => { const r = resolve(f, s); return r && rel(r) === TOUR; }),
+    `${rel(f)} imports the tour statically: every route that loads it would carry the tour's code and the consult room's rules`);
+}
+assert.ok(sources.some((f) => dynamicImportsOf(f).some((s) => rel(resolve(f, s)) === TOUR)), "the tour is fetched with import()");
+assert.deepEqual(sheetsImportedBy(path.join(SRC, TOUR)), ["tour.css", "patients.css"],
+  "the tour's chunk imports its own stylesheet and the patient's: it is drawn over routes that load neither");
+{
+  const need = new Set();
+  for (const f of closure([path.join(SRC, TOUR)], [])) {
+    const m = rel(f).match(/^components\/([^/]+)\/.*\.tsx$/);
+    if (m && SCREENS[m[1]] && /\bclassName\b/.test(read(f))) SCREENS[m[1]].forEach((s) => need.add(s));
+  }
+  assert.deepEqual([...need], ["patients.css"], "the tour draws the patient and no other screen's parts");
+}
+
 const scenes = stripComments(read(path.join(SRC, "components/game/screens.ts")));
 const sceneOf = Object.fromEntries([...scenes.matchAll(/"(\/[^"]*)":\s*\{\s*scene:\s*"(\w+)"/g)].map((m) => [m[1], m[2]]));
 assert.ok(Object.keys(sceneOf).length >= 5, "screens.ts maps the game routes to their scenes");
@@ -181,12 +201,14 @@ const servedAnywhere = new Set(), neededAnywhere = new Set();
 for (const page of pages) {
   const route = routeOf(page);
   const layouts = layoutsOf(page);
-  const files = closure([page, ...layouts, ...boundariesOf(page)], CEREMONY);
+  const files = closure([page, ...layouts, ...boundariesOf(page)], [CEREMONY, TOUR]);
 
   const need = new Set();
   for (const f of files) {
     const m = rel(f).match(/^components\/([^/]+)\/.*\.tsx$/);
-    if (m && SCREENS[m[1]]) SCREENS[m[1]].forEach((s) => need.add(s));
+    /* A file that writes no class draws nothing a stylesheet reaches: the tour, on every
+       route, borrows the waiting room's bell (glyphs.tsx, bare SVG) and needs no rule of its. */
+    if (m && SCREENS[m[1]] && /\bclassName\b/.test(read(f))) SCREENS[m[1]].forEach((s) => need.add(s));
   }
   if (SCENE_ART[sceneOf[route]]) need.add(SCENE_ART[sceneOf[route]]);
   /* AppShell draws the game shell, and only for a path screens.ts knows (part 5). */
@@ -214,16 +236,18 @@ assert.deepEqual([...artPrefixes].sort(), ["fc", "tu"], "Scene.tsx paints with t
    A layout's or a page's import is a <link> in the route's HTML and is awaited on a client
    navigation. A component's import arrives with its chunk, after the first paint. (A page
    imports one only when its layout also wraps a route that does not draw it.)
-   The ceremony is the one exception, and the reason is the same: its chunk is fetched when a
-   result arrives, and the import() that fetches it waits for the stylesheet it names. */
+   The ceremony and the tour are the two exceptions, and the reason is the same: each chunk is
+   fetched when there is something to play, and the import() that fetches it waits for the
+   stylesheets it names. */
 for (const f of sources) {
-  if (rel(f) === CEREMONY) continue; // held to exactly the League's stylesheet in part 0
+  if (rel(f) === CEREMONY || rel(f) === TOUR) continue; // each held to exactly its stylesheets in part 0
   const sheets = sheetsImportedBy(f).filter((s) => ORDER.includes(s));
   if (sheets.length) assert.match(rel(f), /^app\/.*\/(layout|page)\.tsx$/, `${rel(f)} imports ${sheets.join(", ")}: only a route's layout.tsx or page.tsx may`);
 }
 
 /* ── 4 · no stylesheet in src/styles is left unserved ── */
 for (const f of readdirSync(path.join(SRC, "styles")).filter((f) => f.endsWith(".css") && f !== "index.css")) {
+  if (f === "tour.css") { assert.ok(!global.includes(f), "tour.css rides the tour's chunk (part 0), not every route"); continue; }
   assert.ok(global.includes(f) || ORDER.includes(f), `styles/${f} is neither imported by index.css nor mapped to a screen in this test`);
 }
 

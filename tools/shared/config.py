@@ -26,6 +26,10 @@ _INSECURE_JWT_SECRETS = {
 
 _MIN_JWT_SECRET_LEN = 32
 
+# How long one database call may take. The client's own default is 120 s, and Next's proxy
+# gives up at 30, so a slow Supabase left every screen hanging and then failing anyway.
+DB_TIMEOUT_S = 8
+
 
 def is_production(env: Mapping[str, str] | None = None) -> bool:
     """True when ENVIRONMENT is 'production' (case-insensitive)."""

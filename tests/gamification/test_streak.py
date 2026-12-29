@@ -4,7 +4,7 @@ The streak counts consecutive *weekday* (Mon-Fri) check-ins. Weekends are rest
 days: not checking in on Sat/Sun never breaks the streak. A single missed weekday
 is bridged by a banked freeze; two missed weekdays (or one with no freeze) resets.
 """
-from datetime import date
+from datetime import date, timedelta
 
 from tools.gamification.streak import (
     advance_streak,
@@ -307,3 +307,19 @@ def test_resolve_zeroes_a_lapsed_streak():
 def test_resolve_reports_done_today_from_history():
     assert resolve_streak(0, 0, [WED.isoformat()], WED)["done_today"] is True
     assert resolve_streak(3, 0, [TUE.isoformat()], WED)["done_today"] is False
+
+
+def test_a_history_is_replayed_once_however_many_people_look():
+    """A board of 300 replayed 300 histories for each visitor, three quarters of the time it took."""
+    from unittest.mock import patch
+
+    from tools.gamification import streak
+    monday = date(2031, 3, 3)
+    histories = [[(monday - timedelta(days=7 + n + d)).isoformat() for d in range(10)] for n in range(20)]
+    with patch.object(streak, "streak_state_from_history", wraps=streak.streak_state_from_history) as replay:
+        first = [streak.resolve_streak(0, 0, h, monday) for h in histories]
+        assert [streak.resolve_streak(0, 0, list(h), monday) for h in histories] == first
+        assert replay.call_count == 20
+        # A new check-in, or a new day, is a different question.
+        assert streak.resolve_streak(0, 0, histories[0] + [monday.isoformat()], monday)["done_today"]
+        assert not streak.resolve_streak(0, 0, histories[0] + [monday.isoformat()], monday + timedelta(days=1))["done_today"]

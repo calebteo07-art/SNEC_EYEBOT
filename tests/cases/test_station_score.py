@@ -9,6 +9,8 @@ Coverage counts every step alike — a CRITICAL step is worth the same one step 
 is punished separately (and once) by the ×SAFETY_CAP gate on Judgement. Pure +
 deterministic.
 """
+import pytest
+
 from tools.cases.station_score import compute_station_score, SAFETY_CAP, GRADE_SCALE
 
 STEPS = [
@@ -114,7 +116,7 @@ def test_empty_checklist_awards_the_full_bucket_and_does_not_divide_by_zero():
     """A case with no resolved checklist has nothing to be thorough about — the student
     must not be capped at 60 by a data gap (0 of 155 cases hit this today)."""
     s = compute_station_score(FULL, [], performed=[])
-    assert s["safe"] is True
+    assert s["safe"] is None
     assert s["checklist_coverage"] == 40
     assert s["consult_technique"] == 30
     assert s["judgement_safety"] == 30
@@ -142,3 +144,15 @@ def test_critical_counts_reported():
     s = compute_station_score(FULL, STEPS, performed=[1, 3, 4])
     assert s["critical_total"] == 2
     assert s["critical_hit"] == 1
+
+
+@pytest.mark.parametrize("domain, steps", [(10, 16), (10, 5), (6, 16), (0, 16)])
+def test_a_missed_critical_step_is_never_exam_ready(domain, steps):
+    """Skipping only the identity check on a 16-step station scored 86 and read "Exam-ready".
+    The marks are left alone: the words were the fault."""
+    checklist = [{"step_number": n, "action": f"step {n}", "critical": n == 1} for n in range(1, steps + 1)]
+    domains = dict.fromkeys(("history", "investigations", "diagnosis", "management"), domain)
+    s = compute_station_score(domains, checklist, performed=range(2, steps + 1))
+    assert s["verdict"] == "Not yet safe"
+    whole = compute_station_score(domains, checklist, performed=range(1, steps + 1))
+    assert whole["verdict"] != "Not yet safe"

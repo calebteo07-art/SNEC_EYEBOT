@@ -68,7 +68,7 @@ async def test_get_profile_returns_none_when_not_found():
 async def test_insert_session_writes_to_chat_sessions_table():
     client = _make_client([])
     with patch("tools.shared.db._get_client", new=AsyncMock(return_value=client)):
-        await db.insert_session("stu-001", "glaucoma", "discussed IOP", 120, "gemini-2.5-flash")
+        await db.insert_session("ses-1", "stu-001", "glaucoma", "discussed IOP", 120, "gemini-2.5-flash")
     client.table.assert_called_with("chat_sessions")
     client.table.return_value.insert.assert_called_once()
     payload = client.table.return_value.insert.call_args[0][0]
@@ -576,6 +576,19 @@ async def test_unapplied_newest_column_costs_only_that_column():
     assert retry["coaching"] == {"focus": "escalate"}
     assert retry["checklist_coverage"] == 32
     assert retry["grade_scale"] == 2
+
+
+@pytest.mark.asyncio
+async def test_a_dropped_connection_never_costs_the_attempt_its_grade():
+    """Any error used to shed columns, so a blip stored the attempt without its ledger. Only
+    an unknown column is a reason to store less; anything else is the caller's to try again."""
+    client = _make_client([])
+    client.table.return_value.insert.return_value.execute = AsyncMock(
+        side_effect=[Exception("Server disconnected"), MagicMock(data=[])])
+    with patch("tools.shared.db._get_client", new=AsyncMock(return_value=client)):
+        with pytest.raises(Exception, match="Server disconnected"):
+            await db.insert_case_result("stu-001", "case_x", 32, True, score_100=80, checklist_detail=[])
+    assert client.table.return_value.insert.call_count == 1
 
 
 @pytest.mark.asyncio

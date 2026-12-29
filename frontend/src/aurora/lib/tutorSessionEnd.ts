@@ -34,6 +34,25 @@ function firstUserMessageTopic(messages: StoredMessage[]): string {
   return t.length > 60 ? t.slice(0, 59).trimEnd() + "…" : t;
 }
 
+/* A browser refuses a `keepalive` body over 64 KiB and sends nothing, so a long conversation was
+   the one that never saved. The server keeps the label and the last reply, so what goes is the
+   oldest messages. The budget leaves room for the topic and the JSON around the messages; the
+   newest two always go, and at the server's own 8000-character limit they fit even in Chinese. */
+const BODY_BUDGET = 56 * 1024;
+const MAX_CONTENT = 8000;
+
+function newestThatFit(messages: EndSessionMessage[]): EndSessionMessage[] {
+  const bytes = new TextEncoder();
+  let left = BODY_BUDGET;
+  let from = messages.length;
+  while (from > 0) {
+    left -= bytes.encode(JSON.stringify(messages[from - 1])).length + 1;
+    if (left < 0 && messages.length - from >= 2) break;
+    from -= 1;
+  }
+  return messages.slice(from);
+}
+
 /**
  * `alreadySent` is the caller's own fire-once flag (a ref in Tutor.tsx) — this function stays
  * pure and never remembers state itself, so a strict-mode double-invoke or an extra render
@@ -51,7 +70,8 @@ function firstUserMessageTopic(messages: StoredMessage[]): string {
  * non-empty assistant one. The empty-string check is load-bearing, not belt-and-braces —
  * Tutor.tsx's sendMessage pushes the assistant bubble with `content: ""` the instant streaming
  * starts, before any text has arrived, so an "ai" entry existing is not on its own proof of a
- * reply; navigating away mid-stream must not log a half-finished thread.
+ * reply; navigating away mid-stream must not log a half-finished thread. Nor is a reply that
+ * failed: that text is the app saying it could not reach the service.
  *
  * No token-usage figure is available client-side (the SSE stream carries text only), so
  * token_count is always 0 — the same literal the pre-Aurora caller sent, and the server's own
@@ -66,14 +86,14 @@ export function endSessionPayload(
   if (messages.length <= baselineCount) return null;
 
   const hasUserReply = messages.some((m) => m.type === "user" && m.text.trim().length > 0);
-  const hasAssistantReply = messages.some((m) => m.type === "ai" && m.text.trim().length > 0);
+  const hasAssistantReply = messages.some((m) => m.type === "ai" && m.ending !== "failed" && m.text.trim().length > 0);
   if (!hasUserReply || !hasAssistantReply) return null;
 
   return {
-    messages: messages.map((m): EndSessionMessage => ({
+    messages: newestThatFit(messages.map((m): EndSessionMessage => ({
       role: m.type === "ai" ? "assistant" : "user",
-      content: m.text,
-    })),
+      content: m.text.slice(0, MAX_CONTENT),
+    }))),
     topic: firstUserMessageTopic(messages),
     token_count: 0,
   };

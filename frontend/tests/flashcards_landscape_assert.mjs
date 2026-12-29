@@ -115,12 +115,12 @@ for (const v of SIZES) {
     // 1. the deck pick
     must(await p.evaluate(reach, { sel: '[data-testid="flash-start"]' }), "START");
     must(await p.evaluate(reach, { sel: '[data-testid="flash-poster"]', nth: "last" }), "the last poster");
-    // 1b. the same deck pick with a forecast: a full round has slipped, so the review mix is
-    //     tonight's deck and the wall's first poster is the bill, at its longest wording.
+    // 1b. the same deck pick with a forecast and cards due: the review mix is tonight's deck
+    //     and the wall's first poster is the bill, at its longest wording.
     if (!long) {
       const fctx = await seededContext(b, base, student, { width: v.width, height: v.height },
         { reducedMotion: "reduce", ...(v.touch ? { hasTouch: true, isMobile: true } : {}) });
-      await installFlash(fctx, { forecast: forecast({ slipping: 14, reviewed: 1299, estimated: 1299 }) });
+      await installFlash(fctx, { forecast: forecast({ reviewed: 1299, estimated: 1299, complete: false }), due: 1299 });
       const fp = await openRack(fctx, base);
       await fp.waitForSelector('[data-testid="flash-forecast"]', { timeout: 10000 });
       must(await fp.evaluate(reach, { sel: '[data-testid="flash-start"]' }), "START beside the bill");

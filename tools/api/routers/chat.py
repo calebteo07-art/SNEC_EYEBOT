@@ -8,15 +8,16 @@ from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from starlette.background import BackgroundTask
 
-from tools.ai.guardrails.input_filter import filter_input
+from tools.ai.guardrails.input_filter import filter_input, mask_identity_numbers
 from tools.ai.guardrails.output_validator import validate_output
+from tools.api.routers.cases import _bounded
 from tools.api.shared import limiter, tutor_system, _client_ip
 from tools.chatbot.log_session import log_session
 from tools.profile.get_profile import get_profile
-from tools.profile.update_profile import update_profile
+from tools.profile.update_profile import count_tutor_question, update_profile
 from tools.progress.get_progress import get_progress as _get_progress
 from tools.shared import db
 from tools.shared.audit_log import log as audit_log
@@ -76,13 +77,23 @@ class ChatImage(BaseModel):
     mime: Literal["image/png", "image/jpeg", "image/webp"]
     data: str = Field(max_length=_MAX_IMAGE_B64)   # base64, no data: prefix
 
+# Neither a long message nor a long thread is refused. The client sends the whole conversation
+# every time, so whatever is refused once is refused on every retry: the tutor simply stopped
+# after 50 questions. A message is cut here; a thread sheds its middle in `_bounded`.
+_MAX_CONTENT = 8000
+
 class ChatMessage(BaseModel):
     role: str
-    content: str = Field(max_length=8000)
+    content: str
     images: list[ChatImage] = Field(default_factory=list, max_length=MAX_IMAGES)
 
+    @field_validator("content")
+    @classmethod
+    def _cut(cls, text: str) -> str:
+        return text[:_MAX_CONTENT]
+
 class ChatRequest(BaseModel):
-    messages: list[ChatMessage] = Field(max_length=100)
+    messages: list[ChatMessage]
 
 
 def decode_images(images: list[ChatImage]) -> list[tuple[str, bytes]]:
@@ -127,7 +138,7 @@ def sanitize_topic(raw: str) -> str:
 
 
 class EndSessionRequest(BaseModel):
-    messages: list[ChatMessage] = Field(max_length=100)
+    messages: list[ChatMessage]
     topic: str = TOPIC_SENTINEL
     token_count: int = 0
 
@@ -149,7 +160,11 @@ class EndSessionResponse(BaseModel):
 async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = Depends(get_current_user)):
     from tools.api.shared import _student_context_block
     student_id = current_user["sub"]
-    messages = [{"role": m.role, "content": m.content} for m in body.messages]
+    messages = [{"role": m.role, "content": m.content} for m in _bounded(body.messages)]
+
+    # A message refused for the NRIC in it stays in the thread the client sends next time.
+    for earlier in messages[:-1]:
+        earlier["content"] = mask_identity_numbers(earlier["content"])
 
     # Attachments ride the FINAL user turn only, and this is where that is enforced —
     # not the client. An image asks about the message it arrived with; carrying one
@@ -179,11 +194,15 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
 
     # ── Stage 1: Input filter (regex + keyword + optional LLM) ───────────────
     try:
+        # The last exchange comes too: a follow-up rarely repeats what it is about.
         guard = await filter_input(last_user_msg, student_role=role,
-                                   images_attached=bool(image_parts))
+                                   images_attached=bool(image_parts),
+                                   context="\n".join(m["content"][-600:] for m in messages[-3:-1]))
         if not guard["safe"]:
+            # A blocked NRIC is the one query the local trace must not keep either.
+            shown = "" if guard["reason"] == "identity_number" else f" query={last_user_msg[:80]!r}"
             audit_log("input_blocked", student_id=student_id, feature="guardrail",
-                      detail=f"reason={guard['reason']} query={last_user_msg[:80]!r}")
+                      detail=f"reason={guard['reason']}{shown}")
             # Durable twin of the ephemeral line above (survives redeploy, queryable). The
             # durable detail carries only the reason — never the raw user query.
             await db.insert_audit_event(action="input_blocked", actor=student_id,
@@ -191,7 +210,9 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
                                         ip=_client_ip(request))
 
             def _blocked_stream():
-                msg = "I'm here to help with ophthalmology and eye care education. Please ask a clinical question."
+                msg = ("Please leave out NRIC, FIN and passport numbers, then ask me again."
+                       if guard["reason"] == "identity_number" else
+                       "I'm here to help with ophthalmology and eye care education. Please ask a clinical question.")
                 yield f"data: {json.dumps({'text': msg})}\n\n"
                 yield "data: [DONE]\n\n"
 
@@ -227,21 +248,22 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
 
     def _tutor_stream():
         """Tutor tokens: try the cached path, fall back to the inline prompt on a
-        pre-first-token failure (cache expired/evicted/quota). Never breaks the reply."""
+        pre-first-token failure (cache expired/evicted/quota). A failure after the first
+        token is passed on: replaying would repeat the words already sent."""
         if cache_name:
             started = False
             try:
                 for chunk in stream_ask(
                     system_prompt="", messages=cached_messages, max_tokens=1024,
                     feature="chatbot", model=MODEL, thinking_level="MINIMAL",
-                    cached_content=cache_name,
+                    cached_content=cache_name, report_cut_off=True,
                 ):
                     started = True
                     yield chunk
                 return
             except Exception:
                 if started:
-                    return  # partial already sent — stop (don't replay duplicate tokens)
+                    raise
                 # pre-token cache failure → fall through to the inline path below
 
         for chunk in stream_ask(
@@ -258,7 +280,7 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
             feature="image" if image_parts else "chatbot",
             model=FLASH_MODEL if image_parts else MODEL,
             # becky §2: conversational tutoring doesn't need a thinking budget — MINIMAL.
-            thinking_level="MINIMAL",
+            thinking_level="MINIMAL", report_cut_off=True,
         ):
             yield chunk
 
@@ -272,7 +294,11 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
     # labels and the offending number (`suspect_IOP_mmHg:85.0`), never the reply's prose.
     flagged: list[str] = []
 
-    async def _audit_flagged_output():
+    answered = False
+
+    async def _after_reply():
+        if answered:
+            await count_tutor_question(student_id)
         if flagged:
             # No guard: insert_audit_event swallows everything internally by design.
             await db.insert_audit_event(action="output_flagged", actor=student_id,
@@ -280,23 +306,28 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
                                         ip=_client_ip(request))
 
     def sse_stream():
+        nonlocal answered
         full_response: list[str] = []
+        failed_msg = "I'm having trouble reaching the service right now — please try again in a moment."
         try:
             for chunk in _tutor_stream():
                 full_response.append(chunk)
                 yield f"data: {json.dumps({'text': chunk})}\n\n"
-        except RuntimeError as exc:
-            if "quota_exceeded" in str(exc):
+            answered = bool("".join(full_response).strip())
+            if not answered:
+                yield f"data: {json.dumps({'text': failed_msg, 'failed': True})}\n\n"
+        except Exception as exc:
+            print(f"[chat-error] {type(exc).__name__}: {exc}", flush=True)
+            if "".join(full_response).strip():
+                # Half an answer must never read as the answer: the page says so and offers
+                # to ask again.
+                yield f"data: {json.dumps({'cut_off': True})}\n\n"
+            elif "quota_exceeded" in str(exc):
                 _quota_msg = "API quota reached for today — the service resets at midnight. In the meantime, the tutor is running in practice mode."
                 yield f"data: {json.dumps({'text': _quota_msg, 'quota_exceeded': True})}\n\n"
             else:
-                _err_msg = "I'm having trouble reaching the service right now — please try again in a moment."
-                yield f"data: {json.dumps({'text': _err_msg})}\n\n"
-        except Exception as _exc:
-            import traceback; traceback.print_exc()
-            print(f"[chat-error] {type(_exc).__name__}: {_exc}", flush=True)
-            _err_msg = "I'm having trouble reaching the service right now — please try again in a moment."
-            yield f"data: {json.dumps({'text': _err_msg})}\n\n"
+                import traceback; traceback.print_exc()
+                yield f"data: {json.dumps({'text': failed_msg, 'failed': True})}\n\n"
 
         # ── Stage 2: Output validation (runs after stream completes) ────────
         try:
@@ -319,7 +350,7 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
     # SSE flush headers: stop Render's proxy (and any gzip layer) from coalescing the
     # stream so live tokens actually reach the client chunk-by-chunk (see becky §8).
     return StreamingResponse(sse_stream(), media_type="text/event-stream",
-                             background=BackgroundTask(_audit_flagged_output), headers={
+                             background=BackgroundTask(_after_reply), headers={
         "Cache-Control": "no-cache",
         "X-Accel-Buffering": "no",
         "Connection": "keep-alive",
@@ -330,16 +361,21 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
 @limiter.limit("10/minute")
 async def end_session(request: Request, body: EndSessionRequest, current_user: CurrentUser = Depends(get_current_user)):
     student_id = current_user["sub"]
-    messages = [{"role": m.role, "content": m.content} for m in body.messages]
+    messages = [{"role": m.role, "content": m.content} for m in _bounded(body.messages)]
     model_name = "mock" if MOCK_MODE else MODEL
 
-    session_id = await log_session(
-        student_id=student_id,
-        topic=sanitize_topic(body.topic),
-        messages=messages,
-        token_count=body.token_count,
-        model=model_name,
-    )
+    # The student is on their way out, so there is nobody to tell. log_session has logged it,
+    # and an empty id is the honest answer.
+    try:
+        session_id = await log_session(
+            student_id=student_id,
+            topic=sanitize_topic(body.topic),
+            messages=messages,
+            token_count=body.token_count,
+            model=model_name,
+        )
+    except Exception:
+        session_id = ""
 
     # No AI card generation — flashcards are served from the pre-authored static
     # pool (GET /api/flashcards/generate). The Summary screen reads card counts

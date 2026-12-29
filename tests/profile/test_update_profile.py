@@ -1,4 +1,3 @@
-import asyncio
 import pytest
 from datetime import date, timedelta
 from unittest.mock import AsyncMock, patch
@@ -24,22 +23,15 @@ def _profile(**kwargs):
 
 
 def _main_update_kwargs(mock_update):
-    """Return the kwargs of the main profile-update db call.
-
-    update_profile() persists the session fields in one db.update_profile call
-    (session_count, retention_scores, weak_topics, missed_findings, and — on a
-    check-in — streak), then makes separate trailing db.update_profile calls for
-    the new streak columns and the daily hearts reset. Locate the call that
-    actually persists the session fields.
-    """
+    """Return the kwargs of the db.update_profile call that persists the session fields."""
     for call in mock_update.call_args_list:
-        if "session_count" in call.kwargs:
+        if "retention_scores" in call.kwargs:
             return call.kwargs
     raise AssertionError("db.update_profile was never called with the session fields")
 
 
 def _streak_cols_kwargs(mock_update):
-    """Return the kwargs of the separate streak-columns db call (freezes/best/history)."""
+    """Return the kwargs of the db call carrying the streak columns (freezes/best/history)."""
     for call in mock_update.call_args_list:
         if "streak_freezes" in call.kwargs:
             return call.kwargs
@@ -68,7 +60,7 @@ async def _run(profile, today, **kwargs):
 
 
 def _xp_week_kwargs(mock_update):
-    """Return the kwargs of the separate xp_week (weekly-leaderboard tally) db call."""
+    """Return the kwargs of the db call carrying xp_week (weekly-leaderboard tally)."""
     for call in mock_update.call_args_list:
         if "xp_week" in call.kwargs:
             return call.kwargs
@@ -101,9 +93,34 @@ NEXT_MON = date(2026, 5, 11)
 
 
 @pytest.mark.asyncio
-async def test_update_profile_increments_session_count():
-    mock_update = await _run(_profile(), date(2026, 5, 5))
+@pytest.mark.parametrize("source", ["tutor", "flashcards", "osce"])
+async def test_a_finished_session_adds_one_to_the_count(source):
+    mock_update = await _run(_profile(), date(2026, 5, 5), source=source)
     assert _main_update_kwargs(mock_update)["session_count"] == 3
+
+
+@pytest.mark.asyncio
+async def test_a_deck_below_the_pass_mark_is_a_session_and_not_a_cleared_deck():
+    """It names no source, because it does nothing for "Clear 2 decks", but it was finished."""
+    main = _main_update_kwargs(await _run(_profile(), date(2026, 5, 5), xp_delta=20, finished=True))
+    assert main["session_count"] == 3
+    assert main["daily_state"]["activity"]["flashcards"] == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("write", [
+    {"xp_delta": 5},                            # the points for one tutor question
+    {"role": "OA"},
+    {"xp_delta": -30},                          # a forfeit is the opposite of finishing
+    {"xp_delta": 40},                           # a quest claim
+    {"topic": "glaucoma", "score": 1.0},        # the second topic of one deck
+    {"checkin_done": True},                     # one question a day is not a session
+])
+async def test_no_other_save_counts_as_a_session(write):
+    """Every write used to add one, so five tutor questions used up the beginner support that
+    is meant to last five sessions, and staff read the inflated number as "Sessions"."""
+    mock_update = await _run(_profile(), date(2026, 5, 5), **write)
+    assert "session_count" not in _main_update_kwargs(mock_update)
 
 
 @pytest.mark.asyncio
@@ -309,41 +326,34 @@ async def test_xp_week_resets_on_a_new_week():
 
 
 @pytest.mark.asyncio
-async def test_update_profile_noop_on_sheet_error():
-    with patch("tools.profile.update_profile.get_profile", new=AsyncMock(side_effect=RuntimeError("db error"))):
-        from tools.profile.update_profile import update_profile
-        await update_profile("stu-001")  # must not raise
+async def test_update_profile_writes_nothing_and_says_so_on_a_read_error():
+    with patch("tools.profile.update_profile.get_profile", new=AsyncMock(side_effect=RuntimeError("db error"))), \
+         patch("tools.shared.db.update_profile", new=AsyncMock()) as write:
+        from tools.profile.update_profile import ProfileNotSaved, update_profile
+        with pytest.raises(ProfileNotSaved):
+            await update_profile("stu-001")
+    write.assert_not_awaited()
 
 
 @pytest.mark.asyncio
-async def test_update_profile_dispatches_writes_concurrently():
-    """Latency: the independent profile writes touch DISJOINT columns (session /
-    xp+hearts / xp_today / xp_week / coins), so they must be gathered — not awaited
-    one-after-another. Hot callers (flashcard XP, check-in) otherwise pay N sequential
-    Supabase round-trips on the single Render worker. Proven by peak in-flight > 1."""
+async def test_an_earn_is_one_write_carrying_every_tally():
+    """One round-trip on the hot path (it was five), and no way for half of it to land."""
     profile = _profile(xp=200, xp_week=120, xp_week_start="2026-05-04", hearts=5, coins_earned=0)
-    inflight = 0
-    peak = 0
-    calls: list[dict] = []
+    mock_update = await _run(profile, WED, xp_delta=30, source="flashcards")
+    assert mock_update.await_count == 1
+    assert {"session_count", "daily_state", "xp", "hearts", "xp_today", "xp_week",
+            "coins_earned"} <= set(mock_update.call_args.kwargs)
 
-    async def _upd(_sid, **k):
-        nonlocal inflight, peak
-        inflight += 1
-        peak = max(peak, inflight)
-        calls.append(k)
-        await asyncio.sleep(0)  # yield so concurrently-dispatched writes overlap
-        inflight -= 1
 
-    week_start = WED - timedelta(days=WED.weekday())
-    with patch("tools.profile.update_profile.get_profile", new=AsyncMock(return_value=profile)), \
-         patch("tools.shared.db.update_profile", new=_upd), \
-         patch("tools.profile.update_profile.app_today", return_value=WED), \
-         patch("tools.profile.update_profile.app_week_start", return_value=week_start):
-        from tools.profile.update_profile import update_profile
-        await update_profile("stu-001", xp_delta=30)
-
-    # xp_delta=30 → main + xp/hearts + xp_today + xp_week + coins = 5 writes.
-    assert peak >= 2, f"writes ran sequentially (peak in-flight={peak}); expected them gathered"
-    # ...and none were dropped by the refactor.
-    cols = set().union(*(set(c) for c in calls))
-    assert {"session_count", "xp", "xp_today", "xp_week", "coins_earned"} <= cols
+@pytest.mark.asyncio
+@pytest.mark.parametrize("before,score,after", [
+    (0.8, 0.0, 0.72),    # one wrong answer moves a topic a third as far as a bad round does
+    (0.8, 1.0, 0.82),
+    (None, 0.0, 0.585),  # never studied: a miss flags it as weak, just under the line
+    (None, 1.0, None),   # and one easy question right says nothing about it
+])
+async def test_one_answer_moves_a_topic_less_than_a_round(before, score, after):
+    profile = _profile(retention_scores={} if before is None else {"glaucoma": before})
+    kw = _main_update_kwargs(await _run(profile, TUE, topic="glaucoma", score=score, one_answer=True))
+    assert kw["retention_scores"].get("glaucoma") == after
+    assert kw["weak_topics"] == (["glaucoma"] if after == 0.585 else [])

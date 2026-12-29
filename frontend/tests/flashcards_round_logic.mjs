@@ -7,6 +7,7 @@
 import assert from "node:assert";
 import { startRound, roundReducer } from "../src/components/flashcards/round.ts";
 import {
+  roundPassed,
   tonightsDeck, weakKeys, heatFor, stakeFor, lumensPaid, hostLine,
 } from "../src/components/flashcards/rules.ts";
 
@@ -148,7 +149,8 @@ assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 140, practice: fa
 assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 9000, practice: false }), 98, "an impossible jump is a stale balance too");
 assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 1338, practice: true }), 0);
 
-// 12) Tonight's deck: asked for, then the first weak spot not cleared, started, fresh, review.
+// 12) Tonight's deck: asked for, then cards due for review, the first weak spot not cleared,
+//     started, fresh, review.
 {
   const sets = [
     { topic_key: "triage", label: "Triage", decks_completed: 5, deck_count: 5 },
@@ -165,8 +167,15 @@ assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 1338, practice: t
   assert.deepStrictEqual(tonightsDeck(sets.filter((s) => s.topic_key !== "red_eye"), [], null), { key: "glaucoma", why: "fresh" });
   assert.deepStrictEqual(tonightsDeck([sets[0]], [], null), { key: null, why: "review" });
   assert.deepStrictEqual(tonightsDeck([], [], null), { key: null, why: "review" });
+  assert.deepStrictEqual(tonightsDeck(sets, ["iop_nct"], null, 1), { key: null, why: "due" }, "one card due is offered before a new deck");
+  assert.deepStrictEqual(tonightsDeck(sets, ["iop_nct"], "red_eye", 12), { key: "red_eye", why: "asked" }, "a deck asked for still wins");
+  assert.deepStrictEqual(tonightsDeck(sets, ["iop_nct"], null, 0), { key: "iop_nct", why: "weak" });
   assert.deepStrictEqual([...weakKeys(sets, ["Triage", "iop_nct", "Cataract grading"])], ["triage", "iop_nct"]);
 }
+
+// 12b) Six out of ten is a pass, at any length, and nothing answered is not.
+assert.deepStrictEqual([[6, 10], [10, 10], [5, 10], [0, 10], [3, 5], [1, 2], [0, 0]].map(([r, n]) => roundPassed(r, n)),
+  [true, true, false, false, true, false, false]);
 
 // 13) Iris says what just happened, in words, and names the burst at the old counts.
 {

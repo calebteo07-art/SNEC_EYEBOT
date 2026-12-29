@@ -90,13 +90,15 @@ def format_context(chunks: list[dict]) -> str:
 _CHECKLIST_CACHE: dict[str, dict] = {}
 
 
-def read_checklist_by_name(name: str) -> dict | None:
+def get_checklist_by_name(name: str) -> dict | None:
     """Fetch a single checklist from Supabase by procedure name.
 
     Tries exact match first, then falls back to a case-insensitive partial match.
     Returns {procedure_name, steps, total_steps} or None if not found. Successful
-    lookups are cached per worker (see _CHECKLIST_CACHE). A read that fails raises:
-    for a caller that must tell "could not be read" from "has none".
+    lookups are cached per worker (see _CHECKLIST_CACHE).
+
+    Raises when the read fails. "Not found" sends a station to its rubric, which is another
+    set of steps, so a blip answered as None marked a student against a different checklist.
     """
     if not _SUPABASE_ENABLED or not name:
         return None
@@ -122,15 +124,6 @@ def read_checklist_by_name(name: str) -> dict | None:
         _CHECKLIST_CACHE[name] = result.data[0]
         return result.data[0]
     return None
-
-
-def get_checklist_by_name(name: str) -> dict | None:
-    """read_checklist_by_name, with a failed read logged and answered as None."""
-    try:
-        return read_checklist_by_name(name)
-    except Exception as exc:
-        print(f"[get-checklist-error] {exc}", flush=True)
-        return None
 
 
 if __name__ == "__main__":

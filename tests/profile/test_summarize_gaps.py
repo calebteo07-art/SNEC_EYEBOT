@@ -27,18 +27,19 @@ def test_summarize_gaps_with_weak_topics():
 def test_summarize_gaps_with_missed_findings():
     profile = {
         "weak_topics": "[]",
-        "missed_findings": '["disc haemorrhage", "RNFL thinning"]',
+        "missed_findings": '["disc haemorrhage", "RNFL thinning", "disc haemorrhage", "once only", "RNFL thinning"]',
         "retention_scores": "{}",
     }
     result = summarize_gaps(profile)
     assert "disc haemorrhage" in result
     assert "RNFL thinning" in result
+    assert "once only" not in result
 
 
 def test_summarize_gaps_full_profile():
     profile = {
         "weak_topics": '["glaucoma"]',
-        "missed_findings": '["disc haemorrhage"]',
+        "missed_findings": '["disc haemorrhage", "disc haemorrhage"]',
         "retention_scores": '{"glaucoma": 0.4}',
     }
     result = summarize_gaps(profile)

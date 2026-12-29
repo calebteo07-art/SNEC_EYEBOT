@@ -2,10 +2,11 @@
 /* The toy key (docs/design-locks.md, Full arcade amendment): a one-hue face with a gloss on
  * its top half, a 3px ink outline and a solid lip it presses onto. Gold is the ONE primary
  * key on a screen, and `pulse` makes it bounce; blue is every other action; cream and danger
- * are for menus. Renders a link when given `href`. Every press plays the tap cue. */
+ * are for menus. Renders a link when given `href`. Every press plays a cue: the tap, unless the
+ * key says its press earned another. */
 import Link from "next/link";
 import { forwardRef, type MouseEvent, type ReactNode } from "react";
-import { cue } from "@/lib/feedback.ts";
+import { cue, type Cue } from "@/lib/feedback.ts";
 import { cx } from "@/components/craft/cx.ts";
 
 export interface GameKeyProps {
@@ -17,6 +18,9 @@ export interface GameKeyProps {
   href?: string;
   disabled?: boolean;
   busy?: boolean;
+  sound?: Cue;
+  /** The key that sends a form, so Enter works in its fields. */
+  submit?: boolean;
   className?: string;
   children: ReactNode;
   onClick?: (e: MouseEvent<HTMLElement>) => void;
@@ -27,7 +31,7 @@ export interface GameKeyProps {
 }
 
 export const GameKey = forwardRef<HTMLElement, GameKeyProps>(function GameKey(
-  { tone = "blue", size = "md", block, pulse, href, disabled, busy, className, children, onClick, ...rest },
+  { tone = "blue", size = "md", block, pulse, href, disabled, busy, sound = "tap", submit, className, children, onClick, ...rest },
   ref,
 ) {
   const cls = cx(
@@ -39,7 +43,7 @@ export const GameKey = forwardRef<HTMLElement, GameKeyProps>(function GameKey(
     className,
   );
   const press = (e: MouseEvent<HTMLElement>) => {
-    cue("tap");
+    cue(sound);
     onClick?.(e);
   };
   const face = <span className="gm-key__face"><span className="gm-key__label">{children}</span></span>;
@@ -53,7 +57,7 @@ export const GameKey = forwardRef<HTMLElement, GameKeyProps>(function GameKey(
   return (
     <button
       ref={ref as React.Ref<HTMLButtonElement>}
-      type="button"
+      type={submit ? "submit" : "button"}
       className={cls}
       disabled={disabled}
       aria-busy={busy || undefined}

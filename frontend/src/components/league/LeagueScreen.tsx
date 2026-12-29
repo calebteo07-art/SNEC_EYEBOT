@@ -9,8 +9,8 @@
  * UNFILTERED read: a role tab narrows the cohort list and nothing else. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLeaderboard, useLeagueResult, type LeaderboardEntry } from "@/hooks/useLeaderboard";
-import { apiErrorMessage } from "@/aurora/lib/apiError";
-import { EmptyState, ErrorState } from "@/components/craft/States.tsx";
+import { DoorCard } from "@/components/lost/DoorCard.tsx";
+import { NOTES } from "@/components/lost/lostModel.ts";
 import { useIdlePause } from "@/components/craft/useIdlePause.ts";
 import { GameKey } from "@/components/game/GameKey.tsx";
 import { motionOk } from "@/components/game/motion.ts";
@@ -27,7 +27,7 @@ import { HelpSheet } from "./HelpSheet.tsx";
 import { LeagueCard, type Standing } from "./LeagueCard.tsx";
 import { Lanes, priorLanes } from "./Lanes.tsx";
 import { StudentCard, type CardTarget } from "./StudentCard.tsx";
-import { G, clockFace, leagueName, spokenSpan, tierOf, useFit } from "./parts.tsx";
+import { G, clockFace, leagueName, spokenSpan, useFit } from "./parts.tsx";
 
 /* hold: today's opening is next, held on its first frame until the board is fresh. wait: a later
    visit's board at rest, with no call yet. Then opening or settle runs, and settled is rest. */
@@ -250,21 +250,11 @@ export function LeagueScreen() {
   let body: ReactNode;
   if (failed) {
     body = (
-      <div className="du-plate" data-tier="volt">
-        <ErrorState title="The League didn’t load"
-          action={<GameKey onClick={() => { void board.refetch(); }}>Try again</GameKey>}>
-          {apiErrorMessage("Couldn’t load the board")}
-        </ErrorState>
-      </div>
+      <div className="lc-stage"><DoorCard note={NOTES.leagueFailed} data-testid="league-failed" /></div>
     );
   } else if (d && d.entries.length === 0) {
     body = (
-      <div className="du-plate" data-tier={tierOf(division)}>
-        <EmptyState title="Nobody is on the board yet" art="/brand/iris.png"
-          action={goKey("")}>
-          The race starts with the first Lumen anyone earns this week. It could be yours.
-        </EmptyState>
-      </div>
+      <div className="lc-stage"><DoorCard note={NOTES.leagueEmpty} data-testid="league-empty">{goKey("")}</DoorCard></div>
     );
   } else {
     const r = race;

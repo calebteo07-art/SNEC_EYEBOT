@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { OwnReward } from "@/lib/rewards";
 
 export interface FlashcardItem {
   card_id: string;
@@ -28,7 +29,6 @@ export interface ReasonCheckResponse { score: number; feedback: string; mock_mod
 
 export interface CompleteCardResult {
   card_id?: string; correct: boolean;
-  repetitions?: number; easiness?: number; interval_days?: number;
   /** REQUIRED, not optional. POST /api/flashcards/complete keeps only results with a
    *  truthy topic_tag (tools/api/routers/student.py:468) -- for BOTH the
    *  flashcard_attempts insert and the per-topic retention write. Omitting it returned
@@ -40,16 +40,20 @@ export interface CompleteCardResult {
    *  flashcard_attempts, migration 010. */
   score: number;
 }
-export interface CompletePayload {
+export interface CompletePayload extends OwnReward {
   results: CompleteCardResult[];
   xp_delta: number;
-  /** The ladder rung just cleared. Both are needed to record progress — without
-   *  them the server treats the deck as unplaced (the Mixed deck) and files no
-   *  progress, which is correct for Mixed and a bug anywhere else. */
+  /** The ladder rung just played. The server clears it at 6 out of 10. Without both the
+   *  round has no rung to clear, which is right for the review mix and for a drill. */
   topic_key?: string;
   level?: number;
 }
-export interface CompleteResponse { xp: number; level: number; }
+export interface CompleteResponse {
+  xp: number;
+  level: number;
+  /** This round earned its deck's star, and the star is stored. */
+  cleared?: boolean;
+}
 
 export interface FlashcardSetInfo {
   set_key: string;
@@ -76,9 +80,10 @@ export function useFlashcardTopics() {
   });
 }
 
-/** What I am about to forget: the caller's own memory forecast. The response is read through
- *  `forecastView` (components/flashcards/forecast.ts), which trusts none of its shape. Not
- *  retried: the stage works without it, and a failed read simply shows no forecast. */
+/** How well I would recall what I have reviewed: the caller's own memory forecast. The
+ *  response is read through `forecastView` (components/flashcards/forecast.ts), which trusts
+ *  none of its shape. Not retried: the stage works without it, and a failed read simply shows
+ *  no forecast. */
 export function useFlashcardForecast() {
   return useQuery<unknown>({
     queryKey: ["flashcard-forecast"],
@@ -88,9 +93,21 @@ export function useFlashcardForecast() {
       return res.json();
     },
     retry: false,
-    // Never an old reading: a forecast kept from an earlier visit would put that visit's deck
-    // up as tonight's for a moment.
+    // Never an old reading: a forecast kept from an earlier visit is that visit's memory.
     gcTime: 0,
+  });
+}
+
+/** How many cards I have answered before are due today. `undefined` until it is known. */
+export function useReviewDue() {
+  return useQuery<number>({
+    queryKey: ["flashcards", "due"],
+    queryFn: async () => {
+      const res = await fetch("/api/flashcards/due", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load the review count");
+      return (await res.json()).due;
+    },
+    staleTime: 60_000,
   });
 }
 

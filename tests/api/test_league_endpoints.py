@@ -9,12 +9,14 @@ ride on board traffic because this app has no cron.
 from datetime import date
 from unittest.mock import ANY, AsyncMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tools.api.server import app
 from tools.shared.jwt_utils import create_access_token
 
 client = TestClient(app)
+pytestmark = pytest.mark.usefixtures("cohort_read_each_visit")
 
 WEEK = date(2026, 8, 3)       # a Monday (SGT) — the live week
 PREV_WEEK = date(2026, 7, 27)  # the week the rollover must close

@@ -1,49 +1,46 @@
-/* What stands outside a screen is drawn in that screen's own face.
+/* What stands outside a screen is drawn in a face that screen has loaded.
  *
- * Three things are drawn outside every screen's root, so they inherit the body's font: the
- * offline banner (app/providers.tsx), the first-run tour (a portal to <body>) and the
+ * Three things are drawn outside a screen's root, or over any screen: the "Signal lost" pill
+ * (components/lost/SignalLost.tsx: in the HUD on a game screen, a strip above the page
+ * everywhere else), the first-login tour (a modal dialog, fetched as its own chunk) and the
  * command palette (a sibling of the game shell). The body's font is Inter, the old shell's
- * face. A redesigned screen (the game shell .gm, the check-in .ci, the studio .ps, the
- * staff room .sr) has
- * loaded Atkinson Hyperlegible Next and never Inter, so each of the three used to fetch
- * Inter (48 kB) the first time it showed there, and the palette's key hints fetched
- * JetBrains Mono as well. For the banner that fetch cannot succeed: it shows when there is
- * no network, so on a device that had never cached Inter it was drawn in whatever the
- * system had.
+ * face. A redesigned screen (the game shell .gm, the check-in .ci, the studio .ps, the staff
+ * room .sr) has loaded Fredoka and Atkinson Hyperlegible Next and never Inter, so anything
+ * left to inherit would fetch Inter (48 kB) the first time it showed there. For the signal
+ * that fetch cannot succeed: it shows when there is no network, so on a device that had never
+ * cached the face it would be drawn in whatever the system had.
  *
- * The banner and the palette ask the route (craftedFace, components/game/screens.ts) and
- * write .ct-face (styles/craft.css); the tour's card names the face itself, since every
- * stop is on a redesigned screen (tests/tour_engine_test.mjs).
+ * The pill names its own face (.gm-pill, Fredoka), the tour its own three, and the palette
+ * writes .ct-face (styles/craft.css). On the sign-in, which has loaded none of them, the
+ * strip takes that screen's face instead (.lc-signal-top--signin).
  *
  * So this goes offline and looks at which font file the glyphs came from (CDP's platform
  * fonts), not at the computed font-family, which names a family whether or not it loaded.
  *
- *   1. Offline on Home, the check-in, the studio and the staff room: the banner's words
- *      come from the Atkinson file, and the page never asks for Inter.
+ *   1. Offline on Home, the check-in, the studio and the staff room: the signal's words
+ *      come from the Fredoka file the screen had already loaded, no font is asked for once
+ *      the network is gone, and the page never asks for Inter.
  *   2. The app opened while already offline (the browser says so from the first script;
- *      the files still arrive, as they would from a cache): the banner is up before the
- *      screen's root has mounted, it is in the Atkinson family from the frame it is added,
- *      and the page never asks for Inter.
- *   3. The first step of the tour on Home: its name, title, body, button and the line for
- *      screen readers, the same.
+ *      the files still arrive, as they would from a cache): the same.
+ *   3. The first stop of the tour on Home: every piece of text in the dialog is in one of
+ *      the redesign's three faces, from a file, and the page never asks for Inter.
  *   4. The command palette on Home: the field, the rows, and the key hints in Atkinson
  *      Mono; the page asks for neither Inter nor JetBrains Mono.
  *   5. The one screen still in the old faces keeps them. Offline on the sign-in the
- *      banner is in Inter, which that screen has loaded (Atkinson it has not, so there it
- *      would be the one that cannot be fetched), and it asks for no Atkinson file.
+ *      strip is in Inter, which that screen has loaded, and it asks for no file of the
+ *      redesign's: not Atkinson, and not the Fredoka it could not fetch.
  *
  * Every "never asks for" is only worth something if the pattern can match: the sign-in is
- * seen fetching a file the Inter pattern matches, Home one the Atkinson pattern matches,
- * and the JetBrains pattern is matched by the file the build serves for --font-mono, which
- * the sign-in is made to load by hand (no reachable screen draws a glyph in it since the
- * studio left the old shell on 2026-12-17, and its palette with it).
+ * seen fetching a file the Inter pattern matches, Home one the Atkinson pattern and one the
+ * Fredoka pattern match, and the JetBrains pattern is matched by the file the build serves
+ * for --font-mono, which the sign-in is made to load by hand (no reachable screen draws a
+ * glyph in it since the studio left the old shell on 2026-12-17, and its palette with it).
  *
- * Not held here: the tour's later stops (only the first card is read), and a tour card
- * left up over the sign-in when a session ends mid-tour.
+ * Not held here: the tour's later stops (only the first is read).
  *
  * Run: node frontend/tests/outside_faces_assert.mjs [base] */
 import { chromium } from "playwright";
-import { student, admin, seededContext, J } from "./_mocks.mjs";
+import { student, admin, seededContext, signal, J } from "./_mocks.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 let failed = 0;
@@ -52,11 +49,14 @@ const check = (cond, msg) => { if (cond) console.log("PASS:", msg); else { faile
 const INTER = /\/inter_[^/]*\.woff2/;
 const JETBRAINS = /\/jetbrains_[^/]*\.woff2/;
 const ATKINSON = /\/atkinson_[^/]*\.woff2/;
+const FREDOKA = /\/fredoka_[^/]*\.woff2/;
+const DISPLAY = /^Fredoka/;
+const CRAFTED = /^(Fredoka|Atkinson Hyperlegible (Next|Mono))/;
 const TEXT = /^Atkinson Hyperlegible Next/;
 const MONO = /^Atkinson Hyperlegible Mono/;
 
-/* The banner, by what it is rather than by a class, so this reads any build. */
-const BANNER = 'div.pointer-events-auto[role="alert"]';
+/* The signal: the pill itself, in the HUD or in the strip. */
+const BANNER = '[data-testid="signal-lost"]';
 
 const PHONE = { width: 390, height: 844 };
 const LAPTOP = { width: 1440, height: 900 };
@@ -104,10 +104,15 @@ function drawnIn(fs, family, least = 3) {
   return !!top && top.custom && family.test(top.family) && top.glyphs >= least;
 }
 
+/** The network goes, and the browser says so (the harness's own navigator.onLine, _mocks.mjs).
+    Returns how many fonts had been asked for by then. */
 async function goOffline(s) {
+  const had = s.asked.length;
   await s.ctx.setOffline(true);
+  await signal(s.page, false);
   await s.page.waitForSelector(BANNER, { timeout: 5000 });
   await settle(s.page);
+  return had;
 }
 
 const browser = await chromium.launch();
@@ -128,11 +133,12 @@ for (const [name, who, path, root, prepare] of REDESIGNED) {
     const s = await open(browser, who, vp, path, root, prepare);
     try {
       check(await s.page.locator(BANNER).count() === 0, `${tag}: no banner while the network is there`);
-      await goOffline(s);
-      const fs = await faces(s, `${BANNER} > span`);
-      check(drawnIn(fs, TEXT, 20), `${tag}: offline, the banner's words come from the Atkinson file (${show(fs)})`);
+      const had = await goOffline(s);
+      const fs = await faces(s, BANNER);
+      check(drawnIn(fs, DISPLAY, 20), `${tag}: offline, the signal's words come from the Fredoka file (${show(fs)})`);
+      check(s.asked.length === had, `${tag}: no font is asked for once the network is gone (${s.asked.slice(had).join(", ") || "none"})`);
       check(!s.asked.some((u) => INTER.test(u)), `${tag}: the page never asks for Inter (${s.asked.filter((u) => INTER.test(u)).join(", ") || "none asked"})`);
-      check(s.asked.some((u) => ATKINSON.test(u)), `${tag}: fetches an Atkinson file (the pattern the old screens' checks rely on can match)`);
+      check(s.asked.some((u) => ATKINSON.test(u)) && s.asked.some((u) => FREDOKA.test(u)), `${tag}: fetches an Atkinson file and a Fredoka file (the patterns the sign-in's checks rely on can match)`);
     } catch (e) {
       check(false, `${tag}: ${String(e.message).split("\n")[0]}`);
     }
@@ -141,29 +147,19 @@ for (const [name, who, path, root, prepare] of REDESIGNED) {
 }
 
 /* ── 2. Opened while already offline ──
-   navigator.onLine answers false from the first script, so the banner is drawn by its first
-   effect, before the screen's chunk has brought the root. The page records the frame the
-   banner is added in: was the root there, and what family did the banner compute to. */
+   navigator.onLine answers false from the first script, so the signal is drawn as soon as
+   the app has hydrated: in the HUD on Home, above the page elsewhere. */
 for (const [name, who, path, root, prepare] of REDESIGNED) {
   const tag = `${name}, opened offline`;
   const s = await open(browser, who, PHONE, path, root, async (ctx) => {
     if (prepare) await prepare(ctx);
-    await ctx.addInitScript(([banner, rootSel]) => {
-      Object.defineProperty(Navigator.prototype, "onLine", { get: () => false });
-      new MutationObserver(() => {
-        const el = document.querySelector(banner);
-        if (!el || window.__bannerFirst) return;
-        window.__bannerFirst = { rootThere: !!document.querySelector(rootSel), family: getComputedStyle(el).fontFamily };
-      }).observe(document, { childList: true, subtree: true });
-    }, [BANNER, root]);
+    await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, "onLine", { get: () => false }));
   });
   try {
-    const first = await s.page.evaluate(() => window.__bannerFirst);
-    const rowFamily = await s.page.evaluate((sel) => getComputedStyle(document.querySelector(sel)).fontFamily, root);
-    check(!!first && first.rootThere === false, `${tag}: the banner was up before the screen's root (${JSON.stringify(first)})`);
-    check(!!first && first.family === rowFamily, `${tag}: in that frame it computed to the screen's own family (${first?.family})`);
-    const fs = await faces(s, `${BANNER} > span`);
-    check(drawnIn(fs, TEXT, 20), `${tag}: its words come from the Atkinson file (${show(fs)})`);
+    await s.page.waitForSelector(BANNER, { timeout: 5000 });
+    await settle(s.page);
+    const fs = await faces(s, BANNER);
+    check(drawnIn(fs, DISPLAY, 20), `${tag}: the signal's words come from the Fredoka file (${show(fs)})`);
     check(!s.asked.some((u) => INTER.test(u)), `${tag}: the page never asks for Inter (${s.asked.filter((u) => INTER.test(u)).join(", ") || "none asked"})`);
   } catch (e) {
     check(false, `${tag}: ${String(e.message).split("\n")[0]}`);
@@ -171,7 +167,7 @@ for (const [name, who, path, root, prepare] of REDESIGNED) {
   await s.ctx.close();
 }
 
-/* ── 3. The tour's first step on Home ── */
+/* ── 3. The tour's first stop on Home ── */
 for (const vp of [PHONE, LAPTOP]) {
   const tag = `the tour on Home at ${vp.width}x${vp.height}`;
   const s = await open(browser, student, vp, "/homepage", '[data-testid="tour"]', async (ctx) => {
@@ -180,11 +176,20 @@ for (const vp of [PHONE, LAPTOP]) {
     await ctx.route("**/api/avatar", (r) => r.fulfill(J({ config: {}, axes: {}, customized: false })));
   });
   try {
-    for (const [sel, least] of [[".tour-name", 5], [".tour-role", 5], [".tour-title", 10], [".tour-body", 40], [".tour-next", 4], [".tour-card .sr-only", 6]]) {
-      const fs = await faces(s, sel);
-      check(drawnIn(fs, TEXT, least), `${tag}: ${sel} is in Atkinson (${show(fs)})`);
+    /* Every node of the dialog that draws a glyph of its own, by the file it came from. */
+    const { root } = await s.cdp.send("DOM.getDocument", { depth: 0 });
+    const { nodeIds } = await s.cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: '[data-testid="tour"] *' });
+    const drawn = [];
+    for (const nodeId of nodeIds) {
+      const { fonts } = await s.cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+      for (const f of fonts) drawn.push({ family: f.familyName, custom: f.isCustomFont, glyphs: f.glyphCount });
     }
-    check(!s.asked.some((u) => INTER.test(u)), `${tag}: the page never asks for Inter`);
+    const glyphs = drawn.reduce((n, f) => n + f.glyphs, 0);
+    const stray = drawn.filter((f) => !f.custom || !CRAFTED.test(f.family));
+    check(glyphs >= 100, `${tag}: the first stop draws its words (${glyphs} glyphs read)`);
+    check(stray.length === 0, `${tag}: every glyph is from one of the redesign's three files (${show(stray)})`);
+    check(["Fredoka", "Atkinson Hyperlegible Next"].every((name) => drawn.some((f) => f.family.startsWith(name))), `${tag}: the display face and the text face are both seen`);
+    check(!s.asked.some((u) => INTER.test(u) || JETBRAINS.test(u)), `${tag}: the page asks for neither Inter nor JetBrains Mono`);
   } catch (e) {
     check(false, `${tag}: ${String(e.message).split("\n")[0]}`);
   }
@@ -236,9 +241,9 @@ for (const vp of [PHONE, LAPTOP]) {
     });
     check(mono.loaded > 0 && s.asked.some((u) => JETBRAINS.test(u)), `${tag}: asked by hand, --font-mono's file is one the JetBrains pattern matches (${JSON.stringify(mono)}; ${s.asked.join(", ")})`);
     await goOffline(s);
-    const fs = await faces(s, `${BANNER} > span`);
-    check(drawnIn(fs, /^Inter/, 20), `${tag}: offline, the banner is in Inter, the face this screen has loaded (${show(fs)})`);
-    check(!s.asked.some((u) => ATKINSON.test(u)), `${tag}: asks for no Atkinson file`);
+    const fs = await faces(s, BANNER);
+    check(drawnIn(fs, /^Inter/, 20), `${tag}: offline, the signal is in Inter, the face this screen has loaded (${show(fs)})`);
+    check(!s.asked.some((u) => ATKINSON.test(u) || FREDOKA.test(u)), `${tag}: asks for no Atkinson or Fredoka file (${s.asked.filter((u) => ATKINSON.test(u) || FREDOKA.test(u)).join(", ") || "none asked"})`);
   } catch (e) {
     check(false, `${tag}: ${String(e.message).split("\n")[0]}`);
   }

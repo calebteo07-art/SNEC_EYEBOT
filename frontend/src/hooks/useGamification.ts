@@ -1,4 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ownReward, type OwnReward } from "@/lib/rewards";
+import { useAuth } from "@/screens/AuthContext";
 import type { ProgressData } from "./useProgress";
 
 interface SyncPayload {
@@ -16,7 +18,7 @@ interface SyncResponse {
   streak: number;
 }
 
-async function syncGamification(payload: SyncPayload): Promise<SyncResponse> {
+async function syncGamification(payload: SyncPayload & OwnReward): Promise<SyncResponse> {
   const res = await fetch("/api/gamification/sync", {
     method: "POST",
     credentials: "include",
@@ -29,8 +31,9 @@ async function syncGamification(payload: SyncPayload): Promise<SyncResponse> {
 
 export function useGamificationSync() {
   const qc = useQueryClient();
+  const { user } = useAuth();
 
-  return useMutation<SyncResponse, Error, SyncPayload, { prev: ProgressData | undefined }>({
+  const { mutate } = useMutation<SyncResponse, Error, SyncPayload & OwnReward, { prev: ProgressData | undefined }>({
     mutationFn: syncGamification,
 
     onMutate: async (payload) => {
@@ -82,4 +85,7 @@ export function useGamificationSync() {
       qc.invalidateQueries({ queryKey: ["progress"] });
     },
   });
+
+  // The id is made here, before the first try, so the copy that waits in the queue carries it too.
+  return { mutate: (payload: SyncPayload) => mutate(ownReward(payload, user?.studentId ?? "")) };
 }

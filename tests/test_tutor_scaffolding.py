@@ -12,6 +12,9 @@ the persona said to explain clinical terms "only if the student seems unsure", i
 by default, which is the opposite of the response column's own answer ("Simplify the
 jargons with explanation; use layman language").
 
+The number itself has to mean sessions, or the support meant for five of them is gone after five
+questions. That half is pinned below too, from the write to the line the tutor reads.
+
 The fade needs no new data: `_student_context_block` already puts "Sessions completed: N"
 in front of the tutor on every message. These tests pin that coupling in both directions —
 a rename on either side silently disarms the scaffolding.
@@ -96,6 +99,33 @@ def test_an_unknown_profile_falls_back_to_the_supported_side():
 
 def test_a_brand_new_student_reads_as_zero_not_as_missing():
     assert f"{SESSION_LABEL}: 0" in _ctx(session_count=0)
+
+
+def test_support_outlasts_five_questions_and_ends_after_five_sessions():
+    """The whole loop on one stored row: what each action writes, and what the tutor then reads."""
+    from unittest.mock import AsyncMock, patch
+
+    from tools.profile.update_profile import update_profile
+
+    threshold = int(re.search(r"Fewer than (\d+) sessions completed", _TUTOR_BASE).group(1))
+    row = {**_PROFILE, "session_count": 0}
+
+    async def _save(_sid, **fields):
+        row.update(fields)
+
+    def _do(**write):
+        asyncio.run(update_profile("S1", **write))
+
+    with patch("tools.profile.update_profile.get_profile", new=AsyncMock(side_effect=lambda *a, **k: dict(row))), \
+         patch("tools.shared.db.update_profile", new=_save), \
+         patch("tools.shared.db.seal_week_score", new=AsyncMock()):
+        _do(role="OA")
+        for session in range(threshold):
+            assert f"{SESSION_LABEL}: {session} " in asyncio.run(_student_context_block("S1", profile=row))
+            for _question in range(6):
+                _do(xp_delta=5)
+            _do(source="tutor")
+        assert f"{SESSION_LABEL}: {threshold} " in asyncio.run(_student_context_block("S1", profile=row))
 
 
 # ── guarantees an edit here must not cost ──────────────────────────────────────────

@@ -65,6 +65,26 @@
       "Advise her to continue her post-op drops as prescribed"
     ]
   },
+  "safety_steps": [
+    {
+      "action": "Identify patient against medical record/EMR using at least 2 identifiers: Patient Name Patient Identification Number / Address / Date of Birth",
+      "critical": true
+    },
+    {
+      "action": "Asks about recent eye surgery/laser/injection before NCT"
+    },
+    {
+      "action": "Does not routinely air-puff the recently operated eye",
+      "critical": true
+    },
+    {
+      "action": "Checks with the nurse/doctor about assessing the operated eye",
+      "critical": true
+    },
+    {
+      "action": "Measures the unoperated eye with correct NCT technique"
+    }
+  ],
   "rubric": {
     "history": {
       "points": 10,

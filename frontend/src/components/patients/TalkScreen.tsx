@@ -18,6 +18,9 @@ import { formatClock, paceRead } from "@/aurora/lib/stationTimer";
 import { tierLabel } from "@/aurora/lib/tiers";
 import { Sheet } from "@/components/craft/Sheet.tsx";
 import { GameKey } from "@/components/game/GameKey.tsx";
+import { Rods } from "@/components/lost/Corridor.tsx";
+import { DoorCard } from "@/components/lost/DoorCard.tsx";
+import { NOTES } from "@/components/lost/lostModel.ts";
 import { useAuth } from "@/screens/AuthContext";
 import { Before } from "./Before.tsx";
 import type { PhaseRows } from "./Clipboard.tsx";
@@ -73,17 +76,18 @@ export function TalkScreen() {
   if (c.loadError) {
     return (
       <div className="pt-doc" data-testid="consult-error">
-        <section className="gm-panel pt-card">
-          <h1 className="gm-ribbon pt-card__ribbon">No consult</h1>
-          <p className="pt-card__lead">
-            {c.loadError === "missing"
-              ? "This patient could not be found. They may not be in your set yet."
-              : "The consult room could not be opened just now. Nothing was charged. Try again in a moment."}
-          </p>
-          <div className="pt-card__keys">
-            <GameKey tone="gold" href="/cases">Back to patients</GameKey>
-          </div>
-        </section>
+        <div className="lc-hang">
+          <Rods />
+          {c.loadError === "api" ? (
+            <DoorCard note={NOTES.consultFailed} as="h1" data-testid="consult-failed">
+              <GameKey href="/cases">Back to patients</GameKey>
+            </DoorCard>
+          ) : (
+            <DoorCard note={c.loadError === "locked" ? NOTES.consultLocked : NOTES.consultMissing} as="h1" data-testid={`consult-${c.loadError}`}>
+              <GameKey tone="gold" size="lg" href="/cases">Back to patients</GameKey>
+            </DoorCard>
+          )}
+        </div>
       </div>
     );
   }
@@ -167,8 +171,11 @@ export function TalkScreen() {
         coaching={c.coaching}
         topic={info.topic}
         lumens={c.lumens}
+        lumensSaved={c.lumensSaved}
         saved={saved}
         onSave={save}
+        deck={c.deck}
+        onAgain={() => window.location.reload()} // the attempt is graded and cleared, so this starts a new one
         onMore={() => c.requestLeave("/cases")}
         onHome={() => c.requestLeave("/homepage")}
       />
@@ -284,7 +291,7 @@ export function TalkScreen() {
         }}
         typing={typing}
         typeOnly={!c.canListen || faulted}
-        typeHint={typed ? (toIris ? "Tell Iris how you do it" : "Type what you would say") : toIris ? "Type how you do it" : c.dualHint || `Type to ${name}`}
+        typeHint={typed ? (toIris ? "Tell Iris how" : "Type what you say") : toIris ? "Type how you do it" : c.dualHint || `Type to ${name}`}
         sendable={c.phase === "yours" && !(c.handsOnly && !toIris)}
         sendPrimary={!c.canListen || faulted}
         note={note}

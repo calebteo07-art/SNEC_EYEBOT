@@ -15,9 +15,6 @@ export type Phase = "ask" | "reason" | "roll" | "verdict" | "done";
 export interface CardResult {
   card_id?: string;
   correct: boolean;
-  repetitions?: number;
-  easiness?: number;
-  interval_days?: number;
   topic_tag: string;
   score: number;
 }
@@ -77,9 +74,7 @@ function score(s: RoundState, card: Flashcard, correct: boolean): RoundState {
     pot: s.pot + paid,
     marks: [...s.marks, correct],
     results: [...s.results, {
-      card_id: card.card_id, correct,
-      repetitions: card.repetitions, easiness: card.easiness, interval_days: card.interval_days,
-      topic_tag: tag, score: paid,
+      card_id: card.card_id, correct, topic_tag: tag, score: paid,
     }],
     missed: correct ? s.missed : [...s.missed, card],
     byTopic: { ...s.byTopic, [tag]: { seen: seen.seen + 1, missed: seen.missed + (correct ? 0 : 1) } },

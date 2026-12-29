@@ -39,14 +39,15 @@ DAY = date(2026, 3, 10)
 
 
 def _stub(monkeypatch, role="OA"):
-    """Stub the two DB seams the check-in endpoints touch."""
+    """Stub the DB seams the check-in endpoints touch."""
     from tools.api.routers import checkin as mod
 
-    async def _profile(_sid): return {"role": role}
-    async def _update(_sid, **_kw): return None
+    async def _profile(_sid, **_kw): return {"role": role}
+    async def _update(_sid, *_a, **_kw): return None
 
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update)
+    monkeypatch.setattr(mod, "_record_answer", _update)
 
 
 async def _question(role="OA", sub="stud-test", day=DAY):

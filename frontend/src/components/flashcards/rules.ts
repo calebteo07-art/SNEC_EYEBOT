@@ -130,7 +130,7 @@ export interface Flashcard {
   difficulty: Difficulty | "";
   /** Present only for free-text tutor-seeded cards (no options) → flip-to-reveal path. */
   freeText?: boolean;
-  card_id?: string; repetitions?: number; easiness?: number; interval_days?: number;
+  card_id?: string;
 }
 
 /** A card is only renderable if the study UI can present it without crashing:
@@ -162,6 +162,13 @@ export function loadSessionCards(): Flashcard[] {
     }
   } catch { /* fall through */ }
   return [];
+}
+
+/** Per cent right that clears a deck: 6 of its 10. Mirrors DECK_PASS_MARK in
+ *  tools/flashcards/card_levels.py; the server decides what is cleared, this only words it. */
+const DECK_PASS_MARK = 60;
+export function roundPassed(right: number, total: number): boolean {
+  return total > 0 && right * 100 >= DECK_PASS_MARK * total;
 }
 
 /** Score tiers drive the coach copy. */
@@ -220,19 +227,14 @@ export function weakKeys(sets: DeckSet[], weak: string[]): Set<string> {
   return out;
 }
 
-/** A full round. Once this many cards have slipped, the review mix is tonight's deck. */
-export const SLIPPING_ROUND = 10;
-
-export type TonightWhy = "asked" | "slipping" | "weak" | "started" | "fresh" | "review" | "picked";
+export type TonightWhy = "asked" | "due" | "weak" | "started" | "fresh" | "review" | "picked";
 
 /** The deck START plays before I choose one: the deck named in the address, the review deck
- *  (key null) once a full round of my cards has slipped, my first weak spot that is not
- *  cleared, the first deck I have started, the first I have not, then the review deck.
- *  `slipped` is the forecast's count; under a full round the review deck would mostly be
- *  new cards, so it waits its turn. */
-export function tonightsDeck(sets: DeckSet[], weak: string[], asked: string | null, slipped = 0): { key: string | null; why: TonightWhy } {
+ *  (key null) as soon as a card is due, my first weak spot that is not cleared, the first deck
+ *  I have started, the first I have not, then the review deck again. */
+export function tonightsDeck(sets: DeckSet[], weak: string[], asked: string | null, due = 0): { key: string | null; why: TonightWhy } {
   if (asked && sets.some((s) => s.topic_key === asked)) return { key: asked, why: "asked" };
-  if (slipped >= SLIPPING_ROUND) return { key: null, why: "slipping" };
+  if (due > 0) return { key: null, why: "due" };
   const open = sets.filter((s) => s.decks_completed < s.deck_count);
   const weakSet = weakKeys(open, weak);
   for (const key of weakSet) return { key, why: "weak" };
@@ -244,13 +246,21 @@ export function tonightsDeck(sets: DeckSet[], weak: string[], asked: string | nu
 
 export const TONIGHT_WHY: Record<TonightWhy, string> = {
   asked: "By request",
-  slipping: "Slipping",
+  due: "Due today",
   weak: "Weak spot",
   started: "Keep going",
   fresh: "New to you",
   review: "Keep it warm",
   picked: "Your pick",
 };
+
+/** What the review round holds today. Undefined: the count has not been read, so say nothing
+ *  about it. */
+export function reviewLine(due: number | undefined): string {
+  if (due === undefined) return "Cards due for review come first";
+  if (due === 0) return "Nothing due today: a mix of cards you have not answered yet";
+  return `${due} ${due === 1 ? "card" : "cards"} due, weakest first`;
+}
 
 /** Iris's one live line: what just happened, in words. The burst words are the old screen's,
  *  at the same counts. */

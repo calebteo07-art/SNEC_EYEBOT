@@ -21,7 +21,7 @@ touch no product code path and weaken no production invariant (the singletons st
 behave normally at runtime).
 """
 import sys
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -104,7 +104,7 @@ def _forbid_real_supabase():
         attempted.append(sys._getframe(1).f_code.co_name)
         raise AssertionError("real Supabase client requested")
 
-    # TWO seams, not one. tools/shared/db.py builds its own AsyncClient, and
+    # TWO factories, not one. tools/shared/db.py builds its own AsyncClient, and
     # tools/kb/supabase_client.py is a second, independent factory — used by
     # tools/shared/otp_store.py (the password-reset path, which WRITES OTP rows and
     # bumps the per-email attempt counter) and by tools/api/health.py's readiness
@@ -113,8 +113,12 @@ def _forbid_real_supabase():
     # with a populated .env, which is the maintainer's checkout though not a fresh
     # worktree. The kb factory is SYNC, so it needs a sync blocker — the async one
     # would hand back an un-awaited coroutine and let the call through silently.
+    # Two modules took their client by name (`from ... import get_client`), so patching the
+    # factory does not reach the reference they hold. test_supabase_guard.py finds any more.
     with patch("tools.shared.db._get_client", new=_blocked), \
-         patch("tools.kb.supabase_client.get_client", new=_blocked_sync):
+         patch("tools.flashcards.flashcard_store._get_client", new=_blocked), \
+         patch("tools.kb.supabase_client.get_client", new=_blocked_sync), \
+         patch("tools.shared.otp_store.get_client", new=_blocked_sync):
         yield
 
     assert not attempted, (
@@ -156,6 +160,15 @@ def _everyone_may_use_the_ai():
         yield
 
 
+@pytest.fixture
+def cohort_read_each_visit():
+    """For tests that stub the League's cohort: every visit reads the stubs in force, and the
+    viewer has no row beyond them. What visits share is tested in test_league_reads_are_shared.py."""
+    with patch("tools.gamification.league_cohort._TTL_S", 0), \
+         patch("tools.shared.db.get_profile", new=AsyncMock(return_value=None)):
+        yield
+
+
 def _reset_shared_api_state() -> None:
     """Clear the process-global mutable singletons shared across API tests."""
     from tools.api.shared import _case_cache, limiter
@@ -172,6 +185,13 @@ def _reset_shared_api_state() -> None:
     # Empty the case cache so a case loaded/patched by one test can't shadow the
     # one a later test expects (or linger as a 404/200 surprise).
     _case_cache.clear()
+
+    # And the League's cohort, shared for a few seconds between Home and the League.
+    try:
+        from tools.gamification.league_cohort import forget
+        forget()
+    except Exception:
+        pass
 
     # Same class of per-process cache: the daily check-in question is memoised per
     # student_id, so without this a test that pins the clock would be served the
@@ -207,6 +227,14 @@ def _reset_shared_api_state() -> None:
     try:
         from tools.supervisor.cohort_reads import _cache as _cohort_reads_cache
         _cohort_reads_cache.clear()
+    except Exception:
+        pass
+
+    # And the graded handovers. Submit answers the same one twice with one grade, and most
+    # tests send the same one, so without this a test would be handed another's grade.
+    try:
+        from tools.api.routers.cases import _submissions
+        _submissions.clear()
     except Exception:
         pass
 

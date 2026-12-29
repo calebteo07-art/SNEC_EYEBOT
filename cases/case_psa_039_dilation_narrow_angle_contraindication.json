@@ -66,6 +66,23 @@
       "Reassure her this caution is to protect her eye"
     ]
   },
+  "safety_steps": [
+    {
+      "action": "Identify the correct patient for eye drop instillation and check the patient’s identity against medical record/EMR using 2 identifiers: Patient Name, Patient Identification Number / Address / Date of Birth.",
+      "critical": true
+    },
+    {
+      "action": "Asks about previous acute red/painful eye and narrow-angle history before dilating"
+    },
+    {
+      "action": "Withholds dilating drops pending clarification",
+      "critical": true
+    },
+    {
+      "action": "Checks with the nurse/doctor before proceeding",
+      "critical": true
+    }
+  ],
   "rubric": {
     "history": {
       "points": 10,

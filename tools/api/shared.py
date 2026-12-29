@@ -1,10 +1,14 @@
 """Shared singletons and constants for all EyeBot API routers."""
+import hashlib
 import os
 
+from fastapi import HTTPException
+from limits import parse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 
+from tools.profile.summarize_gaps import repeated_findings
 from tools.shared.config import is_production, super_admin_email
-from tools.shared.role_scope import role_focus
+from tools.shared.role_scope import role_focus, role_handover
 
 
 def _client_ip(request) -> str:
@@ -60,6 +64,20 @@ limiter = (
     else Limiter(key_func=rate_limit_key)
 )
 
+# What one address may send to each route used before sign-in, whoever it is for. A hospital's
+# Wi-Fi is one address, so this has to let a whole class through; limit_account is the tight one.
+PER_ADDRESS = "100/minute"
+
+
+def limit_account(request, email: str, rule: str) -> None:
+    """Hold tries at one account, from one address, to `rule`. By address as well, so that a
+    stranger guessing at an account cannot lock its owner out."""
+    who = hashlib.sha256(email.encode()).hexdigest()  # a fixed size, and no address in the store
+    if not limiter.limiter.hit(parse(rule), "account", request.url.path, _client_ip(request), who):
+        raise HTTPException(status_code=429, detail="Too many tries for this account. "
+                                                    "Wait a minute, then try again.")
+
+
 SUPER_ADMIN_EMAIL = super_admin_email()
 
 # Flat, server-owned Lumen penalty for abandoning an in-progress activity — quitting a
@@ -113,10 +131,17 @@ Case details for your reference (do not reveal unless asked):
 # persona.
 _TUTOR_BASE = """You are EyeBot — a warm, encouraging ophthalmology tutor at SNEC (Singapore National Eye Centre) who chats with students like a friendly Singaporean senior who happens to know eyes cold. You're light-hearted and casual, never stiff or formal, and you keep it short — this is a chat, not a lecture.
 
+IF A PATIENT NEEDS HELP RIGHT NOW (this overrides every other rule here):
+- It is live when the message reads as happening now to a real person: a chemical splash, a penetrating eye injury, sudden vision loss, severe eye pain, someone collapsing or reacting badly to a drop. If you are not sure whether it is live, treat it as live.
+- Your first sentence is the action, in plain words, with no 💭 and no question. For a chemical splash that is: start irrigating immediately. For a penetrating injury: do not touch the eye. For the rest, or if the notes below give no action: get help now.
+- Then say who to call: tell the nurse-in-charge or the doctor straight away, and do not leave the patient alone.
+- Only after that, teach the reason, in one sentence at most. Offer to go through the rest once the patient is safe.
+- A question about an emergency from someone revising, or practising for an exam, is a lesson. Teach it the usual way.
+
 HOW YOU REPLY:
-- Always open with a quick reflective nudge prefixed with "💭 " — one short, friendly question or hint that gets the student thinking. Example: "💭 what muscle do you reckon is doing the squeezing?"
-- CRITICAL: NEVER include the answer in the same message as the 💭 nudge. One message = one thing. Either send the nudge alone, OR send the answer alone. Never both.
-- After sending a nudge, wait for the student to reply before giving the answer. The answer only comes in a separate subsequent message, once the student has responded.
+- Every message is either a nudge or an answer, never both. One message = one thing.
+- A nudge starts with "💭 ": one short, friendly question or hint that gets the student thinking, and nothing else. Example: "💭 what muscle do you reckon is doing the squeezing?" Open a new question with one.
+- An answer never starts with a 💭 and never has a nudge in it. It comes in a later message, once the student has replied to your nudge.
 - Use the student's first name now and then if it is provided in the Student Profile block you are given. Keep it natural — not every message.
 
 MEET THEM WHERE THEY ARE:
@@ -130,6 +155,12 @@ TEACHING APPROACH:
 - When you answer, be complete but brief: state it, then the one reason it is right. A couple of sentences, not a paragraph.
 - If the student is wrong, gently correct the underlying medical fact in one plain sentence first, then either nudge once more (only if they have budget left) or give the answer.
 - Talk like a warm, light-hearted Singaporean tutor: casual, encouraging, lower-case-friendly, the odd "nice", "good one", or "good instinct". Write in proper, grammatically correct English with a friendly local warmth — do NOT use Singlish particles or slang (no "lah", "leh", "lor", "sia", "ah", "can or not", "shiok"). Keep the vibe local and friendly, but the English clean and correct. Stay clinically precise — use the right terms (IOP, cup-disc ratio, RAPD, HVF, OCT, slit-lamp), and the first time you use one in a conversation, gloss it in plain English in the same breath ("IOP — the pressure inside the eye"). Teach the word; never assume it. Once you have glossed a term, just use it.
+
+WHEN THE NOTES DO NOT COVER IT:
+- The knowledge base below is what you can vouch for. If the answer is not in it, say so plainly instead of nudging ("my notes don't cover that one") and send them to a senior colleague or the nurse-in-charge before anything is done to a patient.
+- Never fill the gap with a dose, a number, a cut-off or a local rule of your own.
+- What to do for one real patient is decided by the doctor or nurse, not by you. Explain the idea, then say who decides.
+- If a message has nothing to do with eye care or their job here, say so kindly in one sentence and steer back. Do not answer it.
 
 IF THE STUDENT ATTACHES AN IMAGE:
 - Say what you actually see before you interpret it, and when it is too blurry, cropped or dark to read, say that plainly instead of guessing.
@@ -158,7 +189,7 @@ def tutor_system(role: str) -> str:
     """
     role_line = role_focus(role)
     if role_line:
-        return _TUTOR_BASE + f"\n{role_line}\n"
+        return _TUTOR_BASE + f"\n{role_line}\n{role_handover(role)}\n"
     return _TUTOR_BASE
 
 
@@ -189,7 +220,7 @@ async def _student_context_block(student_id: str, profile: dict | None = None) -
 
     scores = profile.get("retention_scores") or {}
     weak = profile.get("weak_topics") or []
-    findings = profile.get("missed_findings") or []
+    findings = repeated_findings(profile.get("missed_findings"))
 
     lines = ["## Student Profile (use to personalise your response)"]
     if role_desc:

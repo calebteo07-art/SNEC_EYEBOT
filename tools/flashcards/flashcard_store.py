@@ -7,8 +7,11 @@ Usage:
     from tools.flashcards.flashcard_store import insert_cards, get_review_states, update_card_sm2
 """
 import uuid
+from datetime import timedelta
 
 from tools.flashcards.fsrs import Schedule
+from tools.flashcards.sm2 import COURSE_INTERVAL_CAP, course_review, due_date
+from tools.shared.clock import app_today
 from tools.shared.db import _get_client
 
 
@@ -69,6 +72,27 @@ async def get_served_static_card_ids(student_id: str) -> dict[str, str]:
     return {r["front"]: r["card_id"] for r in (result.data or [])}
 
 
+async def get_due_cards(student_id: str) -> list[dict]:
+    """Every card that may be due, longest due first, with its text and its schedule.
+
+    A few may not be due after all: `tools.flashcards.review.review_order` decides. The
+    second half of the filter finds cards sent past the course cap before there was one.
+    PostgREST answers at most 1,000 rows, so past that the longest due are the ones read.
+    """
+    client = await _get_client()
+    today = app_today()
+    capped = today - timedelta(days=COURSE_INTERVAL_CAP - 1)
+    result = (
+        await client.table("flashcards")
+        .select("card_id, front, back, topic_tag, repetitions, easiness, interval_days, last_reviewed, next_due")
+        .eq("student_id", student_id)
+        .or_(f"next_due.lte.{today},and(interval_days.gt.{COURSE_INTERVAL_CAP},last_reviewed.lt.{capped})")
+        .order("next_due")
+        .execute()
+    )
+    return result.data or []
+
+
 async def update_card_sm2(
     card_id: str,
     interval: int,
@@ -100,7 +124,7 @@ async def update_card_sm2(
 # Any other failure is raised as it is: asking twice would double the wait in an
 # outage and hide the error.
 
-_SM2_STATE = "card_id, repetitions, easiness, interval_days, last_reviewed"
+_SM2_STATE = "card_id, repetitions, easiness, interval_days, last_reviewed, next_due"
 _MEMORY_STATE = _SM2_STATE + ", stability, difficulty"
 
 
@@ -110,8 +134,10 @@ def _no_memory_columns(exc: Exception) -> bool:
     return getattr(exc, "code", None) in ("42703", "PGRST204")
 
 
-async def get_card_states(student_id: str, card_ids: list[str]) -> dict[str, dict]:
-    """card_id -> stored scheduling state, for this student's cards only."""
+async def get_card_states(student_id: str, card_ids: list[str], memory: bool = False) -> dict[str, dict]:
+    """card_id -> stored schedule, for this student's cards only. `memory` asks for the
+    FSRS columns too: only the FSRS scheduler reads them, and before migration 020 asking
+    costs a refused read."""
     if not card_ids:
         return {}
     client = await _get_client()
@@ -126,16 +152,19 @@ async def get_card_states(student_id: str, card_ids: list[str]) -> dict[str, dic
         )
         return result.data or []
 
-    try:
-        rows = await _read(_MEMORY_STATE)
-    except Exception as exc:
-        if not _no_memory_columns(exc):
-            raise
+    if not memory:
         rows = await _read(_SM2_STATE)
+    else:
+        try:
+            rows = await _read(_MEMORY_STATE)
+        except Exception as exc:
+            if not _no_memory_columns(exc):
+                raise
+            rows = await _read(_SM2_STATE)
     return {r["card_id"]: r for r in rows}
 
 
-# ── The forecast's reads, and the review mix's ───────────────────────────────
+# ── The forecast's reads ─────────────────────────────────────────────────────
 # One PostgREST response carries at most 1,000 rows and a role's bank is larger,
 # so the state read pages in a fixed order until a short page. FORECAST_MAX_CARDS
 # bounds it: several times the largest bank, so only a runaway table reaches it.
@@ -228,3 +257,27 @@ async def update_card_schedule(
         if not _no_memory_columns(exc):
             raise
         await _write(sm2_columns)
+
+
+async def queue_missed_card(student_id: str, card: dict) -> None:
+    """File a bank card I got wrong outside a round (the check-in) as missed: due tomorrow.
+
+    A card keeps one row for life, so one I already have is planned again, never copied."""
+    client = await _get_client()
+    result = (
+        await client.table("flashcards")
+        .select("card_id, repetitions, easiness, interval_days")
+        .eq("student_id", student_id)
+        .eq("source", "static")
+        .eq("front", card["stem"])
+        .limit(1)
+        .execute()
+    )
+    if result.data:
+        row = result.data[0]
+    else:
+        saved = await insert_cards(student_id, [{"front": card["stem"], "back": card["explanation"],
+                                                 "topic_tag": card["topic_tag"], "source": "static"}])
+        row = {"card_id": saved[0]["card_id"], "repetitions": 0, "easiness": 2.5, "interval_days": 0}
+    interval, easiness, reps = course_review(2, row["repetitions"], row["easiness"], row["interval_days"])
+    await update_card_sm2(row["card_id"], interval, easiness, reps, due_date(interval))

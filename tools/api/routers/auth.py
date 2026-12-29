@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from tools.api.shared import limiter, SUPER_ADMIN_EMAIL, _client_ip
+from tools.api.shared import limiter, limit_account, PER_ADDRESS, SUPER_ADMIN_EMAIL, _client_ip
 from tools.shared import db
 from tools.shared.auth import hash_password, verify_password, generate_password
 from tools.shared.gemini_client import MOCK_MODE
@@ -70,9 +70,10 @@ class MeResponse(BaseModel):
 
 
 @router.post("/api/auth/login", response_model=LoginResponse)
-@limiter.limit("5/minute")
+@limiter.limit(PER_ADDRESS)
 async def auth_login(request: Request, body: LoginRequest, response: Response):
     email = body.email.strip().lower()
+    limit_account(request, email, "5/minute")
 
     # The super-admin is authorised by SUPER_ADMIN_EMAIL alone, independently of any
     # table — so an unset (blank) env var must never match a blank email.
@@ -226,9 +227,10 @@ async def auth_change_password(body: ChangePasswordRequest, request: Request, cu
 
 
 @router.post("/api/auth/request-reset")
-@limiter.limit("3/minute")
+@limiter.limit(PER_ADDRESS)
 async def auth_request_reset(request: Request, body: RequestResetRequest):
     email = body.email.strip().lower()
+    limit_account(request, email, "3/minute")
     # Always return ok so we don't reveal whether the email exists
     approved_row = await db.get_approved(email)
     sup_row = await db.get_supervisor(email)
@@ -261,9 +263,10 @@ async def auth_request_reset(request: Request, body: RequestResetRequest):
 
 
 @router.post("/api/auth/reset-password")
-@limiter.limit("5/minute")
+@limiter.limit(PER_ADDRESS)
 async def auth_reset_password(request: Request, body: ResetPasswordRequest):
     email = body.email.strip().lower()
+    limit_account(request, email, "5/minute")
     otp = body.otp.strip()
 
     if not await asyncio.to_thread(verify_and_consume_otp, email, otp):

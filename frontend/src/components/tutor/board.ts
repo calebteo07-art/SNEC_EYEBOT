@@ -30,6 +30,28 @@ export function isNudge(content: string): boolean {
   return think !== null && think.length > 0 && answer === "";
 }
 
+interface BoardMessage { type: "ai" | "user"; content?: string; ending?: "cut" | "failed"; fresh?: boolean; imageCount?: number; images?: unknown[] }
+
+/** The newest reply did not finish and the very same question can be sent again. A picture is
+ *  never saved, so a reopened conversation cannot ask again about one. */
+export function canAskAgain(messages: BoardMessage[]): boolean {
+  const reply = messages[messages.length - 1];
+  const question = messages[messages.length - 2];
+  if (reply?.type !== "ai" || !reply.ending || question?.type !== "user") return false;
+  return !question.imageCount || !!question.images?.length;
+}
+
+export const CUT_NOTE = "This reply was cut off.";
+
+/** What a screen reader is told about the newest message: nothing while it is being written,
+ *  then the whole of it once. A reopened conversation is not read out. */
+export function spokenReply(last: BoardMessage | undefined, busy: boolean): string {
+  if (busy || last?.type !== "ai" || !last.fresh) return "";
+  const words = notePreview(last.content).trim();
+  if (last.ending !== "cut") return words;
+  return `${words}${/[.!?…]$/.test(words) ? "" : "."} ${CUT_NOTE}`;
+}
+
 export type IrisLine = "good" | "think" | "turn" | "more" | null;
 
 /** What Iris's bubble says. `lastReply` is the newest message when it is a real reply from

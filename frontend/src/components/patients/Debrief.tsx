@@ -4,6 +4,7 @@
  * buckets and their maths, the safety line, the Lumens. Nothing is recomputed, so a spoken
  * consult's debrief can never disagree with the typed station's for the same grade. */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { debriefTitle, passLine, safetyRead } from "@/aurora/lib/safetyRead";
 import { scoreBuckets, type BucketSource } from "@/aurora/lib/scoreBuckets";
 import { flyLumens } from "@/components/game/flight.ts";
 import { GameKey } from "@/components/game/GameKey.tsx";
@@ -13,17 +14,23 @@ import { Glyph } from "./glyphs.tsx";
 
 const PASS = 60;
 const TONE: Record<string, string> = {
-  "Exam-ready": "great", "Solid": "good", "Developing": "ok", "Keep practising": "low",
+  "Exam-ready": "great", "Solid": "good", "Developing": "ok", "Keep practising": "low", "Not yet safe": "low",
 };
 
 export interface DebriefProps {
-  result: BucketSource & { score_100: number; verdict: string; safe: boolean; missed_critical: string[] };
+  result: BucketSource & { score_100: number; verdict: string; safe: boolean | null; missed_critical: string[] };
   coaching: { highlights: string[]; did_wrong: string[]; missed: string[]; focus: string } | null;
   /** Safe to name now the consult is over; it stayed hidden throughout. */
   topic: string;
   lumens: number;
+  /** False when Lumens were due and could not be stored, so `lumens` is 0. */
+  lumensSaved: boolean;
   saved: boolean;
   onSave: () => void;
+  /** The cards that teach this station, or null when no deck does. */
+  deck: { key: string; label: string } | null;
+  /** The same patient from the start: a new attempt. */
+  onAgain: () => void;
   onMore: () => void;
   onHome: () => void;
 }
@@ -56,14 +63,17 @@ export function Debrief(p: DebriefProps) {
     cue("reward");
   }, [p.lumens]);
 
-  const passed = score >= PASS;
+  const passed = score >= PASS && p.result.safe !== false;
+  const safety = safetyRead(p.result.safe, p.result.missed_critical);
   const buckets = scoreBuckets(p.result);
   const c = p.coaching;
 
   return (
     <div className="pt-doc" data-testid="debrief">
       <section className="gm-panel pt-card pt-card--wide" data-tone={TONE[p.result.verdict] ?? "ok"} aria-labelledby="pt-debrief-title">
-        <h1 className="gm-ribbon gm-ribbon--gold pt-card__ribbon" id="pt-debrief-title">Consult complete</h1>
+        <h1 className={`gm-ribbon ${passed ? "gm-ribbon--gold " : ""}pt-card__ribbon`} id="pt-debrief-title" data-testid="debrief-title">
+          {debriefTitle(score, PASS, p.result.safe)}
+        </h1>
 
         <div className="pt-score">
           <p className="pt-score__num">
@@ -81,7 +91,11 @@ export function Debrief(p: DebriefProps) {
                 <span className="gm-sr"> Lumens</span>
               </span>
             ) : (
-              <p className="pt-score__none" data-testid="debrief-lumens">No new Lumens: a case pays for a better score than your best, and once passed it is practice.</p>
+              <p className="pt-score__none" data-testid="debrief-lumens">
+                {p.lumensSaved
+                  ? "No new Lumens: a case pays for a better score than your best, and once passed it is practice."
+                  : "Your Lumens did not save just now. We will try once more, so check your balance on Home."}
+              </p>
             )}
           </div>
         </div>
@@ -91,16 +105,12 @@ export function Debrief(p: DebriefProps) {
             <span className="gm-bar__fill" />
           </span>
           <i className="pt-pass__line" aria-hidden="true" />
-          <p>Pass line {PASS}. {passed ? "You passed this consult." : `${PASS - score} more to pass.`}</p>
+          <p>Pass line {PASS}. {passLine(score, PASS, p.result.safe)}</p>
         </div>
 
-        <p className="pt-safety" data-safe={p.result.safe} data-testid="safety">
-          <Glyph name={p.result.safe ? "tick" : "miss"} />
-          <span>
-            {p.result.safe
-              ? "Safety check passed: no critical step missed."
-              : `Critical step missed: ${p.result.missed_critical[0] ?? "a must-do safety step"}.`}
-          </span>
+        <p className="pt-safety" data-tone={safety.tone} data-testid="safety">
+          <Glyph name={safety.tone === "ok" ? "tick" : safety.tone === "bad" ? "miss" : "ring"} />
+          <span>{safety.line}</span>
         </p>
 
         <div className="pt-buckets">
@@ -131,6 +141,13 @@ export function Debrief(p: DebriefProps) {
         ) : null}
         {c?.focus ? <p className="pt-focus"><b>One thing for next time:</b> {c.focus}</p> : null}
 
+        {!passed && p.deck ? (
+          <div className="pt-save">
+            <GameKey data-testid="debrief-cards" href={`/flashcards?topic=${p.deck.key}`}>Practise the cards</GameKey>
+            <p>{p.deck.label}: what this patient was testing.</p>
+          </div>
+        ) : null}
+
         <div className="pt-save">
           <GameKey data-testid="save-session" disabled={p.saved} onClick={p.onSave}>
             <Glyph name={p.saved ? "tick" : "chart"} />
@@ -145,7 +162,9 @@ export function Debrief(p: DebriefProps) {
 
         <div className="pt-card__keys">
           <GameKey tone="cream" data-testid="debrief-home" onClick={p.onHome}>Home</GameKey>
-          <GameKey tone="gold" size="lg" data-testid="debrief-more" onClick={p.onMore}>More patients</GameKey>
+          {/* After a fail the way on is the same patient; the gold key says so. */}
+          <GameKey tone={passed ? "gold" : "blue"} size={passed ? "lg" : "md"} data-testid="debrief-more" onClick={p.onMore}>More patients</GameKey>
+          {passed ? null : <GameKey tone="gold" size="lg" data-testid="debrief-again" onClick={p.onAgain}>Same patient again</GameKey>}
         </div>
       </section>
     </div>

@@ -13,7 +13,7 @@ await navCtx.addInitScript((u) => {
   if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.resolve({ scope: "/" });
   try { indexedDB.deleteDatabase("eyebot"); } catch {}
   localStorage.setItem("eyebot_user_v1", JSON.stringify(u));
-  localStorage.setItem("eyebot_checkin_date", new Date().toLocaleDateString("en-CA"));
+  localStorage.setItem("eyebot_checkin_date", new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10));
   localStorage.setItem("eyebot_tour_seen", "true");
   localStorage.setItem("eyebot_rail_pinned", "1"); // pin the auto-collapsing rail open so nav items are clickable
 }, studentUser);
@@ -186,6 +186,7 @@ await np.waitForSelector('[data-testid="badge-shelf"]', { timeout: 6000 });
 const shelf = '[data-testid="badge-shelf"] [data-testid="badge"]';
 if ((await np.locator(shelf).count()) !== 20) { console.error("FAIL: expected 20 Lumens badges on the shelf"); process.exit(1); }
 if ((await np.locator(`${shelf} img`).count()) !== 20) { console.error("FAIL: Lumens badges missing medallion art"); process.exit(1); }
+if (!/Every Lumen you earn counts/.test(await np.locator('[data-testid="badge-help"]').innerText())) { console.error("FAIL: the badge shelf does not say how a badge is won"); process.exit(1); }
 const bCollected = await np.locator(`${shelf}[data-state="collected"]`).count();
 const bNext = await np.locator(`${shelf}[data-state="next"]`).count();
 const bLocked = await np.locator(`${shelf}[data-state="locked"]`).count();
@@ -396,6 +397,7 @@ await navCtx.route("**/api/flashcards/check", (r) => r.fulfill(JSON_OK({ score: 
 // topics: the REAL OA/PSA syllabus at production scale — 12 Foundations + 14 Clinical = 26
 // one-per-topic decks (difficulty collapsed; set_key == topic_key), + the review mix = 27
 // posters. Mocking the true size (not a toy 8) is deliberate: the wall has to hold it.
+await navCtx.route("**/api/flashcards/due", (r) => r.fulfill(JSON_OK({ due: 0 })));
 await navCtx.route("**/api/flashcards/topics", (r) => r.fulfill(JSON_OK({ sets: [
   ["anatomy_physiology", "Ocular Anatomy & Physiology"], ["microbiology_infection", "Microbiology & Infection Control"],
   ["pharmacology", "Ocular Pharmacology"], ["ocular_emergencies", "Ocular Emergencies"],
@@ -775,7 +777,7 @@ await staleCtx.addInitScript((u) => {
   if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.resolve({ scope: "/" });
   try { indexedDB.deleteDatabase("eyebot"); } catch {}
   localStorage.setItem("eyebot_user_v1", JSON.stringify(u));
-  localStorage.setItem("eyebot_checkin_date", new Date().toLocaleDateString("en-CA"));
+  localStorage.setItem("eyebot_checkin_date", new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10));
   localStorage.setItem("eyebot_tour_seen", "true");
   localStorage.setItem("eyebot_rail_pinned", "1");
 }, studentUser);
@@ -797,7 +799,7 @@ await stp.locator('[data-testid="flash-start"]').click({ force: true });
 // error boundary never appear.
 await stp.waitForSelector('[data-testid="flash-note"]', { timeout: 15000 });
 await stp.waitForTimeout(600); // let any (mis)render settle
-if ((await stp.locator('h2:has-text("Something went wrong")').count()) > 0) {
+if ((await stp.locator('[data-testid="crash"]').count()) > 0) {
   console.error("FAIL: stale-shaped flashcard crashed the page (error boundary shown)"); process.exit(1);
 }
 if ((await stp.locator('[data-testid="flash-round"]').count()) > 0) {

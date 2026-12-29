@@ -23,7 +23,7 @@ Line counts as of 2026-12-14 (frontend/src).
 
 ## Fonts (go with the screens that use them)
 - [ ] `Inter` (`--font-sans-src`): app-wide body until every screen migrates
-- [ ] `JetBrains_Mono` (`--font-mono-src`): 53 `var(--font-mono)` refs in aurora/eyebot CSS (the console's went in Phase 8)
+- [ ] JetBrains Mono (`--font-mono-src`): 53 `var(--font-mono)` refs in aurora/eyebot CSS (the console's went in Phase 8)
 - [ ] `Outfit` (`--font-outfit`): login only (Phase 7)
 - [x] `Bricolage_Grotesque` (`--font-bricolage-src`): went with the Studio (Phase 7,
       2026-12-17), its last user. Home stopped using it in Phase 1 and the League in Phase 6.
@@ -87,7 +87,8 @@ Line counts as of 2026-12-14 (frontend/src).
       Studio still draws for a pre-preset look; it goes when the composite does.
 - [x] `aurora/brand-mascot.css` (60): NOT the Studio's. `BrandSplash` uses it; it goes with that.
       Gone 2026-12-29 on `solo`, with `BrandSplash` and the old shell.
-- [ ] `aurora/tour/tour.css` (51): onboarding, Phase 7
+- [x] `aurora/tour/tour.css` (51): the first-login tour (2026-12-29, "Bring it into focus";
+      `components/tour/` and `styles/tour.css` now). The whole `aurora/tour/` folder went with it.
 - [ ] `styles/eyebot.css` (1,304 lines, ~83% dead): login, Phase 7
 - [x] `aurora/console/console.css` (435): staff console, Phase 8. Gone with the staff room.
 - [ ] `aurora/motion.css` (113), `fx/fx.css` (110): when the last Reveal/fx consumer is gone.

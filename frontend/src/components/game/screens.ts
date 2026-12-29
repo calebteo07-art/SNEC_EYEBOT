@@ -25,7 +25,7 @@ const CONSULT: GameScreen = { scene: "consult", screen: "talk" };
 
 /** Whether the screen at a path is drawn in the redesign's faces: a game screen, the
  *  check-in, the studio, the staff room or the craft page. The sign-in is not. What is
- *  drawn outside a screen's root (the offline banner, the command palette, the tour) reads
+ *  drawn outside a screen's root (the command palette) reads
  *  this to pick a face the screen has loaded (tests/outside_faces_assert.mjs). */
 export function craftedFace(pathname: string): boolean {
   return !!gameScreen(pathname) || pathname === "/checkin" || pathname === "/studio" || pathname === "/craft"

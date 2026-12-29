@@ -189,6 +189,89 @@ Kept verbatim from the original app (explicit user preference). Do not restyle.
 mark** (refreshed with the rest of the app) — still mono ink on the light card, no colour
 or brand chrome added, so "verbatim/minimal" holds. The photoreal Living-Eye hero is unchanged.
 
+## First-login tour and password card, "Bring it into focus" — LOCKED 2026-12-29
+Approved by me on 2026-12-29 as drawn on one contact sheet ("Yes, build it"). It replaces the
+twelve-card first-run tour and gives the password card the app's own look. Sign-in itself is
+unchanged (**Login — LOCKED 2026-06-13**).
+
+**Job.** In about seven taps, a new student has used Patients, Flashcards and the Tutor once each
+and has something real to start. They learn by doing it, never by reading a card.
+
+**Why this shape (my answers).** The old tour was twelve cards to read before doing anything, and
+its only key was Next. It still had the old gradient key and emoji titles. I wanted at most four
+stops, each one something the student does, staged as boldly as Player Select and led by Iris.
+A second staging, Iris running a lift between floors, lost: nothing about it said eyes.
+
+**Direction: Iris's lens machine.** An optometrist's lens machine hangs in the Studio's painted
+bay. Iris's own eye fills the small window. Each stop appears in the big one. Four lenses on the
+wheel show where you are, and an earlier one takes you back. Toy material throughout: hard bands,
+an ink outline, a solid lip, no glow. All of it is drawn in code except `iris.png`, the bay, the
+three Home icons and the deck's own pinhole photo. Nothing was generated.
+
+**The four stops.** Every word is in `components/tour/lines.ts` and nowhere else.
+1. **Patients.** The eye chart is a blur. DROP IN THE PINHOLE makes it sharp. Teaches: here you
+   ask and test.
+2. **Flashcards.** One real card, word for word from the distance vision deck, about what just
+   happened. Teaches: a card gives its reason at once. A wrong answer is met kindly ("Not quite,
+   and that's fine"): it shows the student's answer, the right one and the same reason, and it
+   costs nothing. The right answer is never the first one, because the first one opens with the
+   focus ring on it. The photo loads with the tour, so the card never opens on an empty frame.
+3. **Tutor.** The student picks one of two questions and Iris asks one back. Teaches: the tutor
+   makes you work it out. Fixed text, never an AI call.
+4. **Your turn.** The gold key starts something real, the cream key is PLAY A DECK FIRST.
+   - Assistants and service associates call in Mdm Fatimah (`case_psa_007_snellen_va_pinhole`),
+     technicians Mr Koh (`case_ot_015_pinhole_test_interpretation`). Both are Foundational, which is never locked.
+   - Trainers and admins open the staff room.
+   - **Iris never names the method here.** Knowing when to reach for the pinhole is a marked point
+     in both cases, so she says "She's not seeing well. What can you find out?"
+
+**The order stays: password → tour → Studio → check-in.** So the pick at stop 4 is kept, and the
+screen says so ("She'll wait. First your look, then today's question."). It opens after check-in.
+
+**What must hold.**
+- **Shown once.** It is marked seen the moment it starts, so a reload never repeats it, and it
+  never starts behind the password card. Skip and Esc end it for good.
+- **The kept pick** opens once, for that student only, on the first Home after check-in. It
+  survives a reload. Signing out or switching account removes it. If the patient is locked, missing
+  or not in their list, it is dropped without a word and Home shows. If the list can't be read, Home
+  shows and the pick waits for the next load.
+- **It opens the briefing, never the consult**, by a full page load, because the microphone is
+  only allowed to a page that loaded as the consult. Nobody can be charged for leaving a briefing.
+- **Replay the tour** is in the account sheet. A replay never opens the Studio or check-in, its
+  last screen drops the "She'll wait" line, and the pick opens at once.
+- **Skip is on every screen**, and every key is on the screen, uncovered and at least 44 px.
+
+**Layouts.** One sheet of 1440 by 900 that scales to any laptop, down to 1280 by 593 (a 720p
+laptop's real window); a stack for upright phones, down to 320 wide; a phone on its side puts the
+window left and the keys right. Zoomed to 400% it becomes the phone stack and scrolls, with
+Iris's words and the first key on screen before any scrolling. Where the card has no room for its
+photo it is as tall as its words, so the round window never cuts its corners.
+
+**Motion.** Transform and opacity only. The blur is a still copy that cross-fades with the sharp
+one: it is never animated. The wheel turns a notch between stops. With reduced motion the
+screen simply changes.
+
+**Keyboard and screen reader.** A native modal dialog, so focus stays inside. Each stop is
+announced with its number, its name and Iris's line, and focus moves to the first key. Esc skips.
+The machine, the chart and the drawing are hidden from screen readers, and the words carry the
+meaning. The chalk drawing is described in one sentence.
+
+**The password card.** Same steps, same words, same rules. A cream plate with the title on a
+ribbon, 44 px show-password keys and one gold key, in front of the bay's round door. The forced card
+can't be closed by Esc, not even for a moment. The change from the account sheet can. On a phone on
+its side the new password and its repeat stand side by side, so the key is on screen.
+
+**Nothing useful is lost.** What the old cards explained is now one line where it is met: the
+chest when it opens (what the 2x boost or the streak freeze does), today's quests, and the badges.
+
+**Deleted.** The card overlay, the anchor engine, their styles and their three tests.
+
+**Tests.** `tour_logic.mjs` (stops per role, the start rule, the kept pick) and
+`tour_assert.mjs` (the real build: every stop, wrong answer, skip, Esc, replay, once only, the pick
+after check-in, dropped picks, roles, keyboard, every key at every size).
+
+**Out of scope.** Sign-in, the Studio, check-in, `main`.
+
 ## Eyecon Studio (`/studio`), "Player Select" — LOCKED 2026-12-17
 Proposed on 2026-12-16, revised on 2026-12-17, and approved by me for the build on 2026-12-17.
 
@@ -204,8 +287,8 @@ How it got here:
 
 This lock refines the Eyecon parts of **First-run Selena onboarding — LOCKED 2026-07-06** and
 its **REFINE 2026-07-14 "Eyecon Studio" arcade restyle** where named below, on the Phase 0
-foundation and **Full arcade (2026-12-14)**. The sign-in screen and the first-run tour are
-untouched.
+foundation and **Full arcade (2026-12-14)**. The sign-in screen is untouched. *(The first-run tour
+was too, until "Bring it into focus" replaced it on 2026-12-29.)*
 - Mock: `.tmp/door/mock/c-select2.html`, one `?view=` per state.
 - Concepts: `.tmp/door/shots/concepts-studio.png` and `concepts-studio-b2.png`.
 - Critique: `.tmp/door/research/critique-select.md`.
@@ -697,7 +780,8 @@ require; the account menu toggles it and the choice persists.
   during render, and stay silent when `doneToday` is unknown.
 - Post-session toast + confetti from the one-shot sessionStorage flag; the trainer/admin pool
   toggle; the account menu (Edit Eyecon, Change password, Log out); the greeting engine
-  (`pickGreeting`, day-of-year rotation); the first-run tour's Home stops (retargeted).
+  (`pickGreeting`, day-of-year rotation). *(The tour's Home stops went on 2026-12-29: see "Bring it
+  into focus". Replay the tour joined the account menu.)*
 - Every `/api/home` and `/api/progress` field and query key; the claim endpoints.
 
 **Changes.**
@@ -766,7 +850,7 @@ asserts its scope is non-empty first.
 
 **Out of scope.** A topic deep link into Flashcards (GO opens the deck picker; Phase 3); the
 combo counter (Flashcards and the OSCE station, Phases 3–4); the other screens' content and
-shell; the first-run tour's own look (Phase 7); the check-in guard and first-login order; any
+shell; the first-run tour's own look (built 2026-12-29); the check-in guard and first-login order; any
 backend change beyond the additive `metric` field.
 
 ## Tutor (`/chat`), "Iris's classroom" Phase 2 — LOCKED 2026-12-15
@@ -966,6 +1050,16 @@ order (rail → HUD → NEW CHAT → lesson → attach → field → ASK).
   Phase 7. The typing-dot rules only the old Tutor used went with it; the OSCE station's
   text dots are untouched.
 
+**Refined 2026-12-29, within the lock, my call.** Criterion 2 (whose turn) and the kept rule
+"a failed reply shows the existing fallback message":
+- **A reply that did not finish says so.** Half a reply keeps its words with "This reply was cut
+  off." in pink chalk under them, never the THINK FIRST ring or "Your turn!". Under it, and under
+  a failed reply, a cream TRY AGAIN key sends the same question again. It pays no second +5 and
+  the new reply takes the old one's place. ASK stays the only gold key. A reopened thread keeps
+  the note; TRY AGAIN is not offered there for a question whose picture was never saved.
+- **A screen reader hears a reply once.** The lesson is no longer a live region (it was read out
+  again at every few words). The finished reply is said once from a hidden line.
+
 **Acceptance criteria.**
 1. Exactly one primary key on `/chat` in every state, ASK, in the DOM and on screen before
    anything is typed. Pressed empty it sends nothing and focuses the field; with a question,
@@ -1011,10 +1105,10 @@ into the gutter on a sideways phone), so every board child names its column; mix
 **Out of scope.** The tutor prompt, the knowledge base and every backend route; new Iris
 poses; rendered 3D props for the classroom (the code-drawn ones ship; a generated batch would
 be its own listed, approved change); quest progress inside the Tutor (the "Ask the tutor"
-quest counts a finished conversation, not a question, so a live tracker here would lie;
-aligning the two is backend work for its own change); the combo counter (Flashcards and the
+quest counts each answered question since 2026-12-29, so a tracker here could now be true, but
+it is its own change); the combo counter (Flashcards and the
 OSCE station, Phases 3–4); voice input; a history beyond the last three conversations; how a
-reply's text is formatted; the first-run tour's own look (Phase 7). How the tray sits above
+reply's text is formatted; the first-run tour's own look (built 2026-12-29). How the tray sits above
 a phone's on-screen keyboard cannot be shown by a harness; I check that by hand on a phone.
 
 ## Patients, the voice consult (`/cases/[caseId]/talk`), "The consult room" — LOCKED 2026-12-15
@@ -1083,7 +1177,11 @@ planned for the station.
    each with a dictate key and a keyboard. SUBMIT grades it; BACK returns to the patient.
 5. **Debrief.** The score counts up to the server's `/100`, with its verdict, the pass line,
    the safety line, the three buckets and the coach's lists; Lumens the server awarded fly
-   to the HUD; the one-time report download is kept.
+   to the HUD; the one-time report download is kept. **Amended 2026-12-29 (my call):** only a
+   pass has the gold ribbon, "Consult complete", and More patients as its gold key. A fail is
+   titled "Not passed yet", and marks over the line with a critical step missed "Critical step
+   missed", both on the blue ribbon. The gold key is then Same patient again, a new attempt
+   from the start, and the deck that teaches the station is one press away.
 
 **Speech, decided on evidence.**
 - **No paid service.** Listening is the browser's `SpeechRecognition`; the voice is
@@ -1384,6 +1482,17 @@ calls in both modes. What the build settled:
   takes what is left (it had a 220px floor); wherever the rows already fit, nothing moves. At
   360×800 that leaves a hands step 146px of script. The skip valve of the step before is
   never drawn beside the new step's key, not even for a frame.
+- **Refined for short upright phones (2026-12-29), criterion 7.** "On screen" now means above the
+  tab bar, not above the edge of the glass: with a step's key up, END sat under the tabs even at
+  390×844, and at 390×664 the script was 8px tall. An upright phone takes what the sideways phone
+  already had: the plate's head is one line, and a key sits beside its words when they fit. At
+  820px tall and under, the compose row is one row (TALK and SEND as icons, the field, END), the
+  strip's small print goes, and the stuck strip is one row. At 600px and under the patient's
+  picture steps out, and at 700px and under it does so while a key and the skip link are both up.
+  Beside one strip the script keeps 100px at 740px tall and over, 80px at 664, 60px at 553; with a
+  key and the skip link both up at 553 it is about 36px, and it scrolls. The hint in the field
+  is "Type what you say" (to Iris, "Tell Iris how"), so it fits. Checked at 390×664, 360×740 and
+  375×553 as well as the sizes above, typed and out loud.
 
 ## Patients, the waiting room (`/cases`), "The clinic waiting room" — LOCKED 2026-12-15
 Approved by me on 2026-12-15 from the mocks, with the eye drawn in code. Replaces the patient list on `competition`; when
@@ -1538,7 +1647,8 @@ What the build settled:
 - **CALL IN** is the toy key's markup on a plain button, so a call plays the chime and not the
   tap. The patient called last stays picked when you come back from a consult
   (`eyebot_wr_called`).
-- **The first-run tour** points its Patients step at the eye chart.
+- **The first-login tour** no longer visits this room (2026-12-29): its last stop calls in one
+  patient, straight to their briefing.
 - `waiting_room_assert` holds criteria 1 to 6, with `caseFilter` and `queue.ts` imported as the
   oracle; the old list's checks in `aurora_assert` and `voice_consult_assert` moved there, and
   the rail checks that used `/cases` moved to `/leaderboard`.
@@ -2110,6 +2220,32 @@ change what a card pays); the leaderboard.
   edges as card stripes. Those two rules are waived with `data-impeccable-ignore`: the
   palette rule on the stage and the scene, side-tab on the scene only. Every other Impeccable
   rule, and every other check of the gate, still runs on all four states.
+
+**A bad result leads somewhere (2026-12-29).** What changed, each against the criterion it touches.
+- *Criterion 2, the gold key is the next step* and *Curtain call*: a deck is cleared at 6 out
+  of 10, the same mark that passes a station (my call). Below it there is no star, confetti,
+  bow or hop from the audience; the ribbon turns from green to blue and reads NOT CLEARED YET;
+  and the gold key is DRILL THE n YOU MISSED, with NEW DECK beside it in blue. What I got
+  right still pays, and the same rung is next. Decks cleared before this stay cleared.
+- *Criterion 8*: when the save failed, the gold key is SAVE AGAIN. A star the server could
+  not store is said in words and not drawn.
+- *Drill*: it still pays, but it is not the deck: it wins no star, and it does not count
+  towards "Clear 2 decks" on Home.
+- *Criterion 3, the order of tonight's deck*: after a deck asked for by link, the review mix
+  comes next as soon as one card I have answered before is due, tagged "Due today" with the
+  number of cards. The round asks the weakest first. The review poster carries the count.
+
+### AMENDMENT (`solo`, 2026-12-30): the review bill counts no cards
+Claude's, on `solo` only, made when `competition`'s "A bad result leads somewhere" (above) was
+merged. Two designs met on the review poster: the forecast's count of slipped cards (the
+amendment below) and the count of cards due by date. One count is on the poster now, and it is
+the due count: it is exact, it is what the round asks, and it picks tonight's deck (criterion 3
+above; the "ten slipped" rule and the "Slipping" tag below are withdrawn). The forecast's own
+count is a floor under the default scheduler and is no longer shown anywhere. What the bill
+keeps is what no count says: "about 86%", the sentence under it, and "Left alone, about 71% in
+a week." The poster's foot and its spoken name carry the due count, as they do without a
+forecast. Everything else in the amendment below stands. Held by `flashcards_forecast_logic.mjs`
+and `flashcards_stage_assert` section 10.
 
 ### AMENDMENT (`solo`, 2026-12-21): the memory forecast, "the review bill" — LOCKED on `solo` 2026-12-21
 This amendment is Claude's, on the `solo` branch only. It was chosen from three concepts mocked
@@ -4264,6 +4400,147 @@ The mocks and the review added these:
 - New art.
 - The shell's HUD plate on other screens (this lock gives the HUD a plate only here).
 
+## 404, error and empty states, "After hours" — BUILT 2026-12-28
+Built under my general go-ahead of 2026-12-24 ("continue everything … take full autonomy"). I
+was shown the mock and have not commented on it, so this is **not my sign-off on the drawing**: the
+look stays open to my changes until I say otherwise. I formed it over four rounds of
+questions; the mock went through one fresh adversarial review (6/10), and every blocker and
+should-fix it raised is fixed. The built screens went to a second reviewer who had not seen the
+work, then to another as new to it each time what the last one found was fixed: 7.5/10, 7.5/10,
+then **8/10** with no blockers. The bar to ship was 8. A few of the last one's wording notes went in
+after that score and were not scored again: the check-in crash's line, Iris's lines on Home and at
+check-in, and the streak sheet's gold RELOAD. So did the paint the craft gate asked for the first
+time it audited these screens: flat colour with white or ink over it where doors, walls and floor
+light had coloured gradients, darker lit signs, tinted lettering on the dark ones, and no outline
+on a sideways phone's red tag.
+
+**Where it lives.** `frontend/src/components/lost/` (`lostModel.ts` holds every word and rule),
+`frontend/src/styles/lost.css`, `src/app/not-found.tsx`, the three `error.tsx` boundaries and
+`src/app/(lost)/`. The gates are `lost_logic.mjs`, `lost_assert.mjs` and seven craft-gate states.
+**To take it out**, revert its one feature commit: no table, endpoint, image or stored setting
+came with it.
+
+World map line (`docs/competition/roadmap.md`, row E): "Iris lost in the corridors". The clinic
+after closing: one dark corridor, one lamp, and a door for every place in the app.
+
+**Why it is unlike every other screen.** It is the app's only corridor, its only one-point
+perspective, and the only place lit by its own doors. Home is a warm wood lobby, the Tutor a
+classroom, Cards a crimson stage, the waiting room pale seafoam, the consult navy panels, the League
+plum space, check-in a sunny platform and the staff room cork.
+
+The supporting files: `.tmp/corridors/` holds `inventory.md` (every state today, with its copy),
+`big-idea.md`, `brief.md`, `critique.md`, the mock (`mock/lost.html`) and the before and after sheets
+(`old-vs-new-laptop.png`, `old-vs-new-phone.png`).
+
+**Job.** When something is missing or broken, a student knows within three seconds what happened,
+whether their work is safe, and the one thing to press. Today a wrong link silently lands on Home,
+a crash prints the raw error on a blank page, and ten smaller failures each look different.
+
+**The one rule.** The door tells the truth:
+- *no room*: the link is wrong;
+- *a dark door*: it did not load;
+- *a lit door with a sign on it*: it loaded, and there is nothing in it yet;
+- *every light out*: the screen itself crashed.
+
+**What I answered.** The corridor is After hours; the tone is Arcade (dark plate, red ribbon, stroked
+title, gold key); a failed load turns its own door dark; a crash is a power cut with the HUD still
+up; an empty state is a lit door with a sign; motion is lively; Iris walks when lost and waves when
+found; the 404's doors can be tapped as well as its keys; the staff room gets a calm paper version.
+
+**The pieces.**
+1. *The corridor* (whole screen): the 404 and the crash. Five doors in their places' colours, each
+   with its tab's own art in the window, one lamp, Iris in the pool.
+2. *The door card*: a screen whose main read failed or came back empty (waiting room, League,
+   consult). One door of the corridor, and Iris. Empty: the lamp is on. Failed: the lamp is out, the
+   walls are dark, and her torch is the only light, so the two never look alike.
+3. *The slip*: one part of a screen failed and Iris already stands there (Home's quests, check-in,
+   the deck wall, the streak sheet). The dark door, her torch shone in from outside the picture, and
+   the words: one Iris a screen.
+4. *The signal pill* (offline): it takes the streak pill's place in the HUD row, so it can stay up
+   for minutes and never covers a control. A page with no HUD (check-in, the 404) gets a strip in its
+   own row above it, for the same reason.
+5. *The staff note*: a white note taped at one corner of the cork, in plain words, with a blue key.
+   No corridor, no arcade title, no Iris.
+
+**Iris.** The walking pose raises a thumb, and a thumbs-up beside POWER CUT! is wrong. So a lost Iris
+carries a torch, drawn in code over that hand; the raster is untouched. Every scene is drawn in code
+from the art already in the app: no new image and no paid call.
+
+**Behaviour.**
+- *404, signed in:* gold CONTINUE HOME, then Cards, Patients, Tutor and League. The doors are the
+  same five links for a pointer, hidden from the keyboard and screen readers so nothing is read
+  twice. Pointing at a key or a door swings that door open. It stands outside the shell, so it has
+  no HUD or tab bar: the keys are the way back. *Signed out:* only Home's door is lit, and the one
+  key is SIGN IN. An unknown `/admin/…` link gets the staff note, for staff; anyone else
+  signed in gets the corridor, like any other wrong link. A signed-out visitor to an unknown link
+  under `/homepage/`, `/cases/` or (since 2026-12-29) `/admin/` is sent to sign in first:
+  `src/proxy.ts` does that before any page is chosen.
+- *Crash:* the boundary sits inside the shell, so the HUD and tabs keep working. The screen never
+  shows the error's own message; it shows a short code, and the console logs the same code with the
+  full error. RELOAD reloads the page, which also clears a stale chunk after a deploy. Outside the
+  shell there are no tabs, so a blue key is the way out: GO HOME, or on check-in the SKIP TODAY it
+  always offers, because check-in stands in front of every other screen and would shut a student out.
+  That page says it was the check-in that broke, and that skipping can cost the streak.
+- *Failed load:* the sentence comes from `apiErrorMessage()`: what failed, what is safe ("Your
+  Lumens are safe."), then "Reload the page to try again."
+- *Which door, decided by what the server said:* a patient the tiers have not opened (403) is a lit
+  door marked Locked, with "Back to patients", because no reload would change it. The leaderboard
+  answers 200 with nobody in it when it cannot read the cohort; with no multiplier ladder in the
+  body that is a failed read, so the League's door is dark. The streak sheet says it is loading
+  until the read has really failed.
+- *Unknown is never zero:* while the pool has failed, the waiting room's LED board reads dashes for
+  waiting and seen, not 0.
+
+**States covered.** 404 signed in and out; student crash; staff 404 and crash; root crash; waiting
+room failed and empty; League failed and empty; consult failed and patient not found; quests,
+check-in, decks and streak sheet failed; offline on, off, and outside the shell; reduced motion.
+
+**Acceptance criteria.**
+1. No unknown link redirects in silence. The 404 names the problem in one sentence and offers one
+   gold key, signed in or out.
+2. No error's own message ever reaches the screen, for students or staff.
+3. Every failed state says what failed and offers a reload; every empty state never says "failed".
+   A failed read is never drawn as empty, or as a zero.
+4. At most one gold key a view. Where the screen already has one (Home's PLAY, Cards' START), RELOAD
+   is blue. A sheet is a view of its own: the streak sheet's RELOAD is gold.
+5. Iris never gives a thumbs-up in a failure, and there is never a second Iris on a screen.
+6. The 404's three end doors show whole, with their signs, at 1440x900, 390x844, 740x360 and
+   667x375, and all five doors hit-test to themselves. A door that cannot show whole is left out. The
+   two side doors are slivers in perspective, so each one's link is a flat strip standing over it, at
+   least 44 px wide at every size; on a phone they also go without a sign. Each room's key carries a chip of its door's colour.
+7. The primary key is in view without scrolling at those four sizes. One exception: on an upright
+   phone the deck wall's slip sits under Tonight's deck, whose START is in view.
+8. The four scenes run at 24 fps or better with the processor slowed 4x. Nothing flashes more than
+   three times a second. With reduced motion nothing loops, drops or swings.
+9. The League's card keeps every surface past 270 degrees, as the League's lock asks.
+10. Code-drawn art only, and text in the craft scale at 12 px or more, meeting WCAG AA.
+
+**Amends, by name.**
+- *Waiting room:* on a failed or empty pool the clinic signs, eye chart, search and call-in counter
+  leave, because there is nobody to pick; the LED board and the consult-room door stay (on a sideways
+  phone the card has the room to itself). On a phone the counter used to cover the card.
+- *Flashcards:* when the deck list fails, the lone Review mix poster leaves the wall; Tonight's deck
+  beside it is already that deck. "The review mix still plays" stays.
+- *The League:* the error plate and the empty plate become its door card, in the League's own violet.
+- *Check-in:* when the question fails, Iris says "The lights are out. Try a reload." instead of
+  asking which gate, and on a laptop the gates stand shut with their lights out. Offline, the four
+  answers, the gates and SKIP TODAY go grey and she says "Wait for signal, so it counts!". A tap is still tried, because
+  a browser can be wrong about being offline; one that cannot be sent says it did not count. On a
+  sideways phone the line gives the offline strip its place. On a phone with no gates up (loading, or failed) her bubble takes its own room in
+  the column, because it used to reach up over the board; and each stop on the line is 4 to 8 px
+  taller, because the foot of every "IR 7" sign was cut off. On a sideways phone the gate row lay
+  over the sound key and took its taps; the key is above it now, and with no gates up Iris, SKIP and
+  the key stand beside the board.
+- *Home:* while the quests are down Iris keeps waving, because her idle pose has its thumb up.
+  Her greeting gives way too: "Not your fault. Reload!", and offline "No signal. Saved work is
+  safe." Offline, CLAIM gives up its gold and the chest reads "Needs signal"; a tap on either is
+  still tried.
+- *The game shell:* the streak pill gives way to the signal pill while offline.
+
+**Unchanged.** The Tutor's failed reply on the board; the waiting room's own "no match" notes for a
+search or a lens; the staff room's empty lists; the Eyecon Studio; the OSCE submit error, which is
+deliberately not a reload. No backend change.
+
 ## Virtual Patients / OSCE Station — LOCKED 2026-06-25
 Living Eye selection plate (photoreal cross-section + fundus inset, calibrated pins).
 Station: light two-pane CaseSession (checklist ‖ consult, independent scroll), strict
@@ -4349,9 +4626,9 @@ Recommendation & escalation — OA/OT/PSA do not diagnose or prescribe).
   card never overlaps its own spotlight and never leaves the viewport (placement is
   below → above → **beside**, since full-height panes fit neither above nor below); the stage
   dim measures ≥0.75 alpha while the anchored scrim stays transparent — both are
-  load-order-fragile (`tour.css` ships after `aurora.css`, so station spotlight overrides
-  need doubled selectors); the anti-spoiler rule still holds — no help text or beat names a
-  clinical action. **Out of scope**: the grand tour (`tourSteps.ts`), the `/cases` surface's
+  load-order-fragile (the old tour's styles shipped after `aurora.css`, so station spotlight
+  overrides need doubled selectors); the anti-spoiler rule still holds — no help text or beat names a
+  clinical action. **Out of scope**: the first-login tour, the `/cases` surface's
   own walkthrough (it has none — `?` only), gating order, the two-scheme grade.
 - **Beat cadence (2026-07-30, user-directed: the walkthrough is "too short, flash by before i
   can read finish")** — criterion changed: *`BEAT_MS` 2600 → 5200.* Nothing else moves: still
@@ -4599,6 +4876,8 @@ surfaces.
   ring/blink life.
 
 ## First-run Selena onboarding — LOCKED 2026-07-06 (ricoe §7)
+**The tour in front of it is "Bring it into focus" (2026-12-29).** This lock keeps the Studio gate.
+
 **Direction**: a student who has **never customized** their Selena (`avatar_config` null →
 `GET /api/avatar` returns `customized: false`) is routed **once**, on their first authenticated
 visit (after check-in), into the existing gamified **Selena Studio** in a **`welcome` mode**

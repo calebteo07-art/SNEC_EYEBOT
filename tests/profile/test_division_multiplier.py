@@ -27,7 +27,7 @@ async def _run(monkeypatch, profile, **kwargs):
     mod = _mod()
     writes = []
 
-    async def _get(_sid):
+    async def _get(_sid, **_):
         return profile
 
     async def _upd(_sid, **k):
@@ -55,7 +55,7 @@ async def test_a_gold_student_earns_a_quarter_more(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_every_tally_scales_together(monkeypatch):
-    """xp / xp_today / xp_week / coins_earned are four separate writes off one gain.
+    """xp / xp_today / xp_week / coins_earned are four tallies off one gain.
     If they disagree, a student's rank and their level tell different stories."""
     writes = await _run(monkeypatch, {"xp": 0, "coins_earned": 0, "hearts": 5, "division": DIAMOND},
                         xp_delta=40)

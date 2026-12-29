@@ -67,10 +67,10 @@ const cases = readdirSync(path.join(ROOT, "cases")).filter((f) => f.endsWith(".j
 const real = cases.filter((c) => names.includes(c.checklist_procedure)).map((c) => ({
   id: c.case_id, name: c.patient.name, procedure: c.checklist_procedure, minutes: c.estimated_minutes, steps: stepsOf(c.checklist_procedure),
 }));
-assert.equal(real.length, 70, "70 cases name a checklist in the snapshot");
+assert.equal(real.length, 65, "65 cases name a checklist in the snapshot");
 /* The ones that can be booked: the ledger gives their checklist a patient's questions. */
 const bookable = real.filter((p) => askable(p.procedure, p.steps).length > 0);
-assert.equal(bookable.length, 70, "every one of them: the two visual fields too, which have three fair questions (1b)");
+assert.equal(bookable.length, 65, "every one of them: the two visual fields too, which have three fair questions (1b)");
 
 const words = (s) => s.action.toLowerCase().replace(/\s+/g, " ").trim();
 const nums = (steps) => steps.map((s) => s.number);
@@ -868,7 +868,7 @@ assert.deepEqual(askable("x", plain, NOTHING_FAIR), [], "one step after it: no f
 assert.deepEqual(pickPatients([thin], 1, PATIENTS, NOTHING_FAIR), [], "a checklist the ledger asks nothing fair of is not booked");
 assert.deepEqual(pickPatients([thin], 1, PATIENTS, TOY), [thin]);
 assert.deepEqual(pickPatients([thin], 1), []);
-assert.equal(pickPatients(real, 1, 100).length, 70, "every case, the two visual fields among them");
+assert.equal(pickPatients(real, 1, 100).length, 65, "every case, the two visual fields among them");
 assert.deepEqual(pickPatients(real.slice(0, 2), 1).length, 2, "fewer cases than a day: all of them");
 assert.equal(pickPatients(real, 5, 6).length, 6, "a shorter day when asked for");
 

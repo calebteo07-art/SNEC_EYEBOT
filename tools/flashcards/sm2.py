@@ -14,7 +14,9 @@ Self-test:
 """
 
 import sys
-from datetime import date, timedelta
+from datetime import timedelta
+
+from tools.shared.clock import app_today
 
 from tools.flashcards.fsrs import COURSE_INTERVAL_CAP
 
@@ -86,8 +88,8 @@ def course_review(
 
 
 def due_date(interval: int) -> str:
-    """Return ISO date string for next review, `interval` days from today."""
-    return (date.today() + timedelta(days=interval)).isoformat()
+    """Return ISO date string for next review, `interval` Singapore days from today."""
+    return (app_today() + timedelta(days=interval)).isoformat()
 
 
 if __name__ == "__main__":

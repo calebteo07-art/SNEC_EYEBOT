@@ -18,9 +18,11 @@ import { useClaimQuest } from "@/hooks/useHome";
 import { apiErrorMessage } from "@/aurora/lib/apiError";
 import { cue } from "@/lib/feedback.ts";
 import { CheckGlyph } from "@/components/craft/glyphs.tsx";
-import { ErrorState } from "@/components/craft/States.tsx";
+import { DoorSlip } from "@/components/lost/DoorCard.tsx";
+import { NOTES } from "@/components/lost/lostModel.ts";
 import { toast } from "@/components/craft/Toast.tsx";
 import { GameKey } from "@/components/game/GameKey.tsx";
+import { useOffline } from "@/components/lost/SignalLost.tsx";
 import { flyLumens } from "@/components/game/flight.ts";
 import { grantedLumens, primaryQuest, questPlace } from "./quests.ts";
 
@@ -41,6 +43,7 @@ export function QuestBoard({
   onClaimed: () => void;
 }) {
   const claim = useClaimQuest();
+  const offline = useOffline(); // a claim needs the signal, so its key stops glowing; a tap is still tried
   const [said, setSaid] = useState("");
   const primary = primaryQuest(quests);
   const claimed = quests?.filter((q) => q.claimed).length ?? 0;
@@ -95,10 +98,11 @@ export function QuestBoard({
             {quests.map((q, i) => {
               const state = q.claimed ? "claimed" : q.complete ? "ready" : "open";
               const place = questPlace(q.metric);
-              const tone = i === primary ? "gold" : "blue";
+              const wait = offline && state === "ready";
+              const tone = wait ? "cream" : i === primary ? "gold" : "blue";
               const fill = q.target > 0 ? Math.max(0, Math.min(1, q.progress / q.target)) : 0;
               return (
-                <li className="hl-quest" data-state={state} data-testid={`quest-row-${i}`} key={q.kind}>
+                <li className="hl-quest" data-state={state} data-wait={wait || undefined} data-testid={`quest-row-${i}`} key={q.kind}>
                   <span className="hl-quest__ico" aria-hidden="true">
                     <img src={place.art} alt="" width={56} height={56} />
                   </span>
@@ -127,7 +131,7 @@ export function QuestBoard({
                     {state === "ready" ? (
                       <GameKey
                         tone={tone}
-                        pulse={i === primary}
+                        pulse={i === primary && !wait}
                         disabled={claim.isPending}
                         busy={claim.isPending && claim.variables === q.kind}
                         data-testid={`quest-claim-${i}`}
@@ -157,7 +161,7 @@ export function QuestBoard({
             })}
           </ol>
           <p className="hl-board__reset" data-testid="quest-reset">
-            {allDone ? "Every quest claimed. " : ""}New quests in <b>{now === null ? "…" : formatCountdown(sgtMsToMidnight(now))}</b>
+            {allDone ? "Every quest claimed. " : "Finish one, then claim its Lumens here. "}New quests in <b>{now === null ? "…" : formatCountdown(sgtMsToMidnight(now))}</b>
           </p>
         </>
       ) : loading ? (
@@ -165,7 +169,7 @@ export function QuestBoard({
           <li className="hl-quest hl-quest--ghost" /><li className="hl-quest hl-quest--ghost" /><li className="hl-quest hl-quest--ghost" />
         </ol>
       ) : (
-        <ErrorState title="Quests unavailable">{apiErrorMessage("Couldn’t load today’s quests")}</ErrorState>
+        <DoorSlip note={NOTES.questsFailed} as="h3" reload="blue" data-testid="quests-failed" />
       )}
       <p className="gm-sr" role="status">{said}</p>
     </section>

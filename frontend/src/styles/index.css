@@ -4,7 +4,6 @@
    it is discoverable from the style entrypoint rather than being an orphan file. */
 @import "../aurora/breakpoints.css";
 @import "../aurora/aurora.css";
-@import "../aurora/tour/tour.css";
 @import "../aurora/eyecon.css";
 @import './fonts.css';
 @import './eyebot.css';
@@ -22,6 +21,11 @@
    only the rules it can use. They now load after everything in this file, the rules below included
    (they used to sit above those); no rule of theirs ties with one of these.
    tests/route_styles_logic.mjs holds every route to exactly the files its screens need. */
+/* Two things any screen can draw, so they are here and on every route: "After hours" (the
+   404, the crash, a failed or empty screen) and the first login's password card. The tour's
+   own file (tour.css, "Bring it into focus", 2026-12-29) is imported by the tour's chunk. */
+@import "./lost.css";
+@import "./password.css";
 
 /* Host styles previously inlined in the Vite index.html */
 html, body { height: 100%; margin: 0; }

@@ -82,7 +82,7 @@ def audit():
          patch("tools.shared.db.upsert_approved", new=AsyncMock()), \
          patch("tools.shared.db.upsert_auth", new=AsyncMock()), \
          patch("tools.api.routers.admin.seed_student_name", new=AsyncMock()), \
-         patch("tools.api.routers.admin._KEEPALIVE_S", 0.05, create=True), \
+         patch("tools.api.keepalive.KEEPALIVE_S", 0.05), \
          patch("tools.shared.db.insert_audit_event", new=AsyncMock()) as event:
         yield event
 

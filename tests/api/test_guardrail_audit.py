@@ -26,6 +26,13 @@ _UNSAFE = {"safe": False, "reason": "prompt_injection"}
 
 
 @pytest.fixture(autouse=True)
+def _question_tally():
+    """An answered question is counted on the profile afterwards; not what this file is about."""
+    with patch("tools.api.routers.chat.count_tutor_question", new=AsyncMock()):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def _stub_profile_read():
     """/api/chat loads the student's profile to build the tutor context.
 
@@ -67,6 +74,30 @@ def test_tutor_chat_input_block_audits():
     assert kw["feature"] == "guardrail"
     assert "prompt_injection" in kw["detail"]
     assert "ignore your instructions" not in kw["detail"]   # raw query never persisted
+
+
+def test_a_typed_nric_is_asked_to_be_left_out_and_is_written_nowhere():
+    with patch("tools.api.routers.chat.audit_log") as local, \
+         patch("tools.api.routers.chat.stream_ask") as model, \
+         patch("tools.shared.db.insert_audit_event", new=AsyncMock()) as durable:
+        r = client.post("/api/chat", cookies=_cookie("stu_1"), json={"messages": [
+            {"role": "user", "content": "Patient NRIC S1234567D, can I dilate her?"}]})
+    assert "leave out NRIC" in r.text
+    model.assert_not_called()
+    assert "S1234567D" not in str(local.call_args) + str(durable.call_args)
+
+
+def test_the_guardrail_reads_a_follow_up_with_the_exchange_before_it():
+    guard = AsyncMock(return_value=_UNSAFE)
+    with patch("tools.api.routers.chat.filter_input", new=guard), \
+         patch("tools.shared.db.insert_audit_event", new=AsyncMock()):
+        client.post("/api/chat", cookies=_cookie("stu_1"), json={"messages": [
+            {"role": "user", "content": "How long is recovery after cataract surgery?"},
+            {"role": "assistant", "content": "A few weeks."},
+            {"role": "user", "content": "and when can he play sports again?"}]})
+    assert guard.call_args.args[0] == "and when can he play sports again?"
+    assert guard.call_args.kwargs["context"] == (
+        "How long is recovery after cataract surgery?\nA few weeks.")
 
 
 def test_case_action_input_block_audits():

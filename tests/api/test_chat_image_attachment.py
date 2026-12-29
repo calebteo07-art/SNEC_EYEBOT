@@ -51,6 +51,13 @@ def _img(mime="image/png", data=PNG_B64):
     return {"mime": mime, "data": data}
 
 
+@pytest.fixture(autouse=True)
+def _question_tally():
+    """An answered question is counted on the profile afterwards; not what this file is about."""
+    with patch("tools.api.routers.chat.count_tutor_question", new=AsyncMock()):
+        yield
+
+
 class _Spy:
     """Records the kwargs of every stream_ask call and yields one benign chunk."""
 
@@ -206,7 +213,7 @@ def test_the_guardrail_sees_the_substituted_question():
     guardrail on a technicality — it must see the question that is actually asked."""
     seen = {}
 
-    async def _capture(text, student_role="", images_attached=False):
+    async def _capture(text, student_role="", images_attached=False, **_):
         seen["text"] = text
         return {"safe": True, "reason": ""}
 
@@ -273,7 +280,7 @@ def test_an_image_turn_is_still_subject_to_the_abuse_block():
 def test_the_endpoint_tells_the_guardrail_an_image_is_attached():
     seen = {}
 
-    async def _capture(text, student_role="", images_attached=False):
+    async def _capture(text, student_role="", images_attached=False, **_):
         seen["images_attached"] = images_attached
         return {"safe": True, "reason": ""}
 

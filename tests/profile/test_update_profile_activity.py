@@ -21,8 +21,7 @@ TODAY = date(2026, 8, 4)
 
 
 def _writes(mock_update):
-    """Merge every guarded write into one dict — they are dispatched concurrently as
-    disjoint column groups, so the test should not care which call carried which field."""
+    """Merge every write into one dict, so a test does not care which call carried a field."""
     merged = {}
     for call in mock_update.call_args_list:
         merged.update(call.kwargs)
@@ -49,7 +48,8 @@ async def test_no_source_records_no_activity():
          patch("tools.profile.update_profile.db.update_profile", AsyncMock()) as upd, \
          patch("tools.profile.update_profile.app_today", return_value=TODAY):
         await update_profile("ann", xp_delta=10)
-    assert "daily_state" not in _writes(upd)
+    activity = _writes(upd)["daily_state"]["activity"]
+    assert activity == {"flashcards": 0, "osce": 0, "tutor": 0, "topics": {}}
 
 
 @pytest.mark.asyncio

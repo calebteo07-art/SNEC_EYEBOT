@@ -111,11 +111,11 @@ assert.equal(hrefOf("glaucoma"), "/flashcards?topic=glaucoma");
 assert.equal(new URL(hrefOf("a b&c"), "http://x").searchParams.get("topic"), "a b&c", "a key is carried whole");
 /* The stage reads `topic` and nothing else for it, and a deck asked for is tonight's. */
 const stage = readFileSync(path.join(SRC, "flashcards/FlashcardsScreen.tsx"), "utf8");
-assert.ok(stage.includes('tonightsDeck(sets ?? [], weakTopics ?? [], query.get("topic"), forecast?.slipped)'), "the stage hands ?topic= to tonightsDeck");
+assert.ok(stage.includes('tonightsDeck(sets ?? [], weakTopics ?? [], query.get("topic"), due)'), "the stage hands ?topic= to tonightsDeck");
 for (const d of doors(offered.map((c) => c.id), offered, MINE)) {
   const asked = new URL(hrefOf(d.key), "http://x").searchParams.get("topic");
   const decks = MINE.map((s) => ({ ...s, decks_completed: 5, deck_count: 5 }));
-  assert.deepEqual(tonightsDeck(decks, ["triage"], asked, 99), { key: d.key, why: "asked" }, `${d.key}: asked for is tonight's, over a weak spot, a slipping pile and a cleared ladder`);
+  assert.deepEqual(tonightsDeck(decks, ["triage"], asked, 99), { key: d.key, why: "asked" }, `${d.key}: asked for is tonight's, over a weak spot, a pile of due cards and a cleared ladder`);
 }
 
 console.log(`PASS: vision cards logic (${offered.length} conditions, ${new Set(Object.values(DECKS).flat()).size} decks)`);

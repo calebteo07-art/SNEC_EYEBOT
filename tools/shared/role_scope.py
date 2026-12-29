@@ -11,8 +11,9 @@ was describing: OA and PSA were given different teaching emphasis over the same 
 Deriving the line from FLASHCARD_TOPICS makes that class of drift impossible — rename a
 topic or move it between pools and the prompt follows in the same commit.
 
-Two functions, two audiences:
+Three functions, three audiences:
   · `role_focus`  -> the scope as prose, injected into AI system prompts.
+  · `role_handover` -> where the role's job stops, for the tutor's instructions.
   · `in_scope`    -> the scope as a predicate, for filtering `weak_topics`.
 
 They deliberately disagree on an UNKNOWN role. `role_focus` returns "" (a blank or
@@ -39,6 +40,26 @@ ROLE_TITLES: dict[str, str] = {
     "OT": "Ophthalmic Technician (OT)",
     "PSA": "Patient Service Associate (PSA)",
 }
+
+
+# Where each role's job stops. Every clause is a marking point in cases/*.json, so the tutor
+# teaches the same limits a station scores. This does differ between OA and PSA: they share a
+# syllabus, not a desk.
+_ROLE_HANDOVER: dict[str, str] = {
+    "OA": ("does the test, records it and reports it. Does not make a medical diagnosis, give a "
+           "definitive pass or fail, or remove a foreign body: those go to the doctor or nurse"),
+    "OT": ("measures, captures and documents. Does not diagnose, interpret the images, change a "
+           "prescription or decide on surgery: the result goes to the doctor for that"),
+    "PSA": ("gives a provisional triage category for the nurse or doctor to confirm, and records "
+            "results for doctor review. Does not make a medical diagnosis or answer a patient's "
+            "clinical questions: those go to the doctor"),
+}
+
+
+def role_handover(role: str | None) -> str:
+    """What this role must hand over, or "" when the role is not a student one."""
+    limit = _ROLE_HANDOVER.get((role or "").strip().upper())
+    return f"WHERE THIS ROLE STOPS: {limit}. Say who takes over whenever a question crosses that line." if limit else ""
 
 
 def _labels(pool: str) -> str:

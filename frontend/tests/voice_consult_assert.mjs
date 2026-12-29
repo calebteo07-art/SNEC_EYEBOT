@@ -193,7 +193,7 @@ const REMOVED = "Your account is no longer on the approved list, so EyeBot's AI 
    fixture. `replies[n]` is what the nth /chat gets (stream chunks, or a status number). With
    net.holdChat a reply waits for net.release(): "while the patient thinks" is then a state a
    check can stand in, not a race. */
-async function boot(b, { station = STATION, replies = [REPLY], observe = () => [], action = 200, submit = [200], speech = {}, viewport = { width: 1440, height: 900 }, extra = {} } = {}) {
+async function boot(b, { station = STATION, replies = [REPLY], observe = () => [], action = 200, submit = [200], grade = {}, speech = {}, viewport = { width: 1440, height: 900 }, extra = {} } = {}) {
   const ctx = await seededContext(b, base, student, viewport, extra);
   await ctx.addInitScript(fakeSpeech, speech);
   // The charge is a sendBeacon at teardown; only an in-page count is dependable (see
@@ -238,7 +238,8 @@ async function boot(b, { station = STATION, replies = [REPLY], observe = () => [
     const n = net.submit.length;
     net.submit.push(body(r));
     const status = submit[Math.min(n, submit.length - 1)];
-    return status === 200 ? r.fulfill(J(GRADE)) : r.fulfill(J({ detail: status === 403 ? REMOVED : "grader unavailable" }, status));
+    if (status === "late") return r.fulfill({ status: 200, contentType: "application/json", body: `   ${JSON.stringify({ status: 503, detail: "grader unavailable" })}` });
+    return status === 200 ? r.fulfill(J({ ...GRADE, ...grade })) : r.fulfill(J({ detail: status === 403 ? REMOVED : "grader unavailable" }, status));
   });
   const page = await ctx.newPage();
   const errors = [];
@@ -630,7 +631,7 @@ try {
 
   // ── 7. Graded once, by the same path. ──
   {
-    const { ctx, page, net, errors, forfeits } = await boot(b, { submit: [503, 200], observe: (sent) => (sent.already_ticked.includes(1) ? [] : [1]) });
+    const { ctx, page, net, errors, forfeits } = await boot(b, { submit: ["late", 200], observe: (sent) => (sent.already_ticked.includes(1) ? [] : [1]) });
     await start(page);
     await waitFloor(page, "you");
     await turn(page, net, "Good morning, may I have your name and NRIC?");
@@ -659,12 +660,13 @@ try {
     await press(page, "submit-key");
     await page.waitForSelector(T("submit-error"), { timeout: 8000 }).catch(() => {});
     check(net.submit.length === 1 && /grader didn't answer/.test(await text(page, "submit-error")) && (await page.locator(T("debrief")).count()) === 0,
-      "a 503 is 'not graded': the form stays, with no invented score", await text(page, "submit-error"));
+      "a grader that fails after a long wait is 'not graded': the form stays, with no invented score", await text(page, "submit-error"));
     check((await page.locator(T("handover-findings")).inputValue()).includes("haloes"), "and nothing typed is lost");
     await press(page, "submit-key");
     await page.waitForSelector(T("debrief"), { timeout: 10000 });
     const sent = net.submit[1];
-    check(net.submit.length === 2 && same(Object.keys(sent), ["messages", "findings", "recommendation", "performed_steps", "skipped_steps"]), "a retry posts again, with the typed station's body", Object.keys(sent).join(","));
+    check(net.submit.length === 2 && same(Object.keys(sent), ["student_id", "messages", "findings", "recommendation", "performed_steps", "skipped_steps"]), "a retry posts again, with the typed station's body", Object.keys(sent).join(","));
+    check(sent.student_id === student.student_id, "and it names the signed-in student, so the server can refuse a tab left open by somebody else", String(sent.student_id));
     check(sent.messages.every((m) => same(Object.keys(m), ["role", "content"])) && sent.messages[0].content === "Good morning, may I have your name and NRIC?"
       && sent.messages[1].content === REPLY.join("").trim() && same(sent.performed_steps, [1]),
       "the spoken transcript is graded exactly as a typed one would be", JSON.stringify(sent.messages.map((m) => Object.keys(m))));
@@ -679,6 +681,8 @@ try {
     check((await page.locator(T("submit-key")).count()) === 0 && (await page.locator(T("mic-key")).count()) === 0, "after the debrief nothing is left that could post");
     const snap = await page.evaluate(() => sessionStorage.getItem("eyebot_station_v1_C001"));
     check(snap === null, "a graded consult leaves no snapshot to resume");
+    check(/^consult complete$/i.test(await text(page, "debrief-title")) && (await page.locator(`${T("debrief")} .gm-key--gold`).innerText()).toLowerCase() === "more patients"
+      && (await page.locator(`${T("debrief-again")}, ${T("debrief-cards")}`).count()) === 0, "a pass moves on: the gold key is More patients, and nothing is offered again", await text(page, "debrief-title"));
     await press(page, "debrief-more");
     await page.waitForURL(/\/cases$/, { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(400);
@@ -690,7 +694,9 @@ try {
 
   // ── 7b. SUBMIT pressed twice in one task. ──
   {
-    const { ctx, page, net } = await boot(b);
+    const { ctx, page, net } = await boot(b, {
+      grade: { result: { ...GRADE.result, score_100: 86, verdict: "Not yet safe", safe: false, missed_critical: ["Confirm the patient's identity"], critical_hit: 0 } },
+    });
     await start(page);
     await waitFloor(page, "you");
     await press(page, "end-key");
@@ -702,6 +708,44 @@ try {
     await page.waitForSelector(T("debrief"), { timeout: 10000 });
     await page.waitForTimeout(300);
     check(net.submit.length === 1, "two presses of SUBMIT in one task grade once", String(net.submit.length));
+    const unsafe = await text(page, "debrief");
+    check((await text(page, "verdict")) === "Not yet safe" && /Critical step missed: Confirm the patient's identity/.test(unsafe) && !/you passed/i.test(unsafe),
+      "a high score with a critical step missed is not called a pass", unsafe.replace(/\s+/g, " ").slice(0, 200));
+    check(/^critical step missed$/i.test(await text(page, "debrief-title")) && (await page.locator(`${T("debrief")} .gm-ribbon--gold`).count()) === 0,
+      "nor does its title or its ribbon read as one", await text(page, "debrief-title"));
+    await ctx.close();
+  }
+
+  // ── 7b2. A failed patient leads back to the patient, or to the cards. ──
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const at = `${viewport.width}x${viewport.height}`;
+    const { ctx, page, net, errors, forfeits } = await boot(b, {
+      viewport,
+      grade: { result: { ...GRADE.result, score_100: 31, verdict: "Keep practising" }, lumens_awarded: 0, deck: { key: "ocular_emergencies", label: "Ocular Emergencies" } },
+    });
+    await start(page);
+    await waitFloor(page, "you");
+    await press(page, "end-key");
+    await page.waitForSelector(T("handover"));
+    await page.locator(T("handover-findings")).fill("Nothing abnormal found.");
+    await page.locator(T("handover-recommendation")).fill("Routine, patient follows appointment time.");
+    await press(page, "submit-key");
+    await page.waitForSelector(T("debrief"), { timeout: 10000 });
+    await closeRewards(page);
+    const failed = await text(page, "debrief");
+    check(/^not passed yet$/i.test(await text(page, "debrief-title")) && (await page.locator(`${T("debrief")} .gm-ribbon--gold`).count()) === 0 && /29 more to pass/.test(failed),
+      `${at}: a fail is not titled like a pass`, failed.replace(/\s+/g, " ").slice(0, 120));
+    const gold = await page.locator(`${T("debrief")} .gm-key--gold`).allInnerTexts();
+    check(same(gold.map((g) => g.trim().toLowerCase()), ["same patient again"]), `${at}: the one gold key is the same patient again`, gold.join(","));
+    check((await page.locator(T("debrief-cards")).getAttribute("href")) === "/flashcards?topic=ocular_emergencies" && /Ocular Emergencies/.test(failed), `${at}: and the cards for it are one press away`);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const keys = await page.locator(".pt-card__keys .gm-key").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, b: r.bottom, h: r.height }; }));
+    check(wide <= 0 && keys.length === 3 && keys.every((k) => k.l >= 0 && k.r <= viewport.width && k.b <= viewport.height && k.h >= 44), `${at}: its three keys stay on the screen`, JSON.stringify({ wide, keys }));
+    await press(page, "debrief-again");
+    await page.waitForSelector(T("consult-before"), { timeout: 30000 });
+    check((await page.locator(T("debrief")).count()) === 0 && net.submit.length === 1 && (await forfeits()) === 0 && page.url().endsWith("/cases/C001/talk"),
+      `${at}: pressing it is the same patient from the start, and charges nothing`, `${page.url()} submits ${net.submit.length}`);
+    check(errors.length === 0, `${at}: no page error`, errors.join(" | "));
     await ctx.close();
   }
 
@@ -841,6 +885,10 @@ try {
   const SIZES = [
     { tag: "phone 390x844", width: 390, height: 844, coarse: true },
     { tag: "phone 360x800", width: 360, height: 800, coarse: true },
+    // The same phones with the browser's own bars up, and the shortest one.
+    { tag: "phone 360x740", width: 360, height: 740, coarse: true },
+    { tag: "phone 390x664", width: 390, height: 664, coarse: true },
+    { tag: "phone 375x553", width: 375, height: 553, coarse: true },
     { tag: "sideways 844x390", width: 844, height: 390, coarse: true },
     { tag: "sideways 740x360", width: 740, height: 360, coarse: true },
     { tag: "sideways 667x375", width: 667, height: 375, coarse: true },
@@ -867,12 +915,16 @@ try {
         const r = el.getBoundingClientRect();
         return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, w: r.width, h: r.height };
       };
-      const names = ["patient", "plate", "mic-key", "end-key", "caption"];
-      // "On screen" is inside the room's own box: the tab bar lies over whatever hangs below it.
+      // Under 600px tall the patient's picture steps out, for the patient's words.
+      const names = [...(vw <= 480 && vh <= 600 ? [] : ["patient"]), "plate", "mic-key", "end-key", "caption"];
+      // On screen means above the tab bar: what lies under it cannot be pressed.
+      const bar = document.querySelector(".gm-nav")?.getBoundingClientRect();
+      const floor = bar && bar.top > vh / 2 ? bar.top : vh;
+      // And inside the room's own box: the tab bar lies over whatever hangs below it.
       const room = box("consult");
       const out = names.filter((id) => {
         const r = box(id);
-        return !r || r.w < 8 || r.h < 8 || r.top < -1 || r.left < -1 || r.right > vw + 1 || r.bottom > vh + 1 || r.bottom > room.bottom + 1;
+        return !r || r.w < 8 || r.h < 8 || r.top < -1 || r.left < -1 || r.right > vw + 1 || r.bottom > floor + 1 || r.bottom > room.bottom + 1;
       });
       const small = coarse ? [...document.querySelectorAll('[data-testid="consult"] button')].filter((el) => {
         const r = el.getBoundingClientRect();
@@ -992,6 +1044,7 @@ try {
     const { ctx, page, net, errors } = await boot(b, {
       station: HANDS,
       observe: (sent) => (sent.focus_step ? [] : sent.already_ticked.includes(1) ? [] : [1]),
+      grade: { lumens_awarded: 0, lumens_saved: false, result: { ...GRADE.result, safe: null, critical_hit: 0, critical_total: 0 } },
     });
     await startTyped(page);
     await waitFloor(page, "you");
@@ -1031,7 +1084,10 @@ try {
     const hands = net.submit[0].messages.filter((m) => m.content.startsWith("[Examination performed: "));
     check(net.submit.length === 1 && hands.length === 2 && hands[1].content === `[Examination performed: Measure IOP → ${technique} · Result: R 18 mmHg, L 19 mmHg]`,
       "a typed consult is graded by the same /submit, in the same words", JSON.stringify(hands.map((m) => m.content)));
+    check(/Safety was not checked/.test(await text(page, "safety")) && !/passed/i.test(await text(page, "safety")),
+      "a station that marks no critical step never says a safety check passed", await text(page, "safety"));
     check((await page.evaluate(() => sessionStorage.getItem("eyebot_session_complete"))) === "1", "a graded consult tells Home it finished one");
+    check(/did not save/.test(await text(page, "debrief-lumens")), "Lumens the server could not store are not explained away as nothing to earn", await text(page, "debrief-lumens"));
     const s = await sp(page);
     check(s.listens === 0 && s.spoken.length === 0 && errors.length === 0, "nothing listened or spoke through the hands steps, and no page error", `${s.listens} ${s.spoken.length} ${errors.join(" | ")}`);
     await ctx.close();
@@ -1121,12 +1177,19 @@ try {
       const vw = window.innerWidth, vh = window.innerHeight;
       const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, w: r.width, h: r.height }; };
       const q = (id) => document.querySelector(`[data-testid="${id}"]`);
-      // "On screen" is inside the room's own box: the tab bar lies over whatever hangs below it.
+      const bar = document.querySelector(".gm-nav")?.getBoundingClientRect();
+      const floor = bar && bar.top > vh / 2 ? bar.top : vh;
+      // And inside the room's own box: the tab bar lies over whatever hangs below it.
       const room = box(q("consult"));
       const out = ["plate", "type-field", "type-send", "end-key"].filter((id) => {
         const r = box(q(id));
-        return !r || r.w < 8 || r.h < 8 || r.top < -1 || r.left < -1 || r.right > vw + 1 || r.bottom > vh + 1 || r.bottom > room.bottom + 1;
+        return !r || r.w < 8 || r.h < 8 || r.top < -1 || r.left < -1 || r.right > vw + 1 || r.bottom > floor + 1 || r.bottom > room.bottom + 1;
       });
+      // Words that run out of what holds them: the floor line onto the field, a key off its strip.
+      const typebox = box(document.querySelector(".pt-typebox")), said = box(q("floor-line"));
+      if (said && typebox && said.bottom > typebox.top && said.top < typebox.bottom) out.push("floor-line over the field");
+      const strip = box(q("hands"));
+      if (strip && [...q("hands").querySelectorAll("button")].some((e) => box(e).right > strip.right + 1)) out.push("a key off its strip");
       // The newest line starts inside the script's visible box.
       const log = box(q("log"));
       const lines = [...document.querySelectorAll('[data-testid="log"] > li')];
@@ -1136,8 +1199,12 @@ try {
         const r = el.getBoundingClientRect();
         return r.width > 0 && (r.width < 44 || r.height < 44);
       }).map((el) => `${el.getAttribute("data-testid") ?? el.textContent.trim().slice(0, 12)} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`) : [];
-      return { out, newest, small, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth, tall: document.documentElement.scrollHeight - vh };
+      return { out, newest, small, script: log ? Math.round(log.bottom - log.top) : 0, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth, tall: document.documentElement.scrollHeight - vh };
     }, vp.coarse);
+    // An upright phone keeps room for a reply: a name and two lines at the very least, with a
+    // step's key up. (Sideways it is a line, which the lock accepts.)
+    const upright = vp.width <= 480 && vp.height > vp.width;
+    const least = !upright || vp.width <= 320 ? 0 : vp.height < 600 ? 60 : vp.height < 700 ? 80 : 100;
     let m = await measure();
     if (vp.width > 320) check(m.out.length === 0, `${vp.tag} typed: the script, the field, SEND and END are on screen`, m.out.join(","));
     check(m.wide <= 0 && m.tall <= 0 && m.small.length === 0, `${vp.tag} typed: no overflow, no page scroll, 44px targets`, `wide ${m.wide} tall ${m.tall} ${m.small.join("; ")}`);
@@ -1145,10 +1212,12 @@ try {
     for (let i = 0; i < 3; i++) await typedTurn(page, net, `Question ${i + 1}: can you tell me a little more about the pain in your right eye?`);
     m = await measure();
     if (vp.width > 320) check(m.out.length === 0 && m.newest, `${vp.tag} typed: after a long exchange the newest line is in view`, `${m.out.join(",")} newest ${m.newest}`);
+    if (least) check(m.script >= least, `${vp.tag} typed: the script keeps ${least}px or more beside a strip`, `${m.script}px`);
     await waitFloor(page, "hands", 3000);
     m = await measure();
     const key = await page.locator(T("hand-s2")).boundingBox();
     if (vp.width > 320) check(m.out.length === 0 && m.wide <= 0 && !!key && key.y >= 0 && key.y + key.height <= vp.height + 1, `${vp.tag} typed: and with the hands key on show`, `${m.out.join(",")} key ${JSON.stringify(key)}`);
+    if (least) check(m.script >= least, `${vp.tag} typed: and ${least}px or more beside the hands key`, `${m.script}px`);
     check(m.small.length === 0 && errors.length === 0, `${vp.tag} typed: hands targets hold, and no page error`, `${m.small.join("; ")} ${errors.join(" | ")}`);
     const valve = await page.evaluate(() => window.__valve);
     check(valve.stuck && !valve.besideKey, `${vp.tag} typed: the skip valve of the step before is never drawn beside the new step's key`, JSON.stringify(valve));

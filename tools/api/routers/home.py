@@ -14,10 +14,11 @@ from tools.api.shared import limiter
 from tools.gamification.chest import boost_multiplier, roll_chest
 from tools.gamification.daily_state import read_daily_state
 from tools.gamification.leaderboard import rank_entries, would_be_rank_for
+from tools.gamification.league_cohort import league_cohort
 from tools.gamification.league import TOP_DIVISION, division_name, promote_count
-from tools.gamification.quests import daily_quests, is_complete, quest_progress
+from tools.gamification.quests import daily_quests, discipline, is_complete, quest_progress, todays_topic
 from tools.profile.get_profile import get_profile
-from tools.profile.update_profile import update_profile
+from tools.profile.update_profile import ProfileNotSaved, change_profile, earned
 from tools.progress.get_progress import DAILY_XP_GOAL
 from tools.shared import db
 from tools.shared.audit_log import log
@@ -42,13 +43,8 @@ def _activity_for_quests(state: dict, profile: dict, today) -> dict:
 def _quest_payload(profile: dict, student_id: str, today) -> tuple[list[dict], dict]:
     state = read_daily_state(profile, today)
     activity = _activity_for_quests(state, profile, today)
-    # The DISCIPLINE (OA/PSA/OT), which is what student_profiles.role holds — the account
-    # role lives elsewhere. Resolved exactly as checkin.py does, so the two features that
-    # pick a topic for a student can never pick from different pools. An absent role falls
-    # through to the shared clinical pool inside topics_for, the same as everywhere else.
-    role = str(profile.get("role") or "OA").upper()
-    quests = daily_quests(student_id, today, list(profile.get("weak_topics") or []), role,
-                          DAILY_XP_GOAL)
+    topic = todays_topic(profile, state, student_id, today)
+    quests = daily_quests(student_id, today, [topic] if topic else [], discipline(profile), DAILY_XP_GOAL)
     # `metric` is what the quest counts ("flashcards" | "topic:<key>" | "osce" | "tutor" | "xp").
     # Home's quest board reads it to know where a quest's GO key leads. Additive: nothing an
     # older client reads has moved.
@@ -70,19 +66,17 @@ async def _league_standing(student_id: str, profile: dict) -> dict | None:
     cron. Home triggers NEITHER: they are seal-guarded and correct, but a second trigger
     point changes when the league's week closes, and that is not this feature's call.
 
-    Best-effort. Two full-table reads on a single worker is real cost, so every failure is
-    a None the HUD simply omits — a student's quests do not depend on knowing their rank.
+    Best-effort: every failure is a None the HUD simply omits — a student's quests do not
+    depend on knowing their rank.
     """
     try:
-        # One consent read: the names below and the helper's joins are of the same rows.
-        consent = await db.get_all_consent()
-        profiles = await db.get_active_leaderboard_profiles(consent=consent)
+        cohort = await league_cohort(profile)
     except Exception:
         return None
+    profiles, names = cohort.profiles, cohort.names
     if not profiles:
         return None
 
-    names = {r["student_id"]: (r.get("student_name") or "") for r in consent}
     # Same two migration probes the board uses: pre-012 there is no weekly column and
     # pre-016 no division, and in both cases the ladder degrades rather than breaking.
     week_start = app_week_start() if any("xp_week_start" in p for p in profiles) else None
@@ -122,7 +116,7 @@ async def home(request: Request, current_user: CurrentUser = Depends(get_current
     student_id = current_user["sub"]
     today = app_today()
     try:
-        profile = await get_profile(student_id) or {}
+        profile = await get_profile(student_id, strict=True) or {}
     except Exception as exc:
         log("home_read_error", student_id=student_id, feature="home", detail=str(exc))
         return {"quests": None, "chest": None, "boost": None, "league": None}
@@ -143,37 +137,26 @@ async def home(request: Request, current_user: CurrentUser = Depends(get_current
 @router.post("/api/home/chest/claim")
 @limiter.limit("30/minute")
 async def claim_chest(request: Request, current_user: CurrentUser = Depends(get_current_user)):
-    """Claim today's chest. Idempotent by construction: the drop is a pure function of
-    (student_id, date), so a repeat claim cannot pay a different prize even if the first
-    claim's write failed. Identity is the JWT sub — never the body."""
+    """Claim today's chest. The drop is a pure function of (student_id, date), so a repeat
+    claim cannot pay a different prize. Identity is the JWT sub — never the body."""
     student_id = current_user["sub"]
-    today = app_today()
-    try:
-        profile = await get_profile(student_id) or {}
-    except Exception:
-        return {"ok": False, "already_claimed": False, "drop": None}
+    answer = {"ok": True, "already_claimed": False, "drop": None}
 
-    drop = roll_chest(student_id, today)
-    state = read_daily_state(profile, today)
-    payload = {"key": drop.key, "label": drop.label}
-    if state["chest_claimed"]:
-        return {"ok": True, "already_claimed": True, "drop": payload}
+    def open_chest(profile: dict, today) -> dict | None:
+        drop = roll_chest(student_id, today)
+        state = read_daily_state(profile, today)
+        answer.update(drop={"key": drop.key, "label": drop.label}, already_claimed=state["chest_claimed"])
+        if state["chest_claimed"]:
+            return None
+        fields: dict = {"daily_state": {**state, "chest_claimed": True}}
+        if drop.boost_minutes:
+            boosts = profile.get("boosts") if isinstance(profile.get("boosts"), dict) else {}
+            fields["boosts"] = {**boosts, "xp2x_until": (app_now() + timedelta(minutes=drop.boost_minutes)).isoformat()}
+        if drop.freezes:
+            fields["streak_freezes"] = int(profile.get("streak_freezes") or 0) + drop.freezes
+        return fields
 
-    fields = {"daily_state": {**state, "chest_claimed": True},
-              "daily_state_date": today.isoformat()}
-    if drop.boost_minutes:
-        boosts = dict(profile.get("boosts") or {}) if isinstance(profile.get("boosts"), dict) else {}
-        boosts["xp2x_until"] = (app_now() + timedelta(minutes=drop.boost_minutes)).isoformat()
-        fields["boosts"] = boosts
-    if drop.freezes:
-        fields["streak_freezes"] = int(profile.get("streak_freezes") or 0) + drop.freezes
-
-    try:
-        await db.update_profile(student_id, **fields)
-    except Exception as exc:
-        log("chest_claim_error", student_id=student_id, feature="home", detail=str(exc))
-        return {"ok": False, "already_claimed": False, "drop": payload}
-    return {"ok": True, "already_claimed": False, "drop": payload}
+    return await _claim(student_id, open_chest, answer)
 
 
 @router.post("/api/home/quest/claim")
@@ -184,30 +167,32 @@ async def claim_quest(request: Request, body: QuestClaim,
     carries only which quest. Quests pay XP rather than boosts because a quest cannot be
     completed without studying, so the payout can never buy League rank."""
     student_id = current_user["sub"]
-    today = app_today()
+    answer = {"ok": True, "already_claimed": False}
+
+    def pay_quest(profile: dict, today) -> dict | None:
+        answer.pop("reward_xp", None)
+        rows, state = _quest_payload(profile, student_id, today)
+        row = next((r for r in rows if r["kind"] == body.kind), None)
+        if row is None or not row["complete"]:
+            answer["ok"] = False
+            return None
+        answer["already_claimed"] = row["claimed"]
+        if row["claimed"]:
+            return None
+        answer["reward_xp"] = row["reward_xp"]
+        return {**earned(profile, today, xp_delta=row["reward_xp"]),
+                "daily_state": {**state, "quests_claimed": [*state["quests_claimed"], body.kind]}}
+
+    return await _claim(student_id, pay_quest, answer)
+
+
+async def _claim(student_id: str, work, answer: dict) -> dict:
+    """Mark a reward as taken and pay it in ONE write. Two writes could pay twice, or mark it
+    and never pay. `work` fills in `answer`; if it runs again, the last run is the one stored."""
     try:
-        profile = await get_profile(student_id) or {}
-    except Exception:
-        return {"ok": False, "already_claimed": False}
-
-    rows, state = _quest_payload(profile, student_id, today)
-    row = next((r for r in rows if r["kind"] == body.kind), None)
-    if row is None or not row["complete"]:
-        return {"ok": False, "already_claimed": False}
-    if row["claimed"]:
-        return {"ok": True, "already_claimed": True}
-
-    # Mark claimed FIRST. If the award then fails the student can retry; the reverse order
-    # would let a retry pay twice, and double-paying the League is the worse failure.
-    try:
-        await db.update_profile(
-            student_id,
-            daily_state={**state, "quests_claimed": [*state["quests_claimed"], body.kind]},
-            daily_state_date=today.isoformat(),
-        )
-    except Exception as exc:
-        log("quest_claim_error", student_id=student_id, feature="home", detail=str(exc))
-        return {"ok": False, "already_claimed": False}
-
-    await update_profile(student_id, xp_delta=row["reward_xp"])
-    return {"ok": True, "already_claimed": False, "reward_xp": row["reward_xp"]}
+        await change_profile(student_id, work)
+    except ProfileNotSaved as exc:
+        log("claim_error", student_id=student_id, feature="home", detail=str(exc))
+        answer.pop("reward_xp", None)
+        answer.update(ok=False, already_claimed=False)
+    return answer

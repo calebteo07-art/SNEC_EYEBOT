@@ -154,7 +154,7 @@ div.hl-obj__btn { cursor: default; }
   height: 100%;
   object-fit: contain;
 }
-.hl-chest[data-state="unknown"] .hl-obj__art img,
+.hl-chest:is([data-state="unknown"], [data-wait]) .hl-obj__art img,
 .hl-chest[data-state="loading"] .hl-obj__art img { opacity: 0.55; }
 .hl-obj__plate {
   position: relative;
@@ -279,7 +279,7 @@ button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
   background: var(--ct-white);
   box-shadow: 0 4px 0 var(--ct-paper-line);
 }
-.hl-quest[data-state="ready"] {
+.hl-quest[data-state="ready"]:not([data-wait]) {
   border-color: var(--ct-lumen-600);
   background: var(--ct-lumen-50);
   box-shadow: 0 4px 0 var(--ct-lumen-600);
@@ -345,9 +345,9 @@ button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
   color: var(--ct-text-muted);
   font-size: var(--ct-size-14);
   text-align: center;
+  text-wrap: balance;
 }
 .hl-board__reset b { color: var(--gm-ink); font: 700 var(--ct-size-14) / 1 var(--ct-font-display); }
-.hl-board .ct-state { padding-block: var(--ct-space-5); }
 
 /* ── Free play. ── */
 .hl-play { min-width: 0; }
@@ -455,6 +455,7 @@ button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
 @media (hover: hover) and (pointer: fine) {
   .hl-badges:hover .hl-badges__medals img:not([data-locked]) { transform: translateY(-4px) rotate(-5deg); }
 }
+.hl-plate__note:has(+ .hl-shelf) { margin-bottom: var(--ct-space-4); }
 .hl-shelf {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
@@ -486,6 +487,8 @@ button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
 
 /* ── The chest opening. The showpiece itself is game.css (`.gm-show`); this is the chest. ── */
 .hl-cer__closed { opacity: 0; }
+/* A phone on its side: a smaller chest, so its lid and the key are both on screen. */
+@media (max-height: 480px) { .hl-cer .gm-show__art { width: 104px; height: 104px; } }
 
 /* ── A short laptop screen: the console tightens so the whole lobby still fits. ── */
 @media (pointer: fine) and (max-height: 880px) and (min-width: 701px) {
@@ -634,6 +637,8 @@ button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
 @media (max-width: 340px), (pointer: coarse) and (orientation: landscape) and (max-height: 520px) and (max-width: 700px) {
   .hl-quest { grid-template-columns: minmax(0, 1fr) auto; }
   .hl-quest__ico { display: none; }
+  .hl-league[data-state="unknown"] .hl-obj__plate { padding-inline: 3px; }
+  .hl-league[data-state="unknown"] .hl-obj__plate b { letter-spacing: 0; }
 }
 /* A tablet held upright: the same column, with room to breathe. */
 @media (pointer: coarse) and (orientation: portrait) and (min-width: 600px) {

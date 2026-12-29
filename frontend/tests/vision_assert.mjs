@@ -1508,7 +1508,13 @@ for (const s of [{ tag: "smallest phone 320x568", w: 320, h: 568 }, { tag: "phon
    The clock is the page's own, moved by a number this file keeps in the page's storage. */
 {
   const SHIFT = "__harness_shift";
-  const pin = (ctx) => ctx.addInitScript((k) => { const real = Date.now.bind(Date); Date.now = () => real() + Number(localStorage.getItem(k) ?? 0); }, SHIFT);
+  /* The student has checked in on the page's own day, whatever day that is: the context seeds
+     the real one (_mocks.mjs), and a page a day on would be sent to the check-in. */
+  const pin = (ctx) => ctx.addInitScript((k) => {
+    const real = Date.now.bind(Date);
+    Date.now = () => real() + Number(localStorage.getItem(k) ?? 0);
+    if (localStorage.getItem("eyebot_checkin_date")) localStorage.setItem("eyebot_checkin_date", new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10));
+  }, SHIFT);
   const kept = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), KEPT_KEY);
   const begin = async (page) => { await page.click(T("vision-drill-door")); await page.waitForSelector(T("vision-drill-options")); return Number(await page.getAttribute(T("vision-drill"), "data-seed")); };
   const leave = async (page) => { await page.click(T("vision-drill-door")); await page.waitForSelector(T("vision-conditions")); };

@@ -58,8 +58,9 @@ def test_the_request_has_no_scheduling_fields():
         "question", "student_answer", "correct_answer"}
 
 
-def test_deck_completion_is_the_one_scheduling_path():
-    """Every call of a schedule write in the app sits in `/api/flashcards/complete`."""
+def test_a_card_is_scheduled_by_deck_completion_and_by_a_missed_check_in_only():
+    """Every call of a schedule write in the app sits in `/api/flashcards/complete`, but for
+    the one in the store's `queue_missed_card`: a check-in miss comes back tomorrow."""
     call = re.compile(r"\b(?:%s)\(" % "|".join(_SCHEDULE_WRITES))
     define = re.compile(r"^async def (?:%s)\(" % "|".join(_SCHEDULE_WRITES), re.M)
     callers = {}
@@ -67,15 +68,17 @@ def test_deck_completion_is_the_one_scheduling_path():
         text = path.read_text(encoding="utf-8")
         if n := len(call.findall(text)) - len(define.findall(text)):
             callers[path.relative_to(_TOOLS).as_posix()] = n
-    assert callers == {"api/routers/student.py": 2}
+    assert callers == {"api/routers/student.py": 2, "flashcards/flashcard_store.py": 1}
+    store = (_TOOLS / "flashcards" / "flashcard_store.py").read_text(encoding="utf-8")
+    queue = store.index("async def queue_missed_card(")
+    assert [found.start() > queue for found in call.finditer(store)
+            if not define.match(store, found.start() - len("async def "))] == [True]
 
     source = (_TOOLS / "api" / "routers" / "student.py").read_text(encoding="utf-8")
     start = source.index('@router.post("/api/flashcards/complete"')
-    # `_schedule_fsrs` is completion's own helper, defined just above its route.
-    helper = source.index("async def _schedule_fsrs(")
     end = source.index("\n@router.", start + 1)
     for found in call.finditer(source):
-        assert helper <= found.start() < end, source[found.start():found.start() + 40]
+        assert start <= found.start() < end, source[found.start():found.start() + 40]
 
 
 def test_no_worker_task_schedules_a_card():

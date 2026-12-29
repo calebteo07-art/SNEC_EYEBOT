@@ -11,12 +11,14 @@ Usage:
 import asyncio
 import os
 import time
+import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
-from supabase import AsyncClient, acreate_client
+from supabase import AsyncClient, AsyncClientOptions, PostgrestAPIError, acreate_client
 
-from tools.shared.config import super_admin_email
+from tools.shared.config import DB_TIMEOUT_S, super_admin_email
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
@@ -33,7 +35,8 @@ async def _get_client() -> AsyncClient:
             raise RuntimeError(
                 "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in .env"
             )
-        _client = await acreate_client(url, key)
+        _client = await acreate_client(
+            url, key, options=AsyncClientOptions(postgrest_client_timeout=DB_TIMEOUT_S))
     return _client
 
 
@@ -94,10 +97,46 @@ async def upsert_profile(student_id: str, **fields) -> None:
     ).execute()
 
 
-async def update_profile(student_id: str, **fields) -> None:
-    """Update specific fields on a profile row."""
+async def create_profile(student_id: str, **fields) -> None:
+    """Insert a profile row, leaving one that already exists alone. upsert_profile here would
+    reset a row that a second request created and earned on since this one looked."""
     client = await _get_client()
-    await client.table("student_profiles").update(fields).eq("student_id", student_id).execute()
+    await client.table("student_profiles").upsert(
+        {"student_id": student_id, **fields},
+        on_conflict="student_id", ignore_duplicates=True,
+    ).execute()
+
+
+class ProfileChanged(Exception):
+    """The row was written after the caller read it. Nothing was stored."""
+
+
+_UNCHECKED = object()
+
+
+async def update_profile(student_id: str, *, unless_changed_since: str | None = _UNCHECKED, **fields) -> None:
+    """Update specific fields on a profile row.
+
+    `unless_changed_since` is the `updated_at` the caller read. Postgres checks it in the same
+    statement that writes, so of two requests holding the same read one is stored and the other
+    raises ProfileChanged, whichever server process each is in. None means the read had no stamp:
+    that is stored only while the row has none either, and gives it one. Anything worked out from
+    the row must pass it (tools/profile/update_profile.py::change_profile does); a plain setting
+    that nobody else writes, like a display name, need not."""
+    client = await _get_client()
+    query = client.table("student_profiles")
+    if unless_changed_since is _UNCHECKED:
+        await query.update(fields).eq("student_id", student_id).execute()
+        return
+    stamp = datetime.now(timezone.utc)
+    if unless_changed_since:
+        # Always later than the stamp it replaces, even if another server's clock runs ahead.
+        stamp = max(stamp, datetime.fromisoformat(unless_changed_since) + timedelta(microseconds=1))
+    query = query.update({**fields, "updated_at": stamp.isoformat()}).eq("student_id", student_id)
+    query = query.eq("updated_at", unless_changed_since) if unless_changed_since else query.is_("updated_at", None)
+    result = await query.execute()
+    if not result.data:
+        raise ProfileChanged(student_id)
 
 
 # ── leagues (migration 016) ───────────────────────────────────────────────────
@@ -173,15 +212,13 @@ async def get_league_week(student_id: str, week_start: str) -> dict | None:
 
 async def get_league_week_all(week_start: str) -> list[dict]:
     """Every stored row for a week — the rollover reads this to find who was already
-    sealed by the earn path. Empty pre-migration."""
+    sealed by the earn path. A failed read raises: an empty answer would close the week
+    without the students it holds the only score for, and a week closes once."""
     client = await _get_client()
-    try:
-        result = (
-            await client.table("league_week").select("*")
-            .eq("week_start", week_start).execute()
-        )
-    except Exception:
-        return []
+    result = (
+        await client.table("league_week").select("*")
+        .eq("week_start", week_start).execute()
+    )
     return result.data or []
 
 
@@ -198,12 +235,13 @@ async def set_rank_prev_bulk(ranks: dict[str, int], day: str) -> None:
 # ── chat_sessions ─────────────────────────────────────────────────────────────
 
 async def insert_session(
-    student_id: str, topic: str, summary: str, token_count: int, model: str
+    session_id: str, student_id: str, topic: str, summary: str, token_count: int, model: str
 ) -> None:
     """Append a chat session record."""
     client = await _get_client()
     await client.table("chat_sessions").insert(
         {
+            "session_id": session_id,
             "student_id": student_id,
             "topic": topic,
             "summary": summary,
@@ -312,8 +350,10 @@ async def insert_case_result(
         try:
             await client.table("case_progress").insert(payload).execute()
             return
-        except Exception:
-            if i == len(attempts) - 1:  # nothing left to shed → the error is real
+        except Exception as exc:
+            # Storing less only helps when a column is unknown (PostgREST PGRST204, Postgres
+            # 42703). After a dropped connection it would lose the grade's detail for nothing.
+            if i == len(attempts) - 1 or "column" not in repr(exc).lower():
                 raise
 
 
@@ -334,20 +374,21 @@ async def get_case_results(student_id: str) -> list[dict]:
 # ── flashcard_attempts (migration 010 — per-card grading log) ──────────────────
 
 async def insert_flashcard_attempt(
-    student_id: str, card_id: str | None, topic_tag: str, correct: bool, score: int
+    student_id: str, card_id: str | None, topic_tag: str, correct: bool, score: int,
+    once: str | None = None,
 ) -> None:
     """Append a per-card flashcard attempt. Raises if the table is missing
-    (pre-migration 010) — callers best-effort-catch so the study loop still works."""
-    client = await _get_client()
-    await client.table("flashcard_attempts").insert(
-        {
-            "student_id": student_id,
-            "card_id": card_id,
-            "topic_tag": topic_tag,
-            "correct": correct,
-            "score": score,
-        }
-    ).execute()
+    (pre-migration 010) — callers best-effort-catch so the study loop still works.
+
+    `once` names this answer: logging the same one again leaves the row that is there."""
+    row = {"student_id": student_id, "card_id": card_id, "topic_tag": topic_tag,
+           "correct": correct, "score": score}
+    attempts = (await _get_client()).table("flashcard_attempts")
+    if once:
+        row["attempt_id"] = str(uuid.uuid5(uuid.NAMESPACE_OID, once))
+        await attempts.upsert(row, on_conflict="attempt_id", ignore_duplicates=True).execute()
+    else:
+        await attempts.insert(row).execute()
 
 
 async def get_flashcard_attempts(student_id: str) -> list[dict]:
@@ -414,10 +455,23 @@ async def get_topic_accuracy(student_id: str) -> dict[str, dict]:
 
 # ── Admin helpers (bulk reads) ────────────────────────────────────────────────
 
-async def get_all_profiles() -> list[dict]:
+# What ranking and drawing the League needs from a profile and from a consent row. The rest of a
+# profile is several times larger, and some of it is private to the student and their trainers.
+BOARD_COLUMNS = ("student_id, role, xp, xp_week, xp_week_start, leaderboard_hidden, display_name, division, "
+                 "streak, streak_freezes, checkin_history, avatar_config, rank_prev")
+NAME_COLUMNS = "student_id, student_name, email"
+
+
+async def get_all_profiles(columns: str = "*") -> list[dict]:
     """Return all student profile rows. Used by admin dashboard."""
     client = await _get_client()
-    result = await client.table("student_profiles").select("*").execute()
+    try:
+        result = await client.table("student_profiles").select(columns).execute()
+    except PostgrestAPIError as exc:
+        if columns == "*" or exc.code != "42703":   # undefined_column
+            raise
+        # A database that has not had every migration: send what it has, as the board expects.
+        result = await client.table("student_profiles").select("*").execute()
     return result.data or []
 
 
@@ -464,17 +518,22 @@ async def get_active_leaderboard_profiles(consent: list[dict] | None = None) -> 
     / at-risk roll-ups keep excluding staff. Staff augmentation is best-effort: if the
     supervisors read fails, the board is just the students.
 
-    This is the busiest read endpoint, so the base tables are scanned ONCE and reused for
-    both halves — the active-student filter (inlined from get_active_profiles) and the
+    The rows carry BOARD_COLUMNS only. The base tables are scanned ONCE, together, and reused
+    for both halves — the active-student filter (inlined from get_active_profiles) and the
     staff join — rather than calling get_active_profiles (which re-reads profiles+consent)
     and reading them again here.
 
     A caller that needs `student_consent` for itself (the names) passes the rows it already
     read as `consent`, so the request scans that table once rather than twice."""
-    profiles = await get_all_profiles()
-    approved = await get_all_approved()
+    async def staff() -> list[dict] | None:
+        try:
+            return await get_all_supervisors()
+        except Exception:
+            return None
     if consent is None:
-        consent = await get_all_consent()
+        consent = await get_all_consent(NAME_COLUMNS)
+    profiles, approved, supervisors = await asyncio.gather(
+        get_all_profiles(BOARD_COLUMNS), get_all_approved(), staff())
     # Active students: consent email still present in approved_students (mirrors
     # get_active_profiles exactly — revoked/unmatched profiles drop, fail closed).
     approved_emails = {
@@ -489,9 +548,7 @@ async def get_active_leaderboard_profiles(consent: list[dict] | None = None) -> 
         and (c.get("email") or "").strip().lower() in approved_emails
     }
     students = [p for p in profiles if str(p.get("student_id")) in active_ids]
-    try:
-        supervisors = await get_all_supervisors()
-    except Exception:
+    if supervisors is None:
         return students
     staff_emails = {
         (s.get("email") or "").strip().lower()
@@ -987,10 +1044,10 @@ async def get_consent_by_student_id(student_id: str) -> dict | None:
     return result.data[0] if result.data else None
 
 
-async def get_all_consent() -> list[dict]:
+async def get_all_consent(columns: str = "*") -> list[dict]:
     """Return all rows from student_consent."""
     client = await _get_client()
-    result = await client.table("student_consent").select("*").execute()
+    result = await client.table("student_consent").select(columns).execute()
     return result.data or []
 
 

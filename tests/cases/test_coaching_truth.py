@@ -97,6 +97,7 @@ def _submit(performed, coach_json, skipped=(), domains=None):
             cookies={"eyebot_token": create_access_token("stu_truth", "student", "OA")},
         )
     assert r.status_code == 200, r.text
+    _submit.reply = r.json()
     return r.json()["coaching"], seen["prompt"]
 
 
@@ -168,3 +169,13 @@ def test_the_synthesised_miss_names_the_step_that_was_given_up_on():
     joined = " ".join(coach["missed"]).lower()
     assert "tonometer" in joined or "measure iop" in joined, \
         f"the abandoned step must be surfaced: {coach['missed']}"
+
+
+@pytest.mark.parametrize("topic,deck", [
+    ("iop_va_measurement", {"key": "iop_nct", "label": "IOP & Non-Contact Tonometry"}),
+    ("auto_refraction_new_patient", None),
+])
+def test_the_grade_names_the_deck_for_the_station(topic, deck):
+    with patch.dict(CASE, {"topic": topic, "role": "OA"}):
+        _submit([1], '{"highlights":[],"did_wrong":[],"missed":[],"focus":""}')
+        assert _submit.reply["deck"] == deck

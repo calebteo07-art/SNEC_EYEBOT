@@ -80,7 +80,7 @@ PLAN = Schedule(interval=11, easiness=2.1, repetitions=2, stability=10.96, diffi
 async def test_states_come_back_by_card_id_for_this_student_only():
     table = _Table(True, [{"card_id": "c1", "stability": 4.0}, {"card_id": "c2", "stability": None}])
     with _patched(table):
-        got = await store.get_card_states("stu-1", ["c1", "c2"])
+        got = await store.get_card_states("stu-1", ["c1", "c2"], memory=True)
     assert set(got) == {"c1", "c2"} and got["c1"]["stability"] == 4.0
     (call,) = table.calls
     assert ("eq", "student_id", "stu-1") in call.filters
@@ -91,11 +91,24 @@ async def test_states_come_back_by_card_id_for_this_student_only():
 async def test_states_before_the_migration_come_back_without_memory_columns():
     table = _Table(False, [{"card_id": "c1", "interval_days": 6}])
     with _patched(table):
-        got = await store.get_card_states("stu-1", ["c1"])
+        got = await store.get_card_states("stu-1", ["c1"], memory=True)
     assert got == {"c1": {"card_id": "c1", "interval_days": 6}}
     assert len(table.calls) == 2
     assert "stability" not in table.calls[1].columns
     assert ("eq", "student_id", "stu-1") in table.calls[1].filters
+
+
+@pytest.mark.asyncio
+async def test_without_the_flag_the_memory_columns_are_never_asked_for():
+    # Deck completion reads these rows on every deck. Before migration 020 a read that
+    # names the memory columns is refused, so only the FSRS scheduler asks for them.
+    table = _Table(False, [{"card_id": "c1", "interval_days": 6}])
+    with _patched(table):
+        got = await store.get_card_states("stu-1", ["c1"])
+    assert got == {"c1": {"card_id": "c1", "interval_days": 6}}
+    (call,) = table.calls
+    assert "stability" not in call.columns and "next_due" in call.columns
+    assert ("eq", "student_id", "stu-1") in call.filters
 
 
 @pytest.mark.asyncio
@@ -141,7 +154,7 @@ async def test_an_outage_is_not_mistaken_for_a_missing_column():
     table = _Table(True, down=True)
     with _patched(table):
         with pytest.raises(ConnectionError):
-            await store.get_card_states("stu-1", ["c1"])
+            await store.get_card_states("stu-1", ["c1"], memory=True)
         with pytest.raises(ConnectionError):
             await store.update_card_schedule("stu-1", "c1", PLAN, "2027-01-01", "2026-12-21T09:00:00+00:00")
     assert len(table.calls) == 2

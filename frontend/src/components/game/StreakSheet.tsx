@@ -3,12 +3,14 @@
  * numeral on a screen), so this sheet shows what the number is made of: the week, the best
  * run, the freeze, and how far the next tier is. The rules are tools/gamification/streak.py. */
 import { Sheet } from "@/components/craft/Sheet.tsx";
-import { ErrorState } from "@/components/craft/States.tsx";
+import { DoorSlip } from "@/components/lost/DoorCard.tsx";
+import { NOTES } from "@/components/lost/lostModel.ts";
 import type { StreakDetail } from "@/hooks/useProgress";
-import { apiErrorMessage } from "@/aurora/lib/apiError";
 import { WeekRow } from "./WeekRow.tsx";
 
-export function StreakSheet({ open, onClose, detail }: { open: boolean; onClose: () => void; detail: StreakDetail | undefined }) {
+export function StreakSheet({ open, onClose, detail, loading }: {
+  open: boolean; onClose: () => void; detail: StreakDetail | undefined; loading: boolean;
+}) {
   return (
     <Sheet open={open} onClose={onClose} title="Your streak" variant="sheet">
       {!open ? null : detail ? (
@@ -36,8 +38,10 @@ export function StreakSheet({ open, onClose, detail }: { open: boolean; onClose:
             Check in every weekday to keep your streak. Saturday and Sunday are rest days and never break it.
           </p>
         </div>
+      ) : loading ? (
+        <p className="gm-menu__sub" role="status">Loading your streak…</p>
       ) : (
-        <ErrorState title="Streak unavailable">{apiErrorMessage("Couldn’t load your streak")}</ErrorState>
+        <DoorSlip note={NOTES.streakFailed} as="h3" data-testid="streak-failed" />
       )}
     </Sheet>
   );

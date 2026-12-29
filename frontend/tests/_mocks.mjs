@@ -174,6 +174,7 @@ export const ADMIN_CASES = [
 export async function mockApis(ctx, user) {
   await ctx.route("**/api/**", (r) => r.fulfill(J({ error: "not mocked" }, 404)));
   await ctx.route("**/api/auth/me", (r) => r.fulfill(J(user)));
+  await ctx.route("**/api/auth/logout", (r) => r.fulfill(J({ ok: true })));
   await ctx.route("**/api/gamification/sync", (r) => r.fulfill(J({ ok: true })));
   // Default: an already-customized student (gate stays quiet). Individual tests can
   // re-route "**/api/avatar" to serve customized:false and exercise the first-login gate.
@@ -258,6 +259,7 @@ export async function mockApis(ctx, user) {
     reviewed: 142, estimated: 142, complete: true, recall_now: 0.8621, slipping: 4,
     days: [{ day: 0, recall: 0.8621, slipping: 4 }, { day: 7, recall: 0.7149, slipping: 32 }], topics: [], next: [],
   })));
+  await ctx.route("**/api/flashcards/due", (r) => r.fulfill(J({ due: 0 })));
   await ctx.route("**/api/flashcards/topics", (r) => r.fulfill(J({ sets: [
     { set_key: "triage", topic_key: "triage", label: "Triage", difficulty: "mixed", total: 50, decks_completed: 2, deck_count: 5 },
     { set_key: "glaucoma", topic_key: "glaucoma", label: "Glaucoma", difficulty: "mixed", total: 50, decks_completed: 0, deck_count: 5 },
@@ -422,17 +424,26 @@ export async function mockApis(ctx, user) {
   // 48,213 tokens is exactly what hid that — every test saw a number production never had.
 }
 
+/** Drop or restore the signal on a page made from seededContext. Its requests are the test's to fail. */
+export const signal = (page, on) => page.evaluate((v) => window.__signal(v), on);
+
 export async function seededContext(browser, base, user, viewport, extra = {}) {
   const ctx = await browser.newContext({ viewport: viewport ?? { width: 1440, height: 810 }, ...extra });
-  await ctx.addInitScript(([u]) => {
+  await ctx.addInitScript(([u, day]) => {
     if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.resolve({ scope: "/" });
     try { indexedDB.deleteDatabase("eyebot"); } catch {}
+    /* The signal is the test's, never the laptop's: a dropped Wi-Fi once put "Signal lost" on
+       every screen of a run served from this same machine. Always on until signal() says not. */
+    let on = true;
+    Object.defineProperty(Navigator.prototype, "onLine", { configurable: true, get: () => on });
+    for (const type of ["online", "offline"]) addEventListener(type, (e) => { if (e.isTrusted) e.stopImmediatePropagation(); }, true);
+    window.__signal = (v) => { on = v; dispatchEvent(new Event(v ? "online" : "offline")); };
     if (u) {
       localStorage.setItem("eyebot_user_v1", JSON.stringify(u));
-      localStorage.setItem("eyebot_checkin_date", new Date().toLocaleDateString("en-CA"));
+      localStorage.setItem("eyebot_checkin_date", day);
       localStorage.setItem("eyebot_tour_seen", "true");
     }
-  }, [user]);
+  }, [user, sgtToday()]);
   if (user) {
     const host = new URL(base).hostname;
     await ctx.addCookies([{ name: "eyebot_token", value: "pw-harness", domain: host, path: "/" }]);

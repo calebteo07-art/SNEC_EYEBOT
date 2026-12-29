@@ -8,10 +8,12 @@
    2. "whose turn is it" comes from the reply itself: a reply that only asks back is a nudge,
       a reply that answers is not, and the could-not-reach-the-service note is neither;
    3. Iris says one thing at a time, in a fixed order of precedence;
-   4. the chalk tally bundles in fives. */
+   4. the chalk tally bundles in fives;
+   5. a reply that did not finish can be asked for again, and a screen reader hears each new
+      reply once, when it is finished. */
 import assert from "node:assert";
 
-const { STARTERS, starterText, isNudge, irisLine, tallyGroups, ago, notePreview } = await import("../src/components/tutor/board.ts");
+const { STARTERS, starterText, isNudge, irisLine, tallyGroups, ago, notePreview, canAskAgain, spokenReply } = await import("../src/components/tutor/board.ts");
 
 // 1. Starters. A card is a button, and a button's label may not wrap, so the break is authored.
 assert.deepStrictEqual(STARTERS.map(starterText), [
@@ -70,5 +72,24 @@ assert.strictEqual(notePreview("  💭What next?"), "What next?");
 assert.strictEqual(notePreview("The lens focuses light."), "The lens focuses light.", "an answer is quoted as it is");
 assert.strictEqual(notePreview("Think 💭 first"), "Think 💭 first", "only a marker that opens the line is dropped");
 assert.strictEqual(notePreview(undefined), "", "a conversation saved without a preview shows none");
+
+// 5. Asking again: only for the newest reply, and only when the same question can be sent.
+const q = { type: "user", id: "1", text: "What is LogMAR?" };
+const a = (o) => ({ type: "ai", id: "2", content: "LogMAR is", ...o });
+assert.strictEqual(canAskAgain([q, a({ ending: "cut" })]), true);
+assert.strictEqual(canAskAgain([q, a({ ending: "failed" })]), true);
+assert.strictEqual(canAskAgain([q, a()]), false, "a whole reply has nothing to ask again");
+assert.strictEqual(canAskAgain([q, a({ ending: "cut" }), q]), false, "the conversation moved on");
+assert.strictEqual(canAskAgain([]), false);
+assert.strictEqual(canAskAgain([{ ...q, imageCount: 1 }, a({ ending: "cut" })]), false, "the picture is gone from a reopened chat, so it would be a different question");
+assert.strictEqual(canAskAgain([{ ...q, imageCount: 1, images: [{}] }, a({ ending: "cut" })]), true);
+
+// What a screen reader is told. Nothing while it is written, then all of it, once.
+assert.strictEqual(spokenReply(a({ fresh: true }), true), "", "silent while the words arrive");
+assert.strictEqual(spokenReply(a({ fresh: true, content: "💭 What do you think?" }), false), "What do you think?");
+assert.strictEqual(spokenReply(a({ fresh: true, ending: "cut" }), false), "LogMAR is. This reply was cut off.");
+assert.strictEqual(spokenReply(a(), false), "", "a reopened conversation does not read itself out");
+assert.strictEqual(spokenReply(q, false), "", "the student knows what they asked");
+assert.strictEqual(spokenReply(undefined, false), "");
 
 console.log("PASS: the Tutor's board keeps its starters, its turn rule, Iris's line and the tally");

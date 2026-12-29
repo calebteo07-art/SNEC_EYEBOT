@@ -73,11 +73,13 @@ function ArrowRight({ size = 14 }: { size?: number }) {
   );
 }
 
+const TOO_MANY = "Too many tries in a minute. Wait a minute, then try again.";
+
 /* ── OnboardingScreen ─────────────────────────────────────── */
 export function OnboardingScreen() {
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
-  const { login, setMustChangePassword, user } = useAuth();
+  const { login, setMustChangePassword, user, checkFailed } = useAuth();
   const gazeRef = useRef<GazeHandle>(null);
   /* App Router navigations are async: login() re-renders this screen with a
    * user BEFORE the route swap commits. Suppress the signed-in redirect while
@@ -100,7 +102,9 @@ export function OnboardingScreen() {
   const [resetError, setResetError]     = useState("");
   const [resetSuccess, setResetSuccess] = useState(false);
 
-  if (user && !loggingInRef.current) return <Navigate to="/homepage" replace />;
+  /* A saved identity goes home. When the check can't reach the server and this screen is still up,
+     the route guard sent it back for want of a cookie, so they need the form, not a blank page. */
+  if (user && !checkFailed && !loggingInRef.current) return <Navigate to="/homepage" replace />;
 
   /* ── Login ────────────────────────────────────────────── */
   const handleLogin = async (e: React.FormEvent) => {
@@ -126,6 +130,7 @@ export function OnboardingScreen() {
         setErrors({ blocked: (d as { detail?: string }).detail ?? "Access restricted. Contact your administrator." });
         return;
       }
+      if (res.status === 429) { setErrors({ api: TOO_MANY }); return; }
       if (!res.ok) throw new Error(await res.text());
 
       const data: LoginResult = await res.json();
@@ -317,7 +322,9 @@ export function OnboardingScreen() {
                   if (!resetEmail.trim()) { setResetError("Please enter your email."); return; }
                   setResetError(""); setSubmitting(true);
                   try {
-                    await fetch("/api/auth/request-reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: resetEmail.trim().toLowerCase() }) });
+                    const res = await fetch("/api/auth/request-reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: resetEmail.trim().toLowerCase() }) });
+                    // The code step says one was sent, so only a request that worked goes there.
+                    if (!res.ok) { setResetError(res.status === 429 ? TOO_MANY : "The code could not be sent. Please try again."); return; }
                     setStep("reset_code");
                   } catch { setResetError("Could not reach the server."); }
                   finally { setSubmitting(false); }
@@ -371,7 +378,7 @@ export function OnboardingScreen() {
                       try {
                         const res = await fetch("/api/auth/reset-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: resetEmail.trim().toLowerCase(), otp: resetOtp, new_password: resetPassword }) });
                         const d = await res.json().catch(() => ({}));
-                        if (!res.ok) { setResetError(errorDetail(d)); return; }
+                        if (!res.ok) { setResetError(res.status === 429 ? TOO_MANY : errorDetail(d)); return; }
                         setResetSuccess(true);
                         setResetOtp(""); setResetPassword(""); setResetConfirm("");
                       } catch { setResetError("Could not reach the server."); }

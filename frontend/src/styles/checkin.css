@@ -18,8 +18,8 @@
   isolation: isolate;
   /* On a laptop the station is exactly one screen tall, so the gate row gives before ALL ABOARD
      leaves it. Content longer still runs past the fold; the world is fixed, so the sky covers it. */
-  height: 100dvh;
-  min-height: 100dvh;
+  height: var(--screen, 100dvh);
+  min-height: var(--screen, 100dvh);
   display: grid;
   grid-template-rows: auto auto 1fr;
   grid-template-columns: minmax(0, 1fr);
@@ -143,8 +143,10 @@
 .ci-line { --dot-y: 46px; --track: 10px; display: flex; margin: 0; padding: 0; list-style: none; min-width: max-content; }
 /* A station is at least as wide as its words: the label above the dot (tier name, flag or
    "+1 bus") and the plate under it share one grid cell in flow, so a long day, tier name or
-   TODAY flag widens its own stop instead of reaching over the next one's. */
-.ci-st { position: relative; display: grid; justify-items: center; align-items: start; padding-inline: 2px; flex: 1 0 86px; height: 104px; }
+   TODAY flag widens its own stop instead of reaching over the next one's. Each tier's height
+   holds the plate and today's ring under it: the line scrolls sideways, so what hangs below is
+   cut off (the phone used to lose the feet of "IR 7"). */
+.ci-st { position: relative; display: grid; justify-items: center; align-items: start; padding-inline: 2px; flex: 1 0 86px; height: 108px; }
 .ci-st__name, .ci-st__flag, .ci-st__earn, .ci-st__plate { grid-area: 1 / 1; }
 .ci-st--rest, .ci-st--rest-next { flex-basis: 58px; }
 .ci-st--start { flex-basis: 84px; }
@@ -164,7 +166,7 @@
 .ci-st--bridged .ci-st__dot, .ci-st--wait .ci-st__dot { background: var(--ct-ink-200); box-shadow: 0 0 0 4px var(--ct-ink-500), 0 0 0 6px var(--gm-ink); }
 .ci-st--bridged .ci-st__dot::after, .ci-st--wait .ci-st__dot::after { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--ct-ink-700); rotate: -40deg; }
 .ci-st--today .ci-st__dot { width: 30px; height: 30px; box-shadow: 0 0 0 6px var(--ci-streak), 0 0 0 8px var(--gm-ink); }
-.ci-st--today .ci-st__dot::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 3px solid var(--ci-streak); opacity: 0; }
+.ci-st--today .ci-st__dot::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 3px solid var(--ci-streak); opacity: 0; pointer-events: none; }
 .ci-st--lit .ci-st__dot { width: 34px; height: 34px; background: var(--ci-streak); box-shadow: 0 0 0 4px var(--ct-white), 0 0 0 7px var(--gm-ink); }
 .ci-st--lit .ci-st__dot::before {
   content: ""; position: absolute; inset: -18px; border-radius: 50%;
@@ -290,8 +292,6 @@
 .ci-board .ci-board__why { margin-top: 4px; padding-right: 190px; font: 400 var(--ct-size-16) / 1.5 var(--ct-font-text); color: var(--ct-ink-100); overflow-wrap: anywhere; }
 .ci-board__stamp { position: absolute; right: 18px; bottom: 16px; }
 .ci-stamp { display: inline-flex; padding: 6px 12px; border-radius: var(--ct-radius-sm); background: var(--ci-streak); color: var(--ct-ink-950); font: 700 var(--ct-size-14) / 1 var(--ct-font-display); letter-spacing: 0.08em; text-transform: uppercase; box-shadow: 0 0 0 2px var(--ct-white); rotate: -3deg; white-space: nowrap; }
-.ci-board__err { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-3); }
-.ci-board__err p { flex: 1 1 260px; font: 500 var(--ct-size-16) / 1.45 var(--ct-font-text); color: var(--ct-ink-100); }
 
 /* Each lane's screen stands on a stalk over its own lane. Lane = 1fr, cabinet = --cab. */
 .ci-lanes, .ci-gate__row { --cab: 36px; }
@@ -327,10 +327,14 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
 .ci-lane.is-shut .ci-lane__screen { background: var(--ct-danger-50); box-shadow: 0 0 0 var(--ci-out) var(--gm-ink), 0 6px 0 var(--ci-out) var(--ct-danger-700); }
 .ci-lane.is-shut .ci-lane__key, .ci-lane.is-shut .ci-lane__tap { background: var(--ct-danger-600); color: var(--ct-white); border-radius: 50%; }
 .ci-lane.is-shut .ci-lane__text { color: var(--ct-danger-900); text-decoration: line-through 2px; }
-.ci-lane.is-dim .ci-lane__screen { background: var(--ct-paper-sunk); box-shadow: 0 0 0 var(--ci-out) var(--ct-ink-500), 0 6px 0 var(--ci-out) var(--ct-ink-500); }
-.ci-lane.is-dim .ci-lane__key { background: var(--ct-ink-600); box-shadow: 0 0 0 var(--ci-out) var(--ct-ink-700); -webkit-text-stroke: 0; }
+:is(.ci-lane.is-dim, .ci-lane.is-off) .ci-lane__screen { background: var(--ct-paper-sunk); box-shadow: 0 0 0 var(--ci-out) var(--ct-ink-500), 0 6px 0 var(--ci-out) var(--ct-ink-500); }
+:is(.ci-lane.is-dim, .ci-lane.is-off) .ci-lane__key { background: var(--ct-ink-600); box-shadow: 0 0 0 var(--ci-out) var(--ct-ink-700); -webkit-text-stroke: 0; }
 .ci-lane.is-dim .ci-lane__text { color: var(--ct-ink-700); font-weight: 500; }
-.ci-lane.is-dim .ci-lane__tap { visibility: hidden; }
+:is(.ci-lane.is-dim, .ci-lane.is-off) .ci-lane__tap { visibility: hidden; }
+/* The question did not load, or there is no signal: the gates stand shut, every reader's light
+   out, and SKIP TODAY goes as quiet as the answers, so it never looks like the thing to press. */
+.ci[data-dark] .ci-gate__post::after { background: var(--ct-ink-600); }
+.ci[data-dark]:has(.ci-lane.is-off) .ci-skip { background: var(--ct-paper-sunk); box-shadow: 0 0 0 2px var(--ct-ink-500), 0 3px 0 2px var(--ct-ink-500); color: var(--ct-ink-700); }
 
 /* The gate line: steel cabinets with a reader and a lamp, paddles that meet in each lane. */
 .ci-gate__row {
@@ -402,7 +406,7 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-bank { padding: 3px 6px; }
   .ci-bank__words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ci-line { --dot-y: 44px; }
-  .ci-st { flex: 0 0 72px; height: 98px; }
+  .ci-st { flex: 0 0 72px; height: 106px; }
   .ci-st--rest, .ci-st--rest-next { flex-basis: 50px; }
   .ci-gate { grid-template-columns: minmax(0, 1fr); grid-template-areas: "gantry" "lanes" "row" "foot"; grid-template-rows: none; padding: 0 10px; align-content: start; container-type: inline-size; }
   .ci-gantry { width: 100%; padding: 18px 0 10px; }
@@ -422,6 +426,7 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-lane__tap { align-self: center; width: 22px; height: 22px; }
   .ci-lanes, .ci-gate__row { --cab: 18px; }
   .ci-gate__row { margin: 46px 0 0 110px; height: 70px; }
+  .ci[data-phase="failed"] .ci-gate__row { display: none; }
   .ci-lane.is-dim { display: none; }
   .ci-gate__post { border-radius: 7px 7px 2px 2px; }
   .ci-gate__post::before { display: none; }
@@ -433,6 +438,11 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-iris img { width: 92px; }
   .ci-iris__say { position: absolute; left: 96px; bottom: 82px; width: max-content; max-width: min(240px, calc(100cqi - 96px)); margin: 0; padding: 6px 10px; font-size: var(--ct-size-14); text-align: left; }
   .ci-iris__say::after { left: 14px; }
+  /* With no gates to stand beside (the question is loading, or did not load) her words take
+     their own room in the column, so they never reach up over the board. */
+  .ci-gate:not(:has(.ci-lanes)) .ci-iris { grid-template-columns: 92px minmax(0, max-content); align-items: end; column-gap: var(--ct-space-1); padding-top: var(--ct-space-4); }
+  .ci-gate:not(:has(.ci-lanes)) .ci-iris img { grid-area: 1 / 1; }
+  .ci-gate:not(:has(.ci-lanes)) .ci-iris__say { position: relative; grid-area: 1 / 2; left: 0; bottom: 0; max-width: 240px; margin-bottom: 46px; }
   .ci-foot { padding: 10px 0 12px; flex-direction: column; gap: 4px; }
   .ci-skip__cost { text-align: center; }
   .ci-go { width: 100%; min-width: 0; }
@@ -442,14 +452,15 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
   .ci { grid-template-rows: auto 1fr; height: auto; }
   .ci-world { position: absolute; }
-  .ci-top { position: absolute; left: 12px; bottom: 10px; padding: 0; }
+  /* Over the gate row, which fills this corner and would take the sound key's taps. */
+  .ci-top { position: absolute; left: 12px; bottom: 10px; z-index: var(--ct-z-sticky); padding: 0; }
   .ci-logo { display: none; }
   .ci-map { margin: 4px 12px 0; padding-top: 0; }
   .ci-map__rod, .ci-map__head { display: none; }
   .ci-map__plate { padding: 2px 10px 0; border-radius: var(--ct-radius-md); }
   .ci-line { --dot-y: 38px; }
   /* Every stop starts small and takes its width from its day, so fourteen fit one 844px screen. */
-  .ci-st { height: 70px; flex: 1 0 52px; }
+  .ci-st { height: 74px; flex: 1 0 52px; }
   .ci-st__code { display: none; }
   .ci-st__name, .ci-st__pname, .ci-st__earn, .ci-st__arc .ci-bus { display: none; }
   .ci-st__plate--named .ci-st__day { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
@@ -487,6 +498,11 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-skip__cost { display: none; }
   .ci-go { width: 100%; min-width: 0; }
   .ci-go .gm-key__face { min-height: 44px; }
+  /* With no lanes the right half is empty: she stands there, off the board, over SKIP, and the
+     sound key keeps to that side too, clear of the taller board. */
+  .ci:not(:has(.ci-lanes)) .ci-top { left: auto; right: 12px; }
+  .ci-gate:not(:has(.ci-lanes)) { grid-template-areas: "gantry iris" "gantry foot"; }
+  .ci-gate:not(:has(.ci-lanes)) .ci-iris { margin-left: 12px; }
 }
 
 /* ── Motion. Every loop animates transform or opacity on one element, runs only when the
@@ -520,3 +536,14 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-flap, .ci-lane__screen { transition: none; }
 }
 html[data-motion="reduce"] :is(.ci-flap, .ci-lane__screen) { transition: none; }
+
+/* Offline, the "Signal lost" strip (styles/lost.css) takes its own row above the check-in,
+   which is one screen tall and gives it that row. These were in lost.css; on `solo` a rule
+   that names the check-in is in the check-in's file, so no other route carries it. */
+.lc-signal-top + div .ci { --screen: calc(100dvh - 40px - env(safe-area-inset-top, 0px)); }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  /* The line gives the strip its place, so the gates and SKIP stay on the glass. */
+  .lc-signal-top + div .ci { grid-template-rows: 1fr; }
+  .lc-signal-top + div .ci-map { display: none; }
+  .lc-signal-top + div .ci-gate { padding-top: 8px; }
+}

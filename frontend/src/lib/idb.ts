@@ -1,5 +1,6 @@
 import { openDB } from "idb";
 import type { IDBPDatabase } from "idb";
+import type { OwnReward } from "./rewards";
 
 const DB_NAME = "eyebot";
 const DB_VERSION = 1;
@@ -43,9 +44,10 @@ export const idbStorage = {
   },
 };
 
-export async function queueSyncPayload(payload: unknown): Promise<void> {
+/** Keep a reward that could not be sent. The service worker sends it (public/sw.js). */
+export async function queueSyncPayload(payload: OwnReward): Promise<void> {
   try {
     const db = await getDB();
-    await db.add("syncQueue" as any, payload);
+    await db.add("syncQueue" as any, { ...payload, queued_at: Date.now() });
   } catch {}
 }

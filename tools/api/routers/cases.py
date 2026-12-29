@@ -1,5 +1,6 @@
 """Case simulation endpoints."""
 import asyncio
+import hashlib
 import json
 import time
 import logging
@@ -10,6 +11,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from tools.ai.guardrails.input_filter import filter_input
+from tools.api import keepalive
+from tools.api.sent import Sent
 from tools.api.shared import limiter, _case_cache, PATIENT_SYSTEM, FORFEIT_PENALTY, _client_ip
 from tools.cases.evaluate_response import GraderUnavailable, evaluate_case, procedure_block
 from tools.cases.get_case_progress import get_case_progress
@@ -23,7 +26,9 @@ from tools.shared import db
 from tools.shared.audit_log import log as audit_log
 from tools.shared.gemini_client import ask, stream_ask, MOCK_MODE, MODEL
 from tools.shared.jwt_utils import get_current_user, require_ai_access, CurrentUser
+from tools.cases.station_deck import deck_for
 from tools.cases.topic_sets import resolve_set, sets_for, label_for, case_visible
+from tools.flashcards.flashcard_sets import label_for as deck_label
 from tools.cases.tier_gate import build_census, evaluate
 from tools.cases.resolve_checklist import (
     resolve_procedure_name, build_rubric_checklist, is_tally_sheet,
@@ -34,7 +39,7 @@ from tools.cases.station_score import compute_station_score
 from tools.cases.coaching_truth import strip_false_completion, missed_insight
 from tools.cases.observe_steps import observe
 from tools.cases.action_model_answer import grade_action
-from tools.kb.search import get_checklist_by_name, read_checklist_by_name
+from tools.kb.search import get_checklist_by_name
 
 logger = logging.getLogger("eyebot.cases")
 
@@ -50,6 +55,8 @@ _COACH_TIMEOUT_S = float(os.getenv("OSCE_COACH_TIMEOUT_S", "30"))
 # the backstop. asyncio.to_thread is not cancellable, so the thread runs on until the
 # transport gives up — but the student's request is freed either way.
 _GRADE_TIMEOUT_S = float(os.getenv("OSCE_GRADE_TIMEOUT_S", "90"))
+# The examiner reads along on every turn, so a hung one would tie up a thread per turn.
+_OBSERVE_TIMEOUT_S = 20.0
 
 # The action panel grades the typed technique against the case's crafted model answer
 # in REAL TIME and deterministically (grade_action) — never a hardcoded "good job"
@@ -222,7 +229,7 @@ class CaseChatRequest(BaseModel):
 class CaseChatResponse(BaseModel):
     response: str
 
-class CaseSubmitRequest(BaseModel):
+class CaseSubmitRequest(Sent):
     messages: list[ChatMessage]
     # Allied-health (OA/OT/PSA) handover, not a doctor's diagnosis/treatment:
     # what the student found + what they recommend (triage/escalate/advise).
@@ -280,7 +287,7 @@ class DomainScore(BaseModel):
     consult_technique_max: int = 30
     judgement_safety: int = 0         # Clinical Judgement & Safety (0-30), safety-gated
     judgement_safety_max: int = 30
-    safe: bool = True
+    safe: bool | None = True          # None: the station marks no critical step to check
     missed_critical: list[str] = []
     # Why each bucket scored what it did — sub-scores + the safety cap. Additive with a
     # default, so an older frontend during a deploy window simply ignores it.
@@ -311,6 +318,10 @@ class Flashcard(BaseModel):
     back: str
     topic_tag: str
 
+class StationDeck(BaseModel):
+    key: str
+    label: str
+
 class CaseSubmitResponse(BaseModel):
     result: DomainScore
     cards: list[Flashcard]
@@ -320,6 +331,11 @@ class CaseSubmitResponse(BaseModel):
     checklist_comparison: list[ChecklistStepResult] = []
     per_phase: list[PhaseSummary] = []
     lumens_awarded: int = 0
+    # False when Lumens were due and could not be stored: lumens_awarded is then 0, and the
+    # page must not explain that zero as "nothing new to earn".
+    lumens_saved: bool = True
+    # The flashcard deck that teaches this station, or None when none does.
+    deck: StationDeck | None = None
 
 class ChecklistStepModel(BaseModel):
     step_number: int
@@ -399,6 +415,16 @@ class ActionResponse(BaseModel):
 
 # ── Case endpoints ─────────────────────────────────────────────────────────
 
+async def _progress_or_503(student_id: str) -> dict:
+    """What the student has done, for a list. Unread is an error: shown as empty, it put every
+    finished patient back in the queue and told them to unlock what they already had."""
+    try:
+        return await get_case_progress(student_id)
+    except Exception as exc:
+        logger.error("case progress could not be read student=%s: %s", student_id, exc)
+        raise HTTPException(status_code=503, detail="Your patients could not be loaded. Try again in a moment.")
+
+
 @router.get("/api/cases", response_model=CasesResponse)
 async def get_cases(topic_set: str | None = None, current_user: CurrentUser = Depends(get_current_user)):
     student_id = current_user["sub"]
@@ -430,12 +456,7 @@ async def get_cases(topic_set: str | None = None, current_user: CurrentUser = De
             pass
 
     # Compute difficulty unlock status
-    case_progress = {}
-    if student_id:
-        try:
-            case_progress = await get_case_progress(student_id)
-        except Exception:
-            pass
+    case_progress = await _progress_or_503(student_id) if student_id else {}
 
     # Per-topic difficulty gate (tools/cases/tier_gate.py): a case's Developing/Advanced tier
     # unlocks from progress in its OWN topic-set (or, for a topic with no case of the tier
@@ -511,12 +532,11 @@ async def _day_checklist(name: str) -> list[DayStep] | None:
     name. The lookup is the blocking Supabase client (cached per worker once read), so it
     runs in a thread under a timeout. Its partial-match fallback is refused: the clinic
     day's ledger reads a checklist by name. A read that fails or times out raises: "could
-    not be read" is not "has none", and the screen says which. Hence the lookup that
-    raises, and not the stations' `get_checklist_by_name`, which answers None for both."""
+    not be read" is not "has none", and the screen says which."""
     seen = _DAY_MISSING.get(name)
     if seen is not None and time.monotonic() - seen < _DAY_MISSING_FOR:
         return None
-    cl = await asyncio.wait_for(asyncio.to_thread(read_checklist_by_name, name), timeout=_DAY_TIMEOUT)
+    cl = await asyncio.wait_for(asyncio.to_thread(get_checklist_by_name, name), timeout=_DAY_TIMEOUT)
     if not cl or cl.get("procedure_name") != name:
         _DAY_MISSING[name] = time.monotonic()
         return None
@@ -561,10 +581,7 @@ async def get_day_pool(request: Request, current_user: CurrentUser = Depends(get
     if staff:
         unlocked = mine
     else:
-        try:
-            progress = await get_case_progress(current_user["sub"])
-        except Exception:
-            progress = {}
+        progress = await _progress_or_503(current_user["sub"])
         tagged = [(c, c.get("topic_set") or resolve_set(role, c.get("topic", ""))) for c in mine]
         census = build_census((sk, c.get("difficulty", "beginner"), c["case_id"] in progress) for c, sk in tagged)
         unlocked = [c for c, sk in tagged if not evaluate(c.get("difficulty", "beginner"), sk, census)[0]]
@@ -602,11 +619,8 @@ async def get_case_topics(current_user: CurrentUser = Depends(get_current_user))
     # chip-row's tick and the cards beneath it are the same claim about the same cases, so
     # counting them differently showed a set as fully done over cards that still read as
     # outstanding.
-    try:
-        completed = {cid for cid, row in (await get_case_progress(student_id)).items()
-                     if _row_passed(row)}
-    except Exception:
-        completed = set()
+    completed = {cid for cid, row in (await _progress_or_503(student_id)).items()
+                 if _row_passed(row)}
 
     total: dict[str, int] = {}
     done: dict[str, int] = {}
@@ -669,10 +683,15 @@ async def _check_case_access(
     if not tier or difficulty not in ("intermediate", "advanced"):
         return
 
+    # An unread history lets the student through. This runs on every turn, so refusing would
+    # end a station that was open and earned a moment ago, and the gate only sets the order
+    # patients are met in: it guards no one's data.
     try:
         progress = await get_case_progress(student_id)
-    except Exception:
-        progress = {}
+    except Exception as exc:
+        logger.error("tier gate skipped, progress could not be read student=%s case_id=%s: %s",
+                     student_id, case.get("case_id"), exc)
+        return
 
     items = []
     for cid in list_available_cases():
@@ -792,6 +811,9 @@ def _per_phase_summary(steps: list[dict], performed: list[int]) -> list[dict]:
 def _station_checklist(case: dict) -> dict:
     """Resolve the case's checklist (real or rubric fallback) as a flat dict with steps."""
     name, how = resolve_procedure_name(case)
+    # Marked from its own rubric on purpose, so it is not the degraded fallback logged below.
+    if how == "safety_steps":
+        return build_rubric_checklist(case)
     # A preceptor LOGBOOK TALLY SHEET is not a procedure — its rows are roster entries
     # ("Record patient's Date, Age, Sex, Race", "Obtain preceptor's Name and Signature"),
     # all flagged critical. Serving one put 40 of 100 marks on steps the student cannot
@@ -817,16 +839,27 @@ def _station_checklist(case: dict) -> dict:
             }
     # Reaching here is a DEGRADED station, never the intent: rubric.key_points are
     # marking descriptors ("Asks about fasting status"), not steps to perform, so the
-    # action panel comes out near-empty. Three different faults land here — no rule
-    # matched, the name isn't in Supabase (typo'd, or authored but never seeded), or
-    # get_checklist_by_name swallowed an exception into None — and none of them raise.
-    # Without this line they are indistinguishable from a healthy station.
+    # action panel comes out near-empty. Two different faults land here — no rule matched,
+    # or the name isn't in Supabase (typo'd, or authored but never seeded) — and neither
+    # raises. Without this line they are indistinguishable from a healthy station.
     print(
         f"[station-rubric-fallback] case={case.get('case_id')!r} "
         f"resolved={name!r} how={how} — no database checklist; serving the case's rubric",
         flush=True,
     )
     return build_rubric_checklist(case)
+
+
+async def _read_checklist(case: dict) -> dict:
+    """_station_checklist off the event loop (its Supabase client is sync), or a 503. The
+    step numbers a student ticks only mean something against the list the station opened with,
+    so one that cannot be read stops the request instead of being replaced."""
+    try:
+        return await asyncio.to_thread(_station_checklist, case)
+    except Exception as exc:
+        logger.error("station checklist could not be read case_id=%s: %s", case.get("case_id"), exc)
+        raise HTTPException(status_code=503, detail="This station's checklist could not be loaded. "
+                                                    "Nothing is lost: try again in a moment.")
 
 
 def _identity_record(case: dict) -> str:
@@ -864,8 +897,7 @@ async def get_case_station(case_id: str, current_user: CurrentUser = Depends(get
     # Fail closed on a locked difficulty tier, matching chat/submit — the station serves
     # the full checklist + examination reveal_text, so it must honour the progression gate.
     await _check_case_access(current_user["sub"], case, current_user["student_role"] or "OA", current_user["role"])
-    # async handler now, so keep the sync Supabase checklist fetch off the event loop.
-    cl = await asyncio.to_thread(_station_checklist, case)
+    cl = await _read_checklist(case)
     steps = cl["steps"]
 
     parsed_steps = [
@@ -921,18 +953,25 @@ async def observe_case(case_id: str, request: Request, body: ObserveRequest,
         require_ai_access(current_user),
         _check_case_access(current_user["sub"], case, current_user["student_role"] or "OA", current_user["role"]),  # fail closed on a locked case
     )
-    # _station_checklist hits the sync Supabase client; keep it off the event loop.
-    cl = await asyncio.to_thread(_station_checklist, case)
+    cl = await _read_checklist(case)
     messages = [{"role": m.role, "content": m.content} for m in _bounded(body.messages)]
     # Hands-on procedures tick ONLY via the action panel — the conversational examiner must
     # never auto-tick them, so exclude every manual step number from what it may satisfy.
     # A DUAL-SOURCE step is the exception: its second half is the consult (see
     # examiner_excluded_steps), and body.record_done says its chart half is already done.
     excluded = examiner_excluded_steps(_case_actions(case, cl["steps"]))
-    newly = await asyncio.to_thread(
-        observe, cl["steps"], messages, body.already_ticked, excluded, body.focus_step,
-        body.record_done,
-    )
+    try:
+        newly = await asyncio.wait_for(
+            asyncio.to_thread(
+                observe, cl["steps"], messages, body.already_ticked, excluded, body.focus_step,
+                body.record_done,
+            ),
+            timeout=_OBSERVE_TIMEOUT_S,
+        )
+    except asyncio.TimeoutError:
+        # What observe answers when the AI fails: nothing ticked yet. The next turn asks again.
+        logger.warning("examiner took over %ss on %s; nothing ticked this turn", _OBSERVE_TIMEOUT_S, case_id)
+        newly = []
     return ObserveResponse(newly_satisfied=newly)
 
 
@@ -953,10 +992,7 @@ async def case_action(case_id: str, request: Request, body: ActionRequest,
 
     # Resolve the same checklist the station showed so the model answer can fall back to
     # the exact step text when the rubric has no matching investigations point.
-    try:
-        steps = (await asyncio.to_thread(_station_checklist, case)).get("steps", [])
-    except Exception:
-        steps = []
+    steps = (await _read_checklist(case)).get("steps", [])
     grade = grade_action(case, body.action_label, body.satisfies_steps, steps, body.technique)
 
     user_msg = (
@@ -1247,6 +1283,39 @@ def _build_checklist_detail(steps: list[dict], *, performed: set[int],
     return detail
 
 
+def _station_gaps(case: dict, raw_result: dict) -> tuple[list[str], list[str]]:
+    """(the parts of this station below the pass mark, the parts that cleared it), each named
+    by the station's set so that two misses in Pupil Dilation share a name.
+
+    Read off the part's score. Its feedback was searched for "miss" before, so "nothing was
+    missed" counted as a miss."""
+    role = case.get("role") or "OA"
+    where = label_for(role, case.get("topic_set") or resolve_set(role, case["topic"]))
+    gaps: tuple[list[str], list[str]] = ([], [])
+    for part in ("history", "investigations", "diagnosis", "management"):
+        held = int(raw_result.get(f"{part}_score", 0)) * 10 >= OSCE_PASS_MARK
+        gaps[held].append(f"{part} gap in {where}")
+    return gaps
+
+
+async def _pay_station(*, student_id: str, case: dict, score: dict, gaps: tuple[list, list], award: int,
+                       receipt: str) -> bool:
+    """Store a graded station's Lumens and retention score. False if they did not land, as far as
+    can be told. `receipt` is the handover's own, so paying it again never adds a second time."""
+    from tools.profile.update_profile import update_profile
+    try:
+        await update_profile(
+            student_id, topic=case["topic"], score=score["score_100"] / 100,
+            new_missed_findings=gaps[0], cleared_findings=gaps[1], xp_delta=award, source="osce",
+            receipt=receipt,
+        )
+        return True
+    except Exception:
+        logger.exception("osce persist: XP/Lumens NOT applied case_id=%s student=%s award=%s",
+                         case.get("case_id"), student_id, award)
+        return False
+
+
 async def _persist_submit(
     *,
     student_id: str,
@@ -1255,19 +1324,22 @@ async def _persist_submit(
     messages: list,
     score: dict,
     award: int,
-    missed: list,
+    gaps: tuple[list, list],
     passed: bool,
     coaching: dict,
     checklist_detail: list[dict],
+    paid: bool = False,
+    receipt: str = "",
 ) -> None:
     """Best-effort persistence for a submitted station, run as a BackgroundTask so
-    the ~7 Supabase round-trips (session log + profile/XP + rich case grade) stay OFF
-    the response critical path. Each write is isolated: one failing (e.g. an additive
+    these Supabase round-trips (session log + rich case grade) stay OFF the response
+    critical path. The Lumens are already stored by then (`paid`), because the response
+    announces them; if they did not land, this tries once more. Each write is isolated: one failing (e.g. an additive
     column still pending its migration) must never sink the others — the response has
     already gone out regardless.
 
-    Every failure here is LOUD, even though it is non-fatal. These three `except` blocks
-    used to be bare `pass`, running after a response carrying `lumens_awarded` had already
+    Every failure here is LOUD, even though it is non-fatal: each helper raises when it did
+    not save. These three `except` blocks used to be bare `pass`, running after a response carrying `lumens_awarded` had already
     been flushed — so a student could be told they scored 78 and earned 96 Lumens while
     nothing at all was written, and the only trace was `.tmp/audit_log.jsonl`, whose own
     docstring says it has no reader and which is per-worker ephemeral on Render. This is a
@@ -1286,16 +1358,10 @@ async def _persist_submit(
         logger.exception("osce persist: session log failed case_id=%s student=%s",
                          case_id, student_id)
 
-    try:
-        from tools.profile.update_profile import update_profile
-        await update_profile(
-            student_id, topic=case["topic"], score=score["score_100"] / 100,
-            new_missed_findings=missed, xp_delta=award, source="osce",
-        )
-    except Exception:
-        # The sharpest one: the response already told the student what they earned.
-        logger.exception("osce persist: XP/Lumens NOT applied case_id=%s student=%s award=%s",
-                         case_id, student_id, award)
+    if not paid:
+        # Worth one more try: the row written below records the attempt, and a passed case
+        # never pays again.
+        await _pay_station(student_id=student_id, case=case, score=score, gaps=gaps, award=award, receipt=receipt)
 
     # The additive DB columns (score sub-domains, safety verdict, missed-critical,
     # coaching block) degrade gracefully until migration 011 (see db.insert_case_result).
@@ -1303,7 +1369,7 @@ async def _persist_submit(
         await log_case_completion(
             student_id, case_id, score["total_score"], passed,
             score_100=int(score["score_100"]),
-            safe=bool(score["safe"]),
+            safe=score["safe"],
             consult_technique=int(score["consult_technique"]),
             judgement_safety=int(score["judgement_safety"]),
             missed_critical=list(score["missed_critical"]),
@@ -1320,9 +1386,38 @@ async def _persist_submit(
                          case_id, student_id, score.get("score_100"))
 
 
+# Handovers being graded, and those graded in the last _GRADED_KEPT_S, by student, case and
+# content. A student whose connection dropped sends the same one again: this gives them the
+# grade they already have, where a second one would store the attempt twice and pay it twice,
+# or not at all. Per worker, like _case_cache: a miss only means it is graded again.
+_submissions: dict[tuple[str, str, str], asyncio.Task] = {}
+_GRADED_KEPT_S = 600
+# The event loop holds tasks weakly, so the saves of a student who has left need a reference.
+_saving: set[asyncio.Task] = set()
+
+
+def _keep_submission(key: tuple[str, str, str], work: asyncio.Task) -> None:
+    """Remember a submission, dropping it at once if it failed so that it can be sent again."""
+    def _done(task: asyncio.Task) -> None:
+        if task.cancelled() or task.exception():
+            _submissions.pop(key, None)
+        else:
+            asyncio.get_running_loop().call_later(_GRADED_KEPT_S, _submissions.pop, key, None)
+    _submissions[key] = work
+    work.add_done_callback(_done)
+
+
+async def _save_when_graded(work: asyncio.Task, saves: BackgroundTasks) -> None:
+    await asyncio.wait({work})
+    await saves()
+
+
 @router.post("/api/cases/{case_id}/submit", response_model=CaseSubmitResponse)
 @limiter.limit("10/minute")
 async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, background_tasks: BackgroundTasks, current_user: CurrentUser = Depends(get_current_user)):
+    """Grade a handover, however long that takes (tools/api/keepalive.py). A quick answer keeps
+    its real status; a slow one has already sent 200, so a failure is in the reply."""
+    body.refuse_if_not_from(current_user)
     student_id = current_user["sub"]
     case = _case_cache.get(case_id)
     if case is None:
@@ -1337,6 +1432,23 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
         require_ai_access(current_user),
         _check_case_access(student_id, case, current_user["student_role"] or "OA", current_user["role"]),
     )
+    key = (student_id, case_id, hashlib.sha256(body.model_dump_json().encode()).hexdigest())
+    saves = BackgroundTasks()
+    work = _submissions.get(key)
+    if work is None:
+        work = asyncio.create_task(_grade_submission(student_id, case_id, case, body, saves, key[2]))
+        _keep_submission(key, work)
+    if (await asyncio.wait({work}, timeout=keepalive.KEEPALIVE_S))[0]:
+        background_tasks.tasks.extend(saves.tasks)
+        return work.result()
+    # Not left to the response: its background tasks do not run once the student has gone.
+    saving = asyncio.create_task(_save_when_graded(work, saves))
+    _saving.add(saving)
+    saving.add_done_callback(_saving.discard)
+    return keepalive.slow_json(work)
+
+
+async def _grade_submission(student_id: str, case_id: str, case: dict, body: CaseSubmitRequest, background_tasks: BackgroundTasks, handover: str) -> CaseSubmitResponse:
     messages = [{"role": m.role, "content": m.content} for m in _bounded(body.messages)]
     messages.append({
         "role": "user",
@@ -1347,29 +1459,22 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
     #    only on the checklist + performed steps — NOT on the grade — so build them now
     #    and let the coaching call run CONCURRENTLY with grading.
     checklist_comparison: list[ChecklistStepResult] = []
-    _cl_compare: dict = {}
+    _cl_compare = await _read_checklist(case)
     # A skipped step reached the gate without being done, so it is not performed — anywhere.
     # The client already strips them; doing it here too means no client version, old or
     # hand-rolled, can buy credit (or clear the safety gate) by giving up on a step.
     _skipped_set = set(body.skipped_steps)
     performed_set = set(body.performed_steps) - _skipped_set
     performed_list = sorted(performed_set)
-    _cl_steps: list[dict] = []
-    try:
-        _cl_compare = await asyncio.to_thread(_station_checklist, case)
-        _cl_steps = list(_cl_compare.get("steps") or [])
-        for s in (_cl_compare.get("steps") or []):
-            step_num = int(s.get("step_number", 0))
-            performed = step_num in performed_set
-            critical = bool(s.get("critical", False))
-            checklist_comparison.append(ChecklistStepResult(
-                step_number=step_num,
-                action=str(s.get("action", "")),
-                critical=critical,
-                performed=performed,
-            ))
-    except Exception:
-        pass
+    _cl_steps: list[dict] = list(_cl_compare.get("steps") or [])
+    for s in _cl_steps:
+        step_num = int(s.get("step_number", 0))
+        checklist_comparison.append(ChecklistStepResult(
+            step_number=step_num,
+            action=str(s.get("action", "")),
+            critical=bool(s.get("critical", False)),
+            performed=step_num in performed_set,
+        ))
 
     # ── The coaching prompt is built AFTER the grade (below): it used to run CONCURRENTLY
     #    with grading and was deliberately denied the numeric score, so its prose could
@@ -1514,14 +1619,10 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
     cards: list = []
 
     # Retention/missed-gap heuristic + Lumens award — computed INLINE because they feed
-    # the response (lumens_awarded) and the backgrounded profile write. Pure CPU, no I/O:
-    # the actual DB writes are deferred to a BackgroundTask at the end of the handler so
-    # the student isn't kept waiting on them after the station is already graded.
-    missed: list[str] = []
-    for domain in ("history_feedback", "investigations_feedback", "diagnosis_feedback", "management_feedback"):
-        feedback = raw_result.get(domain, "")
-        if feedback and any(w in feedback.lower() for w in ("miss", "forgot", "lack", "no mention")):
-            missed.append(f"{domain.replace('_feedback', '')} gap in {case['topic']}")
+    # the response (lumens_awarded). The Lumens are stored while the coach is still writing,
+    # so the response can say what was really saved without the student waiting longer; every
+    # other write is deferred to a BackgroundTask at the end of the handler.
+    gaps = _station_gaps(case, raw_result)
     # Difficulty-scaled, grade-scaled gross reward, then TWO guards against farming one case.
     #
     # 1. Once the case has been PASSED, it pays nothing, ever again (user-directed: "their
@@ -1554,6 +1655,8 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
         prior_best = 0
         already_passed = False
     award = 0 if already_passed else max(0, gross - prior_best)
+    paying = asyncio.create_task(_pay_station(
+        student_id=student_id, case=case, score=score, gaps=gaps, award=award, receipt=handover))
 
     # Difficulty progression: pass at 60/100 (== 24/40).
     passed = score["score_100"] >= 60
@@ -1602,11 +1705,12 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
         focus=coaching.focus,
     )
 
-    # ── Persist everything OFF the response critical path. None of these writes feed the
-    #    response (lumens + coaching are already computed), and all are best-effort, so
-    #    schedule them as ONE BackgroundTask: the student gets their result immediately and
-    #    the session log + profile/XP update + rich case grade run after the response is
-    #    flushed. The rich grade's sub-domain/safety/coaching fields feed the Analytics
+    paid = await paying
+
+    # ── Persist the rest OFF the response critical path. None of these writes feed the
+    #    response, and all are best-effort, so schedule them as ONE BackgroundTask: the
+    #    student gets their result immediately and the session log + rich case grade run
+    #    after the response is flushed. The rich grade's sub-domain/safety/coaching fields feed the Analytics
     #    dashboard; they were dropped before RICOE and degrade gracefully pre-migration 011.
     # Built HERE rather than inside _persist_submit, so wrap it: an argument to add_task is
     # evaluated on the request path, and a purely-additive analytics field must never be able
@@ -1624,7 +1728,7 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
         messages=messages,
         score=score,
         award=award,
-        missed=missed,
+        gaps=gaps,
         passed=passed,
         coaching={
             "highlights": coaching.highlights,
@@ -1633,6 +1737,8 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
             "focus": coaching.focus,
         },
         checklist_detail=_checklist_detail,
+        paid=paid,
+        receipt=handover,
     )
 
     per_phase = _per_phase_summary(_cl_compare.get("steps", []), performed_list)
@@ -1656,6 +1762,7 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
         # so a scorer that predates it degrades to an empty explanation, never a 500.
         "breakdown": score.get("breakdown", {}),
     })
+    deck = deck_for(case)
     return CaseSubmitResponse(
         result=DomainScore(**domain_fields),
         cards=[Flashcard(**c) for c in cards],
@@ -1664,7 +1771,9 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
         coaching=coaching,
         checklist_comparison=checklist_comparison,
         per_phase=[PhaseSummary(**p) for p in per_phase],
-        lumens_awarded=award,
+        lumens_awarded=award if paid else 0,
+        lumens_saved=paid or award == 0,
+        deck=StationDeck(key=deck, label=deck_label(case.get("role") or "OA", deck)) if deck else None,
     )
 
 
@@ -1674,12 +1783,15 @@ class ForfeitResponse(BaseModel):
 
 @router.post("/api/cases/{case_id}/forfeit", response_model=ForfeitResponse)
 @limiter.limit("30/minute")
-async def forfeit_station(case_id: str, request: Request, current_user: CurrentUser = Depends(get_current_user)):
+async def forfeit_station(case_id: str, request: Request, body: Sent | None = None,
+                          current_user: CurrentUser = Depends(get_current_user)):
     """Quit-mid-station penalty. Deducts a flat, server-owned Lumen amount (the client never
     sends it, so it can't be gamed) when a student leaves a virtual-patient station before
     submitting the handover. update_profile floors the balance at 0 and leaves the lifetime
     coins_earned counter untouched, so an earned badge is never lost. Called fire-and-forget
     from the client (sendBeacon on the way out), so it echoes only the penalty amount."""
+    if body:
+        body.refuse_if_not_from(current_user)
     student_id = current_user["sub"]
     # You cannot forfeit a station you were never allowed to open. Cheap insurance against
     # a forged beacon draining Lumens against arbitrary case ids, and it keeps every

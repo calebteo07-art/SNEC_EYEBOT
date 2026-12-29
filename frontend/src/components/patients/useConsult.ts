@@ -34,6 +34,7 @@ import { submitErrorMessage } from "@/aurora/lib/submitError";
 import { grantAchievements } from "@/aurora/rewards/achieve";
 import { useReward } from "@/aurora/rewards/RewardProvider";
 import { cue } from "@/lib/feedback.ts";
+import { sendForfeit } from "@/lib/rewards";
 import { getSpeech, type SpeechHandle } from "@/lib/speech.ts";
 import { useAuth } from "@/screens/AuthContext";
 import {
@@ -60,7 +61,7 @@ export interface DomainResult {
   checklist_coverage: number; checklist_coverage_max: number;
   consult_technique: number; consult_technique_max: number;
   judgement_safety: number; judgement_safety_max: number;
-  safe: boolean; missed_critical: string[];
+  safe: boolean | null; missed_critical: string[];
   breakdown?: ScoreBreakdown;
 }
 export interface Coaching { highlights: string[]; did_wrong: string[]; missed: string[]; focus: string }
@@ -76,12 +77,15 @@ export function useConsult(caseId: string) {
   const router = useRouter();
   const qc = useQueryClient();
   const { user } = useAuth();
+  // A ref, so the exit further down reads it without being set up again, which would fire it.
+  const student = useRef<string | undefined>(undefined);
+  student.current = user?.studentId;
   const { enqueue } = useReward();
   const speech = useMemo(() => getSpeech(), []);
 
   // ── The station (the typed station's state, kept in the same shape). ──
   const [station, setStation] = useState<StationData | null>(null);
-  const [loadError, setLoadError] = useState<"missing" | "api" | null>(null);
+  const [loadError, setLoadError] = useState<"missing" | "locked" | "api" | null>(null);
   const store = typeof window === "undefined" ? null : window.sessionStorage;
   const resumed = useRef(readSnapshot(caseId, store)).current;
   const wasResumed = useRef(hasProgress(resumed)).current;
@@ -167,6 +171,8 @@ export function useConsult(caseId: string) {
   const [result, setResult] = useState<DomainResult | null>(null);
   const [coaching, setCoaching] = useState<Coaching | null>(null);
   const [lumens, setLumens] = useState(0);
+  const [lumensSaved, setLumensSaved] = useState(true);
+  const [deck, setDeck] = useState<{ key: string; label: string } | null>(null);
   const submitLatch = useRef(false);
   const dictation = useRef<SpeechHandle | null>(null);
 
@@ -195,7 +201,7 @@ export function useConsult(caseId: string) {
     fetch(`/api/cases/${caseId}/station`, { credentials: "include" })
       .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<StationData>; })
       .then((d) => { if (on) setStation(d); })
-      .catch((e: Error) => { if (on) setLoadError(e.message === "404" ? "missing" : "api"); });
+      .catch((e: Error) => { if (on) setLoadError(e.message === "404" ? "missing" : e.message === "403" ? "locked" : "api"); });
     return () => { on = false; };
   }, [caseId]);
 
@@ -798,6 +804,7 @@ export function useConsult(caseId: string) {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
+          student_id: user?.studentId,
           messages: toApi(messagesRef.current.slice(-MAX_TRANSCRIPT)),
           findings: findings.trim(),
           recommendation: recommendation.trim(),
@@ -806,11 +813,16 @@ export function useConsult(caseId: string) {
         }),
       });
       if (!res.ok) { setSubmitError(submitErrorMessage(res.status, await refusalReason(res))); submitLatch.current = false; return; }
-      const data = (await res.json()) as { result: DomainResult; coaching?: Coaching; lumens_awarded?: number };
+      const data = (await res.json().catch(() => null)) as { result?: DomainResult; coaching?: Coaching; lumens_awarded?: number; lumens_saved?: boolean; deck?: { key: string; label: string } | null; status?: number } | null;
+      // A slow grade has already answered 200 to keep the line open, so a failure is in the
+      // reply itself. One that was cut off is a failure too, and submitting again is safe.
+      if (!data?.result) { setSubmitError(submitErrorMessage(data?.status ?? 500)); submitLatch.current = false; return; }
       // Graded: from here nothing can post again, so the latch is never released.
       setResult(data.result);
       setCoaching(data.coaching ?? null);
       setLumens(data.lumens_awarded ?? 0);
+      setLumensSaved(data.lumens_saved ?? true);
+      setDeck(data.deck ?? null);
       setPhase("graded");
       clearStation(caseId, store);
       // Home greets a finished consult once (HomeLobby reads and clears this).
@@ -820,7 +832,7 @@ export function useConsult(caseId: string) {
         const sc = data.result.score_100 ?? 0;
         const ids = ["first_station",
           ...(sc >= 60 ? ["station_pass"] : []),
-          ...(sc >= 100 && data.result.safe && data.result.missed_critical.length === 0 ? ["flawless_station"] : [])];
+          ...(sc >= 100 && data.result.missed_critical.length === 0 ? ["flawless_station"] : [])];
         grantAchievements(user?.studentId ?? "", ids, data.lumens_awarded ?? 0).forEach(enqueue);
       } catch { /* graded and shown: an achievement hiccup is not the student's problem */ }
     } catch {
@@ -875,7 +887,7 @@ export function useConsult(caseId: string) {
       if (!guard.spend()) return;
       if (wasForfeited(caseId, store)) return;
       markForfeited(caseId, store);
-      navigator.sendBeacon?.(`/api/cases/${caseId}/forfeit`);
+      sendForfeit(`/api/cases/${caseId}/forfeit`, student.current);
     };
     window.addEventListener("pagehide", beacon);
     return () => { window.removeEventListener("pagehide", beacon); beacon(); };
@@ -916,7 +928,7 @@ export function useConsult(caseId: string) {
       markForfeited(caseId, store);
       clearSnapshot(caseId, store);
       if (!already) {
-        navigator.sendBeacon?.(`/api/cases/${caseId}/forfeit`);
+        sendForfeit(`/api/cases/${caseId}/forfeit`, student.current);
         qc.invalidateQueries({ queryKey: ["progress"] });
       }
     }
@@ -991,7 +1003,7 @@ export function useConsult(caseId: string) {
     canSkip: canSkip(turn.turn, attempts, !!result), skipping,
     clock,
     findings, recommendation, setFindings, setRecommendation, dictating, submitting, submitError,
-    result, coaching, lumens,
+    result, coaching, lumens, lumensSaved, deck,
     leaveConfirm,
     start, pressMic, toggleTyping, switchMode, send, end, backToPatient, dictate, submit,
     performAction, cancelProcedure, skipStep,

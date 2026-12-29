@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from httpx import AsyncClient, ASGITransport
 from tools.api.server import app
-from tests.api.conftest import auth_headers
+from tests.api.conftest import auth_headers, new_card_states
 
 # tests/api/ -> tests/ -> repo root
 _REPO = Path(__file__).resolve().parents[2]
@@ -56,13 +56,14 @@ async def test_complete_updates_sm2_and_returns_xp(monkeypatch):
         return {"xp": 120, "hearts": 5}
     async def _update_profile(_sid, **k):
         xp_applied.append(k.get("xp_delta"))
+    monkeypatch.setattr(mod, "get_card_states", new_card_states)
     monkeypatch.setattr(mod, "update_card_sm2", _update)
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update_profile)
 
     body = {"xp_delta": 23, "results": [
-        {"card_id": "c1", "correct": True, "repetitions": 0, "easiness": 2.5, "interval_days": 0},
-        {"card_id": "c2", "correct": False, "repetitions": 2, "easiness": 2.4, "interval_days": 6},
+        {"card_id": "c1", "correct": True},
+        {"card_id": "c2", "correct": False},
     ]}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
         r = await ac.post("/api/flashcards/complete", json=body, headers=auth_headers(role="OA"))
@@ -74,35 +75,41 @@ async def test_complete_updates_sm2_and_returns_xp(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_complete_holds_a_known_card_to_the_course_cap(monkeypatch):
-    """SM-2 alone would plan these 104, 800 and 1 days out. Deck completion plans no
-    further than the course cap, with the due date to match; a miss is untouched."""
-    from datetime import date, timedelta
+    """SM-2 alone would plan these 104, 800 and 6 days out. Deck completion plans no
+    further than the course cap, with the due date to match; a miss is untouched. The
+    numbers are each card's stored row, never the request's."""
+    from datetime import timedelta
     from tools.api.routers import student as mod
     from tools.flashcards.fsrs import COURSE_INTERVAL_CAP
+    from tools.shared.clock import app_today
     monkeypatch.delenv("FLASHCARD_SCHEDULER", raising=False)
     writes = {}
+    stored = {"known": (3, 40), "old": (6, 320), "young": (1, 1), "missed": (6, 320)}
 
+    async def _states(_sid, card_ids):
+        return {cid: {"card_id": cid, "repetitions": stored[cid][0], "easiness": 2.5,
+                      "interval_days": stored[cid][1], "last_reviewed": None,
+                      "next_due": app_today().isoformat()} for cid in card_ids}
     async def _update(cid, interval, ease, reps, due):
         writes[cid] = (interval, reps, due)
     async def _profile(_sid):
         return {"xp": 0}
     async def _update_profile(_sid, **k):
         pass
+    monkeypatch.setattr(mod, "get_card_states", _states)
     monkeypatch.setattr(mod, "update_card_sm2", _update)
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update_profile)
 
     body = {"xp_delta": 0, "results": [
-        {"card_id": "known", "correct": True, "repetitions": 3, "easiness": 2.5, "interval_days": 40},
-        {"card_id": "old", "correct": True, "repetitions": 6, "easiness": 2.5, "interval_days": 320},
-        {"card_id": "young", "correct": True, "repetitions": 1, "easiness": 2.5, "interval_days": 1},
-        {"card_id": "missed", "correct": False, "repetitions": 6, "easiness": 2.5, "interval_days": 320},
+        {"card_id": "known", "correct": True}, {"card_id": "old", "correct": True},
+        {"card_id": "young", "correct": True}, {"card_id": "missed", "correct": False},
     ]}
-    before = date.today()
+    before = app_today()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
         r = await ac.post("/api/flashcards/complete", json=body, headers=auth_headers(role="OA"))
     assert r.status_code == 200
-    days = {before, date.today()}  # the request may cross midnight
+    days = {before, app_today()}  # the request may cross midnight
     assert COURSE_INTERVAL_CAP == 60
 
     def due_in(n):
@@ -142,6 +149,7 @@ async def test_complete_persists_attempts_and_feeds_retention(monkeypatch):
     async def _update_profile(_sid, **k): profile_updates.append(k)
     async def _attempt(**k): attempts.append(k)
 
+    monkeypatch.setattr(mod, "get_card_states", new_card_states)
     monkeypatch.setattr(mod, "update_card_sm2", _sm2)
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update_profile)
@@ -157,7 +165,7 @@ async def test_complete_persists_attempts_and_feeds_retention(monkeypatch):
     # Both graded cards persisted as attempts with topic + correctness.
     assert len(attempts) == 2
     assert attempts[0] == {"student_id": "stud-test", "card_id": "c1",
-                           "topic_tag": "glaucoma", "correct": True, "score": 20}
+                           "topic_tag": "glaucoma", "correct": True, "score": 20, "once": None}
     # One retention write for the single-topic deck: accuracy 1/2 = 0.5, xp rides along.
     assert len(profile_updates) == 1
     assert profile_updates[0]["topic"] == "glaucoma"
@@ -195,7 +203,7 @@ async def test_complete_persists_attempts_from_frontend_shaped_payload(monkeypat
     """The wire contract in the EXACT key set round.ts records for each scored card.
 
     Distinct from test_complete_persists_attempts_and_feeds_retention above, which sends a
-    hand-crafted minimal body: this one carries the SM-2 fields too, so it fails if the
+    hand-crafted minimal body: this one is what the page sends today, so it fails if the
     real payload shape ever stops round-tripping.
     """
     from tools.api.routers import student as mod
@@ -206,25 +214,24 @@ async def test_complete_persists_attempts_from_frontend_shaped_payload(monkeypat
     async def _update_profile(_sid, **k): pass
     async def _attempt(**k): attempts.append(k)
 
+    monkeypatch.setattr(mod, "get_card_states", new_card_states)
     monkeypatch.setattr(mod, "update_card_sm2", _sm2)
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update_profile)
     monkeypatch.setattr(mod.db, "insert_flashcard_attempt", _attempt)
 
     body = {"xp_delta": 58, "results": [
-        {"card_id": "f1", "correct": True, "repetitions": 0, "easiness": 2.5,
-         "interval_days": 1, "topic_tag": "iop_nct", "score": 12},
-        {"card_id": "f2", "correct": False, "repetitions": 2, "easiness": 2.4,
-         "interval_days": 6, "topic_tag": "iop_nct", "score": 2},
+        {"card_id": "f1", "correct": True, "topic_tag": "iop_nct", "score": 12},
+        {"card_id": "f2", "correct": False, "topic_tag": "iop_nct", "score": 2},
     ]}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
         r = await ac.post("/api/flashcards/complete", json=body, headers=auth_headers(role="OA"))
     assert r.status_code == 200
     assert len(attempts) == 2
     assert attempts[0] == {"student_id": "stud-test", "card_id": "f1",
-                           "topic_tag": "iop_nct", "correct": True, "score": 12}
+                           "topic_tag": "iop_nct", "correct": True, "score": 12, "once": None}
     assert attempts[1] == {"student_id": "stud-test", "card_id": "f2",
-                           "topic_tag": "iop_nct", "correct": False, "score": 2}
+                           "topic_tag": "iop_nct", "correct": False, "score": 2, "once": None}
 
 
 @pytest.mark.asyncio
@@ -246,13 +253,14 @@ async def test_complete_without_topic_tag_writes_no_attempts(monkeypatch):
     async def _update_profile(_sid, **k): profile_updates.append(k)
     async def _attempt(**k): attempts.append(k)
 
+    monkeypatch.setattr(mod, "get_card_states", new_card_states)
     monkeypatch.setattr(mod, "update_card_sm2", _sm2)
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update_profile)
     monkeypatch.setattr(mod.db, "insert_flashcard_attempt", _attempt)
 
     body = {"xp_delta": 30, "results": [
-        {"card_id": "f1", "correct": True, "repetitions": 0, "easiness": 2.5, "interval_days": 1},
+        {"card_id": "f1", "correct": True},
     ]}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
         r = await ac.post("/api/flashcards/complete", json=body, headers=auth_headers(role="OA"))
@@ -262,7 +270,7 @@ async def test_complete_without_topic_tag_writes_no_attempts(monkeypatch):
     # test is for. `source` joined the call when the Home game loop made update_profile the
     # single writer of the daily activity tally: the student did finish a deck, so it counts
     # toward a "clear N decks" quest even with nothing to bucket it under.
-    assert profile_updates == [{"xp_delta": 30, "source": "flashcards"}]
+    assert profile_updates == [{"xp_delta": 30, "source": "flashcards", "finished": True, "receipt": None}]
 
 
 @pytest.mark.asyncio
@@ -279,6 +287,7 @@ async def test_complete_clamps_out_of_range_card_score(monkeypatch):
     async def _update_profile(_sid, **k): pass
     async def _attempt(**k): attempts.append(k)
 
+    monkeypatch.setattr(mod, "get_card_states", new_card_states)
     monkeypatch.setattr(mod, "update_card_sm2", _sm2)
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update_profile)

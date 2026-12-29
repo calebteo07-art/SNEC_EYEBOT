@@ -1,15 +1,15 @@
-/* Pure unit test for the memory forecast's words (Flashcards lock, solo amendment 2026-12-21).
-   forecast.ts is dependency-free (no React). Run under Node type stripping:
+/* Pure unit test for the memory forecast's words (Flashcards lock, solo amendments 2026-12-21
+   and 2026-12-30). forecast.ts is dependency-free (no React). Run under Node type stripping:
      node --experimental-strip-types frontend/tests/flashcards_forecast_logic.mjs
 
-   The forecast is only worth showing if it never says more than it knows. Under the default
-   scheduler the slipping count is a floor, so what this file pins is the wording: "at least"
-   wherever the count is a floor, "about" on every chance of recall, nothing at all from a
-   read that failed or a student with no reviewed cards, and no crash on a degraded payload.
-   It also pins the one rule the forecast adds to tonight's deck. */
+   The forecast is only worth showing if it never says more than it knows. What this file pins
+   is the wording: "about" on every chance of recall, "at least" over a read that stopped at its
+   bound, nothing at all from a read that failed or a student with no reviewed cards, and no
+   crash on a degraded payload. It pins too that the view counts no cards to review: how many
+   are due is the server's count by date, and that count alone picks tonight's deck. */
 import assert from "node:assert";
-import { forecastView, isFloor } from "../src/components/flashcards/forecast.ts";
-import { tonightsDeck, TONIGHT_WHY, SLIPPING_ROUND } from "../src/components/flashcards/rules.ts";
+import { forecastView } from "../src/components/flashcards/forecast.ts";
+import { reviewLine, tonightsDeck, TONIGHT_WHY } from "../src/components/flashcards/rules.ts";
 
 const day = (d, recall, slipping) => ({ day: d, recall, slipping });
 const base = {
@@ -30,50 +30,28 @@ assert.strictEqual(forecastView({ ...base, recall_now: "0.9" }), null);
 assert.strictEqual(forecastView({ reviewed: 0, estimated: 0, complete: true, recall_now: null, slipping: 0, days: [] }), null,
   "nothing reviewed yet is no forecast");
 
-// ── stored memory, a complete read: the count is the count ──────────────────
+// ── what it says ────────────────────────────────────────────────────────────
 const exact = forecastView(base);
-assert.strictEqual(exact.floor, false);
 assert.strictEqual(exact.recall, "86%");
 assert.strictEqual(exact.headline, "You'd recall about 86% of your 142 reviewed cards today.", "every chance of recall is 'about'");
-assert.strictEqual(exact.slipping, "14 cards have slipped to 90% or under and come first");
-assert.strictEqual(exact.short, "14 cards have slipped");
-assert.strictEqual(exact.slipped, 14);
-assert.strictEqual(exact.tally, "14 slipped");
 assert.strictEqual(exact.weekLine, "Left alone, about 71% in a week.");
+assert.strictEqual(forecastView({ ...base, reviewed: 1 }).headline, "You'd recall about 86% of your 1 reviewed card today.");
 
-// ── the floor: most cards read from SM-2 columns, or a read that hit its bound ──
-assert.strictEqual(isFloor({ reviewed: 10, estimated: 5, complete: true }), false, "half is not most");
-assert.strictEqual(isFloor({ reviewed: 10, estimated: 6, complete: true }), true);
-assert.strictEqual(isFloor({ reviewed: 10, estimated: 0, complete: false }), true, "an incomplete read is a floor");
-const sm2 = forecastView({ ...base, estimated: 142 });
-assert.strictEqual(sm2.floor, true);
-assert.strictEqual(sm2.slipping, "At least 14 cards have slipped to 90% or under and come first");
-assert.strictEqual(sm2.short, "At least 14 cards have slipped");
-assert.strictEqual(sm2.tally, "14+ slipped");
-assert.strictEqual(forecastView({ ...base, slipping: 1, estimated: 142 }).slipping, "At least 1 card has slipped to 90% or under and comes first");
-assert.strictEqual(forecastView({ ...base, slipping: 1 }).slipping, "1 card has slipped to 90% or under and comes first");
+// ── it counts no cards: the payload's `slipping` reaches no word of the view ──
+assert.deepStrictEqual(Object.keys(exact).sort(), ["headline", "recall", "weekLine"], "the view is a recall, its sentence and the week");
+for (const slipping of [0, 1, 14, 142, -3, 3.7, "9", 1e21, undefined]) {
+  assert.deepStrictEqual(forecastView({ ...base, slipping }), exact, `slipping: ${slipping} changes nothing the poster says`);
+}
+for (const estimated of [0, 142, undefined, "0"]) {
+  assert.deepStrictEqual(forecastView({ ...base, estimated }), exact, "nor does how many are estimates: no count is left to be a floor");
+}
+
+// ── a read that hit its bound, or does not say it did not, counts "at least" ──
 const bound = forecastView({ ...base, complete: false, reviewed: 5000 });
 assert.strictEqual(bound.headline, "You'd recall about 86% of at least 5,000 reviewed cards today.", "an incomplete read counts 'at least'");
-assert.strictEqual(bound.slipping, "At least 14 cards have slipped to 90% or under and come first");
-// A payload that does not say is a floor: a bare number has to be earned.
-for (const [what, over] of [["no estimate count", { estimated: undefined }], ["an estimate that is text", { estimated: "0" }],
-  ["no word on completeness", { complete: undefined }], ["complete: null", { complete: null }], ["complete: 1", { complete: 1 }]]) {
-  const v = forecastView({ ...base, ...over });
-  assert.strictEqual(v.floor, true, `${what} is a floor`);
-  assert.strictEqual(v.tally, "14+ slipped", what);
-  assert.match(v.slipping, /^At least /, what);
+for (const complete of [undefined, null, 1, "true"]) {
+  assert.match(forecastView({ ...base, complete }).headline, /of at least 142 reviewed cards/, `complete: ${complete} is not a whole read`);
 }
-assert.match(forecastView({ ...base, complete: undefined }).headline, /of at least 142 reviewed cards/);
-
-// ── zero slipped: no sentence, because zero proves nothing ──────────────────
-for (const estimated of [0, 142]) {
-  const zero = forecastView({ ...base, slipping: 0, estimated });
-  assert.strictEqual(zero.slipping, null, "no claim that nothing has slipped, and none about what is due");
-  assert.strictEqual(zero.short, null);
-  assert.strictEqual(zero.tally, null);
-  assert.strictEqual(zero.headline, exact.headline, "the recall still stands");
-}
-assert.strictEqual(forecastView({ ...base, reviewed: 1, slipping: 0 }).headline, "You'd recall about 86% of your 1 reviewed card today.");
 
 // ── the week line only when the week says something ─────────────────────────
 assert.strictEqual(forecastView({ ...base, days: [] }).weekLine, null);
@@ -87,28 +65,22 @@ assert.strictEqual(forecastView({ ...base, days: base.days.slice(0, 4) }).weekLi
 // ── numbers stay in range whatever arrives ──────────────────────────────────
 assert.strictEqual(forecastView({ ...base, recall_now: 1.7 }).recall, "100%");
 assert.strictEqual(forecastView({ ...base, recall_now: -2 }).recall, "0%");
-assert.strictEqual(forecastView({ ...base, slipping: -3 }).slipped, 0);
-assert.strictEqual(forecastView({ ...base, slipping: 3.7 }).short, "3 cards have slipped");
-assert.strictEqual(forecastView({ ...base, slipping: "9" }).slipped, 0);
-assert.strictEqual(forecastView({ ...base, slipping: 1e21 }).slipped, 142, "no more cards can have slipped than were reviewed");
 assert.ok(forecastView({ ...base, reviewed: 1e308 }).headline.length < 80, "a number that is no count cannot flood the poster");
 
-// ── tonight's deck: a full round of slipped cards comes before a new deck ────
+// ── tonight's deck is picked by the due count, and by nothing of the forecast's ──
 {
   const sets = [
     { topic_key: "glaucoma", label: "Glaucoma", decks_completed: 0, deck_count: 5 },
     { topic_key: "red_eye", label: "Red eye", decks_completed: 2, deck_count: 5 },
   ];
-  assert.strictEqual(SLIPPING_ROUND, 10, "a round is ten cards");
-  assert.deepStrictEqual(tonightsDeck(sets, ["glaucoma"], null, 10), { key: null, why: "slipping" },
-    "ten slipped cards outrank a weak spot");
-  assert.deepStrictEqual(tonightsDeck(sets, ["glaucoma"], null, 9), { key: "glaucoma", why: "weak" },
-    "fewer than a round and the review mix would be padded with new cards: the old order stands");
-  assert.deepStrictEqual(tonightsDeck(sets, ["glaucoma"], "red_eye", 200), { key: "red_eye", why: "asked" },
-    "a deck asked for by link still wins");
-  assert.deepStrictEqual(tonightsDeck(sets, ["glaucoma"], null), { key: "glaucoma", why: "weak" }, "no forecast, the old order");
-  assert.deepStrictEqual(tonightsDeck(sets, [], null, Number.NaN), { key: "red_eye", why: "started" });
-  assert.strictEqual(TONIGHT_WHY.slipping, "Slipping");
+  assert.deepStrictEqual(tonightsDeck(sets, ["glaucoma"], null, 1), { key: null, why: "due" }, "one card due outranks a weak spot");
+  assert.deepStrictEqual(tonightsDeck(sets, ["glaucoma"], null, 0), { key: "glaucoma", why: "weak" }, "none due, the old order");
+  assert.deepStrictEqual(tonightsDeck(sets, ["glaucoma"], null), { key: "glaucoma", why: "weak" }, "a count not read yet, the old order");
+  assert.deepStrictEqual(tonightsDeck(sets, ["glaucoma"], "red_eye", 200), { key: "red_eye", why: "asked" }, "a deck asked for by link still wins");
+  assert.strictEqual(TONIGHT_WHY.due, "Due today");
+  assert.ok(!("slipping" in TONIGHT_WHY), "no tag for a count the poster no longer shows");
+  assert.strictEqual(reviewLine(4), "4 cards due, weakest first");
+  assert.strictEqual(reviewLine(1), "1 card due, weakest first");
 }
 
 console.log("flashcards_forecast_logic: all assertions passed");

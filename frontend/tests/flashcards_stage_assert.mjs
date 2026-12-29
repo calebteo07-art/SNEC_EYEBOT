@@ -21,9 +21,9 @@
  *      once, and an empty reason is not sent;
  *   7. the deck pick survives its two failures (topics down, deck down);
  *   8. cards handed over by the Tutor start at once and save without a rung;
- *  10. the memory forecast says no more than it knows: "at least" while the count is a floor,
- *      nothing at all from a failed read or with nothing reviewed; a full round of slipped
- *      cards makes the review mix tonight's deck, and pressing its poster fetches nothing;
+ *  10. the memory forecast says no more than it knows: a recall that is "about", a week, and
+ *      nothing at all from a failed read or with nothing reviewed. It says how many cards the
+ *      recall is of; the only count of cards to review is the cards due, which picks tonight's deck;
  *   9. every piece of type on the stage, in every state, meets WCAG AA on what is behind it.
  *
  * The leave-forfeit rule has its own harness (flashcards_forfeit_assert.mjs), and whether
@@ -35,7 +35,7 @@
 import assert from "node:assert";
 import { chromium } from "playwright";
 import { seededContext, student, progress } from "./_mocks.mjs";
-import { installFlash, openRack, start, answer, next, deck, num, forecast } from "./_flash_fixtures.mjs";
+import { installFlash, openRack, start, answer, next, play, deck, num, forecast } from "./_flash_fixtures.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const b = await chromium.launch();
@@ -67,6 +67,8 @@ async function clearBanner(page) {
     await go.first().click({ force: true });
   }
 }
+/* The one gold key of the curtain call. */
+const goldKey = (page) => page.evaluate(() => [...document.querySelectorAll('.fc-foot .gm-key--gold')].map((k) => k.dataset.testid).join());
 /* What a combo of n in a row multiplies by: the old screen's rule, kept to the number. */
 const mult = (n) => (n >= 5 ? 3 : n >= 2 ? 2 : 1);
 
@@ -120,6 +122,23 @@ await scenario("deck pick: tonight's deck is my weak spot, a poster changes it, 
   assert.match(seen.generate[0], /set_key=glaucoma/, "START asks for the deck on the card");
   assert.doesNotMatch(seen.generate[0], /level=/, "a topic still being climbed is served its next rung by the server");
   assert.strictEqual(await page.getAttribute(t("flash-stage"), "data-curtain"), "open", "START pulls the curtains");
+});
+
+await scenario("cards due for review are tonight's deck, with their number, before every deck is cleared", { due: 12, cards: deck(2) }, async (ctx, seen) => {
+  const page = await openRack(ctx, base);
+  await page.waitForSelector(`${t("flash-tonight")}[data-key="mixed"]`, { timeout: 10000 });
+  assert.match(await text(page, "flash-tonight-why"), /due today/i);
+  assert.match(await text(page, "flash-tonight-rung"), /12 cards due.*weakest first/i);
+  assert.match(await page.locator(`${t("flash-poster")}[data-key="mixed"]`).innerText(), /12 due/i, "the review poster carries the count too");
+  await start(page);
+  assert.doesNotMatch(seen.generate[0], /set_key/, "START asks for the review round");
+});
+
+await scenario("with the due count unread the page offers a deck as before and claims nothing about reviews", { dueFails: true }, async (ctx) => {
+  const page = await openRack(ctx, base);
+  assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "glaucoma");
+  await page.locator(`${t("flash-poster")}[data-key="mixed"]`).click();
+  assert.doesNotMatch(await text(page, "flash-tonight-rung"), /\d|nothing/i, "no number and no all-clear that was not read");
 });
 
 // ── 2 and 3 ──────────────────────────────────────────────────────────────────────
@@ -210,7 +229,7 @@ await scenario("a round of ten: every press counts once, the combo and the pay a
   assert.ok(body.results.every((r) => r.topic_tag === "iop_nct" && typeof r.score === "number" && r.card_id), "each result carries its card, its topic and a score");
   assert.deepStrictEqual(body.results.map((r) => r.correct), [true, true, false, true, true, true, true, true, false, true], "the results are the round as it was played");
   assert.deepStrictEqual(body.results.map((r) => r.score), [6, 12, 2, 6, 12, 12, 12, 18, 2, 6], "each result's score is what that card paid");
-  assert.ok(body.results.every((r) => ["repetitions", "easiness", "interval_days"].every((k) => typeof r[k] === "number")), "each result hands the spaced-repetition numbers back");
+  assert.ok(body.results.every((r) => !("interval_days" in r)), "the server plans each card from its own row, never from what the page sends");
   assert.strictEqual(body.xp_delta, 88 + 32, "what is sent is the pot plus the accuracy bonus for 8 of 10");
   assert.strictEqual(body.topic_key, "glaucoma");
   assert.strictEqual(body.level, 2, "the rung saved is the rung the server served");
@@ -221,6 +240,8 @@ await scenario("a round of ten: every press counts once, the combo and the pay a
   await hudIs(page, hud0 + 111);
   assert.match(await text(page, "flash-drill"), /drill the 2 you missed/i);
   assert.strictEqual(await page.getAttribute(t("flash-stage"), "data-view"), "results");
+  assert.match(await text(page, "flash-star"), /glaucoma deck 2 of 5 cleared/i, "8 of 10 clears the deck");
+  assert.strictEqual(await goldKey(page), "flash-new-deck", "after a cleared deck the main key is a new one");
 
   // 3. The drill: the two missed cards, a cold combo, an empty pot, no fetch, one more save.
   await page.locator(t("flash-drill")).click({ force: true });
@@ -237,6 +258,8 @@ await scenario("a round of ten: every press counts once, the combo and the pay a
   await page.waitForTimeout(400);
   assert.strictEqual(seen.complete.length, 2, "the drill saved once more, and once only");
   assert.strictEqual(seen.complete[1].results.length, 2);
+  assert.strictEqual(seen.complete[1].level, undefined, "a drill is not a rung of the ladder");
+  assert.strictEqual(await page.locator(t("flash-star")).count(), 0, "a drill earns no star");
   assert.strictEqual(await page.locator(t("flash-drill")).count(), 0, "nothing missed, nothing to drill");
 
   // NEW DECK goes back to the deck pick with the curtains shut, and the next START is a new fetch.
@@ -249,6 +272,42 @@ await scenario("a round of ten: every press counts once, the combo and the pay a
   assert.strictEqual(await num(page, "flash-pot"), 0, "a new deck starts from an empty pot");
   assert.strictEqual(await num(page, "flash-run"), 0);
   assert.deepStrictEqual(seen.other, [], "the screen called an endpoint the lock rules out");
+});
+
+// ── 2, below the pass mark ───────────────────────────────────────────────────────
+await scenario("five out of ten clears nothing: no star, no cheer, paid all the same, and the main key drills the misses", {}, async (ctx, seen) => {
+  const page = await openRack(ctx, base);
+  assert.match(await text(page, "flash-tonight-meta"), /6 right clears it/i, "the deck pick says what clears a deck");
+  await start(page);
+  await play(page, [true, true, true, true, true, false, false, false, false, false]);
+  await page.waitForSelector(`${t("flash-results")}[data-payout="paid"]`, { timeout: 10000 });
+  await page.waitForTimeout(500);
+  assert.strictEqual(await page.locator(t("reward-banner")).filter({ hasText: /first deck down/i }).count(), 0, "a deck I did not clear is not my first cleared deck");
+  await clearBanner(page);
+  assert.match(await text(page, "flash-not-cleared"), /not cleared yet/i);
+  assert.strictEqual(await page.locator(t("flash-star")).count(), 0, "no star below the mark");
+  assert.doesNotMatch(await text(page, "flash-results"), /\bof 5 cleared/i, "nothing on the call says cleared");
+  assert.notStrictEqual(await page.getAttribute(t("flash-stage"), "data-crowd"), "hop", "the audience does not cheer");
+  assert.strictEqual(await num(page, "flash-paid-total"), 111, "what I got right still pays");
+  assert.strictEqual(await goldKey(page), "flash-drill", "the main key is the cards I missed");
+  await page.locator(t("flash-drill")).click({ force: true });
+  await asking(page);
+  assert.match(await page.textContent(".fc-tag--count"), /Q 1\/5/, "the drill is the five I missed");
+  await play(page, [true, true, true, true, true]);
+  await page.waitForSelector(`${t("flash-results")}[data-payout="paid"]`, { timeout: 10000 });
+  await clearBanner(page);
+  assert.strictEqual(await page.locator(t("flash-star")).count(), 0, "five right out of the five I missed is not the deck");
+  assert.strictEqual(seen.complete[1].level, undefined);
+});
+
+await scenario("a cleared deck whose star was not stored says so", { starFail: true }, async (ctx) => {
+  const page = await openRack(ctx, base);
+  await start(page);
+  await play(page, Array(10).fill(true));
+  await page.waitForSelector(`${t("flash-results")}[data-payout="paid"]`, { timeout: 10000 });
+  await clearBanner(page);
+  assert.strictEqual(await page.locator(t("flash-star")).count(), 0);
+  assert.match(await text(page, "flash-star-failed"), /star did not save/i);
 });
 
 // ── 2, with the drum roll at full length ─────────────────────────────────────────
@@ -293,6 +352,7 @@ await scenario("a failed save says so and pays nothing; Save again twice pays on
   await page.waitForSelector(`${t("flash-results")}[data-payout="failed"]`, { timeout: 10000 });
   await clearBanner(page);
   assert.ok(await page.locator(t("flash-save-failed")).count(), "a save that failed is said in words");
+  assert.strictEqual(await goldKey(page), "flash-save-retry", "the main key saves the round, not one that walks away from it");
   assert.strictEqual(await num(page, "flash-paid-total"), 0, "nothing is shown as paid when the save failed");
   await page.waitForTimeout(600);
   assert.strictEqual(await hud(page), hud0, "the HUD does not move when the save failed");
@@ -535,23 +595,23 @@ const PROBE = `
 // ── 10: the memory forecast ──────────────────────────────────────────────────────
 const BILL = `${t("flash-poster")}[data-key="mixed"]`;
 const stageText = (page) => page.evaluate(() => document.querySelector('[data-testid="flash-stage"]').innerText.replace(/\s+/g, " "));
-await scenario("the forecast: a count that is a floor says 'at least', and a full round of slipped cards is tonight's deck", { forecast: forecast({ slipping: 14 }), cards: deck(2) }, async (ctx, seen) => {
+await scenario("the forecast: the bill says a recall and a week, and the only count on it is the cards due", { forecast: forecast({ slipping: 14 }), due: 12, cards: deck(2) }, async (ctx, seen) => {
   const page = await openRack(ctx, base);
   await page.waitForSelector(t("flash-forecast"), { timeout: 10000 });
-  assert.strictEqual(await page.getAttribute(t("flash-forecast"), "data-floor"), "true", "every card is read from SM-2 columns: the count is a floor");
   const bill = (await page.locator(t("flash-forecast")).innerText()).replace(/\s+/g, " ");
   assert.match(bill, /about 86%/, "a chance of recall is always 'about'");
   assert.match(bill, /You'd recall about 86% of your 142 reviewed cards today\./);
-  assert.strictEqual(await text(page, "flash-forecast-slipping"), "At least 14 cards have slipped to 90% or under and come first. Left alone, about 71% in a week.");
-  assert.match((await page.locator(`${BILL} .fc-poster__foot`).innerText()).trim(), /^14\+ slipped$/);
+  assert.strictEqual(await text(page, "flash-forecast-week"), "Left alone, about 71% in a week.");
+  assert.match((await page.locator(`${BILL} .fc-poster__foot`).innerText()).trim(), /^12 due$/, "the foot carries the due count, as it does without a forecast");
   const all = await stageText(page);
-  assert.doesNotMatch(all, /\b14 slipped/, "nor in the foot, which reads 14+");
-  assert.doesNotMatch(all, /(?<!at least )14 cards/i, `the floor is never a bare fact: ${all.match(/.{0,30}14 cards.{0,20}/i)?.[0]}`);
-  assert.match(await page.getAttribute(BILL, "aria-label"), /^Review mix\. You'd recall about 86%.*At least 14 cards have slipped to 90% or under and come first\. Left alone, about 71% in a week\.$/, "a screen reader hears all of it, and 'come first' once");
+  assert.doesNotMatch(all, /slipp|\b14\b/i, `the forecast's own count (14) is nowhere on the stage: ${all.match(/.{0,30}(slipp|\b14\b).{0,20}/i)?.[0]}`);
+  assert.strictEqual(await page.getAttribute(BILL, "aria-label"),
+    "Review mix. 12 cards due, weakest first. You'd recall about 86% of your 142 reviewed cards today. Left alone, about 71% in a week.",
+    "a screen reader hears the count once, then the recall and the week");
 
-  assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "mixed", "a full round has slipped: the review mix is tonight's deck");
-  assert.match(await text(page, "flash-tonight-why"), /^slipping$/i);
-  assert.strictEqual(await text(page, "flash-tonight-rung"), "At least 14 cards have slipped");
+  assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "mixed", "cards are due: the review mix is tonight's deck");
+  assert.match(await text(page, "flash-tonight-why"), /^due today$/i);
+  assert.strictEqual(await text(page, "flash-tonight-rung"), "12 cards due, weakest first");
   assert.strictEqual(await page.getAttribute(BILL, "aria-checked"), "true");
   const box = await page.locator(BILL).boundingBox();
   const wall = await page.locator(".fc-posters").boundingBox();
@@ -564,14 +624,14 @@ await scenario("the forecast: a count that is a floor says 'at least', and a ful
   assert.doesNotMatch(seen.generate[0], /set_key=/, "START plays the review mix, which serves the due cards first");
 });
 
-await scenario("the forecast: under a full round tonight's deck stands, and pressing the bill picks the review mix and fetches nothing", { forecast: forecast() }, async (ctx, seen) => {
+await scenario("the forecast: slipped cards the forecast counts pick nothing, and pressing the bill picks the review mix and fetches nothing", { forecast: forecast({ slipping: 99 }) }, async (ctx, seen) => {
   const page = await openRack(ctx, base);
   await page.waitForSelector(t("flash-forecast"), { timeout: 10000 });
-  assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "glaucoma", "four slipped cards do not outrank my weak spot");
+  assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "glaucoma", "none due by date: my weak spot stands, whatever the forecast counts");
   await page.locator(BILL).click();
   assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "mixed");
   assert.match(await text(page, "flash-tonight-why"), /your pick/i);
-  assert.strictEqual(await text(page, "flash-tonight-rung"), "At least 4 cards have slipped");
+  assert.strictEqual(await text(page, "flash-tonight-rung"), "Nothing due today: a mix of cards you have not answered yet");
   assert.strictEqual(await page.locator(`${t("flash-poster")}[aria-checked="true"]`).count(), 1);
   assert.strictEqual(seen.generate.length, 0, "a poster starts nothing, the bill included");
   // The wall is still one radio group walked by the arrows, the bill its first stop.
@@ -582,20 +642,14 @@ await scenario("the forecast: under a full round tonight's deck stands, and pres
   assert.strictEqual(await page.evaluate(() => document.activeElement?.getAttribute("data-key")), "mixed");
 });
 
-await scenario("the forecast: none slipped is a recall with no claim beside it", { forecast: forecast({ slipping: 0 }) }, async (ctx) => {
+await scenario("the forecast: a week that changes nothing is not said, and the due count not yet read is not guessed", { forecast: forecast({ days: [] }), dueFails: true }, async (ctx) => {
   const page = await openRack(ctx, base);
   await page.waitForSelector(t("flash-forecast"), { timeout: 10000 });
-  assert.strictEqual(await text(page, "flash-forecast-slipping"), "Left alone, about 71% in a week.");
+  assert.strictEqual(await page.locator(t("flash-forecast-week")).count(), 0);
   assert.match((await page.locator(`${BILL} .fc-poster__foot`).innerText()).trim(), /^due first$/);
-  assert.doesNotMatch(await stageText(page), /slipped|no cards|nothing/i, "zero is not said as a fact");
-});
-
-await scenario("the forecast: with a stored memory and a complete read the count is the count", { forecast: forecast({ slipping: 14, estimated: 0 }) }, async (ctx) => {
-  const page = await openRack(ctx, base);
-  await page.waitForSelector(t("flash-forecast"), { timeout: 10000 });
-  assert.strictEqual(await page.getAttribute(t("flash-forecast"), "data-floor"), "false");
-  assert.strictEqual(await text(page, "flash-forecast-slipping"), "14 cards have slipped to 90% or under and come first. Left alone, about 71% in a week.");
-  assert.match((await page.locator(`${BILL} .fc-poster__foot`).innerText()).trim(), /^14 slipped$/);
+  assert.strictEqual(await page.getAttribute(BILL, "aria-label"),
+    "Review mix. Cards due for review come first. You'd recall about 86% of your 142 reviewed cards today.");
+  assert.doesNotMatch(await stageText(page), /slipp|\d+ due|none due|nothing due/i, "no count is said that was not read");
 });
 
 for (const [why, opts] of [["a failed read", { forecast: "down" }], ["nothing reviewed yet", {}], ["a payload without the numbers", { forecast: { reviewed: 12 } }]]) {
@@ -605,8 +659,8 @@ for (const [why, opts] of [["a failed read", { forecast: "down" }], ["nothing re
     await page.waitForTimeout(why === "a failed read" ? 2600 : 600);
     assert.strictEqual(seen.forecast, 1, "the forecast was asked for once, and not again after a failure");
     assert.strictEqual(await page.locator(t("flash-forecast")).count(), 0);
-    assert.match((await page.locator(`${BILL} .fc-poster__foot`).innerText()).trim(), /^due first$/);
-    assert.strictEqual(await page.getAttribute(BILL, "aria-label"), "Review mix, cards due for review come first");
+    assert.match((await page.locator(`${BILL} .fc-poster__foot`).innerText()).trim(), /^none due$/);
+    assert.strictEqual(await page.getAttribute(BILL, "aria-label"), "Review mix. Nothing due today: a mix of cards you have not answered yet");
     assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "glaucoma");
     assert.doesNotMatch(await stageText(page), /slipp|recall|%/i, "nothing on the stage speaks of memory");
   });

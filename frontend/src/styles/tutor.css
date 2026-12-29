@@ -548,6 +548,9 @@
   rotate: -3deg;
 }
 .tu-turn svg { width: 44px; height: 40px; overflow: visible; }
+/* Half a reply says so where it stops, and the key to ask again sits under it. */
+.tu-cut { margin: 0; color: var(--tu-chalk-pink); font: 600 var(--ct-size-16) / 1.3 var(--ct-font-display); }
+.tu-again { margin: -6px 0 0 56px; }
 .tu-turn path { fill: none; stroke: var(--tu-chalk-yellow); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .tu-typing { display: inline-flex; gap: 9px; padding: 14px 4px; }
 .tu-typing i,
@@ -903,6 +906,7 @@
   .tu-sticky { max-width: 78%; }
   .tu-sticky__shots img { width: 72px; height: 72px; }
   .tu-turn { margin-left: 44px; font-size: var(--ct-size-19); }
+  .tu-again { margin-left: 44px; }
   .tu-turn svg { width: 36px; height: 32px; }
   .tu-tray { margin-top: 11px; padding: var(--ct-space-2) var(--ct-space-2) var(--ct-space-4); border-radius: 0 0 18px 18px; }
   .tu-tray::before { inset: -13px -4px auto; height: 14px; }

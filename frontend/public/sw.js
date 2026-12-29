@@ -69,61 +69,55 @@ self.addEventListener('fetch', (e) => {
   );
 });
 
-// Background sync: replay failed gamification writes from IDB queue
+// Rewards that could not be sent wait in the IDB queue, each with a one-time id and the student who
+// earned it (src/lib/rewards.ts). The server refuses one that belongs to somebody else and pays a
+// repeat nothing, so sending too often is safe and guessing who is signed in is not needed here.
+const REWARD_KEPT_MS = 24 * 60 * 60 * 1000;
+
 self.addEventListener("sync", (e) => {
-  if (e.tag === "sync-gamification") {
-    e.waitUntil(replayGamificationQueue());
-  }
+  // Rejecting is how the browser learns to try again later.
+  if (e.tag === "sync-gamification") e.waitUntil(sendWaitingRewards());
 });
 
-async function replayGamificationQueue() {
-  let db;
+self.addEventListener("message", (e) => {
+  if (e.data === "send-waiting-rewards") e.waitUntil(sendWaitingRewards().catch(() => {}));
+});
+
+const answered = (req) => new Promise((resolve, reject) => {
+  req.onsuccess = () => resolve(req.result);
+  req.onerror = () => reject(req.error);
+});
+
+async function sendWaitingRewards() {
+  const opening = indexedDB.open("eyebot", 1);
+  opening.onupgradeneeded = () => {
+    const d = opening.result;
+    if (!d.objectStoreNames.contains("qcache")) d.createObjectStore("qcache");
+    if (!d.objectStoreNames.contains("syncQueue")) d.createObjectStore("syncQueue", { autoIncrement: true });
+  };
+  const db = await answered(opening);
   try {
-    db = await new Promise((resolve, reject) => {
-      const req = indexedDB.open("eyebot", 1);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-      req.onupgradeneeded = (event) => {
-        const d = event.target.result;
-        if (!d.objectStoreNames.contains("qcache")) d.createObjectStore("qcache");
-        if (!d.objectStoreNames.contains("syncQueue")) d.createObjectStore("syncQueue", { autoIncrement: true });
-      };
-    });
-  } catch {
-    return;
-  }
-
-  const items = await new Promise((resolve) => {
-    const tx = db.transaction("syncQueue", "readonly");
-    const req = tx.objectStore("syncQueue").getAll();
-    req.onsuccess = () => resolve(req.result || []);
-    req.onerror = () => resolve([]);
-  });
-
-  for (let i = 0; i < items.length; i++) {
-    try {
-      const res = await fetch("/api/gamification/sync", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(items[i]),
-      });
-      if (res.ok) {
-        await new Promise((resolve) => {
-          // Delete by index (IDB autoIncrement keys start at 1)
-          const tx = db.transaction("syncQueue", "readwrite");
-          const store = tx.objectStore("syncQueue");
-          const getReq = store.getAllKeys();
-          getReq.onsuccess = () => {
-            const keys = getReq.result;
-            if (keys[i] !== undefined) store.delete(keys[i]);
-            resolve(undefined);
-          };
-          getReq.onerror = () => resolve(undefined);
+    const queue = (mode) => db.transaction("syncQueue", mode).objectStore("syncQueue");
+    const store = queue("readonly");
+    const [keys, items] = await Promise.all([answered(store.getAllKeys()), answered(store.getAll())]);
+    for (let i = 0; i < keys.length; i++) {
+      const { queued_at, ...reward } = items[i];
+      let done = !reward.student_id || !(Date.now() - queued_at < REWARD_KEPT_MS);
+      if (!done) {
+        const res = await fetch("/api/gamification/sync", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(reward),
         });
+        // Paid, or never payable. Anything else (nobody or somebody else signed in, too many at
+        // once, the server is down) says nothing about the reward, so it waits.
+        done = res.ok || res.status === 400 || res.status === 422;
       }
-    } catch {
-      // Network still down — leave in queue for next sync attempt
+      // By its own key: positions move as entries leave.
+      if (done) await answered(queue("readwrite").delete(keys[i]));
     }
+  } finally {
+    db.close();
   }
 }

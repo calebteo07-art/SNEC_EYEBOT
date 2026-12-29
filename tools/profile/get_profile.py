@@ -2,12 +2,15 @@
 """Read a student's profile from Supabase student_profiles table.
 
 Returns a default profile dict if the student has no row (and creates the row).
-Resets checkin_done_today if last_active is not today.
+Clears checkin_done_today in what it returns if last_active is not today.
 
 Usage:
     from tools.profile.get_profile import get_profile
-    profile = await get_profile(student_id)
+    profile = await get_profile(student_id)               # to show it
+    profile = await get_profile(student_id, strict=True)  # to write back anything built on it
 """
+import asyncio
+import logging
 import sys
 from pathlib import Path
 
@@ -19,6 +22,12 @@ from datetime import date
 from tools.shared import db
 from tools.shared.audit_log import log
 from tools.shared.clock import app_today
+
+logger = logging.getLogger("eyebot.profile")
+
+# Seconds to wait between tries of a profile read. Most failures are a dropped connection
+# that works on the next try.
+_RETRY_WAITS = (0.2, 0.5)
 
 _DEFAULTS = {
     "role": "",
@@ -49,24 +58,42 @@ def _default_profile(student_id: str) -> dict:
     return {"student_id": student_id, **_DEFAULTS}
 
 
-async def get_profile(student_id: str) -> dict:
+async def _read_row(student_id: str) -> dict:
+    """The stored row, created if the student has none. Raises when it could not be read."""
+    for wait in (*_RETRY_WAITS, None):
+        try:
+            profile = await db.get_profile(student_id)
+            break
+        except Exception:
+            if wait is None:
+                raise
+        await asyncio.sleep(wait)
+    if profile:
+        return profile
+    # create_profile leaves a row that appeared since the read alone, so read it again.
+    await db.create_profile(student_id, **_DEFAULTS)
+    return await db.get_profile(student_id) or _default_profile(student_id)
+
+
+async def get_profile(student_id: str, *, strict: bool = False) -> dict:
     """Return the student's profile dict. Creates a default row if missing.
-    Resets checkin_done_today if last_active is not today.
-    Never raises — returns a default profile on any error.
+    checkin_done_today comes back False unless last_active is today. It is worked out here and
+    not stored: every reader comes through this function, and a write on each first visit of the
+    day could land on top of a check-in made at the same moment.
+
+    By default it never raises: a failed read is a blank profile, for a page that would
+    rather show something. Never write back anything built on that blank, because it replaces
+    the student's real record and there are no backups. A caller that writes passes
+    strict=True, which raises instead.
     """
     try:
-        profile = await db.get_profile(student_id)
+        profile = await _read_row(student_id)
     except Exception as exc:
         log("profile_read_error", student_id=student_id, feature="profile", detail=str(exc))
+        logger.error("profile read failed student=%s error=%s", student_id, exc)
+        if strict:
+            raise
         return _default_profile(student_id)
-
-    if not profile:
-        profile = _default_profile(student_id)
-        try:
-            await db.upsert_profile(student_id, **_DEFAULTS)
-        except Exception as exc:
-            log("profile_create_error", student_id=student_id, feature="profile", detail=str(exc))
-        return profile
 
     # Reset checkin flag if this is a new day (SGT boundary)
     last_active = profile.get("last_active")
@@ -75,10 +102,6 @@ async def get_profile(student_id: str) -> dict:
             last_date = date.fromisoformat(str(last_active)) if isinstance(last_active, str) else last_active
             if last_date != app_today():
                 profile["checkin_done_today"] = False
-                try:
-                    await db.update_profile(student_id, checkin_done_today=False)
-                except Exception as exc:
-                    log("profile_reset_error", student_id=student_id, feature="profile", detail=str(exc))
         except (ValueError, TypeError):
             pass
 

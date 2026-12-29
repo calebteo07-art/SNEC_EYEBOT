@@ -21,6 +21,8 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from dotenv import load_dotenv
 load_dotenv(PROJECT_ROOT / ".env")
 
+from tools.shared.config import DB_TIMEOUT_S
+
 _client = None
 
 
@@ -39,8 +41,8 @@ def get_client():
             "Create a Supabase project at https://supabase.com and add the service role key."
         )
 
-    from supabase import create_client
-    _client = create_client(url, key)
+    from supabase import ClientOptions, create_client
+    _client = create_client(url, key, options=ClientOptions(postgrest_client_timeout=DB_TIMEOUT_S))
     return _client
 
 

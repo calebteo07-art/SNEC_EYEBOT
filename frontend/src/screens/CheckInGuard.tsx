@@ -2,7 +2,7 @@ import React from "react";
 import { Navigate, useLocation } from "@/lib/nav";
 import { useAuth } from "./AuthContext";
 import { useAvatar } from "@/hooks/useAvatar";
-import { useTour } from "@/aurora/tour/TourProvider";
+import { useTour } from "@/components/tour/TourProvider.tsx";
 import { ChangePasswordModal } from "./ChangePasswordModal";
 import { onboardingStage, resolveCustomized, wantsAlwaysStudio } from "./onboarding";
 
@@ -37,7 +37,7 @@ export function CheckInGuard({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   // The avatar query is shared/deduped with the rest of the app.
   const { data: avatar, isPending: avatarPending } = useAvatar(isAuthenticated);
-  const { active: tourActive, seen: tourSeen } = useTour();
+  const { running: tourRunning, seen: tourSeen, opening } = useTour();
 
   // Landing on /studio (however you got there) counts as "shown" this load, so leaving it
   // in dev-always mode doesn't immediately redirect you back.
@@ -88,20 +88,17 @@ export function CheckInGuard({ children }: { children: React.ReactNode }) {
   /* A real gate now: it sits above every other stage on EVERY route, so a student can't
      navigate out of it (it used to render only on /dashboard, i.e. dead last). */
   if (stage === "password") {
-    return <>{children}<ChangePasswordModal forced onSuccess={() => setMustChangePassword(false)} /></>;
+    return <ChangePasswordModal forced onSuccess={() => setMustChangePassword(false)} />;
   }
 
-  /* The tour drives its own cross-route walk — and it now marks itself seen the moment it
-     starts (see TourProvider), so an interrupted first run can't re-loop it. Never redirect out
-     from under an active tour; only when it ends does the stage machine hand the student on. */
-  if (tourActive) return <>{children}</>;
+  /* The tour covers the whole screen and marks itself seen the moment it starts, so the stage
+     below already says "studio" while it runs. Nothing is mounted behind it and nobody is sent
+     on until it ends. */
+  if (tourRunning) return <Spinner />;
 
-  /* Tour not on screen (not yet started, or already finished) — steer a first-run student to
-     the hub the tour starts from. Once it has ended, `tourSeen` moves the stage to the Studio. */
+  /* Not on screen yet: it starts on Home, before Home itself does. */
   if (stage === "tour") {
-    return location.pathname === "/homepage"
-      ? <>{children}</>
-      : <Navigate to="/homepage" replace />;
+    return location.pathname === "/homepage" ? <Spinner /> : <Navigate to="/homepage" replace />;
   }
 
   /* Mandatory first-run Eyecon onboarding: a student who has never customized their Eyecon
@@ -118,6 +115,9 @@ export function CheckInGuard({ children }: { children: React.ReactNode }) {
       ? <>{children}</>
       : <Navigate to="/checkin" replace />;
   }
+
+  /* What they picked at the end of the tour is opening. Home would only flash past. */
+  if (opening) return <Spinner />;
 
   return <>{children}</>;
 }
