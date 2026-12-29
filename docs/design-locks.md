@@ -1962,7 +1962,9 @@ stage, and an audience in the pit. Iris is the host.
   on my typed reason when the card asked for one. The explanation is not in the page until
   the answer is locked. My own wrong answer is always on screen with the verdict, clear of
   NEXT (2026-12-29): the marked keys close up, and on an upright phone mine comes first,
-  straight under the explanation, then what I missed; NEXT stands on a shelf of its own there. On a narrow board SELECT ALL takes the place of the count,
+  straight under the explanation, then what I missed; NEXT stands on a shelf of its own there, and a
+  tag on it counts the answers still below ("2 more below", or "1 missed, 3 below" when one
+  is a right answer I left out) until I scroll to them. On a narrow board SELECT ALL takes the place of the count,
   which the ten bulbs already show, so the topic is readable.
 - **The combo sign.** A marquee beside the board (across the top on a phone): the multiplier
   in lights, five bulbs that light one per right answer in a row (×2 at two, ×3 at five),

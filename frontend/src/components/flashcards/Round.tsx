@@ -91,6 +91,7 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
   const [reason, setReason] = useState("");
   const [face, setFace] = useState<"front" | "out" | "back">("front");
   const [ready, setReady] = useState(false);
+  const [below, setBelow] = useState("");
   const boardRef = useRef<HTMLElement>(null);
   const multi = card.qtype === "multi";
   const locked = s.phase !== "ask";
@@ -123,6 +124,23 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
     round.querySelector('.fc-opt[data-verdict="wrong"]')?.scrollIntoView({ block: "nearest" });
     if (round.scrollTop > 0) round.scrollBy(0, board.getBoundingClientRect().top - round.getBoundingClientRect().top - PIPS_PX);
   }, [face]);
+  // What the gold key is standing in front of. On a short phone a pick-all card can hide its
+  // last choice, or the right answer I missed, and nothing else says there is one.
+  useEffect(() => {
+    const round = boardRef.current?.closest(".fc-round");
+    if (!round) return;
+    const count = () => {
+      const key = round.querySelector(".fc-foot .gm-key")?.getBoundingClientRect().top;
+      const hidden = key === undefined ? [] : [...round.querySelectorAll(".fc-opt")].filter((el) => el.querySelector(".fc-opt__text")!.getBoundingClientRect().bottom > key);
+      const missed = multi ? hidden.filter((el) => el.matches('[data-verdict="right"][aria-checked="false"]')).length : 0;
+      setBelow(!hidden.length ? "" : missed ? `${missed} missed, ${hidden.length} below` : `${hidden.length} more below`);
+    };
+    count();
+    const sized = new ResizeObserver(count);
+    sized.observe(round);
+    round.addEventListener("scroll", count, { capture: true, passive: true }); // the answers' own scroller too
+    return () => { sized.disconnect(); round.removeEventListener("scroll", count, { capture: true }); };
+  }, [face, s.phase, multi]);
   useEffect(() => {
     if (face !== "back") return;
     const t = setTimeout(() => setReady(true), SETTLE_MS);
@@ -292,6 +310,7 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
         {verdict && !card.freeText && (
           <GameKey tone="gold" size="lg" pulse={ready} disabled={!ready} data-testid="flash-advance" onClick={next}>{last ? "Finish" : "Next"}</GameKey>
         )}
+        {below && <span className="fc-more" data-testid="flash-more" aria-hidden="true">{below}</span>}
       </div>
     </Fragment>
   );

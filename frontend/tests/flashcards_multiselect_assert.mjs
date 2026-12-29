@@ -197,6 +197,40 @@ for (const [vp, touch] of [[[1440, 900], false], [[1366, 768], false], [[820, 11
   await p.waitForSelector('[data-testid="flash-multi"]', { timeout: 8000 });
   if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}fc-${size}-ask.png` });
 
+  // The answers the gold key stands in front of are counted, and the count goes once I scroll.
+  const more = async (when) => {
+    const seen = await p.evaluate(async () => {
+      const settle = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const look = () => {
+        const key = document.querySelector(".fc-foot .gm-key").getBoundingClientRect().top;
+        const behind = [...document.querySelectorAll(".fc-opt__text")].filter((e) => e.getBoundingClientRect().bottom > key);
+        const hidden = behind.length;
+        const missed = behind.filter((e) => /you missed it/.test(e.textContent)).length;
+        const tag = document.querySelector('[data-testid="flash-more"]');
+        const t = tag?.getBoundingClientRect();
+        const touches = !t ? 0 : [...document.querySelectorAll(".fc-opt__text, .fc-foot .gm-key__label")].flatMap((e) => { const g = document.createRange(); g.selectNodeContents(e); return [...g.getClientRects()].map((r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, ofKey: !!e.closest(".fc-foot") })); })
+          .filter((r) => (r.ofKey || r.bottom <= key - 8) && r.left < t.right && r.right > t.left && r.top < t.bottom - 1 && r.bottom > t.top + 1).length;
+        return { hidden, missed, says: tag?.textContent ?? "", touches };
+      };
+      await settle();
+      const first = look();
+      const boxes = [document.querySelector(".fc-round"), document.querySelector(".fc-answers")];
+      const was = boxes.map((e) => e.scrollTop);
+      for (const e of boxes) e.scrollTop = 9999;
+      await settle();
+      const end = look();
+      boxes.forEach((e, i) => { e.scrollTop = was[i]; });
+      await settle();
+      return { first, end };
+    });
+    const { hidden, missed } = seen.first;
+    assert.strictEqual(seen.first.says, !hidden ? "" : missed ? `${missed} missed, ${hidden} below` : `${hidden} more below`, when);
+    // While I choose, the answers scroll behind the tag; the verdict comes to rest clear of it.
+    if (when === "after the miss") assert.strictEqual(seen.first.touches, 0, `${when}: the count sits on a line of an answer`);
+    assert.deepStrictEqual({ ...seen.end, touches: 0 }, { hidden: 0, missed: 0, says: "", touches: 0 }, `${when}, scrolled to the end`);
+  };
+  await check(`${size}: choices behind LOCK IN are counted`, () => more("asking"));
+
   // Whole, or enough of it to know which topic it is, or not there: never "N...".
   await check(`${size}: every topic's name is readable beside SELECT ALL`, async () => {
     const short = await p.evaluate((labels) => {
@@ -238,6 +272,7 @@ for (const [vp, touch] of [[[1440, 900], false], [[1366, 768], false], [[820, 11
     assert.ok(seen.cut <= 0, `the bulbs lose ${seen.cut} px`);
     assert.deepStrictEqual(seen.says, ["Correct · you missed it"]);
   });
+  await check(`${size}: answers behind NEXT are counted`, () => more("after the miss"));
   if (vp[0] <= 700 && vp[1] > 520) {
     await check(`${size}: nothing shows above, beside or under NEXT but its shelf`, async () => {
       const through = await p.evaluate(() => {

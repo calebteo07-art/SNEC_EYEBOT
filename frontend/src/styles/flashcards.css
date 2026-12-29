@@ -540,6 +540,7 @@
 
 /* The way forward: the one gold key (LOCK IN, REVEAL, NEXT). */
 .fc-foot {
+  position: relative;
   grid-column: 2;
   grid-row: 4;
   display: flex;
@@ -549,7 +550,22 @@
   /* An empty foot must never swallow a tap meant for the answer under it. */
   pointer-events: none;
 }
-.fc-foot > * { pointer-events: auto; }
+.fc-foot > :not(.fc-more) { pointer-events: auto; }
+/* The answers behind the gold key, counted on a sticker at its top edge: gone once they have
+   been scrolled to. */
+.fc-more {
+  position: absolute;
+  right: var(--ct-space-3);
+  bottom: calc(100% - 7px);
+  padding: 4px 10px;
+  border: 2px solid var(--gm-ink);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-white);
+  color: var(--ct-ink-900);
+  font: 700 var(--ct-size-12) / 1 var(--ct-font-display);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
 .fc-foot .gm-key { min-width: 220px; }
 
 /* Iris, the host: on her mark at stage left, with the one line that says what is happening. */
