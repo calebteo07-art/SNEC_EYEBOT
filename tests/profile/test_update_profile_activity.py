@@ -48,7 +48,8 @@ async def test_no_source_records_no_activity():
          patch("tools.profile.update_profile.db.update_profile", AsyncMock()) as upd, \
          patch("tools.profile.update_profile.app_today", return_value=TODAY):
         await update_profile("ann", xp_delta=10)
-    assert "daily_state" not in _writes(upd)
+    activity = _writes(upd)["daily_state"]["activity"]
+    assert activity == {"flashcards": 0, "osce": 0, "tutor": 0, "topics": {}}
 
 
 @pytest.mark.asyncio

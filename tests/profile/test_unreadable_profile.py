@@ -147,7 +147,7 @@ async def test_a_write_that_landed_without_an_answer_is_not_paid_twice(store):
     with patch("tools.shared.db.update_profile", new=store.update):
         await update_profile(SID, xp_delta=20)
     assert store.row["xp"] == _ROW["xp"] + 20
-    assert answers[0] == answers[1], "the second try must write the same values, not add again"
+    assert len(answers) == 1, "the second try must find the save that landed, not write again"
 
 
 @pytest.mark.asyncio

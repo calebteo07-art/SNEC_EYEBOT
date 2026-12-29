@@ -165,4 +165,4 @@ async def test_ending_the_conversation_adds_a_session_and_not_another_question()
          patch("tools.shared.db.update_profile", new=AsyncMock()) as save:
         await update_profile("stu_1", source="tutor")
     assert save.call_args.kwargs["session_count"] == 3
-    assert "daily_state" not in save.call_args.kwargs
+    assert save.call_args.kwargs["daily_state"]["activity"]["tutor"] == 0

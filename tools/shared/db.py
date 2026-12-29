@@ -11,6 +11,7 @@ Usage:
 import asyncio
 import os
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -105,10 +106,30 @@ async def create_profile(student_id: str, **fields) -> None:
     ).execute()
 
 
-async def update_profile(student_id: str, **fields) -> None:
-    """Update specific fields on a profile row."""
+class ProfileChanged(Exception):
+    """The row was written after the caller read it. Nothing was stored."""
+
+
+async def update_profile(student_id: str, *, unless_changed_since: str | None = None, **fields) -> None:
+    """Update specific fields on a profile row.
+
+    `unless_changed_since` is the `updated_at` the caller read. Postgres checks it in the same
+    statement that writes, so of two requests holding the same read one is stored and the other
+    raises ProfileChanged, whichever server process each is in. Anything worked out from the row
+    must pass it (tools/profile/update_profile.py::change_profile does); a plain setting that
+    nobody else writes, like a display name, need not."""
     client = await _get_client()
-    await client.table("student_profiles").update(fields).eq("student_id", student_id).execute()
+    query = client.table("student_profiles")
+    if unless_changed_since is None:
+        await query.update(fields).eq("student_id", student_id).execute()
+        return
+    # Always later than the stamp it replaces, even if another server's clock runs ahead.
+    stamp = max(datetime.now(timezone.utc),
+                datetime.fromisoformat(unless_changed_since) + timedelta(microseconds=1))
+    result = await (query.update({**fields, "updated_at": stamp.isoformat()})
+                    .eq("student_id", student_id).eq("updated_at", unless_changed_since).execute())
+    if not result.data:
+        raise ProfileChanged(student_id)
 
 
 # ── leagues (migration 016) ───────────────────────────────────────────────────

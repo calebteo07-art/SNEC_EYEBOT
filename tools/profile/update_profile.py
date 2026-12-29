@@ -5,8 +5,12 @@ Usage:
     from tools.profile.update_profile import update_profile
     await update_profile(student_id, topic="glaucoma", score=0.75)
 """
+import asyncio
 import logging
+import random
 import sys
+import uuid
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
@@ -15,7 +19,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from tools.gamification import streak as streak_engine
 from tools.gamification.chest import boost_multiplier
-from tools.gamification.daily_state import read_daily_state, record_activity
+from tools.gamification.daily_state import RECEIPTS_KEPT, read_daily_state, receipt_mark, record_activity
 from tools.gamification.leaderboard import weekly_tally
 from tools.gamification.league import apply_division_bonus
 from tools.profile.get_profile import get_profile
@@ -92,23 +96,93 @@ async def seal_outgoing_week(profile: dict, week_start) -> None:
         pass
 
 
+# Before each try. Losing the race means somebody else's write landed, so the next try is soon.
+_WAITS = (0, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8, 1.2)
+
+
+async def change_profile(student_id: str, work: Callable[[dict], dict | None],
+                         receipt: str | None = None) -> dict:
+    """The one way to change what a student has earned, or raise ProfileNotSaved.
+
+    Reads the row, asks `work` which columns to store, and stores them only if nobody has
+    written the row since. If somebody has, it starts again from the new row, so two rewards at
+    the same moment both count: from two tabs, or from two server processes. `work` may run
+    several times, so it only calculates. It returns None to leave the row alone.
+
+    Everything goes in ONE write, so it all lands or none of it does. The price is that a new
+    column goes in it only once its migration is applied. The row must have been read: a blank
+    profile written back would replace the student's whole record.
+
+    `receipt` is the one-time id of a reward that may be sent twice. It is stored with the
+    points, so the second time finds it and pays nothing. Every write leaves one, because a
+    write can land and its answer still time out: the next read says which it was.
+
+    Returns the profile as it now stands."""
+    mark = receipt_mark(receipt or uuid.uuid4().hex)
+    failures = 0
+    for wait in _WAITS:
+        await asyncio.sleep(wait * random.uniform(0.5, 1.5))
+        try:
+            profile = await get_profile(student_id, strict=True)
+        except Exception as exc:
+            raise ProfileNotSaved("profile could not be read") from exc
+        today = app_today()
+        try:
+            state = read_daily_state(profile, today)
+        except Exception as exc:
+            log("daily_state_error", student_id=student_id, feature="gamification", detail=str(exc))
+            state = read_daily_state({}, today)
+        if mark in state["receipts"]:
+            return profile
+        fields = work(profile)
+        if fields is None:
+            return profile
+        state = fields.get("daily_state") or state
+        fields = {**fields, "daily_state_date": today.isoformat(),
+                  "daily_state": {**state, "receipts": [*state["receipts"], mark][-RECEIPTS_KEPT:]}}
+        if "xp_week" in fields:
+            # Seal the OUTGOING week before this write discards it: xp_week is ignored at the
+            # boundary, not cleared, so this is the last moment last week's score exists
+            # anywhere. No-ops (no I/O) except on the one earn that crosses a Monday.
+            await seal_outgoing_week(profile, app_week_start())
+        seen = {"unless_changed_since": profile["updated_at"]} if profile.get("updated_at") else {}
+        try:
+            await db.update_profile(student_id, **seen, **fields)
+            return {**profile, **fields}
+        except db.ProfileChanged:
+            continue
+        except Exception as exc:
+            failures += 1
+            if failures == 2:
+                log("profile_write_error", student_id=student_id, feature="profile", detail=str(exc))
+                raise ProfileNotSaved("profile could not be written") from exc
+    raise ProfileNotSaved("the profile kept changing")
+
+
 async def count_tutor_question(student_id: str) -> None:
     """One answered question towards today's "Ask the tutor" quest. Never raises.
 
-    Writes the tally and nothing else. The points for the same question are saved at the same
-    moment by update_profile, which stores absolute values from its own read, so a wider write
-    here could put an old balance back."""
+    The points for the same question are saved at the same moment by another request."""
     try:
-        profile = await get_profile(student_id, strict=True)
-        today = app_today()
-        await db.update_profile(student_id, daily_state=record_activity(read_daily_state(profile, today), "tutor"),
-                                daily_state_date=today.isoformat())
+        await change_profile(student_id, lambda profile: {
+            "daily_state": record_activity(read_daily_state(profile, app_today()), "tutor")})
     except Exception as exc:
         log("daily_state_error", student_id=student_id, feature="gamification", detail=str(exc))
 
 
-async def update_profile(
-    student_id: str,
+async def update_profile(student_id: str, *, receipt: str | None = None, **what) -> None:
+    """Store what a student has just done, or raise ProfileNotSaved. `what` is `earned`'s."""
+    try:
+        await change_profile(student_id, lambda profile: earned(profile, **what), receipt)
+    except ProfileNotSaved as exc:
+        log("profile_update_error", student_id=student_id, feature="profile", detail=str(exc))
+        logger.error("profile NOT updated student=%s xp_delta=%s checkin=%s: %s: %s", student_id,
+                     what.get("xp_delta", 0), what.get("checkin_done", False), exc, exc.__cause__)
+        raise
+
+
+def earned(
+    profile: dict,
     topic: str | None = None,
     score: float | None = None,
     new_missed_findings: list[str] | None = None,
@@ -120,22 +194,14 @@ async def update_profile(
     source: str | None = None,
     one_answer: bool = False,
     finished: bool = False,
-) -> None:
-    """Update the student's profile, or raise ProfileNotSaved.
+) -> dict:
+    """The columns to store for what was just done, worked out from `profile`. No I/O.
 
     `finished`: a session that ended without a `source`, a deck below its pass mark.
     `one_answer`: `score` is one question (the check-in), not a round of them.
 
-    Everything stored below is an absolute value worked out from this one read, so a profile
-    that could not be read is never written: a blank one would replace the whole record."""
-    try:
-        profile = await get_profile(student_id, strict=True)
-    except Exception as exc:
-        log("profile_update_error", student_id=student_id, feature="profile", detail=str(exc))
-        logger.error("profile NOT updated, it could not be read student=%s xp_delta=%s checkin=%s",
-                     student_id, xp_delta, checkin_done)
-        raise ProfileNotSaved("profile could not be read") from exc
-
+    Every one is an absolute value, so it is right only for the row it was worked out from:
+    change_profile stores it only onto that row."""
     today = app_today()
     today_iso = today.isoformat()
 
@@ -247,7 +313,7 @@ async def update_profile(
             updates.update(daily_state=record_activity(read_daily_state(profile, today), source, topic),
                            daily_state_date=today_iso)
         except Exception as exc:
-            log("daily_state_error", student_id=student_id, feature="gamification", detail=str(exc))
+            log("daily_state_error", student_id=profile.get("student_id"), feature="gamification", detail=str(exc))
 
     # XP / hearts / daily + weekly tallies / lifetime Lumens. Every tally spends `gain`,
     # never the raw delta: three of four scaled would give a student a weekly rank and a
@@ -265,10 +331,6 @@ async def update_profile(
 
         # xp_week (the weekly-leaderboard tally) — resets each SGT week (Monday).
         week_start = app_week_start()
-        # Seal the OUTGOING week before the tally below discards it: xp_week is ignored
-        # at the boundary, not cleared, so this is the last moment last week's score
-        # exists anywhere. No-ops (no I/O) except on the one earn that crosses a Monday.
-        await seal_outgoing_week(profile, week_start)
         updates.update(xp_week=weekly_tally(profile.get("xp_week"), profile.get("xp_week_start"),
                                             week_start, gain),
                        xp_week_start=week_start.isoformat())
@@ -281,19 +343,4 @@ async def update_profile(
         # Still reset hearts daily even when xp_delta/hearts_used are both 0.
         updates.update(hearts=5, hearts_reset_date=today_iso)
 
-    # ONE write, so it all lands or none of it does. "Not saved" makes the page send the round
-    # again, and every value here is worked out from the row: with the week stored and the
-    # balance not, the second send added the weekly and lifetime points twice. The price is that
-    # a new column goes in this dict only once its migration is applied.
-    try:
-        try:
-            await db.update_profile(student_id, **updates)
-        except Exception:
-            # A write can land and its answer still time out. The same values again settle it:
-            # they are totals, not additions, so landing twice changes nothing.
-            await db.update_profile(student_id, **updates)
-    except Exception as exc:
-        log("profile_write_error", student_id=student_id, feature="profile", detail=str(exc))
-        logger.error("profile NOT updated, the write failed student=%s xp_delta=%s checkin=%s: %s",
-                     student_id, xp_delta, checkin_done, exc)
-        raise ProfileNotSaved("profile could not be written") from exc
+    return updates

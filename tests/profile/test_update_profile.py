@@ -104,7 +104,7 @@ async def test_a_deck_below_the_pass_mark_is_a_session_and_not_a_cleared_deck():
     """It names no source, because it does nothing for "Clear 2 decks", but it was finished."""
     main = _main_update_kwargs(await _run(_profile(), date(2026, 5, 5), xp_delta=20, finished=True))
     assert main["session_count"] == 3
-    assert "daily_state" not in main
+    assert main["daily_state"]["activity"]["flashcards"] == 0
 
 
 @pytest.mark.asyncio

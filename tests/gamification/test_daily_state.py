@@ -26,9 +26,16 @@ def test_an_absent_column_reads_as_empty():
 
 def test_todays_stamp_reads_the_stored_blob():
     stored = {"activity": {"flashcards": 3, "osce": 0, "tutor": 0, "topics": {}},
-              "quests_claimed": ["adaptive"], "chest_claimed": True}
+              "quests_claimed": ["adaptive"], "chest_claimed": True, "receipts": ["a1"]}
     profile = {"daily_state": stored, "daily_state_date": "2026-08-04"}
     assert read_daily_state(profile, TODAY) == stored
+
+
+def test_receipts_outlive_the_day():
+    """A phone that was offline overnight resends yesterday's reward today."""
+    stored = {"activity": {"flashcards": 9}, "quests_claimed": ["stretch"], "receipts": ["a1"]}
+    profile = {"daily_state": stored, "daily_state_date": "2026-08-03"}
+    assert read_daily_state(profile, TODAY) == {**EMPTY_STATE, "receipts": ["a1"]}
 
 
 def test_record_activity_accumulates_a_known_source():
