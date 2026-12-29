@@ -343,7 +343,8 @@ export interface ChaseContext {
  *     lane P → "Pass them and you're over the warp line."; g = toPass(me, lane P) ≤ 3 rounds →
  *     "<g> to the warp line. <next> pays <nextMult>."; else "After <rival>: <the ship ahead of
  *     the rival>, <toPass(me, it)> to pass." (empty string when there is none). iris: "You're
- *     closing in!" (or "Start your engines!" on 0) + " " + roundsLine(n, round).
+ *     closing in!" (within 3 rounds; further back "You're in the chase!", on 0 "Start your
+ *     engines!") + " " + roundsLine(n, round).
  *  6. otherwise (past the line): hold, rival = lane zone + 1 (ships[zone], the first ship not
  *     past the line; lane promote + 1 once the zone is full), n = my xp − theirs, threat = zone ≥
  *     promote and n ≤ round, sub "<rival> is the first ship behind the warp line.", iris threat ?
@@ -397,7 +398,7 @@ export function chase<T extends Racer>(ships: Ship<T>[], me: Ship<T> | null, ctx
       sub = near(g) ? `${fmtLumens(g)} to the warp line.${pays}` : thenUp();
     }
     return { kind: "pass", n, chip: ahead.lane === 1 ? "to lead" : "to pass", threat: false, rival: ahead, sub,
-      iris: `${me.xp > 0 ? "You're closing in!" : "Start your engines!"} ${roundsLine(n, round)}` };
+      iris: `${me.xp <= 0 ? "Start your engines!" : near(n) ? "You're closing in!" : "You're in the chase!"} ${roundsLine(n, round)}` };
   }
   // Past the line nothing is at stake between the top P, so I defend against the first ship out.
   // While the zone has an open slot, one ship scoring cannot push me out, so nothing turns red:

@@ -2425,7 +2425,8 @@ ring, then one line.
     back." (past the line it is neutral: "… passed you, but you're still past the warp line.");
   - else a gain: "You passed Jun Hao Lim! Next up: Marcus Tay, 61 to pass.";
   - else the chase:
-    - "You're closing in! One good round of Cards could do it.";
+    - "You're closing in! One good round of Cards could do it.", within three rounds;
+    - further back, "You're in the chase! About 7 good rounds of Cards could do it.";
     - on 0, "Start your engines! …";
     - with an open slot, "Start your engines! Your first Lumen puts you past the warp line.";
     - under threat, "Hold your line! Mei Xin Chua is 40 behind you.";

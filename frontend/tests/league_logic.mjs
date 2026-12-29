@@ -673,6 +673,10 @@ test("the top league: the lead within three rounds, and on 0", () => {
   assert.strictEqual(near.ch.n, 301);
   assert.strictEqual(near.ch.sub, "501 to take the lead in Prism.");
   assert.strictEqual(near.ch.iris, "You're closing in! About 2 good rounds of Cards could do it.");
+  // Four rounds back is not closing in, and Iris does not say it is.
+  const far = duel(custom(5, [["Ada Ong", 4000], ["Ben Tan", 2540], ["Cara Lim", 1500], ["Dan Koh", 100]], "Cara Lim"));
+  assert.strictEqual(far.ch.n, 1041);
+  assert.ok(far.ch.iris.startsWith("You're in the chase! "), far.ch.iris);
   // On 0 in Prism the rival is the lowest scorer; here that is the leader.
   const zero = duel(custom(5, [["Ada Ong", 50], ["Ben Tan", 0], ["Cy Ng", 0]], "Cy Ng"));
   assert.strictEqual(zero.ch.kind, "pass");
