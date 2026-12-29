@@ -256,7 +256,9 @@ try {
       const quoted = [...document.querySelectorAll('[data-testid="seat"], [data-testid="counter-ticket"]')].filter((e) => /[“”]/.test(e.textContent)).length;
       const num = seat?.querySelector(".wr-ticket__num")?.getBoundingClientRect();
       const bench = document.querySelector(".wr-bench").getBoundingClientRect();
-      return { num: num && Math.round(num.bottom), edges: [Math.round(bench.left), Math.round(innerWidth - bench.right)], eyes, counter: Math.round(top.top), cut, quoted, folded: !!document.querySelector('[data-testid="chart-fold"]')?.offsetWidth };
+      const pick = seat?.querySelector(".wr-pick"), plate = seat?.closest(".wr-row").querySelector(".wr-post__plate");
+      const arrow = pick && Math.round(pick.getBoundingClientRect().top + parseFloat(getComputedStyle(pick, "::after").top) - plate.getBoundingClientRect().bottom);
+      return { arrow, num: num && Math.round(num.bottom), edges: [Math.round(bench.left), Math.round(innerWidth - bench.right)], eyes, counter: Math.round(top.top), cut, quoted, folded: !!document.querySelector('[data-testid="chart-fold"]')?.offsetWidth };
     });
     check(at.eyes.length === 2 && at.eyes.every((e) => e.seen), `${vp.tag}: the picked patient looks at you on arrival, clear of the counter`, JSON.stringify(at));
     check(at.cut.length === 0, `${vp.tag}: no patient's name is cut`, at.cut.join("; "));
@@ -265,6 +267,7 @@ try {
     check(at.folded === phone, `${vp.tag}: the eye chart is ${phone ? "folded to its key" : "open on the wall, with no key to fold it"}`);
     if (phone && vp.height > vp.width && vp.height >= 600) {
       check(at.num <= at.counter, `${vp.tag}: the picked ticket's number is on the first screen, clear of the counter`, JSON.stringify([at.num, at.counter]));
+      check(at.arrow >= 5, `${vp.tag}: the arrow over the picked patient is clear of the row's plate`, String(at.arrow));
       check(at.edges.every((e) => e === 0), `${vp.tag}: the row runs off both edges of the screen`, at.edges.join());
     }
     if (phone) {

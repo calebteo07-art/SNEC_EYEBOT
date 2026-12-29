@@ -956,7 +956,7 @@
   .wr-sign__plate { min-height: 44px; }
   .wr-wall { padding-bottom: var(--ct-space-2); }
   .wr-hall { padding-top: 6px; }
-  .wr-row { gap: 2px; }
+  .wr-row { gap: var(--ct-space-2); } /* the picked patient's arrow hangs in it */
   .wr-post__plate { padding: 6px var(--ct-space-3) 4px; }
 }
 /* The shortest of them: the counter's ticket is a number and a name. */
