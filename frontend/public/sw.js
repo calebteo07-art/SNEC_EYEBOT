@@ -1,4 +1,4 @@
-const CACHE = 'eyeq-v3'; // bumped for the Next.js topology — old caches are purged on activate
+const CACHE = 'eyeq-v4'; // a new name purges the old cache on activate
 const SHELL = ['/'];
 
 self.addEventListener('install', (e) => {
@@ -54,13 +54,19 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+  // Next's own page data belongs to one build and one place in the app: never from a cache.
+  if (e.request.headers.get('RSC') || url.searchParams.has('_rsc')) return;
+
   // Cache-first for everything else (hashed /_next/static chunks, anatomy
-  // images, generated media, icons)
+  // images, generated media, icons). A video asks for part of a file (206), which a
+  // cache cannot hold.
   e.respondWith(
     caches.match(e.request).then((cached) => {
       const network = fetch(e.request).then((res) => {
-        if (res.ok) {
-          caches.open(CACHE).then((c) => c.put(e.request, res.clone()));
+        if (res.status === 200) {
+          // Cloned before the page can read it: by the time the cache has opened, it may have.
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
         }
         return res;
       });
