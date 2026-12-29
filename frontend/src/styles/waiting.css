@@ -313,6 +313,8 @@
   font: 400 var(--ct-size-16) / 1.2 var(--ct-font-text);
 }
 .wr-kiosk__field::placeholder { color: var(--ct-ink-600); }
+/* Chrome keeps room for its hidden clear button in an empty field; a phone needs it for the hint. */
+.wr-kiosk__field:placeholder-shown::-webkit-search-cancel-button { display: none; }
 /* A laptop narrower than the full hall: the kiosk keeps its glyph and gives the words to the
    field (the label still names it for a screen reader). */
 @media (max-width: 1500px) {

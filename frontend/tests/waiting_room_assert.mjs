@@ -264,6 +264,15 @@ try {
       const fold = page.locator(T("chart-fold"));
       const says = async () => (await fold.innerText()).replace(/\s+/g, " ").trim();
       check((await says()) === "Pick by eye part", `${vp.tag}: the key says what the chart is for, in words`, await says());
+      // A hint cut short ends in "…", so taking the dots away would change the picture.
+      const search = page.locator(T("case-search"));
+      const f = await search.boundingBox();
+      const inside = { clip: { x: Math.ceil(f.x) + 6, y: Math.ceil(f.y) + 6, width: Math.floor(f.width) - 13, height: Math.floor(f.height) - 13 } };
+      const dots = await page.screenshot(inside);
+      await search.evaluate((e) => { e.style.textOverflow = "clip"; });
+      const bare = await page.screenshot(inside);
+      await search.evaluate((e) => { e.style.textOverflow = ""; });
+      check(vp.width < 360 || dots.equals(bare), `${vp.tag}: the search hint is whole`);
       check((await fold.getAttribute("aria-expanded")) === "false" && !(await page.locator(".wr-part").first().isVisible()), `${vp.tag}: folded, it says so and its labels are out of the tab order`);
       await fold.click();
       await settle(page);
