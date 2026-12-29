@@ -531,8 +531,7 @@
 .fc-opt[data-verdict="wrong"] .fc-lamp { background: linear-gradient(in oklab to bottom, var(--ct-danger-50), var(--ct-danger-100)); color: var(--ct-danger-900); }
 /* Marked, the keys close up, so all four sit above NEXT with my own wrong one among them. */
 .fc-opt:is([data-verdict="right"], [data-verdict="wrong"]) .fc-opt__face { min-height: min(var(--fc-key, 76px), 60px); }
-.fc-opt[data-verdict="wrong"],
-.fc-verdict { scroll-margin-block: var(--ct-space-2); }
+.fc-opt[data-verdict="wrong"] { scroll-margin-block: var(--ct-space-2); }
 .fc-opt[data-verdict="other"] { --opt-hi: var(--fc-plate-hi); --opt-lo: var(--fc-plate); --opt-lip: var(--gm-ink); }
 .fc-opt[data-verdict="other"] .fc-opt__face { min-height: 40px; padding-block: var(--ct-space-1); color: var(--ct-brand-200); font-size: var(--ct-size-16); transform: translateY(var(--opt-lift)); }
 .fc-opt[data-verdict="other"] .fc-lamp { width: 30px; height: 30px; font-size: var(--ct-size-14); }
@@ -930,15 +929,17 @@
     padding: var(--ct-space-4) var(--ct-space-2) var(--ct-space-3);
     overflow: hidden auto;
     overscroll-behavior: contain;
-    /* Focus and scroll-into-view stop above the sticky gold key, not under it. */
-    scroll-padding-bottom: calc(59px + var(--ct-space-3));
+    /* Focus and scroll-into-view stop above the sticky gold key's shelf, not under it. */
+    scroll-padding-bottom: calc(59px + var(--ct-space-3) + var(--ct-space-2));
   }
   .fc-round .fc-board { max-height: none; }
   .fc-sign .fc-sign__burst { top: -11px; padding-block: 2px; }
-  /* A short phone has room for the verdict and one key: mine, when it was wrong. No transition,
-     because reduced motion gives every property a 0.01 ms one and the row would be measured
-     (Round.tsx scrolls to it) before it had moved. */
-  .fc-opt[data-verdict="wrong"] { order: -1; transition-property: none; }
+  /* A short phone has room for the verdict and a key or two: what I got wrong, then what I
+     missed. No transition, because reduced motion gives every property a 0.01 ms one and the
+     row would be measured (Round.tsx scrolls to it) before it had moved. */
+  .fc-opt[data-verdict] { transition-property: none; }
+  .fc-opt[data-verdict="wrong"] { order: -2; }
+  .fc-opt[data-verdict="right"][aria-checked="false"] { order: -1; }
   /* A single-answer card has no gold key until it is answered: no row is held for one. */
   .fc-round:not(:has(.fc-foot .gm-key)) { grid-template-rows: auto max-content max-content 0; }
   .fc-host { display: none; }
@@ -980,7 +981,7 @@
   .fc-opt__face { padding-block: var(--ct-space-1); padding-right: var(--ct-space-4); font-size: var(--ct-size-16); }
   .fc-lamp { width: 44px; height: 44px; }
   .fc-call .fc-iris { display: none; }
-  .fc-round .fc-foot { grid-column: 1 / -1; grid-row: 1 / -1; align-self: end; position: sticky; bottom: var(--ct-space-3); z-index: var(--ct-z-sticky); }
+  .fc-round .fc-foot { grid-column: 1 / -1; grid-row: 1 / -1; align-self: end; position: sticky; bottom: 0; z-index: var(--ct-z-sticky); }
   .fc-foot .gm-key { flex: 1 1 auto; min-width: 0; }
   .fc-why { font-size: var(--ct-size-16); }
 
@@ -999,6 +1000,18 @@
   .fc-call .fc-foot { grid-column: 1; grid-row: 3; flex-direction: column; align-items: stretch; }
   .fc-score { font-size: var(--ct-size-44); }
 }
+/* A phone: the gold key stands on a shelf of its own, and the answers go behind it. */
+@media (max-width: 700px) and (min-height: 521px) {
+  .fc-round .fc-foot:has(.gm-key)::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--ct-space-2) * -1) calc(var(--ct-space-2) * -1) calc(var(--ct-space-3) * -1);
+    /* A press beside the key is not a press on the answer behind the shelf. */
+    pointer-events: auto;
+    border-top: var(--gm-out) solid var(--gm-ink);
+    background: linear-gradient(in oklab to bottom, var(--fc-plate-hi), var(--fc-plate));
+  }
+}
 /* A phone with its browser's bars showing: the verdict and what it paid share a line, so the
    answer it is about still fits under the explanation. */
 @media (max-width: 700px) and (min-height: 521px) and (max-height: 700px) {
@@ -1008,9 +1021,10 @@
   .fc-round .fc-board__in:has(.fc-paid) > :not(.fc-verdict),
   .fc-round .fc-paid small { flex: 1 0 100%; max-width: 100%; text-align: center; }
 }
-/* The smallest phone inside its browser: a miss says what I got wrong before it says why the
+/* The smallest phones inside their browser: a miss says what I got wrong before it says why the
    combo went, which the sign shows anyway. */
-@media (max-width: 700px) and (min-height: 521px) and (max-height: 580px) {
+@media (max-width: 700px) and (min-height: 521px) and (max-height: 620px) {
+  .fc-round .fc-why { line-height: 1.35; }
   .fc-round .fc-board__in:has(.fc-verdict[data-verdict="wrong"]) :is(.fc-paid small, .fc-why__label) { display: none; }
 }
 /* A tablet has the room for the laptop's type. */

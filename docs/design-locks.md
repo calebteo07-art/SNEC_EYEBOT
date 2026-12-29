@@ -1727,8 +1727,8 @@ Tutor, Flashcards, the consult room and the waiting room are all rooms.
 - **Answered.** The right lane opens: its paddles fold into the cabinets, its lamps and
   floor light turn green, a green arrow bobs in it, and its screen turns green with a tick.
   A wrong pick stays shut: its paddles and lamps go red and its text is struck through, and
-  then the right lane opens the same way. The board flips to GATE OPEN or NOT THIS GATE, names
-  the answer, gives the explanation, and is stamped TAPPED IN or STILL COUNTS with the stop
+  then the right lane opens the same way. The board flips to GATE OPEN or NOT GATE C (the one I
+  took), names the answer, gives the explanation, and is stamped TAPPED IN or STILL COUNTS with the stop
   code. The other two lanes go quiet (paper face, ink-700 text, still 4.5:1 or better).
 - **Iris** stands on the plaza beside the gates and reacts with her existing art only:
   `iris.png` "Morning, {name}! Which gate today?" (Morning, Afternoon or Evening by the
@@ -1962,7 +1962,7 @@ stage, and an audience in the pit. Iris is the host.
   on my typed reason when the card asked for one. The explanation is not in the page until
   the answer is locked. My own wrong answer is always on screen with the verdict, clear of
   NEXT (2026-12-29): the marked keys close up, and on an upright phone mine comes first,
-  straight under the explanation. On a narrow board SELECT ALL takes the place of the count,
+  straight under the explanation, then what I missed; NEXT stands on a shelf of its own there. On a narrow board SELECT ALL takes the place of the count,
   which the ten bulbs already show, so the topic is readable.
 - **The combo sign.** A marquee beside the board (across the top on a phone): the multiplier
   in lights, five bulbs that light one per right answer in a row (×2 at two, ×3 at five),

@@ -16,6 +16,7 @@ import { Bulbs, Coin, Confetti, Cross, Host, Tick, type Pose } from "./parts.tsx
 const ROLL_MS = 900;    // the drum roll before a verdict; a tap skips it
 const FLIP_MS = 220;    // half a turn of the board
 const SETTLE_MS = 850;  // NEXT is held this long after the flip, so a double tap cannot skip a card
+const PIPS_PX = 17;     // how far the ten bulbs stand above the board
 const LETTERS = ["a", "b", "c", "d", "e", "f"];
 
 export interface RoundProps {
@@ -111,13 +112,16 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
   }, [verdict]);
   // A card starts from its top, however far down the last one was read.
   useEffect(() => { boardRef.current?.closest(".fc-round")?.scrollTo(0, 0); }, []);
-  // While the board is edge-on, bring what it turned up into view: my own wrong answer, then
-  // the verdict, which wins when a short phone has no room for both.
+  // While the board is edge-on, bring my own wrong answer into view. A phone that has to scroll
+  // for it goes all the way to the board's top, so nothing is left half cut.
   useEffect(() => {
     if (face !== "back") return;
-    boardRef.current?.closest(".fc-round")?.scrollTo(0, 0);
-    boardRef.current?.parentElement?.querySelector('.fc-opt[data-verdict="wrong"]')?.scrollIntoView({ block: "nearest" });
-    boardRef.current?.querySelector(".fc-verdict")?.scrollIntoView({ block: "nearest" });
+    const board = boardRef.current;
+    const round = board?.closest(".fc-round");
+    if (!board || !round) return;
+    round.scrollTo(0, 0);
+    round.querySelector('.fc-opt[data-verdict="wrong"]')?.scrollIntoView({ block: "nearest" });
+    if (round.scrollTop > 0) round.scrollBy(0, board.getBoundingClientRect().top - round.getBoundingClientRect().top - PIPS_PX);
   }, [face]);
   useEffect(() => {
     if (face !== "back") return;
@@ -235,7 +239,7 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
                 </span>
                 <p className="fc-paid" data-testid="flash-paid">
                   <span><Coin />+{s.paid}</span>
-                  <small>{s.correct ? (mult > 1 ? `${base} for the card × ${mult} combo` : `${base} for the card`) : "for the attempt. The combo starts again."}</small>
+                  <small>{s.correct ? (mult > 1 ? `${base} for the card × ${mult} combo` : `${base} for the card`) : "For trying. The combo starts again."}</small>
                 </p>
               </>
             )}
@@ -251,7 +255,7 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
         {!card.freeText && card.options.map((text, i) => {
           const mine = picked.includes(i);
           const v = verdict ? (card.correct.includes(i) ? "right" : mine ? "wrong" : "other") : undefined;
-          const say = v === "right" ? (mine ? "Your answer · correct" : "Correct answer") : v === "wrong" ? "Your answer" : null;
+          const say = v === "right" ? (mine ? "Your answer · correct" : multi ? "Correct · you missed it" : "Correct answer") : v === "wrong" ? "Your answer" : null;
           return (
             <div key={i} className="fc-opt" role={multi ? "checkbox" : "radio"} tabIndex={locked ? -1 : 0}
               aria-checked={mine} aria-disabled={locked || undefined} data-verdict={v} data-opt={i} data-testid="flash-option"

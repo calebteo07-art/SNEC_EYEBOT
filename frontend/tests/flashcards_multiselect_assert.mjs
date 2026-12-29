@@ -229,6 +229,26 @@ for (const [vp, touch] of [[[1440, 900], false], [[1366, 768], false], [[820, 11
     });
     assert.deepStrictEqual(hidden, []);
   });
+  await check(`${size}: the board is whole at the top, and what I missed says so`, async () => {
+    const seen = await p.evaluate(() => {
+      const round = document.querySelector(".fc-round").getBoundingClientRect();
+      const says = [...document.querySelectorAll('.fc-opt[data-verdict="right"][aria-checked="false"] .fc-opt__say')].map((e) => e.textContent);
+      return { cut: Math.round(round.top - document.querySelector(".fc-pips").getBoundingClientRect().top), says };
+    });
+    assert.ok(seen.cut <= 0, `the bulbs lose ${seen.cut} px`);
+    assert.deepStrictEqual(seen.says, ["Correct · you missed it"]);
+  });
+  if (vp[0] <= 700 && vp[1] > 520) {
+    await check(`${size}: nothing shows above, beside or under NEXT but its shelf`, async () => {
+      const through = await p.evaluate(() => {
+        const key = document.querySelector('[data-testid="flash-advance"]').getBoundingClientRect();
+        const round = document.querySelector(".fc-round").getBoundingClientRect();
+        const spots = [[key.left + 40, key.top - 5], [key.right - 40, key.top - 5], [round.left + 2, key.top + 30], [round.right - 2, key.top + 30], [key.left + 40, round.bottom - 3], [key.right - 40, round.bottom - 3]];
+        return spots.map(([x, y]) => document.elementsFromPoint(x, y)).filter((els) => els.findIndex((e) => e.closest(".fc-opt")) !== -1 && els.findIndex((e) => e.closest(".fc-foot")) === -1).length;
+      });
+      assert.strictEqual(through, 0);
+    });
+  }
   await next(p);
   await check(`${size}: the next card starts from its top`, async () => {
     await p.waitForSelector('[data-testid="flash-round"][data-phase="ask"]', { timeout: 8000 });
