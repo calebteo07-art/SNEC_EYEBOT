@@ -262,6 +262,8 @@ try {
     check(at.folded === phone, `${vp.tag}: the eye chart is ${phone ? "folded to its key" : "open on the wall, with no key to fold it"}`);
     if (phone) {
       const fold = page.locator(T("chart-fold"));
+      const says = async () => (await fold.innerText()).replace(/\s+/g, " ").trim();
+      check((await says()) === "Pick by eye part", `${vp.tag}: the key says what the chart is for, in words`, await says());
       check((await fold.getAttribute("aria-expanded")) === "false" && !(await page.locator(".wr-part").first().isVisible()), `${vp.tag}: folded, it says so and its labels are out of the tab order`);
       await fold.click();
       await settle(page);
@@ -269,12 +271,27 @@ try {
       await page.locator('.wr-part[data-part="optic"]').click();
       await fold.click();
       await settle(page);
-      check((await fold.innerText()).replace(/\s+/g, " ").includes("Optic disc") && same(await shown(page), expect({ region: "optic", topic: null })), `${vp.tag}: folded again, the key names the part that is lit`, await fold.innerText());
+      check((await says()) === "Optic disc only" && same(await shown(page), expect({ region: "optic", topic: null })), `${vp.tag}: folded again, the key says who is showing`, await says());
       await fold.click();
       await page.locator('.wr-part[data-part="optic"]').click();
       await page.evaluate(() => { window.scrollTo(0, 0); document.querySelector('[data-testid="hall"]').scrollTop = 0; });
       await settle(page);
     }
+    // A count never covers a letter of its label, and the SEEN stamp never covers the ticket's words.
+    const covered = await page.evaluate(() => {
+      const ink = (e) => { const g = document.createRange(); g.selectNodeContents(e); return [...g.getClientRects()]; };
+      const hit = (a, z) => a.left < z.right - 1 && a.right > z.left + 1 && a.top < z.bottom - 1 && a.bottom > z.top + 1;
+      const labels = [...document.querySelectorAll(".wr-part")].filter((p) => {
+        const n = p.querySelector("b").getBoundingClientRect(), box = p.getBoundingClientRect();
+        return [...p.querySelectorAll(".wr-part__name > span")].flatMap(ink).some((r) => hit(r, n) || r.right > box.right);
+      }).map((p) => p.dataset.part);
+      const seen = [...document.querySelectorAll(".wr-stamp")];
+      const stamps = seen.filter((s) => [...s.closest(".wr-ticket").querySelectorAll(".wr-ticket__num > span, .wr-ticket__words, .wr-ticket__clinic")]
+        .some((e) => hit(e.getBoundingClientRect(), s.getBoundingClientRect()))).length;
+      return { labels, stamps, seen: seen.length };
+    });
+    check(covered.labels.length === 0, `${vp.tag}: no count covers its label`, covered.labels.join(", "));
+    check(covered.seen > 0 && covered.stamps === 0, `${vp.tag}: no SEEN stamp covers the ticket's words`, JSON.stringify(covered));
     const m = await page.evaluate((coarse) => {
       const vw = window.innerWidth, vh = window.innerHeight;
       const key = document.querySelector('[data-testid="call-in"]').getBoundingClientRect();
@@ -315,7 +332,8 @@ try {
     check(m.wide <= 0, `${vp.tag}: nothing overflows sideways`, String(m.wide));
     check(m.small.length === 0, `${vp.tag}: every target is 44px or more`, m.small.join("; "));
     const far = m.leads.filter((l) => l.off > 2);
-    check(m.leads.length === 6 && far.length === 0, `${vp.tag}: every leader line ends on its part`, JSON.stringify(m.leads.map((l) => [l.id, Math.round(l.off)])));
+    if (vp.coarse && vp.width > vp.height && vp.width <= 700) check(!(await page.locator(T("chart-leads")).isVisible()), `${vp.tag}: with the eye above its labels, no line is drawn across them`);
+    else check(m.leads.length === 6 && far.length === 0, `${vp.tag}: every leader line ends on its part`, JSON.stringify(m.leads.map((l) => [l.id, Math.round(l.off)])));
     check(/eye-atlas-plate-00/.test(m.plate.src) && m.plate.loaded && m.plate.w >= 80, `${vp.tag}: the chart is the old atlas plate, loaded`, JSON.stringify(m.plate));
     const off = m.pins.filter((q) => q.off > 2);
     check(off.length === 0, `${vp.tag}: each pin sits where the old atlas put it`, JSON.stringify(m.pins.map((q) => [q.id, Math.round(q.off)])));

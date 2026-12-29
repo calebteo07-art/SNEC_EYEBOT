@@ -1661,8 +1661,12 @@ What the build settled:
 
 **Refined for phones (2026-12-29), criterion 5.** You walked into the room on a phone and met no
 patient: the chart, the search and the counter filled it. The chart now arrives folded to one key
-with the eye's picture on it; pressing it opens the same chart, and folded again it wears the lit
-part's name in brand blue. The counter's ticket has the full width, so CALL IN moved down beside
+with the eye's picture on it and the words "Pick by eye part" (in a clinic an "eye chart" is the one
+you read letters off); pressing it opens the same chart, which says how it works, and folded again
+it says who is showing in brand blue ("Cornea only"). Each label is as wide as its longest word plus
+its count, so a count never covers a letter. On a phone under 700 px held sideways the eye sits above
+its labels and the lit pin points, with no lines. The SEEN stamp is on the chair beside the patient,
+never on the ticket's words. The counter's ticket has the full width, so CALL IN moved down beside
 the switch. Laptop and tablet keep the open chart.
 
 ## Daily check-in (`/checkin`), "Tap in at the Iris Line" Phase 5 — LOCKED 2026-12-15

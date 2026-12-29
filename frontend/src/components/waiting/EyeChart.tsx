@@ -10,9 +10,10 @@
  * The lines are measured, not drawn by hand: each runs from its label's inner edge to its pin,
  * so they meet at every size a tier gives the chart.
  *
- * On an upright phone the chart arrives folded to one key beside the search, so the first
- * patient is on screen; the key opens it and names the part that is lit. waiting.css decides
- * where it folds, so the server's first paint is already right. */
+ * On a phone the chart arrives folded to one key, so the first patient is on screen. The key
+ * says what the chart is for ("Pick by eye part"; "eye chart" is what you read letters off in a
+ * clinic) and, once a part is lit, who is showing ("Cornea only"). waiting.css decides where it
+ * folds, so the server's first paint is already right. */
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { READOUT, REGIONS, type RegionId } from "@/aurora/lib/caseFilter";
 import { Glyph } from "./glyphs.tsx";
@@ -109,7 +110,7 @@ export function EyeChart({ lit, counts, onPress }: {
       <button type="button" className="wr-chart__fold" aria-expanded={open} aria-controls="wr-chart-b" data-testid="chart-fold" onClick={() => setOpen((o) => !o)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={PLATE} alt="" width={1200} height={896} decoding="async" />
-        <span className="wr-chart__key">{litLabel ? <><span className="gm-sr">Eye chart: </span>{litLabel}</> : "Eye chart"}</span>
+        <span className="wr-chart__key">{litLabel ? `${litLabel}\u00a0only` : "Pick\u00a0by eye\u00a0part"}</span>
         <Glyph name="next" />
       </button>
       <header className="wr-chart__head">
