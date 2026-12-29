@@ -33,3 +33,16 @@ def test_both_supabase_seams_are_guarded():
         "tools.kb.supabase_client.get_client is not patched — otp_store (which WRITES "
         "password-reset rows) and the readiness probe can reach production Supabase"
     )
+
+
+def test_no_module_keeps_a_client_of_its_own():
+    """`from ... import get_client` takes a reference the patches above cannot reach. That is how
+    the flashcard store, which writes every student's cards, went unguarded."""
+    import sys
+
+    import tools.api.server  # noqa: F401  (loads every module the app uses)
+
+    own = sorted({f"{name}.{attr}" for name, module in list(sys.modules.items()) if name.startswith("tools.")
+                  for attr in ("_get_client", "get_client")
+                  if callable(getattr(module, attr, None)) and not getattr(module, attr).__name__.startswith("_blocked")})
+    assert not own, f"patch these in tests/conftest.py::_forbid_real_supabase too: {own}"

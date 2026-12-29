@@ -104,7 +104,7 @@ def _forbid_real_supabase():
         attempted.append(sys._getframe(1).f_code.co_name)
         raise AssertionError("real Supabase client requested")
 
-    # TWO seams, not one. tools/shared/db.py builds its own AsyncClient, and
+    # TWO factories, not one. tools/shared/db.py builds its own AsyncClient, and
     # tools/kb/supabase_client.py is a second, independent factory — used by
     # tools/shared/otp_store.py (the password-reset path, which WRITES OTP rows and
     # bumps the per-email attempt counter) and by tools/api/health.py's readiness
@@ -113,8 +113,12 @@ def _forbid_real_supabase():
     # with a populated .env, which is the maintainer's checkout though not a fresh
     # worktree. The kb factory is SYNC, so it needs a sync blocker — the async one
     # would hand back an un-awaited coroutine and let the call through silently.
+    # Two modules took their client by name (`from ... import get_client`), so patching the
+    # factory does not reach the reference they hold. test_supabase_guard.py finds any more.
     with patch("tools.shared.db._get_client", new=_blocked), \
-         patch("tools.kb.supabase_client.get_client", new=_blocked_sync):
+         patch("tools.flashcards.flashcard_store._get_client", new=_blocked), \
+         patch("tools.kb.supabase_client.get_client", new=_blocked_sync), \
+         patch("tools.shared.otp_store.get_client", new=_blocked_sync):
         yield
 
     assert not attempted, (
