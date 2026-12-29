@@ -46,7 +46,10 @@ const outfit = localFont({
 /* Crafted toy type (docs/design-locks.md, 2026-12-14): the three faces the new system
    allows (OFL, latin, variable weight). preload:false keeps them off legacy pages until a
    screen migrates and actually uses them; the old families above go once their last consumer
-   does (docs/notes/crafted-toy-deletion-list.md). */
+   does (docs/notes/crafted-toy-deletion-list.md).
+   This Fredoka has one kerning pair zeroed, space then V: it took two thirds of the gap, so
+   "Distance Visual Acuity" read as "DistanceVisual Acuity". Replacing the file brings it
+   back; font_fallback_assert.mjs measures it. */
 const ctDisplay = localFont({
   src: "../fonts/fredoka-wght.woff2",
   weight: "300 700",

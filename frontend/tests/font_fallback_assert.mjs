@@ -83,6 +83,35 @@ for (const [path, who] of ROUTES) {
     await ctx.close();
   }
 }
+
+/* The display face as shipped by Google kerns a V into the word before it ("DistanceVisual
+   Acuity"). Our copy has that pair zeroed; this is what notices if the file is ever replaced. */
+{
+  const ctx = await seededContext(b, base, student, { width: 1440, height: 900 });
+  const p = await ctx.newPage();
+  await p.goto(base + "/cases", { waitUntil: "domcontentloaded", timeout: 30000 });
+  await p.waitForSelector(".gm", { timeout: 25000 });
+  const tight = await p.evaluate(async () => {
+    const family = getComputedStyle(document.querySelector(".gm")).getPropertyValue("--ct-font-display");
+    const loaded = await document.fonts.load(`700 100px ${family}`, "n V");
+    const el = document.body.appendChild(document.createElement("span"));
+    const width = (t) => { el.textContent = t; return el.getBoundingClientRect().width; };
+    const out = loaded.length ? [] : ["the display face did not load"];
+    for (const weight of [600, 700]) {
+      el.style.cssText = `position:absolute;white-space:pre;font:${weight} 100px ${family}`;
+      const space = width("n n") - width("nn");
+      for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+        const gap = width(`n ${c}`) - width("n") - width(c);
+        if (gap < space * 0.7) out.push(`${c} at ${weight}: ${gap.toFixed(1)} of ${space.toFixed(1)}`);
+      }
+    }
+    el.remove();
+    return out;
+  });
+  if (tight.length) fails.push(`the display face closes the space before a capital: ${tight.join(", ")}`);
+  else ok("the display face keeps its space before every capital");
+  await ctx.close();
+}
 function isBadBody(ff) { return ff === '"Times New Roman"' || ff === "Times New Roman"; }
 
 await b.close();
