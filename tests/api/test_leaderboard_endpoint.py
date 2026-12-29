@@ -8,12 +8,14 @@ import os
 from datetime import date
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tools.api.server import app
 from tools.shared.jwt_utils import create_access_token
 
 client = TestClient(app)
+pytestmark = pytest.mark.usefixtures("cohort_read_each_visit")
 
 
 def _cookies(sub: str = "user_001") -> dict:
@@ -176,6 +178,8 @@ def test_leaderboard_ranks_by_weekly_xp_when_columns_present(mock_p, mock_c, moc
     assert ann["xp_total"] == 1000 and ann["level"] == 3         # lifetime rides along
 
 
+@patch("tools.shared.db.get_all_approved", new=AsyncMock(return_value=[]))
+@patch("tools.shared.db.get_all_supervisors", new=AsyncMock(return_value=[]))
 # Consent is read first (it is handed to the profiles helper), so it is stubbed to answer and
 # the failure under test is still the profiles read.
 @patch("tools.shared.db.get_all_consent", new_callable=AsyncMock, return_value=[])

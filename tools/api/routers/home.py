@@ -14,6 +14,7 @@ from tools.api.shared import limiter
 from tools.gamification.chest import boost_multiplier, roll_chest
 from tools.gamification.daily_state import read_daily_state
 from tools.gamification.leaderboard import rank_entries, would_be_rank_for
+from tools.gamification.league_cohort import league_cohort
 from tools.gamification.league import TOP_DIVISION, division_name, promote_count
 from tools.gamification.quests import daily_quests, discipline, is_complete, quest_progress, todays_topic
 from tools.profile.get_profile import get_profile
@@ -65,18 +66,17 @@ async def _league_standing(student_id: str, profile: dict) -> dict | None:
     cron. Home triggers NEITHER: they are seal-guarded and correct, but a second trigger
     point changes when the league's week closes, and that is not this feature's call.
 
-    Best-effort. Two full-table reads on a single worker is real cost, so every failure is
-    a None the HUD simply omits — a student's quests do not depend on knowing their rank.
+    Best-effort: every failure is a None the HUD simply omits — a student's quests do not
+    depend on knowing their rank.
     """
     try:
-        profiles = await db.get_active_leaderboard_profiles()
-        consent = await db.get_all_consent()
+        cohort = await league_cohort(profile)
     except Exception:
         return None
+    profiles, names = cohort.profiles, cohort.names
     if not profiles:
         return None
 
-    names = {r["student_id"]: (r.get("student_name") or "") for r in consent}
     # Same two migration probes the board uses: pre-012 there is no weekly column and
     # pre-016 no division, and in both cases the ladder degrades rather than breaking.
     week_start = app_week_start() if any("xp_week_start" in p for p in profiles) else None

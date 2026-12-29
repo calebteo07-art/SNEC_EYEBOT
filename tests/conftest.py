@@ -21,7 +21,7 @@ touch no product code path and weaken no production invariant (the singletons st
 behave normally at runtime).
 """
 import sys
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -160,6 +160,15 @@ def _everyone_may_use_the_ai():
         yield
 
 
+@pytest.fixture
+def cohort_read_each_visit():
+    """For tests that stub the League's cohort: every visit reads the stubs in force, and the
+    viewer has no row beyond them. What visits share is tested in test_league_reads_are_shared.py."""
+    with patch("tools.gamification.league_cohort._TTL_S", 0), \
+         patch("tools.shared.db.get_profile", new=AsyncMock(return_value=None)):
+        yield
+
+
 def _reset_shared_api_state() -> None:
     """Clear the process-global mutable singletons shared across API tests."""
     from tools.api.shared import _case_cache, limiter
@@ -176,6 +185,13 @@ def _reset_shared_api_state() -> None:
     # Empty the case cache so a case loaded/patched by one test can't shadow the
     # one a later test expects (or linger as a 404/200 surprise).
     _case_cache.clear()
+
+    # And the League's cohort, shared for a few seconds between Home and the League.
+    try:
+        from tools.gamification.league_cohort import forget
+        forget()
+    except Exception:
+        pass
 
     # Same class of per-process cache: the daily check-in question is memoised per
     # student_id, so without this a test that pins the clock would be served the

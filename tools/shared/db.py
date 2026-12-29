@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
-from supabase import AsyncClient, AsyncClientOptions, acreate_client
+from supabase import AsyncClient, AsyncClientOptions, PostgrestAPIError, acreate_client
 
 from tools.shared.config import DB_TIMEOUT_S, super_admin_email
 
@@ -449,10 +449,23 @@ async def get_topic_accuracy(student_id: str) -> dict[str, dict]:
 
 # ── Admin helpers (bulk reads) ────────────────────────────────────────────────
 
-async def get_all_profiles() -> list[dict]:
+# What ranking and drawing the League needs from a profile and from a consent row. The rest of a
+# profile is several times larger, and some of it is private to the student and their trainers.
+BOARD_COLUMNS = ("student_id, role, xp, xp_week, xp_week_start, leaderboard_hidden, display_name, division, "
+                 "streak, streak_freezes, checkin_history, avatar_config, rank_prev")
+NAME_COLUMNS = "student_id, student_name, email"
+
+
+async def get_all_profiles(columns: str = "*") -> list[dict]:
     """Return all student profile rows. Used by admin dashboard."""
     client = await _get_client()
-    result = await client.table("student_profiles").select("*").execute()
+    try:
+        result = await client.table("student_profiles").select(columns).execute()
+    except PostgrestAPIError as exc:
+        if columns == "*" or exc.code != "42703":   # undefined_column
+            raise
+        # A database that has not had every migration: send what it has, as the board expects.
+        result = await client.table("student_profiles").select("*").execute()
     return result.data or []
 
 
@@ -499,17 +512,22 @@ async def get_active_leaderboard_profiles(consent: list[dict] | None = None) -> 
     / at-risk roll-ups keep excluding staff. Staff augmentation is best-effort: if the
     supervisors read fails, the board is just the students.
 
-    This is the busiest read endpoint, so the base tables are scanned ONCE and reused for
-    both halves — the active-student filter (inlined from get_active_profiles) and the
+    The rows carry BOARD_COLUMNS only. The base tables are scanned ONCE, together, and reused
+    for both halves — the active-student filter (inlined from get_active_profiles) and the
     staff join — rather than calling get_active_profiles (which re-reads profiles+consent)
     and reading them again here.
 
     A caller that needs `student_consent` for itself (the names) passes the rows it already
     read as `consent`, so the request scans that table once rather than twice."""
-    profiles = await get_all_profiles()
-    approved = await get_all_approved()
+    async def staff() -> list[dict] | None:
+        try:
+            return await get_all_supervisors()
+        except Exception:
+            return None
     if consent is None:
-        consent = await get_all_consent()
+        consent = await get_all_consent(NAME_COLUMNS)
+    profiles, approved, supervisors = await asyncio.gather(
+        get_all_profiles(BOARD_COLUMNS), get_all_approved(), staff())
     # Active students: consent email still present in approved_students (mirrors
     # get_active_profiles exactly — revoked/unmatched profiles drop, fail closed).
     approved_emails = {
@@ -524,9 +542,7 @@ async def get_active_leaderboard_profiles(consent: list[dict] | None = None) -> 
         and (c.get("email") or "").strip().lower() in approved_emails
     }
     students = [p for p in profiles if str(p.get("student_id")) in active_ids]
-    try:
-        supervisors = await get_all_supervisors()
-    except Exception:
+    if supervisors is None:
         return students
     staff_emails = {
         (s.get("email") or "").strip().lower()
@@ -1022,10 +1038,10 @@ async def get_consent_by_student_id(student_id: str) -> dict | None:
     return result.data[0] if result.data else None
 
 
-async def get_all_consent() -> list[dict]:
+async def get_all_consent(columns: str = "*") -> list[dict]:
     """Return all rows from student_consent."""
     client = await _get_client()
-    result = await client.table("student_consent").select("*").execute()
+    result = await client.table("student_consent").select(columns).execute()
     return result.data or []
 
 

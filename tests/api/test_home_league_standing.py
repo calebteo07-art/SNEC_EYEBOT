@@ -73,6 +73,7 @@ def test_an_unavailable_board_is_null_and_never_breaks_the_payload():
                AsyncMock(return_value={"student_id": "ann", "weak_topics": []})), \
          patch("tools.api.routers.home.db.get_active_leaderboard_profiles",
                AsyncMock(side_effect=RuntimeError("board down"))), \
+         patch("tools.api.routers.home.db.get_all_consent", AsyncMock(return_value=CONSENT)), \
          patch("tools.api.routers.home.app_today", return_value=TODAY):
         body = client.get("/api/home", cookies=_cookies()).json()
     assert body["league"] is None

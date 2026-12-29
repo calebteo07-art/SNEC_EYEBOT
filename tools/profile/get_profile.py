@@ -2,7 +2,7 @@
 """Read a student's profile from Supabase student_profiles table.
 
 Returns a default profile dict if the student has no row (and creates the row).
-Resets checkin_done_today if last_active is not today.
+Clears checkin_done_today in what it returns if last_active is not today.
 
 Usage:
     from tools.profile.get_profile import get_profile
@@ -77,7 +77,9 @@ async def _read_row(student_id: str) -> dict:
 
 async def get_profile(student_id: str, *, strict: bool = False) -> dict:
     """Return the student's profile dict. Creates a default row if missing.
-    Resets checkin_done_today if last_active is not today.
+    checkin_done_today comes back False unless last_active is today. It is worked out here and
+    not stored: every reader comes through this function, and a write on each first visit of the
+    day could land on top of a check-in made at the same moment.
 
     By default it never raises: a failed read is a blank profile, for a page that would
     rather show something. Never write back anything built on that blank, because it replaces
@@ -100,10 +102,6 @@ async def get_profile(student_id: str, *, strict: bool = False) -> dict:
             last_date = date.fromisoformat(str(last_active)) if isinstance(last_active, str) else last_active
             if last_date != app_today():
                 profile["checkin_done_today"] = False
-                try:
-                    await db.update_profile(student_id, checkin_done_today=False)
-                except Exception as exc:
-                    log("profile_reset_error", student_id=student_id, feature="profile", detail=str(exc))
         except (ValueError, TypeError):
             pass
 

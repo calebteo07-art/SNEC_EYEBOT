@@ -20,6 +20,7 @@ from tools.profile.get_profile import get_profile
 from tools.profile.summarize_gaps import repeated_findings
 from tools.shared import db
 from tools.shared.config import app_base_url, super_admin_email
+from tools.gamification import league_cohort
 from tools.gamification.streak import resolve_streak
 from tools.shared.audit_log import log as audit_log
 from tools.shared.auth import generate_password, hash_password
@@ -178,6 +179,7 @@ async def admin_unapprove_student(email: str, request: Request, current_user: Cu
     deleted = await db.delete_approved(email.lower())
     if not deleted:
         raise HTTPException(status_code=404, detail="Email not found in approved list")
+    league_cohort.forget()   # and off the League with them
     # Durable audit: revoking access is a hard delete with no tombstone — the audit row
     # is the only record of who removed whom (best-effort, after the 404 guard).
     await db.insert_audit_event(

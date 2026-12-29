@@ -21,6 +21,7 @@ from tools.api.server import app
 from tools.shared.jwt_utils import create_access_token
 
 client = TestClient(app)
+pytestmark = pytest.mark.usefixtures("cohort_read_each_visit")
 
 WEEK = date(2026, 12, 14)        # a Monday (SGT): the live week
 PREV = "2026-12-07"              # the week that just closed: the replay's week

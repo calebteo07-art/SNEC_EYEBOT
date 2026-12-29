@@ -23,6 +23,7 @@ in the audit trail before a student notices their rank stopped meaning anything.
 """
 from datetime import date
 
+from tools.gamification import league_cohort
 from tools.gamification.league import POOL_MAX, close_week
 from tools.shared import db
 
@@ -106,6 +107,7 @@ async def run_rollover(profiles: list[dict], week_start: date) -> bool:
             if r["outcome"] == "promoted":
                 try:
                     await db.update_profile(r["student_id"], division=r["next_division"])
+                    league_cohort.forget()   # the shared rows still have them in the old one
                 except Exception:
                     continue  # one failed bump must not abandon the rest of the cohort
     except Exception as exc:

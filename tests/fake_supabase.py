@@ -14,6 +14,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from unittest.mock import patch
 
+from supabase import PostgrestAPIError
+
 from tools.profile.get_profile import _DEFAULTS
 from tools.shared.clock import app_today, app_week_start
 
@@ -110,6 +112,9 @@ class _Query:
             self.db.tables[self.name] = [r for r in rows if r not in found]
         if self.columns != "*":
             wanted = [c.strip() for c in self.columns.split(",")]
+            for column in wanted:
+                if any(column not in r for r in found):
+                    raise PostgrestAPIError({"code": "42703", "message": f"column {self.name}.{column} does not exist"})
             return [{c: r[c] for c in wanted} for r in found]
         return found
 
@@ -117,7 +122,7 @@ class _Query:
         await asyncio.sleep(0)
         try:
             self.data = copy.deepcopy(self._run())
-        except RuntimeError:
+        except (RuntimeError, PostgrestAPIError):
             self.db.calls.append((self.what, self.name, 0))   # refused, and still a round trip
             raise
         self.db.calls.append((self.what, self.name, len(json.dumps(self.data, separators=(",", ":")))))

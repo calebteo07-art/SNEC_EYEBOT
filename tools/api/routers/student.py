@@ -26,6 +26,7 @@ from tools.gamification.leaderboard import final_standings, rank_entries, would_
 from tools.gamification.league import (
     DIVISION_MULTIPLIERS, TOP_DIVISION, division_multiplier, division_name, promote_count,
 )
+from tools.gamification import league_cohort
 from tools.gamification.league_rollover import run_rollover
 from tools.profile.get_profile import get_profile
 from tools.profile.update_profile import ProfileNotSaved, update_profile
@@ -684,22 +685,24 @@ async def leaderboard(request: Request, background: BackgroundTasks, role: str |
 
     Two once-per-period jobs ride on this traffic because the app has no cron: closing last
     week (promotions) and stamping today's ranks for tomorrow's movement arrows. Both are
-    seal-guarded in the DB and both run as BackgroundTasks — no student waits on them.
+    seal-guarded in the DB, offered once per shared cohort read rather than on every visit,
+    and run as BackgroundTasks — no student waits on them.
 
     Degrades to an empty board (never 500) until migration 008 lands, and to a single
     undivided ladder with no league jobs until 016 lands."""
     student_id = current_user["sub"]
     try:
-        # get_active_leaderboard_profiles = active students (access revoked → dropped
-        # immediately, same filter the admin roster uses) PLUS staff (trainers/admins,
-        # matched via supervisors). consent is still needed for the display-name map, so it
-        # is read once here and handed to the helper rather than scanned again for its join.
-        consent = await db.get_all_consent()
-        profiles = await db.get_active_leaderboard_profiles(consent=consent)
+        own = await db.get_profile(student_id)
+    except Exception:
+        own = None   # their row from the shared read, a few seconds old, still places them
+    try:
+        # Active students (access revoked → dropped, same filter the admin roster uses) PLUS
+        # staff (trainers/admins, matched via supervisors).
+        cohort = await league_cohort.league_cohort(own)
     except Exception:
         return LbResponse(entries=[], you_hidden=False, display_name=None, roles=[])
 
-    names = {r["student_id"]: (r.get("student_name") or "") for r in consent}
+    profiles, names = cohort.profiles, cohort.names
     from tools.shared.clock import app_today, app_week_start
     today, monday = app_today(), app_week_start()
     # Rank by XP earned this week once the xp_week columns exist; until migration 012
@@ -734,7 +737,8 @@ async def leaderboard(request: Request, background: BackgroundTasks, role: str |
 
     if league_ready:
         # Close last week (idempotent, seal-guarded inside) — never the live week.
-        background.add_task(run_rollover, profiles, monday - timedelta(days=7))
+        if cohort.first_to("close the week"):
+            background.add_task(run_rollover, profiles, monday - timedelta(days=7))
         # And stamp today's ranks exactly once per day: without the seal every read would
         # restamp rank_prev with the live rank and every arrow would read 0 forever.
         # ONE COHORT-WIDE PASS (2026-08-08). This looped per division, which was right while
@@ -746,7 +750,7 @@ async def leaderboard(request: Request, background: BackgroundTasks, role: str |
         # ⚠ `role is None` FIRST, and it guards the seal as well as the write: a filtered read
         # renumbers from 1 within one role, so it would stamp ranks that exist on no board —
         # and taking the seal would stop the real snapshot from running at all that day.
-        if role is None and await db.take_seal(f"day:{today.isoformat()}"):
+        if role is None and cohort.first_to("stamp the day") and await db.take_seal(f"day:{today.isoformat()}"):
             snapshot = {e["student_id"]: e["rank"] for e in entries}   # by id: names collide
             background.add_task(db.set_rank_prev_bulk, snapshot, today.isoformat())
 
@@ -799,6 +803,7 @@ async def leaderboard_prefs(request: Request, body: LbPrefs, current_user: Curre
         await db.update_profile(student_id, **fields)
     except Exception:
         raise HTTPException(status_code=503, detail="Leaderboard settings aren't available yet.")
+    league_cohort.forget()   # hidden means hidden on everybody's next look
     return {"ok": True, **fields}
 
 
@@ -860,19 +865,12 @@ async def league_result(request: Request, current_user: CurrentUser = Depends(ge
     # own, so names and visibility match it by construction. Both keys land together or not
     # at all, so a card never pairs a league size with no field. A failure drops the replay,
     # never the ceremony.
-    # Consent is read once and handed to the board helper, which would otherwise scan the
-    # same table again for its own join.
-    async def cohort() -> tuple[list[dict], list[dict]]:
-        consent = await db.get_all_consent()
-        return await db.get_active_leaderboard_profiles(consent=consent), consent
-
     try:
-        sealed, (profiles, consent) = await asyncio.wait_for(asyncio.gather(
+        sealed, cohort = await asyncio.wait_for(asyncio.gather(
             db.get_league_week_all(last_week),
-            cohort(),
+            league_cohort.league_cohort(profile),
         ), timeout=_FIELD_TIMEOUT_S)
-        names = {r["student_id"]: (r.get("student_name") or "") for r in consent}
-        result.update(final_standings(sealed, profiles, names,
+        result.update(final_standings(sealed, cohort.profiles, cohort.names,
                                       viewer_id=student_id, division=from_div))
     except Exception:
         pass

@@ -53,7 +53,7 @@ async def test_get_profile_resets_checkin_on_new_day():
          patch("tools.profile.get_profile.app_today", return_value=date(2026, 5, 10)):
         from tools.profile.get_profile import get_profile
         result = await get_profile("stu-001")
-    mock_update.assert_called_once()
+    mock_update.assert_not_called()   # worked out on each read, never stored
     assert result["checkin_done_today"] is False
 
 
