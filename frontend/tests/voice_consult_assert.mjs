@@ -753,6 +753,21 @@ try {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     const keys = await page.locator(".pt-card__keys .gm-key").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, b: r.bottom, h: r.height }; }));
     check(wide <= 0 && keys.length === 3 && keys.every((k) => k.l >= 0 && k.r <= viewport.width && k.b <= viewport.height && k.h >= 44), `${at}: its three keys stay on the screen`, JSON.stringify({ wide, keys }));
+    // They share one row, or the gold one has the first row to itself. Never left over under the others.
+    const odd = [];
+    for (const [width, height] of [[viewport.width, viewport.height], [820, 1180], [667, 375], [560, 800], [430, 932], [360, 740], [320, 640]]) {
+      await page.setViewportSize({ width, height });
+      const g = await page.evaluate(() => {
+        const row = document.querySelector(".pt-card__keys"), s = getComputedStyle(row);
+        const room = row.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+        const [home, more, again] = ["home", "more", "again"].map((k) => document.querySelector(`[data-testid="debrief-${k}"]`).getBoundingClientRect());
+        const level = (a, c) => Math.abs((a.top + a.bottom) - (c.top + c.bottom)) < 16;
+        return { one: level(home, more) && level(more, again), top: level(home, more) && again.bottom <= home.top + 8 && again.width >= room - 1, again: again.width, room };
+      });
+      if (!g.one && !g.top) odd.push(`${width}x${height} ${JSON.stringify(g)}`);
+    }
+    check(odd.length === 0, `${at}: at every width the gold key is in line, or on its own full row on top`, odd.join(" "));
+    await page.setViewportSize(viewport);
     await press(page, "debrief-again");
     await page.waitForSelector(T("consult-before"), { timeout: 30000 });
     check((await page.locator(T("debrief")).count()) === 0 && net.submit.length === 1 && (await forfeits()) === 0 && page.url().endsWith("/cases/C001/talk"),

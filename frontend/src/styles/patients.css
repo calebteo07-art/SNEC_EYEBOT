@@ -772,6 +772,16 @@
   border-top: 2px solid var(--ct-paper-line);
   background: var(--ct-paper);
 }
+/* After a fail there are three, and a phone cannot hold them in line: the gold one takes the top
+   row, and the two ways out share the one under it. */
+@media (max-width: 660px) {
+  .pt-card__keys[data-keys="3"] > .gm-key { display: flex; flex: 1 1 auto; }
+  .pt-card__keys[data-keys="3"] > .gm-key--gold { order: -1; flex-basis: 100%; }
+}
+@media (max-width: 340px) {
+  .pt-card__keys[data-keys="3"] { gap: var(--ct-space-2); }
+  .pt-card__keys[data-keys="3"] .gm-key__face { padding-inline: var(--ct-space-3); }
+}
 .pt-leave { margin: 0; }
 
 /* The handover: two fields, each with a key that takes it by voice. */

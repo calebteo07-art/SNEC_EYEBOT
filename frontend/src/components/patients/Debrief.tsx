@@ -160,7 +160,7 @@ export function Debrief(p: DebriefProps) {
           </p>
         </div>
 
-        <div className="pt-card__keys">
+        <div className="pt-card__keys" data-keys={passed ? 2 : 3}>
           <GameKey tone="cream" data-testid="debrief-home" onClick={p.onHome}>Home</GameKey>
           {/* After a fail the way on is the same patient; the gold key says so. */}
           <GameKey tone={passed ? "gold" : "blue"} size={passed ? "lg" : "md"} data-testid="debrief-more" onClick={p.onMore}>More patients</GameKey>

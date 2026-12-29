@@ -1490,6 +1490,8 @@ calls in both modes. What the build settled:
   graded, so what is typed in them is saved with the transcript, the ticks and the clock, and a
   reload goes back to the handover if that is where I was. The save carries its student: another
   student signing in on the same tab never sees it. A graded station clears it, as before.
+- **Refined 2026-12-30: a failed patient's keys on a phone.** Up to 660px wide the gold key has a
+  full row to itself, on top, and the other two share the row under it.
 
 ## Patients, the waiting room (`/cases`), "The clinic waiting room" — LOCKED 2026-12-15
 Approved by me on 2026-12-15 from the mocks, with the eye drawn in code. Replaces the patient list on `competition`; when
