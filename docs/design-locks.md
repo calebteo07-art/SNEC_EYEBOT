@@ -1760,6 +1760,9 @@ that holds the sound switch lives in the HUD.
   two lanes that were neither picked nor right fold away. Fold budget at 390×844: the
   question, all four answers and SKIP TODAY at first paint; after an answer, the picked and
   right answers, the explanation and ALL ABOARD.
+  With a browser's bars up a long verdict is taller than the screen: ALL ABOARD keeps to the
+  bottom edge while it scrolls, and at 640 px tall or less the question leaves the board, so
+  the right answer is always whole above the key (2026-12-30).
 - **Phone on its side** (coarse, short): the line as one strip of day names; the board on the
   left with Iris under it; the four answers on the right with SKIP TODAY or ALL ABOARD under
   them; the sound key in the bottom-left corner. The tiers copy the two media conditions in
