@@ -246,7 +246,9 @@ screen says so ("She'll wait. First your look, then today's question."). It open
 laptop's real window); a stack for upright phones, down to 320 wide; a phone on its side puts the
 window left and the keys right. Zoomed to 400% it becomes the phone stack and scrolls, with
 Iris's words and the first key on screen before any scrolling. Where the card has no room for its
-photo it is as tall as its words, so the round window never cuts its corners.
+photo it is as tall as its words, so the round window never cuts its corners. At 400% a wrong
+answer's reason can still sit below the fold, so a sign under the key says "Scroll down to see it".
+On the smallest phone on its side the NOT QUITE stamp keeps to its own column, clear of the key.
 
 **Motion.** Transform and opacity only. The blur is a still copy that cross-fades with the sharp
 one: it is never animated. The wheel turns a notch between stops. With reduced motion the

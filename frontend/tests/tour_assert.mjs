@@ -407,6 +407,12 @@ const inspect = (p) => p.evaluate((sel) => {
   }
   const parts = [".tr-talk", ".tr-keys > *", ".tr-plate", ".tr-tick", ".tr-skip", ".tr-lens"].flatMap((s) => [...root.querySelectorAll(s)].map((e) => [s, box(e)]));
   parts.forEach(([a, x], i) => parts.slice(i + 1).forEach(([c, y]) => { if (!(a === c && a === ".tr-lens") && hit(x, y)) out.push(`overlap: ${a} and ${c}`); }));
+  const stamp = root.querySelector(".tr-stamp");
+  if (stamp) for (const s of [".tr-keys > *", ".tr-skip", ".tr-lens", ".tr-talk"]) if ([...root.querySelectorAll(s)].some((e) => hit(box(stamp), box(e), 0))) out.push(`the stamp touches ${s}`);
+  // A page zoomed until it scrolls: what I came to read is on the screen, or a sign says it is below.
+  const why = root.querySelector(".tr-why");
+  const sign = root.querySelector("[data-testid=tour-below]");
+  if (why && box(why).bottom > innerHeight + 1 && !(sign?.getClientRects().length && box(sign).bottom <= innerHeight)) out.push("the reason is below the screen and nothing says so");
   const card = root.querySelector(".tr-card");
   if (card && !card.querySelector(".tr-card__pic")?.getClientRects().length && !card.querySelector(".tr-why")) {
     const c = box(card), w = box(card.closest(".tr-win"));

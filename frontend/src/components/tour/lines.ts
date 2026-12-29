@@ -27,6 +27,7 @@ export const LINES = {
   tour: "The tour",
   skip: "Skip",
   next: "Next",
+  below: "Scroll down to see it",
   names: ["Patients", "Flashcards", "Tutor", "Your turn"],
   patients: {
     say: "Too blurry to read? Drop in the pinhole.",

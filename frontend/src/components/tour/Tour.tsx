@@ -128,6 +128,8 @@ export function Tour({ turn, replay, number, onSkip, onGo }: {
 
   const did = (n: number) => setAt((a) => act(a, n));
   const next = <GameKey tone="gold" size="lg" className="tr-huge" data-testid="tour-next" onClick={() => setAt(forward)}>{PLAY}{LINES.next}</GameKey>;
+  // Shown only on a page zoomed until it scrolls, where the window is under the key.
+  const below = <p className="tr-below" data-testid="tour-below" aria-hidden="true">{PLAY}{LINES.below}</p>;
   const stops: ReactNode[] = [
     <GameKey key="pinhole" tone="gold" size="lg" className="tr-huge" sound="correct" data-testid="tour-pinhole" onClick={() => did(0)}>{LINES.patients.key}</GameKey>,
     CARD.options.map((o, i) => (
@@ -183,7 +185,7 @@ export function Tour({ turn, replay, number, onSkip, onGo }: {
         {stamp ? <div className="tr-stamp" key={stamp} data-tone={stamp === LINES.flashcards.stampWrong ? "miss" : undefined} aria-hidden="true">{stamp}</div> : null}
         <p className="tr-talk" key={line} data-testid="tour-says"><span>{line}</span></p>
         <div className="tr-place" key={`place-${at.stop}`}><div className="tr-plate"><h2>{LINES.names[at.stop]}</h2><small>{stopCount(at.stop)}</small></div></div>
-        <div className="tr-keys" key={`keys-${at.stop}-${done}`} ref={keys} data-n={room}>{done ? next : stops[at.stop]}</div>
+        <div className="tr-keys" key={`keys-${at.stop}-${done}`} ref={keys} data-n={room}>{done ? <>{next}{below}</> : stops[at.stop]}</div>
         <GameKey tone="cream" className="tr-skip" data-testid="tour-skip" onClick={onSkip}>{LINES.skip}</GameKey>
       </div>
     </dialog>
