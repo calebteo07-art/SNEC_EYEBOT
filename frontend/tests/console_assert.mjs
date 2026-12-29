@@ -14,7 +14,7 @@
  * poll, peers counted by peers_n, a null mastery block vanishing, and the reads that must
  * fail loud. The lock's acceptance criteria are what each block below defends. */
 import { chromium } from "playwright";
-import { admin, trainer, student, seededContext, MASTERY, J } from "./_mocks.mjs";
+import { ADMIN_CASES, admin, trainer, student, seededContext, MASTERY, J } from "./_mocks.mjs";
 
 /* argv[2] FIRST: that is how start-harness.sh's run() passes the base, and it is the only
    channel that carries HARNESS_PORT. The env fallback stays for direct invocations. */
@@ -212,7 +212,7 @@ const dead = (status = 503) => (r) => r.fulfill({
       last_active: new Date(Date.now() + detailFetches).toISOString(),
       learning_velocity: "improving", weak_topics: [], missed_findings: [], retention_scores: {},
       supervisor_note: detailFetches === 1 ? "Original supervisor note" : "SERVER NOTE FROM POLL — must never clobber a draft",
-      sessions: [], cases: [], total_tokens: 1000 + detailFetches,
+      sessions: [], cases: ADMIN_CASES, total_tokens: 1000 + detailFetches,
       mastery: masteryNull ? null : MASTERY,
     }));
   });
@@ -233,6 +233,22 @@ const dead = (status = 503) => (r) => r.fulfill({
       check(fc === "—", `a scale with no student data must read "—", not "${fc}" (0 is the worst score in the cohort)`);
       const ret = await say("retention_mastery");
       check(ret.includes("No cohort"), `a solo cohort must say so, not draw a zero delta: "${ret}"`);
+
+      // A station is its title and its patient, in the table and in the chart's readout, which
+      // stays inside the chart however long the title is.
+      const chart = page.locator('.sr-chart svg[aria-label*="station score"]').first();
+      await chart.focus();
+      await page.keyboard.press("End");
+      const tip = await page.evaluate(() => {
+        const t = document.querySelector(".sr-chart-tip"), c = t?.closest(".sr-chart");
+        if (!t) return null;
+        const a = t.getBoundingClientRect(), b = c.getBoundingClientRect();
+        return { text: t.textContent, inside: a.left >= b.left - 1 && a.right <= b.right + 1 };
+      });
+      check(!!tip && tip.text.includes("Stiff in the Mornings") && tip.inside, `the station chart's readout names the station inside the chart: ${JSON.stringify(tip)}`);
+      await page.locator('[data-testid="sr-folder-tab-stations"]').click();
+      const first = (await page.locator('[data-testid="sr-folder-attempt"]').first().innerText()).replace(/\s+/g, " ");
+      check(first.includes("Stiff in the Mornings · Mr Subramaniam s/o Rajaratnam") && !first.includes("C_current"), `the Stations tab names an attempt by an id: "${first}"`);
 
       // The note seeds once per student, never on each 30 s poll.
       await page.locator('[data-testid="sr-folder-tab-notes"]').click();

@@ -164,7 +164,7 @@ export const MASTERY = {
 export const ADMIN_CASES = [
   { case_id: "C_legacy", total_score: 31, passed: true, completed_at: "2026-07-20T10:00:00Z",
     score_100: 78, safe: true, consult_technique: 40, judgement_safety: 38 },
-  { case_id: "C_current", total_score: 32, passed: true, completed_at: "2026-08-04T10:00:00Z",
+  { case_id: "C_current", case_title: "Aching, Light-Sensitive, and Stiff in the Mornings", patient_name: "Mr Subramaniam s/o Rajaratnam", total_score: 32, passed: true, completed_at: "2026-08-04T10:00:00Z",
     score_100: 80, safe: true, grade_scale: 2,
     checklist_coverage: 32, consult_technique: 22, judgement_safety: 26 },
 ];

@@ -164,6 +164,7 @@ async def test_unclassifiable_case_excluded():
         "case_oa_ok": {
             "case_id": "case_oa_ok", "role": "OA",
             "topic": "tonometry_goldmann", "difficulty": "intermediate",
+            "title": "Routine Glaucoma Follow-Up", "patient": {"name": "Mr Rajasekaran s/o Pillai"},
         },
         "case_oa_mystery": {
             "case_id": "case_oa_mystery", "role": "OA",
@@ -179,6 +180,7 @@ async def test_unclassifiable_case_excluded():
         "pool": "CLINICAL", "set_key": "tonometry_iop",
         "label": "Intraocular Pressure", "difficulty": "intermediate",
         "topic": "tonometry_goldmann",
+        "title": "Routine Glaucoma Follow-Up", "patient": "Mr Rajasekaran s/o Pillai",
         # Keyword-matched to a real checklist, so its attempts can carry a safety fail.
         "has_critical": True,
     }
@@ -324,3 +326,13 @@ def test_classify_case_topic_defaults_to_empty_not_missing():
     })
     assert entry is not None
     assert entry["topic"] == ""
+
+
+@pytest.mark.asyncio
+async def test_every_case_can_be_named_to_a_trainer():
+    """The staff room prints a title and a patient for each attempt. A case with neither
+    would put its raw id back in front of a trainer, so an unnamed case fails here."""
+    index = await case_index.get_case_index()
+    assert index
+    unnamed = [cid for cid, e in index.items() if not e["title"] or not e["patient"]]
+    assert unnamed == []

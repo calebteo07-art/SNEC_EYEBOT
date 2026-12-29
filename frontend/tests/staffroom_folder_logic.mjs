@@ -126,12 +126,19 @@ const cases = [
     consult_technique: 40, judgement_safety: 38, missed_critical: ["Perform hand hygiene"] },             // ×50 era, no stamp
   { case_id: "CC-B", total_score: 33, passed: true, completed_at: "2026-12-12T03:00:00Z", score_100: 63, safe: true,
     checklist_coverage: 32, consult_technique: 24, judgement_safety: 7, grade_scale: 2, missed_critical: [] },
-  { case_id: "CC-C", total_score: 28, passed: false, completed_at: "2026-11-27T03:00:00Z", score_100: 58,
+  { case_id: "CC-C", case_title: "The Red Eye Emergency", patient_name: "Mdm Tan", total_score: 28, passed: false, completed_at: "2026-11-27T03:00:00Z", score_100: 58,
     checklist_coverage: 0, consult_technique: 30, judgement_safety: 28, grade_scale: 2 },
   { case_id: "CC-D", total_score: 0, passed: false, completed_at: "", score_100: 10, grade_scale: 2 },
 ];
 const av = attemptsView(cases, NOW);
-eq("the table is newest first, an undated attempt last", av.rows.map((r) => r.station), ["CC-B", "CC-C", "CC-B", "CC-A", "CC-D"]);
+eq("the table is newest first, an undated attempt last", av.rows.map((r) => r.id), ["CC-B", "CC-C", "CC-B", "CC-A", "CC-D"]);
+eq("a station is its title and patient; the id only when the library has no such case",
+  [av.rows[1].station, av.rows[0].station], ["The Red Eye Emergency · Mdm Tan", "CC-B"]);
+check("the chart names it by its title", av.points.some((p) => p.caseLabel === "The Red Eye Emergency"), JSON.stringify(av.points));
+{
+  const [named, bare] = toAttempts({ attempts: [{ case_id: "c1", case_title: "The Red Eye Emergency", patient_name: "Mdm Tan" }, { case_id: "c2" }] });
+  eq("the downloads carry the same names", [named.station, bare.station, named.caseId], ["The Red Eye Emergency · Mdm Tan", "c2", "c1"]);
+}
 eq("scores keep their scale", av.rows.map((r) => r.score), ["63/100", "58/100", "44/100", "24/40", "10/100"]);
 eq("sub-scores carry denominators per era", av.rows.slice(0, 3).map((r) => r.sub), ["32/40 · 24/30 · 7/30", "0/40 · 30/30 · 28/30", "40/50 · 38/50"]);
 check("a sub-score 0 is a score, not a gap", av.rows[1].sub.startsWith("0/40"));

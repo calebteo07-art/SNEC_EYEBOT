@@ -5425,7 +5425,9 @@ only**, "Student app" (always labelled) and the console's own Sign out. No side 
   0–100 scales (stations, recall, retention), each the student's number and dot with the
   cohort tick and a sentence ("7 below the cohort (61, from 22 peers)"); a scale with no cohort
   says so. Station scores per attempt (filled = passed, hollow = not) against a **labelled pass
-  line at 60** (`OSCE_PASS_MARK`), each dot with its value, and the trajectory. Days active each
+  line at 60** (`OSCE_PASS_MARK`), each dot with its value, and the trajectory. A station is
+  always named by its title and patient, here, on the Stations tab and in both downloads; the
+  case id shows only when the library no longer has that case. Days active each
   week for five weeks, the current week "so far". The student report, the OSCE dossier and the
   on-demand AI summary, with one line: reports hold student data (delete them after printing on
   a shared computer) and the summary is AI-written (check it before sharing).

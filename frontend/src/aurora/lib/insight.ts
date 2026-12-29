@@ -79,6 +79,8 @@ export interface AttemptStep {
 
 export interface Attempt {
   caseId: string; completedAt: string; totalScore: number; passed: boolean;
+  /** The title and patient a trainer reads; the id only when the library has no such case. */
+  station: string;
   score100: number | null; safe: boolean | null;
   checklistCoverage: number | null; consultTechnique: number | null;
   judgementSafety: number | null; gradeScale: number | null;

@@ -1164,9 +1164,12 @@ async def admin_student_detail(student_id: str, request: Request,
     ]
 
     # Cases: all attempts, including the additive rich-grade columns when present.
+    station_names = await _station_names()
+
     def _case_row(c: dict) -> dict:
         row = {
             "case_id": c.get("case_id", ""),
+            **station_names.get(str(c.get("case_id") or ""), {}),
             "total_score": int(c.get("total_score") or 0),
             "passed": bool(c.get("passed", False)),
             "completed_at": str(c.get("completed_at", "")),
@@ -1250,6 +1253,24 @@ async def admin_student_detail(student_id: str, request: Request,
     }
 
 
+async def _station_names() -> dict[str, dict[str, str]]:
+    """case_id -> the names a trainer reads: {"case_title", "patient_name"}.
+
+    Best-effort: a case the library no longer has, or an index that failed to build, costs
+    the names only, and the staff room falls back to the id.
+    """
+    try:
+        index = await get_case_index()
+    except Exception as exc:
+        audit_log("station_names_failed", feature="admin", detail=str(exc))
+        return {}
+    names = {}
+    for cid, entry in index.items():
+        row = {"case_title": entry.get("title"), "patient_name": entry.get("patient")}
+        names[cid] = {k: v for k, v in row.items() if v}
+    return names
+
+
 @router.get("/api/admin/student/{student_id}/attempts")
 # shared_limit (fixed scope), NOT limit: slowapi keys on the ASGI path, so {student_id}
 # would land in the bucket key and a caller could dodge the cap by walking ids. Same
@@ -1272,9 +1293,11 @@ async def admin_student_attempts(student_id: str, request: Request,
     # `trajectory` and the dossier's per-attempt sections both read this in order, and
     # Supabase returns case_progress unordered.
     rows = sorted(rows, key=lambda r: str(r.get("completed_at") or ""))
+    station_names = await _station_names()
     return {"attempts": [
         {
             "case_id": r.get("case_id", ""),
+            **station_names.get(str(r.get("case_id") or ""), {}),
             "completed_at": str(r.get("completed_at", "")),
             "total_score": int(r.get("total_score") or 0),
             "passed": bool(r.get("passed", False)),

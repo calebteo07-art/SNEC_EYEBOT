@@ -1,4 +1,4 @@
-"""Case index for analytics — `case_id -> {pool, set_key, label, difficulty}`.
+"""Case index for analytics — `case_id -> {pool, set_key, label, difficulty, title, patient, …}`.
 
 `case_progress` rows carry a `case_id` and nothing else about the case: no topic, no
 discipline. Every cohort aggregation therefore needs this map to bucket an attempt into
@@ -84,6 +84,10 @@ def classify_case(case: dict) -> dict | None:
         # map joins stations against flashcard topic_tags ("tonometry", "visual fields"),
         # and the set label ("Diagnostics & imaging") never matches one.
         "topic": str(case.get("topic") or ""),
+        # What a trainer reads instead of the id. Two titles are used twice in the library,
+        # so a station is named by its title AND its patient.
+        "title": str(case.get("title") or "").strip(),
+        "patient": str((case.get("patient") or {}).get("name") or "").strip(),
         # Whether this case's checklist can carry a safety fail AT ALL. With no explicit
         # `checklist_procedure` and no keyword match, the case falls through to
         # build_rubric_checklist, which emits `critical: False` on every step and

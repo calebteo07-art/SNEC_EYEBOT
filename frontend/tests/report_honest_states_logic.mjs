@@ -30,7 +30,7 @@ const ins = (over) => ({ ...EMPTY_INSIGHT, ...over });
 const marks = (over) => ({ ...EMPTY_INSIGHT.markLoss, ...over });
 
 const attempt = (over = {}) => ({
-  caseId: "case_tonometry_01", completedAt: "2026-08-01T00:00:00Z", totalScore: 29, passed: true,
+  caseId: "case_tonometry_01", station: "The Red Eye Emergency · Mdm Tan", completedAt: "2026-08-01T00:00:00Z", totalScore: 29, passed: true,
   score100: 72, safe: true, checklistCoverage: 30, consultTechnique: 22, judgementSafety: 20,
   gradeScale: 2, missedCritical: [], coaching: null, checklistDetail: null, ...over,
 });
@@ -54,6 +54,12 @@ function both(insight, attempts = []) {
   const built = both(ins({}), []);
   assert.ok(/Student report/i.test(built[REPORT]), "the student report must identify itself");
   assert.ok(/OSCE dossier/i.test(built[DOSSIER]), "the OSCE dossier must identify itself");
+}
+
+// Both documents name a station as its title and patient, never as case_tonometry_01.
+for (const [name, html] of Object.entries(both(ins({ markLoss: marks({ attempts: 1 }) }), [attempt()]))) {
+  assert.ok(html.includes("The Red Eye Emergency · Mdm Tan"), `the ${name} names the station`);
+  assert.ok(!html.includes("case_tonometry_01"), `the ${name} prints no raw case id`);
 }
 
 /* §8's table, row by row, against the documents that own the section. A row lists only the

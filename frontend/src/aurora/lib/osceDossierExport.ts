@@ -88,7 +88,7 @@ function attemptSection(a: Attempt, index: number): string {
         .map(([k, v]) => `<b>${esc(k.replace(/_/g, " "))}:</b> ${esc(String(v))}`).join("<br>")}</div>`
     : "";
   return `<div class="attempt">
-    <h3>${index + 1}. ${esc(a.caseId)} <span class="ph">· ${esc(a.completedAt.slice(0, 10))}</span></h3>
+    <h3>${index + 1}. ${esc(a.station)} <span class="ph">· ${esc(a.completedAt.slice(0, 10))}</span></h3>
     <p>${score} · <span class="pill ${a.passed ? "ok" : "no"}">${a.passed ? "Pass" : "Fail"}</span>
        ${a.safe === false ? '<span class="weak">! unsafe</span>' : ""}</p>
     ${buckets}${missed}${coach}${ledger(a.checklistDetail)}

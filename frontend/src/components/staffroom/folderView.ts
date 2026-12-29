@@ -106,10 +106,15 @@ export function toInsight(raw: Record<string, unknown>): StudentInsight {
   };
 }
 
+/** A station as a trainer knows it: its title and its patient (two titles are used twice). The
+    id is only for a case the library no longer has. */
+const stationName = (c: { case_id?: unknown; case_title?: unknown; patient_name?: unknown }) =>
+  [c.case_title, c.patient_name].filter(Boolean).join(" · ") || String(c.case_id ?? "") || "—";
+
 /** GET /api/admin/student/{id}/attempts → the per-step ledger both documents read. */
 export function toAttempts(body: unknown): Attempt[] {
   return list((body as Record<string, unknown> | null)?.attempts).map((a) => ({
-    caseId: String(a.case_id ?? ""), completedAt: String(a.completed_at ?? ""),
+    caseId: String(a.case_id ?? ""), station: stationName(a), completedAt: String(a.completed_at ?? ""),
     totalScore: num(a.total_score), passed: Boolean(a.passed),
     score100: numOrNull(a.score_100), safe: a.safe == null ? null : Boolean(a.safe),
     checklistCoverage: numOrNull(a.checklist_coverage),
@@ -275,7 +280,7 @@ export function dateLabel(v: string | null | undefined, now: number | Date = Dat
 }
 
 export interface AttemptRow {
-  key: string; when: string; station: string;
+  key: string; id: string; when: string; station: string;
   /** "63/100", or "24/40" for an attempt from before the /100 grade. */
   score: string;
   passed: boolean;
@@ -295,8 +300,9 @@ export function attemptsView(cases: CaseResult[] | null | undefined, now: number
     .sort((a, b) => b.t - a.t || a.i - b.i)
     .map(({ c, i }) => ({
       key: `${c.case_id}-${i}`,
+      id: String(c.case_id ?? ""),
       when: dateLabel(c.completed_at, now),
-      station: String(c.case_id ?? "") || "—",
+      station: stationName(c),
       // score_100 is the Tier-2 scale; attempts before it only ever had /40.
       score: typeof c.score_100 === "number" ? `${c.score_100}/100` : `${c.total_score}/40`,
       passed: Boolean(c.passed),
@@ -312,7 +318,7 @@ export function attemptsView(cases: CaseResult[] | null | undefined, now: number
     .sort((a, b) => a.t - b.t || a.i - b.i)
     .map(({ c }) => ({
       label: dateLabel(c.completed_at, now), value: c.score_100 as number,
-      passed: Boolean(c.passed), caseLabel: String(c.case_id ?? "") || undefined,
+      passed: Boolean(c.passed), caseLabel: c.case_title || String(c.case_id ?? "") || undefined,
     }));
   return { rows, points, legacy: all.length - points.length };
 }

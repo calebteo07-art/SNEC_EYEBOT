@@ -140,6 +140,8 @@ export interface Mastery {
 
 export interface CaseResult {
   case_id: string; total_score: number; passed: boolean; completed_at: string;
+  // The station's title and patient. Absent for a case the library no longer has.
+  case_title?: string; patient_name?: string;
   // Tier-2 OSCE grade (Phase-2 migration) — optional so the drill-down renders before it lands.
   score_100?: number; safe?: boolean; consult_technique?: number; judgement_safety?: number; missed_critical?: string[];
   // Migration 017. `grade_scale` stamps which maxima the two sub-scores use (absent = the

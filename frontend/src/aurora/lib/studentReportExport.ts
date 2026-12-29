@@ -149,12 +149,12 @@ function stationsBlock(attempts: Attempt[], insight: StudentInsight): string {
     const ledger = a.checklistDetail == null
       ? `<span class="absent">not recorded</span>`
       : `${a.checklistDetail.filter((s) => s.performed).length} / ${a.checklistDetail.length} steps`;
-    return `<tr><td>${esc(a.caseId)}</td><td class="num">${score}</td>
+    return `<tr><td>${esc(a.station)}</td><td class="num">${score}</td>
       <td><span class="pill ${a.passed ? "ok" : "no"}">${a.passed ? "Pass" : "Fail"}</span></td>
       <td class="${a.safe === false ? "weak" : ""}">${esc(safety)}</td>
       <td>${ledger}</td><td class="ph">${esc(a.completedAt.slice(0, 10))}</td></tr>`;
   }).join("");
-  return `<table><tr><th>Case</th><th class="num">Score</th><th>Result</th><th>Safety</th>
+  return `<table><tr><th>Station</th><th class="num">Score</th><th>Result</th><th>Safety</th>
       <th>Steps performed</th><th>Date</th></tr>${rows}</table>`;
 }
 

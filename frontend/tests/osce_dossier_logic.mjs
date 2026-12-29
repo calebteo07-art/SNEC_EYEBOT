@@ -19,7 +19,7 @@ const EMPTY_INSIGHT = {
 const meta = { studentId: "stu_x", fullName: "Alice Tan", email: "a@t.com", role: "OA", dateStr: "2026-08-06" };
 
 const attempt = (over = {}) => ({
-  caseId: "c1", completedAt: "2026-08-01T00:00:00Z", totalScore: 29, passed: true,
+  caseId: "c1", station: "The Red Eye Emergency · Mdm Tan", completedAt: "2026-08-01T00:00:00Z", totalScore: 29, passed: true,
   score100: 72, safe: true, checklistCoverage: 30, consultTechnique: 22, judgementSafety: 20,
   gradeScale: 2, missedCritical: [], coaching: null, checklistDetail: null, ...over,
 });
