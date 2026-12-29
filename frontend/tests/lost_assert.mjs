@@ -35,7 +35,7 @@ const TOUCH = { hasTouch: true, isMobile: true };
 const SIZES = {
   laptop: [1440, 900], phone: [390, 844, TOUCH], "small phone": [360, 640, TOUCH], "narrow phone": [320, 700, TOUCH],
   "sideways 740": [740, 360, TOUCH], "sideways 667": [667, 375, TOUCH], tablet: [820, 1180, TOUCH],
-  "short laptop": [1366, 768],
+  "short laptop": [1366, 768], "laptop in a browser": [1280, 600],
 };
 const LOCKED = ["laptop", "phone", "sideways 740", "sideways 667"]; // the lock's four
 
@@ -312,7 +312,7 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     { id: "checkin-failed", path: "/checkin", api: ["**/api/checkin/question", down()], says: /question/, golds: 1, slip: true },
     { id: "flash-topics-failed", path: "/flashcards", api: ["**/api/flashcards/topics", down()], says: /decks/, golds: 1, slip: true, below: ["phone", "small phone", "narrow phone"] },
   ];
-  for (const st of STATES) for (const size of ["laptop", "phone", "small phone", "narrow phone", "sideways 740", "sideways 667"]) {
+  for (const st of STATES) for (const size of ["laptop", "laptop in a browser", "phone", "small phone", "narrow phone", "sideways 740", "sideways 667"]) {
     const { ctx, page } = await boot(size, { setup: (x) => x.route(...st.api) });
     await go(page, st.path);
     const at = `${st.name ?? st.id} ${size}`;

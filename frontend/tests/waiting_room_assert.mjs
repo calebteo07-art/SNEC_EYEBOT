@@ -18,6 +18,9 @@
      6. ITS OWN PLACE, AND THE OLD EYE: none of Home's room art; the chart is the old atlas
         plate (eye-atlas-plate-00), loaded, with each pin on it where the old atlas put it; every
         leader line ends on its pin, at every size in 5.
+     7. A SMALL LAPTOP, FULL CLINIC: with the bank's 155 patients and 21 clinics, the board reads
+        whole and clear of the door, and the picked patient's face and number stand clear of the
+        counter, down to 1280x600.
 
    The oracle is the screen's own pure rules (caseFilter.ts, queue.ts), imported, so a screen
    that drifts from them fails here. ⚠ An empty sweep reads green: counts are asserted exactly.
@@ -26,6 +29,7 @@
 */
 import { chromium } from "playwright";
 import { student, seededContext, J } from "./_mocks.mjs";
+import { covered, cut, onLaptops } from "./_laptops.mjs";
 import { filterCases, READOUT, REGIONS, searchCases } from "../src/aurora/lib/caseFilter.ts";
 import { queueNumbers } from "../src/components/waiting/queue.ts";
 
@@ -360,6 +364,32 @@ try {
     const art = urls.filter((u) => /\/brand\/home\/(lobby|chest)/.test(u));
     check(art.length === 0, `${vp.tag}: none of Home's room art`, art.join(" "));
     check(errors.length === 0, `${vp.tag}: no page error`, errors.join(" | "));
+    await ctx.close();
+  }
+
+  // ── 7. A small laptop, with the whole bank waiting: 143 of 155, and every clinic's sign. ──
+  {
+    const CLINICS = ["Triage & Referral", "Intraocular Pressure", "Pupil Dilation", "Pre & Post-Operative Care", "Ocular Emergencies", "Red Eye Differential",
+      "Fall Risk & Assessment", "Colour Vision & Amsler", "Visual Acuity & Refraction", "Eye Drop Instillation", "History Taking", "Biometry & IOL",
+      "Visual Field Testing", "Corneal Topography", "Dayward & Theatre", "Anterior Segment & Inflammation", "OCT Imaging", "Refraction & Acuity",
+      "Screening Tests", "Orthoptics", "Potential Acuity & Pre-Cataract"];
+    const full = Array.from({ length: 155 }, (_, i) => ({ ...CASES[[0, 2, 3][i % 3]], case_id: `B${String(i).padStart(3, "0")}`, completed: i >= 143,
+      set_key: `set_${i % CLINICS.length}`, set_label: CLINICS[i % CLINICS.length] }));
+    const { ctx, page } = await boot(b, { width: 1366, height: 768 });
+    await ctx.route("**/api/cases", (r) => r.fulfill(J({ cases: full })));
+    await ctx.route("**/api/cases/topics", (r) => r.fulfill(J({ topics: CLINICS.map((label, i) => ({ set_key: `set_${i}`, label, total: 7, completed: 0 })) })));
+    await open(page);
+    await onLaptops(page, async (at) => {
+      const board = (await page.locator(T("board")).innerText()).replace(/\s+/g, " ");
+      const clipped = await cut(page, ".wr-board"), doored = await covered(page, ".wr-board", ".wr-door");
+      check(/143 waiting/i.test(board) && !clipped.length && !doored.length, `full clinic ${at}: the board reads whole, clear of the door`, [board, ...clipped, ...doored].join(" | "));
+      const p = await page.evaluate(() => {
+        const seat = document.querySelector('[data-testid="seat"][data-picked]'), top = document.querySelector('[data-testid="counter"]').getBoundingClientRect().top;
+        const low = (e) => Math.round(e.getBoundingClientRect().bottom - top);
+        return { eyes: [...seat.querySelectorAll(".pt-pt__eye")].map(low), num: low(seat.querySelector(".wr-ticket__num")) };
+      });
+      check(p.eyes.length === 2 && [...p.eyes, p.num].every((y) => y <= 0), `full clinic ${at}: the picked patient's face and number are clear of the counter`, JSON.stringify(p));
+    });
     await ctx.close();
   }
 } finally {

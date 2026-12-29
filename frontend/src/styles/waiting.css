@@ -814,11 +814,45 @@
 .wr-callkey svg { width: 26px; height: 26px; }
 .wr-callkey:disabled .gm-key__face { filter: saturate(0.4); }
 
+/* ── A small laptop (1366 and 1280 px wide): a slimmer eye and slimmer digits, so the board holds
+      a three-digit count and the clinic's name whole. ── */
+@media (max-width: 1400px) and (min-width: 701px) and (pointer: fine) {
+  .wr-chart__body { grid-template-columns: minmax(0, 1fr) 180px minmax(0, 1fr); column-gap: var(--ct-space-4); }
+  .wr-board { column-gap: var(--ct-space-3); padding-inline: var(--ct-space-4); }
+  .wr-board__num { font-size: var(--ct-size-44); }
+}
+
+/* ── A short laptop window (what a browser's own bars leave of 768 or 720 px): the wall and the
+      counter tighten, so there is always a patient in the hall. ── */
+@media (max-height: 800px) and (min-width: 701px) and (pointer: fine) {
+  .wr-signs__track { padding: 14px var(--gm-pad) 8px; }
+  .wr-sign__plate { min-height: 42px; }
+  .wr-chart__head { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--ct-space-4); width: 0; min-width: 100%; min-height: 38px; }
+  .wr-chart__body { grid-template-columns: minmax(0, 1fr) 180px minmax(0, 1fr); column-gap: var(--ct-space-4); }
+  .wr-pick { height: 240px; }
+}
+@media (max-height: 740px) and (min-width: 701px) and (pointer: fine) {
+  .wr-signs__track { padding-block: 12px 4px; }
+  .wr-sign__plate { min-height: 40px; }
+  .wr-wall { padding-block: 2px var(--ct-space-2); }
+  .wr-chart { gap: 6px; padding-block: 6px var(--ct-space-2); }
+  .wr-chart__body { grid-template-columns: minmax(0, 1fr) 162px minmax(0, 1fr); row-gap: 6px; }
+  .wr-part { min-height: 36px; padding-block: 2px; }
+  .wr-board { padding-block: var(--ct-space-1); }
+  .wr-counter { padding-block: 14px 10px; }
+  .wr-iris { height: 76px; }
+  .wr-iris img { width: 112px; height: 112px; }
+  .wr-bubble { bottom: 92px; }
+  .wr-callkey { margin-top: var(--ct-space-1); }
+  .wr-callkey .gm-key__face { min-height: 54px; }
+  .wr-call,
+  .wr-mode { padding-top: var(--ct-space-1); }
+}
+
 /* ── A laptop window too narrow for the door: the chart and the board share the wall. ── */
-@media (max-width: 1180px) and (pointer: fine) {
+@media (max-width: 1260px) and (pointer: fine) {
   .wr-wall { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "chart board" "chart kiosk"; }
   .wr-door { display: none; }
-  .wr-chart__body { grid-template-columns: minmax(0, 1fr) 200px minmax(0, 1fr); column-gap: var(--ct-space-4); }
   .wr-counter { grid-template-columns: 96px minmax(0, 1fr) auto auto; gap: var(--ct-space-3); }
   .wr-iris img { width: 104px; height: 104px; }
   .wr-mode p { white-space: normal; text-align: center; max-width: 20ch; }
@@ -1085,6 +1119,13 @@
 .wr[data-shut] .wr-board { width: 420px; align-self: center; }
 .wr[data-shut] .wr-door { width: 150px; height: 200px; }
 .wr[data-shut] .wr-hall { display: grid; align-content: start; justify-items: center; padding-top: 28px; overflow: visible; }
+/* A short laptop window: a lower wall, so the card's key is on the first screen. */
+@media (max-height: 740px) and (min-width: 701px) and (pointer: fine) {
+  .wr[data-shut] .wr-wall { min-height: 156px; padding-top: 6px; }
+  .wr[data-shut] .wr-board { padding-block: var(--ct-space-3); }
+  .wr[data-shut] .wr-door { height: 146px; }
+  .wr[data-shut] .wr-hall { padding-top: 14px; }
+}
 @media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
   .wr[data-shut] .wr-wall { display: block; min-height: 0; padding: 6px 0 14px; }
   .wr[data-shut] .wr-door { display: none; }
