@@ -167,7 +167,7 @@ assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 1338, practice: t
 assert.deepStrictEqual([[6, 10], [10, 10], [5, 10], [0, 10], [3, 5], [1, 2], [0, 0]].map(([r, n]) => roundPassed(r, n)),
   [true, true, false, false, true, false, false]);
 
-// 12) Iris says what just happened, in words, and names the burst at the old counts.
+// 13) Iris says what just happened, in words, and names the burst at the old counts.
 {
   const say = (combo, correct) => hostLine({ phase: "verdict", correct, combo, idx: 3, total: 10 });
   assert.match(say(2, true), /DOUBLE UP/);

@@ -137,7 +137,9 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
     };
     count();
     const sized = new ResizeObserver(count);
-    sized.observe(round);
+    // The board and the answers too: the board settles to its height after it turns, inside a round
+    // that stays the same size, and the count went stale.
+    for (const el of [round, ...round.querySelectorAll(".fc-board, .fc-answers")]) sized.observe(el);
     round.addEventListener("scroll", count, { capture: true, passive: true }); // the answers' own scroller too
     return () => { sized.disconnect(); round.removeEventListener("scroll", count, { capture: true }); };
   }, [face, s.phase, multi]);
