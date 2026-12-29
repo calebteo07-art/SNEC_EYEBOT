@@ -93,7 +93,8 @@ for (const [path, who] of ROUTES) {
   await p.waitForSelector(".gm", { timeout: 25000 });
   const tight = await p.evaluate(async () => {
     const family = getComputedStyle(document.querySelector(".gm")).getPropertyValue("--ct-font-display");
-    const loaded = await document.fonts.load(`700 100px ${family}`, "n V");
+    // Our face alone: the stand-in after it is the machine's Arial, and Linux has none to load.
+    const loaded = await document.fonts.load(`700 100px ${family.split(",")[0]}`, "n V");
     const el = document.body.appendChild(document.createElement("span"));
     const width = (t) => { el.textContent = t; return el.getBoundingClientRect().width; };
     const out = loaded.length ? [] : ["the display face did not load"];
