@@ -295,13 +295,19 @@ for (const [tag, vp, touch] of [["laptop", { width: 1440, height: 900 }, false],
    own row, clear of the explanation; ALL ABOARD is on the screen without scrolling; and with the
    page scrolled to its end, the key covers nothing I still have to read. The heights are what a
    phone browser's own bars leave, as well as the whole screen. ── */
+const DROPS = [
+  "Instil the drops now, and tell the doctor if her eye turns painful later",
+  "Hold the drops, write down what she said, and ask the doctor to decide",
+  "Measure the visual acuity of each eye first, then dilate her as planned",
+  "Dilate only the right eye, because the left eye is the one with a laser",
+];
 for (const [tag, vp] of [["phone 390x844", { width: 390, height: 844 }], ["phone in Safari 390x664", { width: 390, height: 664 }],
   ["phone in Chrome 360x612", { width: 360, height: 612 }], ["small phone in Safari 375x553", { width: 375, height: 553 }],
   ["phone on its side 844x390", { width: 844, height: 390 }], ["laptop 1366x768", { width: 1366, height: 768 }]]) {
-  const s = await station(b, { viewport: vp, touch: vp.width < 1000, answer: { correct: false, correct_answer: LONG[1],
+  const s = await station(b, { viewport: vp, touch: vp.width < 1000, answer: { correct: false, correct_answer: DROPS[1],
     feedback: "A history of raised pressure or laser may mean narrow angles. Dilating a narrow angle can trigger acute angle closure, so the doctor decides before any drop goes in. Record what she said and who you told." } });
   await s.ctx.route("**/api/checkin/question", (r) => r.fulfill(J({
-    question_id: "OA-LONG", topic: "Pupil dilation", options: LONG,
+    question_id: "OA-LONG", topic: "Pupil dilation", options: DROPS,
     question: "Before you instil tropicamide 1% for a dilated fundus examination, a 71-year-old patient tells you that she had \"high pressure and a laser\" in the left eye years ago. What do you do first?",
   })));
   await open(s);
@@ -322,6 +328,14 @@ for (const [tag, vp] of [["phone 390x844", { width: 390, height: 844 }], ["phone
   check((await s.page.textContent(".ci-led")).trim() === `Not gate ${"ABCD"[LANE.wrong]}`, `${tag}: the board says which gate I took, whatever is below the screen`);
   const landed = await at();
   check(!landed.stamped, `${tag}: the stamp has its own row, clear of the explanation`);
+  const line = await s.page.evaluate(() => {
+    const top = document.querySelector(".ci-map__scroll").getBoundingClientRect().top;
+    const chips = [...document.querySelectorAll(".ci-map__chips > *")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+    const train = document.querySelector("[data-train]").getBoundingClientRect();
+    return { roof: Math.round(train.top - top), under: chips.some((r) => r.left < train.right && r.right > train.left && r.bottom > train.top + 1),
+      flat: [...document.querySelectorAll(".ci-st__dot")].filter((d) => { const r = d.getBoundingClientRect(), p = d.parentElement.querySelector(".ci-st__plate")?.getBoundingClientRect(); return p && p.top < r.bottom + 4; }).length };
+  });
+  check(line.roof >= 0 && !line.under && line.flat === 0, `${tag}: the train and every station on the line are whole`, JSON.stringify(line));
   check(landed.onScreen, `${tag}: after a long question ALL ABOARD is on the screen`, JSON.stringify(landed.key));
   await s.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await s.page.waitForTimeout(200);
