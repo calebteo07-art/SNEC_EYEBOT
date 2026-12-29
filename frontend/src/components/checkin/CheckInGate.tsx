@@ -29,7 +29,7 @@ interface Question { question: string; topic: string; options: string[]; questio
 interface Result { correct: boolean; answer: string; feedback: string }
 type Phase = "status" | "loading" | "failed" | "question" | "sending" | "answered";
 
-const POSES = { ask: "/brand/iris.png", right: "/brand/poses/cheer.webp", wrong: "/brand/poses/wave.webp" };
+const POSES = { ask: "/brand/iris.png", right: "/brand/poses/groove.webp", wrong: "/brand/poses/wave.webp" };
 const letter = (i: number) => String.fromCharCode(65 + i);
 const reducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches ||

@@ -357,7 +357,7 @@ glow or glass blur. **No sunburst, halftone or speed stripes** (my call: tacky).
   - When editing, a small WEARING plate with a thumbnail of the saved look sits at the stage's
     top, at every size, so the saved look and the pick are both always findable.
 - **Iris.** `brand/iris.png` sits in the stage's corner; her line is in a comic speech bubble on
-  a solid plate (I kept the bubble). `brand/poses/cheer.webp` replaces her on save. She is never
+  a solid plate (I kept the bubble). `brand/poses/groove.webp` replaces her on save (*2026-12-29:* it was `cheer.webp`, which was not our Iris: a green, wrinkled body on a baked shadow. That file is gone, and a cheer is the groove pose everywhere). She is never
   redrawn, recoloured or rotated; she moves by translation only.
 - **The roster.** A chamfered console in toy material holds:
   - the page's one `<h1>`, "Choose your look", with the rule line; on a laptop, also a mono
@@ -552,7 +552,7 @@ Under reduced motion it is one static frame: LOCKED IN, the cheer, the door clos
 - **Budget.** Image bytes before the first interaction stay under 1 MB: the backdrop for the
   current orientation, one group's 256 px set, `iris.png` and the stage tile.
 - **No layout shift.** Every `<img>` has its width and height; the stage waits for `img.decode()`
-  before it scans a look in, and a newer pick cancels a stale decode; `cheer.webp` is preloaded
+  before it scans a look in, and a newer pick cancels a stale decode; `groove.webp` is preloaded
   after the first pick. Layout shift is 0.
 - **While loading.** The console reads "Loading looks…" and the turntable is empty. The roster
   shows once the open group's visible slot images have decoded. Any slot not yet decoded shows an
@@ -600,7 +600,7 @@ Under reduced motion it is one static frame: LOCKED IN, the cheer, the door clos
   stage's floor and the console's side calm.
 - **Code-drawn:** everything else, including the turntable, console, slots, banner, cursor and
   glyphs.
-- **Existing rasters:** the tiles, `iris.png` and `poses/cheer.webp`.
+- **Existing rasters:** the tiles, `iris.png` and `poses/groove.webp`.
 
 **Files.**
 - A new `components/studio/` (the screen, its parts and `studioLines.ts`) and `styles/studio.css`.
@@ -1814,7 +1814,7 @@ paused in a hidden tab; long iterations, per the Tutor's lesson about `animation
 
 **Art.** No generated image and no model call: the sky, clouds, skyline, trees, viaduct,
 trains, buses, gates and the line are drawn in code (CSS and inline SVG). Reused as is:
-`brand/iris.png`, `brand/poses/cheer.webp`, `brand/poses/wave.webp`. The check-in loads none
+`brand/iris.png`, `brand/poses/groove.webp`, `brand/poses/wave.webp`. The check-in loads none
 of Home's room art.
 
 **States covered.** Loading (the board reads "Today's question is on its way", the lanes are
@@ -2106,7 +2106,7 @@ combo; one new cue for a miss.
 
 **Art.** Everything new is drawn in code: curtains, valance, festoon, backdrop, stage
 lights, hanging stars, boards, the audience, ropes, bulbs, the sign, confetti. Reused as
-they are: the 46 topic photos, Iris (`iris.png` and the wave, groove and cheer poses), the
+they are: the 46 topic photos, Iris (`iris.png` and the wave and groove poses), the
 Lumen coin. **No generated image is needed to build this.**
 Proposed and optional, for a separate yes, never called without one: two more Iris poses in
 the format of `public/brand/poses/*.webp`, anchored to `iris.png` on the flash image model

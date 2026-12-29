@@ -34,7 +34,6 @@ IMAGE_REF = BRAND / "iris.png"
 IMAGE_REFS = (
     IMAGE_REF,
     BRAND / "poses" / "wave.webp",
-    BRAND / "poses" / "cheer.webp",
     BRAND / "poses" / "groove.webp",
 )
 

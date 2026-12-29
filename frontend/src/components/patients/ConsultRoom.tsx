@@ -25,7 +25,7 @@ export type IrisMood = "idle" | "cheer" | "wave";
 
 const IRIS: Record<IrisMood, string> = {
   idle: "/brand/iris.png",
-  cheer: "/brand/poses/cheer.webp",
+  cheer: "/brand/poses/groove.webp",
   wave: "/brand/poses/wave.webp",
 };
 

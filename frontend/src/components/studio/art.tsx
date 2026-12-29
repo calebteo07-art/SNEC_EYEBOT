@@ -5,7 +5,7 @@
 import type { CSSProperties } from "react";
 
 export const IRIS_IMG = "/brand/iris.png";
-export const CHEER_IMG = "/brand/poses/cheer.webp";
+export const CHEER_IMG = "/brand/poses/groove.webp";
 /** The stage's 512 px tile, and the slots' 256 px copy of the same art. */
 export const tileSrc = (ref: string) => `/avatar/tiles/${ref}.webp`;
 export const thumbSrc = (ref: string) => `/avatar/tiles-256/${ref}.webp`;

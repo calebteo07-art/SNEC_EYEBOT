@@ -42,7 +42,7 @@ export type Pose = "wave" | "groove" | "cheer" | "rest";
 const POSE: Record<Pose, string> = {
   wave: "/brand/poses/wave.webp",
   groove: "/brand/poses/groove.webp",
-  cheer: "/brand/poses/cheer.webp",
+  cheer: "/brand/poses/groove.webp",
   rest: "/brand/iris.png",
 };
 

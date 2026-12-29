@@ -15,7 +15,7 @@ export type Mood = "idle" | "wave" | "cheer" | "groove";
 const POSE: Record<Mood, string> = {
   idle: "/brand/iris.png",
   wave: "/brand/poses/wave.webp",
-  cheer: "/brand/poses/cheer.webp",
+  cheer: "/brand/poses/groove.webp",
   groove: "/brand/poses/groove.webp",
 };
 
