@@ -47,7 +47,7 @@ export function PowerCut({ error, inShell = false }: { error: unknown; inShell?:
       {inShell ? <Rods /> : null}
       <div className="lc-front">
         <div className="lc-sign">
-          {inShell ? null : <><i className="lc-rod" /><i className="lc-rod" /></>}
+          {inShell ? null : <><i className="lc-rod" aria-hidden="true" /><i className="lc-rod" aria-hidden="true" /></>}
           <p className="lc-ribbon">{CRASH.ribbon}</p>
           <h1 className="lc-title">{CRASH.title}</h1>
           <p className="lc-line">{path === "/checkin" ? CRASH.checkin : CRASH.line}</p>

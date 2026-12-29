@@ -37,9 +37,9 @@ export function Corridor({ lit = [], out = false, open = null, onPoint }: {
 }) {
   const [here, setHere] = useState(false);
   const on = (r: Room) => !out && lit.includes(r);
-  const door = (r: Room) => (
+  const door = (r: Room, flat = true) => (
     <Door key={r} place={r} lit={on(r)} open={open === r}
-      href={onPoint && on(r) ? PLACES[r].href : undefined} onPoint={(is) => onPoint?.(is ? r : null)} />
+      href={flat && onPoint && on(r) ? PLACES[r].href : undefined} onPoint={(is) => onPoint?.(is ? r : null)} />
   );
   return (
     <div className="lc-hall" data-power={out ? "out" : undefined} data-here={here || undefined} aria-hidden="true">
@@ -55,20 +55,20 @@ export function Corridor({ lit = [], out = false, open = null, onPoint }: {
         <div className="lc-plane lc-end">
           <span className="lc-clock"><b>{out ? "--:--" : "04:04"}</b></span>
           {out ? <><i className="lc-glow" /><span className="lc-beacon"><i /></span></> : null}
-          <span className="lc-end__doors">{(["tutor", "home", "league"] as Room[]).map(door)}</span>
+          <span className="lc-end__doors">{(["tutor", "home", "league"] as Room[]).map((r) => door(r))}</span>
         </div>
         <div className="lc-plane lc-wall lc-wall--l">
           <span className="lc-frame lc-frame--chart"><b>E</b><b>F P</b><b>T O Z</b><b>L P E D</b></span>
-          {door("cards")}
+          {door("cards", false)}
         </div>
         <div className="lc-plane lc-wall lc-wall--r">
           <span className="lc-frame lc-frame--notice">{three.map((i) => <i key={i} />)}</span>
-          {door("patients")}
+          {door("patients", false)}
         </div>
-        {/* On a phone a side door is a sliver at the edge of the glass, and one too steep for
-            the browser to hit: a finger gets a flat strip over it (lost.css shows it there). */}
+        {/* A side door is too thin and too steep to press: its link is a flat strip over it. */}
         {onPoint ? (["cards", "patients"] as Room[]).filter(on).map((r) => (
-          <Link key={r} className="lc-tap" data-place={r} href={PLACES[r].href} tabIndex={-1} />
+          <Link key={r} className="lc-tap" data-place={r} href={PLACES[r].href} tabIndex={-1}
+            onPointerEnter={() => onPoint(r)} onPointerLeave={() => onPoint(null)} />
         )) : null}
         {out ? null : (
           <>

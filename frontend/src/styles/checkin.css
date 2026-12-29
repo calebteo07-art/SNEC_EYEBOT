@@ -166,7 +166,7 @@
 .ci-st--bridged .ci-st__dot, .ci-st--wait .ci-st__dot { background: var(--ct-ink-200); box-shadow: 0 0 0 4px var(--ct-ink-500), 0 0 0 6px var(--gm-ink); }
 .ci-st--bridged .ci-st__dot::after, .ci-st--wait .ci-st__dot::after { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--ct-ink-700); rotate: -40deg; }
 .ci-st--today .ci-st__dot { width: 30px; height: 30px; box-shadow: 0 0 0 6px var(--ci-streak), 0 0 0 8px var(--gm-ink); }
-.ci-st--today .ci-st__dot::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 3px solid var(--ci-streak); opacity: 0; }
+.ci-st--today .ci-st__dot::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 3px solid var(--ci-streak); opacity: 0; pointer-events: none; }
 .ci-st--lit .ci-st__dot { width: 34px; height: 34px; background: var(--ci-streak); box-shadow: 0 0 0 4px var(--ct-white), 0 0 0 7px var(--gm-ink); }
 .ci-st--lit .ci-st__dot::before {
   content: ""; position: absolute; inset: -18px; border-radius: 50%;

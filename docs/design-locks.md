@@ -2891,7 +2891,10 @@ should-fix it raised is fixed. The built screens went to a second reviewer who h
 work, then to another as new to it each time what the last one found was fixed: 7.5/10, 7.5/10,
 then **8/10** with no blockers. The bar to ship was 8. A few of the last one's wording notes went in
 after that score and were not scored again: the check-in crash's line, Iris's lines on Home and at
-check-in, and the streak sheet's gold RELOAD.
+check-in, and the streak sheet's gold RELOAD. So did the paint the craft gate asked for the first
+time it audited these screens: flat colour with white or ink over it where doors, walls and floor
+light had coloured gradients, darker lit signs, tinted lettering on the dark ones, and no outline
+on a sideways phone's red tag.
 
 **Where it lives.** `frontend/src/components/lost/` (`lostModel.ts` holds every word and rule),
 `frontend/src/styles/lost.css`, `src/app/not-found.tsx`, the three `error.tsx` boundaries and
@@ -2984,9 +2987,9 @@ check-in, decks and streak sheet failed; offline on, off, and outside the shell;
    is blue. A sheet is a view of its own: the streak sheet's RELOAD is gold.
 5. Iris never gives a thumbs-up in a failure, and there is never a second Iris on a screen.
 6. The 404's three end doors show whole, with their signs, at 1440x900, 390x844, 740x360 and
-   667x375, and all five doors hit-test to themselves. A door that cannot show whole is left out. On a
-   phone the two side doors are slivers, so each has a flat 44 px strip over it for a finger, and no
-   sign. Each room's key carries a chip of its door's colour.
+   667x375, and all five doors hit-test to themselves. A door that cannot show whole is left out. The
+   two side doors are slivers in perspective, so each one's link is a flat strip standing over it, at
+   least 44 px wide at every size; on a phone they also go without a sign. Each room's key carries a chip of its door's colour.
 7. The primary key is in view without scrolling at those four sizes. One exception: on an upright
    phone the deck wall's slip sits under Tonight's deck, whose START is in view.
 8. The four scenes run at 24 fps or better with the processor slowed 4x. Nothing flashes more than

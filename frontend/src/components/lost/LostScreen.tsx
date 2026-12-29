@@ -35,7 +35,7 @@ export function LostScreen() {
       <Corridor lit={words.lit} open={open} onPoint={setOpen} />
       <div className="lc-front">
         <div className="lc-sign">
-          <i className="lc-rod" /><i className="lc-rod" />
+          <i className="lc-rod" aria-hidden="true" /><i className="lc-rod" aria-hidden="true" />
           <p className="lc-ribbon">404</p>
           <h1 className="lc-title">Room not found</h1>
           <p className="lc-line">{words.line}</p>

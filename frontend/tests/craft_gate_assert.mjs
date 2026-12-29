@@ -228,7 +228,8 @@ CRAFT_STATES.push(
   { route: "/cases", state: "failed", enter: shows("cases-failed"), expects: /\/api\/cases$/, setup: (ctx) => ctx.route("**/api/cases", down) },
   { route: "/cases", state: "empty", enter: shows("cases-empty"), setup: (ctx) => ctx.route("**/api/cases", (r) => r.fulfill(J({ cases: [] }))) },
   { route: "/leaderboard", state: "failed", enter: shows("league-failed"), expects: /\/api\/leaderboard$/, setup: (ctx) => ctx.route("**/api/leaderboard**", down) },
-  { route: "/checkin", state: "failed", enter: shows("checkin-failed"), expects: /\/api\/checkin\/question$/, setup: (ctx) => ctx.route("**/api/checkin/question", down) },
+  // The line animates in first, like the other check-in states: audit it at rest.
+  { route: "/checkin", state: "failed", enter: async (page) => { await shows("checkin-failed")(page); await page.waitForTimeout(600); }, expects: /\/api\/checkin\/question$/, setup: (ctx) => ctx.route("**/api/checkin/question", down) },
   { route: "/admin/no-such-page", state: "staff 404", user: admin, enter: shows("staff-note"), expects: /\/admin\/no-such-page$/ },
 );
 /* The staff room (docs/design-locks.md, "The staff room", 2026-12-16): every /admin route, as an

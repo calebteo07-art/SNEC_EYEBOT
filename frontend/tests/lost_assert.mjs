@@ -132,14 +132,17 @@ const doors = (page) => page.evaluate(() => [...document.querySelectorAll(".lc-h
     const parts = [d.querySelector(".lc-door__sign"), d.querySelector(".lc-door__frame")].map((e) => e.getBoundingClientRect());
     const front = document.querySelector(".lc-sign").getBoundingClientRect();
     const plate = document.querySelector(".lc-front");
-    const panel = getComputedStyle(plate).borderTopWidth !== "0px" || getComputedStyle(plate).borderRightWidth !== "0px" ? plate.getBoundingClientRect() : front;
+    const panel = getComputedStyle(plate).backgroundImage !== "none" ? plate.getBoundingClientRect() : front;
     const cut = (r) => r.left < Math.max(0, hall.left) - 1 || r.right > Math.min(innerWidth, hall.right) + 1 || r.top < -1 || r.bottom > innerHeight + 1;
     const under = (r) => Math.min(r.right, panel.right) - Math.max(r.left, panel.left) > 2 && Math.min(r.bottom, panel.bottom) - Math.max(r.top, panel.top) > 2;
     const f = parts[1];
+    // A side door's link is the flat strip over it, not the door.
+    const link = d.closest("a") ?? d.closest(".lc-hall").querySelector(`.lc-tap[data-place="${d.dataset.place}"]`);
+    const href = link?.getAttribute("href") ?? null;
     const at = document.elementFromPoint(f.left + f.width / 2, f.top + f.height / 2);
     return {
-      place: d.dataset.place, end: !!d.closest(".lc-end"), lit: d.hasAttribute("data-lit"), href: d.getAttribute("href"),
-      whole: !parts.some((r) => cut(r) || under(r)), hits: !!at && (d.contains(at) || (!!d.getAttribute("href") && at.closest("a")?.getAttribute("href") === d.getAttribute("href"))), tab: d.getAttribute("tabindex"),
+      place: d.dataset.place, end: !!d.closest(".lc-end"), lit: d.hasAttribute("data-lit"), href,
+      whole: !parts.some((r) => cut(r) || under(r)), hits: !!at && (href ? at.closest("a")?.getAttribute("href") === href : d.contains(at)), tab: link?.getAttribute("tabindex") ?? null,
     };
   }));
 

@@ -83,15 +83,17 @@
 .lc-floor { left: 0; bottom: 0; width: 100%; height: var(--D); overflow: hidden; transform-origin: 50% 100%; transform: translateY(calc(var(--vy) - 100cqh)) perspective(100cqh) translateY(calc(100cqh - var(--vy))) rotateX(90deg); }
 .lc-ceil { left: 0; top: 0; width: 100%; height: var(--D); transform-origin: 50% 0; transform: translateY(var(--vy)) perspective(100cqh) translateY(calc(var(--vy) * -1)) rotateX(-90deg); }
 
-/* Walls: plaster over a wainscot, a handrail between, a skirting at the foot. */
+/* Walls: plaster over a wainscot, a handrail between, a skirting at the foot. Every surface is a
+   flat colour of its own; what lightens or darkens it is white or ink laid over the top. */
 .lc-wall, .lc-end, .lc-set {
+  --rail: color-mix(in oklab, var(--ct-white) 17%, transparent);
+  --line: color-mix(in oklab, var(--ct-white) 36%, transparent);
   background:
-    linear-gradient(var(--lc-line), var(--lc-line)) 0 61.6% / 100% 0.35% no-repeat,
-    linear-gradient(color-mix(in oklab, var(--lc-line) 45%, var(--lc-wall)), color-mix(in oklab, var(--lc-line) 45%, var(--lc-wall))) 0 63.5% / 100% 2.4% no-repeat,
-    linear-gradient(var(--lc-ink), var(--lc-ink)) 0 100% / 100% 2.6% no-repeat,
-    linear-gradient(var(--lc-wall-hi), var(--lc-wall-hi)) 0 100% / 100% 37% no-repeat,
+    linear-gradient(var(--line), var(--line)) 0 61.6% / 100% 0.35% no-repeat,
+    linear-gradient(var(--rail), var(--rail)) 0 63.5% / 100% 2.4% no-repeat,
     var(--lc-wall);
 }
+:is(.lc-wall, .lc-end, .lc-set, .lc-slip__art)::before { content: ""; position: absolute; inset: 64.4% 0 0; background: linear-gradient(var(--lc-ink), var(--lc-ink)) 0 100% / 100% 7.3% no-repeat, var(--lc-wall-hi); }
 /* The light falls off towards the camera and into the far corner. */
 .lc-wall::after { content: ""; position: absolute; inset: 0; background: linear-gradient(in oklab to right, var(--lc-deep), color-mix(in oklab, var(--lc-deep) 0%, transparent) 46%, color-mix(in oklab, var(--lc-deep) 50%, transparent)); pointer-events: none; }
 .lc-wall--r::after { scale: -1 1; }
@@ -135,22 +137,22 @@
   border: 0.12em solid var(--lc-ink);
   border-radius: 0.5em;
   background: var(--lc-off);
-  color: var(--ct-ink-300);
+  color: color-mix(in oklab, var(--lc-line) 40%, var(--ct-white));
   font-size: var(--sign);
   line-height: 1;
   white-space: nowrap;
 }
-.lc-door[data-lit] .lc-door__sign { background: color-mix(in oklab, var(--pl) 78%, var(--lc-ink)); color: var(--ct-white); -webkit-text-stroke: 0.14em var(--lc-ink); paint-order: stroke fill; }
+.lc-door[data-lit] .lc-door__sign { background: color-mix(in oklab, var(--pl) 66%, var(--lc-ink)); color: var(--ct-white); -webkit-text-stroke: 0.14em var(--lc-ink); paint-order: stroke fill; }
 .lc-door__frame { position: relative; display: block; width: var(--fw); height: var(--fh); border: 0.6em solid var(--edge); border-bottom: 0; border-radius: 0.7em 0.7em 0 0; background: var(--lc-ink); box-shadow: 0 0 0 0.24em var(--lc-ink); perspective: 70em; }
 .lc-door__room { position: absolute; inset: 0; overflow: hidden; background: var(--lc-ink); }
-.lc-door[data-lit] .lc-door__room { background: linear-gradient(in oklch to bottom, color-mix(in oklch, var(--pl) 26%, var(--ct-white)) 76%, color-mix(in oklch, var(--pl) 60%, var(--ct-white)) 76%); }
+.lc-door[data-lit] .lc-door__room { background: linear-gradient(transparent 76%, color-mix(in oklab, var(--lc-ink) 22%, transparent) 76%), color-mix(in oklch, var(--pl) 30%, var(--ct-white)); }
 .lc-door__room img { position: absolute; right: -0.4em; bottom: 1em; width: 7.4em; max-width: none; height: auto; }
 .lc-door__leaf {
   position: absolute;
   inset: 0;
   border: 0.22em solid var(--lc-ink);
   border-radius: 0.3em 0.3em 0 0;
-  background: linear-gradient(in oklch to bottom, color-mix(in oklch, var(--leaf) 80%, var(--ct-white)), var(--leaf) 34%, color-mix(in oklch, var(--leaf) 76%, var(--lc-ink)));
+  background: linear-gradient(in oklab to bottom, color-mix(in oklab, var(--ct-white) 20%, transparent), color-mix(in oklab, var(--ct-white) 0%, transparent) 34%, color-mix(in oklab, var(--lc-ink) 0%, transparent) 34%, color-mix(in oklab, var(--lc-ink) 24%, transparent)), var(--leaf);
   transform-origin: 0 50%;
 }
 .lc-door__leaf::before { content: ""; position: absolute; inset: 0.3em 0.35em auto; height: 7em; border-radius: 0.4em 0.4em 1.6em 1.6em; background: linear-gradient(in oklch to bottom, color-mix(in oklch, var(--ct-white) 44%, transparent), color-mix(in oklch, var(--ct-white) 6%, transparent)); }
@@ -160,19 +162,22 @@
 .lc-door__glass img { width: 4.9em; max-width: none; height: 4.9em; object-fit: contain; }
 .lc-door__bar { position: absolute; left: 0.9em; right: 0.9em; top: 10em; height: 1.15em; border: 0.2em solid var(--lc-ink); border-radius: 0.6em; background: var(--ct-ink-400); box-shadow: 0 0.36em 0 color-mix(in oklab, var(--lc-ink) 72%, transparent); }
 .lc-door[data-lit] .lc-door__bar { background: var(--ct-white); }
-.lc-door__plate { position: absolute; left: 0.9em; right: 0.9em; bottom: 0.6em; height: 3em; border: 0.2em solid var(--lc-ink); border-radius: 0.3em; background: linear-gradient(in oklch to bottom, color-mix(in oklch, var(--leaf) 42%, var(--ct-ink-100)) 22%, color-mix(in oklch, var(--leaf) 60%, var(--ct-ink-500)) 22%); }
+.lc-door__plate { position: absolute; left: 0.9em; right: 0.9em; bottom: 0.6em; height: 3em; border: 0.2em solid var(--lc-ink); border-radius: 0.3em; background: linear-gradient(color-mix(in oklab, var(--ct-white) 45%, transparent) 22%, transparent 22%), color-mix(in oklch, var(--leaf) 60%, var(--ct-ink-500)); }
 /* The sign hung on an empty place's door, on its loop of string. */
 .lc-door__tag { position: absolute; left: 50%; top: 9.4em; width: min-content; padding: 0.5em 0.7em; translate: -50% 0; rotate: -4deg; border: 0.12em solid var(--lc-ink); border-radius: 0.3em; background: var(--ct-paper); color: var(--lc-ink); font-size: var(--tag); line-height: 1.05; text-align: center; }
 .lc-door__tag::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 1.6em; height: 1.6em; margin-left: -0.8em; border: 0.12em solid var(--lc-ink); border-width: 0.12em 0 0 0.12em; rotate: 45deg; translate: 0 0.8em; clip-path: polygon(0 0, 100% 0, 0 100%); }
 .lc-door[data-open] .lc-door__leaf { transform: rotateY(-50deg); }
-.lc-tap { display: none; }
+/* A side door is a sliver in perspective, thinner than a finger and too steep for the browser to
+   hit, so its link is a flat strip standing over it. */
+.lc-tap { --in: 0.298; position: absolute; left: calc(50% - var(--W) * var(--in)); bottom: calc((100cqh - var(--vy)) * 0.35); width: max(44px, calc(var(--W) * 0.05)); height: 16em; translate: -50% 0; -webkit-tap-highlight-color: transparent; }
+.lc-tap[data-place="patients"] { left: calc(50% + var(--W) * var(--in)); }
 a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 /* ── The end wall and the side walls. ── */
 .lc-end__doors { display: flex; gap: var(--gap); }
 .lc-clock { position: absolute; left: calc(50% - 11em - var(--gap)); bottom: 27em; translate: -50% 0; }
 .lc-clock b { display: block; padding: 0.1em 0.4em; border: 0.1em solid var(--lc-ink); border-radius: 0.2em; background: color-mix(in oklab, var(--lc-ink) 88%, var(--ct-ink-500)); color: color-mix(in oklab, var(--ct-danger-500) 70%, var(--ct-danger-100)); font: 700 2.5em / 1.2 var(--ct-font-code); font-variant-numeric: slashed-zero tabular-nums; }
-.lc[data-power="out"] .lc-clock b { color: var(--ct-ink-500); }
+.lc[data-power="out"] .lc-clock b { color: color-mix(in oklab, var(--ct-danger-500) 45%, var(--ct-ink-300)); }
 .lc-wall .lc-door { position: absolute; bottom: 0; z-index: var(--ct-z-raised); width: 12em; }
 .lc-wall--l .lc-door { left: 46%; }
 .lc-wall--r .lc-door { right: 46%; }
@@ -190,20 +195,23 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* ── Light on the floor, in the floor's own plane. ── */
 .lc-spill, .lc-pool, .lc-redpool, .lc-link, .lc-shadow { position: absolute; }
 .lc-spill {
-  --to: to bottom;
+  --mid: 0 0 26%;   /* how far each brighter step reaches from the door */
+  --near: 0 0 54%;
   top: 0;
   left: 50%;
   width: 16em;
   height: 21em;
   margin-left: -8em;
-  background: linear-gradient(in oklab var(--to), color-mix(in oklab, var(--pl) 66%, transparent) 0 46%, color-mix(in oklab, var(--pl) 34%, transparent) 46% 74%, color-mix(in oklab, var(--pl) 16%, transparent) 74%);
+  background: color-mix(in oklab, var(--pl) 16%, transparent);
   clip-path: polygon(19% 0, 81% 0, 100% 100%, 0 100%);
 }
+.lc-spill::before, .lc-spill::after { content: ""; position: absolute; inset: var(--mid); background: color-mix(in oklab, var(--pl) 21%, transparent); }
+.lc-spill::after { inset: var(--near); background: color-mix(in oklab, var(--pl) 48%, transparent); }
 .lc-spill[data-place="tutor"] { left: calc(50% - 11em - var(--gap)); }
 .lc-spill[data-place="league"] { left: calc(50% + 11em + var(--gap)); }
 .lc-spill:is([data-place="cards"], [data-place="patients"]) { top: auto; bottom: calc(46% - 4em); width: 22em; height: 20em; margin: 0; }
-.lc-spill[data-place="cards"] { --to: to right; left: 0; clip-path: polygon(0 20%, 100% 0, 100% 100%, 0 80%); }
-.lc-spill[data-place="patients"] { --to: to left; left: auto; right: 0; clip-path: polygon(0 0, 100% 20%, 100% 80%, 0 100%); }
+.lc-spill[data-place="cards"] { --mid: 0 26% 0 0; --near: 0 54% 0 0; left: 0; clip-path: polygon(0 20%, 100% 0, 100% 100%, 0 80%); }
+.lc-spill[data-place="patients"] { --mid: 0 0 0 26%; --near: 0 0 0 54%; left: auto; right: 0; clip-path: polygon(0 0, 100% 20%, 100% 80%, 0 100%); }
 .lc-pool { left: 50%; bottom: calc(var(--zi) - 13em); width: 26em; height: 26em; margin-left: -13em; border-radius: 50%; background: radial-gradient(circle closest-side, var(--lc-lit3) 0 46%, var(--lc-lit2) 46.5% 73%, var(--lc-lit1) 73.5% 99%, transparent 100%); }
 .lc-redpool { left: 50%; top: -6em; width: 60em; height: 60em; margin-left: -30em; border-radius: 50%; background: radial-gradient(circle closest-side, color-mix(in oklab, var(--ct-danger-500) 40%, transparent) 0 36%, color-mix(in oklab, var(--ct-danger-500) 24%, transparent) 36.4% 66%, color-mix(in oklab, var(--ct-danger-500) 12%, transparent) 66.4% 100%); }
 .lc-shadow { left: 50%; bottom: calc(var(--zi) - 1.4em); width: 8em; height: 3em; margin-left: -4em; border-radius: 50%; background: color-mix(in oklab, var(--lc-ink) 58%, transparent); }
@@ -299,7 +307,7 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* Each room's key carries a chip of its own door's colour. */
 .lc-way:not([data-gold]) img { padding: 2px; border-radius: 7px; background: color-mix(in oklab, var(--pl) 62%, var(--ct-white)); box-shadow: 0 0 0 2px var(--lc-ink); }
 .lc-foot:not(.lc-keys) { display: grid; justify-items: center; gap: 12px; width: 100%; }
-.lc-ref { margin: 0; color: var(--ct-ink-300); font: 400 var(--ct-size-14) / 1.3 var(--ct-font-text); }
+.lc-ref { margin: 0; color: var(--ct-brand-200); font: 400 var(--ct-size-14) / 1.3 var(--ct-font-text); }
 .lc-ref b { color: var(--ct-white); }
 :is(.lc-ref, .lc-note__ref) b { font-family: var(--ct-font-code); font-weight: 700; font-variant-numeric: slashed-zero; }
 
@@ -314,15 +322,15 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   width: 100%;
   max-width: 920px;
   overflow: clip;
-  /* The lip is the border's own foot, not a shadow: a shadow under a rounded corner leaves a
-     pale hairline between the two on a light floor. */
+  /* The lip is the border's own foot and a strip of ink painted above it, not a shadow under the
+     card: that leaves a pale hairline round the corners on a light floor. */
   border: 3px solid var(--lc-ink);
-  border-bottom-width: 10px;
+  border-bottom-width: 5px;
   border-radius: var(--ct-radius-lg);
-  background: var(--lc-plate);
+  background: linear-gradient(var(--lc-ink), var(--lc-ink)) 0 100% / 100% 5px no-repeat, var(--lc-plate);
   text-align: center;
 }
-.lc-card__art { position: relative; height: 236px; overflow: hidden; border-bottom: 3px solid var(--lc-ink); background: var(--lc-wall); }
+.lc-card__art { position: relative; height: 236px; overflow: hidden; background: var(--lc-wall); }
 .lc-set { position: absolute; inset: 0 0 var(--fl); font-size: var(--u); }
 .lc-set > .lc-motes { left: 70%; }
 .lc-set__floor { position: absolute; left: 0; right: 0; top: 100%; height: var(--fl); background: var(--lc-wall-lo); }
@@ -355,14 +363,15 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .lc-set__iris { --huh: calc(var(--iw) * 0.12); position: absolute; left: 70%; bottom: calc(var(--fl) * -0.5 - var(--iw) * 0.112); width: var(--iw); margin-left: calc(var(--iw) / -2); }
 .lc-card[data-here] .lc-set__iris::before { content: ""; position: absolute; left: 21%; bottom: 7.5%; width: 58%; height: 8%; border-radius: 50%; background: color-mix(in oklab, var(--lc-ink) 62%, transparent); }
 .lc-set__iris .lc-huh { left: 77%; bottom: 73%; font-size: var(--huh); }
+.lc-card__art + .lc-say { background: linear-gradient(var(--lc-ink), var(--lc-ink)) 0 0 / 100% 3px no-repeat; }
 .lc-say { display: grid; align-content: center; justify-items: center; gap: var(--ct-space-2); padding: var(--ct-space-4) var(--ct-space-4) var(--ct-space-5); }
 .lc-kicker { margin: 0; color: var(--ct-brand-200); font: 700 var(--ct-size-14) / 1 var(--ct-font-display); letter-spacing: 0.08em; text-transform: uppercase; }
 .lc-card .lc-title { font-size: var(--ct-size-32); -webkit-text-stroke-width: 6px; filter: drop-shadow(0 3px 0 var(--lc-ink)); }
 .lc-card .lc-line { max-width: 38ch; font-size: var(--ct-size-16); }
 .lc-card .lc-keys { margin-top: var(--ct-space-2); }
 @container lc-card (min-width: 540px) {
-  .lc-card__art { position: absolute; inset: 0 auto 0 0; width: 52%; height: auto; border-bottom: 0; box-shadow: 3px 0 0 var(--lc-ink); }
-  .lc-card .lc-say { min-height: 252px; margin-left: 52%; }
+  .lc-card__art { position: absolute; inset: 0 auto 5px 0; width: 52%; height: auto; border-bottom-left-radius: calc(var(--ct-radius-lg) - 3px); box-shadow: 3px 0 0 var(--lc-ink); }
+  .lc-card .lc-say { min-height: 252px; margin-left: 52%; background: none; }
 }
 @container lc-card (min-width: 820px) {
   .lc-card__art { --fl: 40px; --ph: 25px; --iw: 160px; --u: 11px; width: 55%; }
@@ -383,8 +392,9 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .lc-hang > .lc-card { position: relative; }
 
 /* ── The slip: the dark door and the words, on a screen Iris already stands in. ── */
-.lc-slip { position: relative; container: lc-slip / inline-size; align-self: start; width: 100%; overflow: clip; border: 3px solid var(--lc-ink); border-bottom-width: 9px; border-radius: var(--ct-radius-lg); background: var(--lc-plate); }
-.lc-slip__art { --u: 6.4px; position: absolute; inset: 0 auto 0 0; width: 116px; overflow: hidden; box-shadow: 3px 0 0 var(--lc-ink); background: linear-gradient(var(--lc-line), var(--lc-line)) 0 60% / 100% 1px no-repeat, linear-gradient(transparent 60%, var(--lc-wall-hi) 60%), var(--lc-wall); font-size: var(--u); }
+.lc-slip { position: relative; container: lc-slip / inline-size; align-self: start; width: 100%; overflow: clip; border: 3px solid var(--lc-ink); border-bottom-width: 5px; border-radius: var(--ct-radius-lg); background: linear-gradient(var(--lc-ink), var(--lc-ink)) 0 100% / 100% 4px no-repeat, var(--lc-plate); }
+.lc-slip__art { --u: 6.4px; position: absolute; inset: 0 auto 4px 0; width: 116px; border-bottom-left-radius: calc(var(--ct-radius-lg) - 3px); overflow: hidden; box-shadow: 3px 0 0 var(--lc-ink); background: var(--lc-wall); font-size: var(--u); }
+.lc-slip__art::before { inset: 60% 0 0; background: var(--lc-wall-hi); box-shadow: 0 -1px 0 var(--lc-line); }
 .lc-slip__art .lc-set__floor { top: auto; bottom: 0; height: 14px; box-shadow: 0 -3px 0 var(--lc-ink); }
 .lc-slip__art .lc-set__shade { inset: 0; }
 /* Her torch, held just out of the picture: only its head and its light are in it. */
@@ -435,7 +445,8 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   background-size: 9px 9px, 13px 13px, 17px 11px;
   box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--sr-cork-dk) 70%, transparent), 0 var(--ct-edge-md) 0 color-mix(in oklab, var(--sr-wall-lo) 80%, var(--ct-ink-500));
 }
-.lc-note { position: relative; display: grid; gap: 10px; width: min(460px, 100%); padding: 30px 32px 24px; border-radius: 3px; background: var(--ct-white); box-shadow: 0 4px 0 color-mix(in oklch, var(--sr-cork-dk) 75%, transparent); color: var(--ct-ink-950); }
+.lc-note { position: relative; display: grid; gap: 10px; width: min(460px, 100%); padding: 30px 32px 24px; border-radius: 3px; background: var(--ct-white); color: var(--ct-ink-950); }
+.lc-note::after { content: ""; position: absolute; inset: 100% 0 auto; height: 4px; background: color-mix(in oklch, var(--sr-cork-dk) 75%, transparent); }
 .lc-note::before { content: ""; position: absolute; top: -4px; left: -20px; width: 76px; height: 20px; rotate: -36deg; background: var(--sr-tape); box-shadow: inset 0 0 0 1px var(--sr-tape-edge); }
 .lc-note h1 { margin: 0; font-size: var(--ct-size-24); font-weight: 800; line-height: 1.25; text-wrap: balance; }
 .lc-note p { margin: 0; color: var(--ct-ink-800); font-size: var(--ct-size-16); line-height: 1.5; }
@@ -475,8 +486,7 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 @media (pointer: coarse) and (orientation: portrait), (max-width: 700px) and (pointer: fine), (max-width: 700px) and (min-height: 521px) {
   .lc-hall { --W: clamp(100cqw, 79cqh, 140cqw); --D: 104cqh; --zi: 36cqh; --vy: 55cqh; --em: min(2.4cqh, calc(var(--W) * 0.0234)); --gap: 2.2em; bottom: 84px; }
   .lc[data-doors] .lc-hall { bottom: 160px; }
-  .lc-tap { position: absolute; top: 54cqh; left: calc(50% - var(--W) * 0.31 - 22px); display: block; width: 44px; height: 32cqh; -webkit-tap-highlight-color: transparent; }
-  .lc-tap[data-place="patients"] { left: auto; right: calc(50% - var(--W) * 0.31 - 22px); }
+  .lc-tap { --in: 0.314; }
   /* A side door's name is squeezed past reading here, so it goes without: the keys have the names. */
   .lc-wall .lc-door__sign { visibility: hidden; }
   .lc-stand--iris { --near: 1.12em; font-size: var(--near); }
@@ -533,10 +543,8 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .lc-hall { --vy: 56cqh; --em: min(2.9cqh, calc(var(--W) * 0.0234)); --gap: 2.2em; left: 46%; }
   :is(.lc-stand--wet, .lc-shadow--wet, .lc-clock, .lc-rod, .lc-rods) { display: none; }
   .lc-wall .lc-door__sign { visibility: hidden; }
-  .lc-tap { position: absolute; top: 44cqh; left: calc(50% - var(--W) * 0.3 - 22px); display: block; width: 44px; height: 39cqh; -webkit-tap-highlight-color: transparent; }
-  .lc-tap[data-place="patients"] { left: auto; right: calc(50% - var(--W) * 0.3 - 22px); }
-  .lc-front { justify-content: center; gap: 12px; width: 46%; min-height: var(--screen, 100dvh); margin: 0; padding: 26px 14px 14px; border-width: 0 3px 0 0; border-radius: 0; box-shadow: none; }
-  .lc-ribbon { position: static; translate: none; font-size: var(--ct-size-16); }
+  .lc-front { justify-content: center; gap: 12px; width: 46%; min-height: var(--screen, 100dvh); margin: 0; padding: 26px 14px 14px; border: 0; border-radius: 0; background: linear-gradient(var(--lc-ink), var(--lc-ink)) 100% 0 / 3px 100% no-repeat, var(--lc-plate); box-shadow: none; }
+  .lc-ribbon { position: static; translate: none; font-size: var(--ct-size-16); -webkit-text-stroke-width: 0; }
   .lc-front .lc-title { font-size: var(--ct-size-24); -webkit-text-stroke-width: 6px; }
   .lc-front .lc-line { font-size: var(--ct-size-14); }
   .lc[data-doors] .lc-keys { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
@@ -546,8 +554,9 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .lc-keys .gm-key__face { min-height: 40px; padding: 0 10px; }
   .lc[data-power="out"] .lc-wall .lc-door { display: none; }
   .lc--shell .lc-hall { --vy: 58cqh; --W: 80cqw; left: 0; }
+  .lc--shell .lc-frame { display: none; } /* the sign stands over it */
   .lc--shell .lc-hall .lc-room { left: 72%; }
-  .lc--shell .lc-front { width: 50%; min-height: calc(100dvh - 76px); margin: 0; border-width: 3px; border-radius: var(--ct-radius-lg); }
+  .lc--shell .lc-front { width: 50%; min-height: calc(100dvh - 76px); margin: 0; border: 3px solid var(--lc-ink); border-radius: var(--ct-radius-lg); background: var(--lc-plate); }
   .lc-card { --iw: 104px; --u: 7.2px; }
   .lc-card__art { --fl: 28px; --ph: 18px; --iw: 104px; --u: 7.2px; }
   .lc-card .lc-say { gap: 8px; min-height: 208px; padding: 12px; }
