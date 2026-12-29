@@ -41,7 +41,7 @@ function ring(big: boolean) {
       })}
       {big ? steps(0, 360, 30).map((a) => {
         const [x, y] = polar(a, 457);
-        return <text key={a} className="tr-num" x={x} y={Number(y) + 7} fontSize="21" fill={blue(100)}>{a % 180}</text>;
+        return <text key={a} className={Number(y) > 380 ? "tr-num tr-low" : "tr-num"} x={x} y={Number(y) + 7} fontSize="21" fill={blue(100)}>{a % 180}</text>;
       }) : null}
       <path d="M-365-183A408 408 0 0 1-183-365" fill="none" stroke={WHITE} strokeWidth="7" strokeLinecap="round" opacity=".85" />
     </svg>

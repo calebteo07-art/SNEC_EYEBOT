@@ -130,6 +130,7 @@ button.tr-lens { cursor: pointer; touch-action: manipulation; }
 .tr-tape { fill: color-mix(in oklab, var(--ct-lumen-100) 80%, var(--ct-white)); }
 .tr-tick { position: absolute; z-index: calc(var(--ct-z-base) + 2); left: var(--cx); top: calc(var(--cy) + var(--r) * 0.63); translate: -50% 0; width: max(268px, calc(380 * var(--u))); padding: calc(12 * var(--u)) calc(18 * var(--u)) calc(13 * var(--u)); border: max(3px, calc(4 * var(--u))) solid var(--ink); border-radius: calc(14 * var(--u)); background: var(--ct-white); box-shadow: 0 calc(7 * var(--u)) 0 var(--ink); color: var(--ct-ink-950); text-align: center; font: 500 max(var(--ct-size-16), calc(19 * var(--u)))/1.3 var(--ct-font-text); }
 .tr-tick b { display: block; font: 700 max(var(--ct-size-16), calc(23 * var(--u)))/1.2 var(--ct-font-display); }
+.tr[data-stop="turn"] .tr-low { display: none; } /* the ticket hangs over these */
 
 /* A small landscape screen: the line about the wait goes under the keys, not down their side. */
 @media (min-aspect-ratio: 1/1) and (max-width: 1140px) and (min-height: 521px) {
@@ -176,27 +177,31 @@ button.tr-lens { cursor: pointer; touch-action: manipulation; }
   /* No photo, so the card is as tall as its words: the round rim never cuts its corners. */
   .tr { --card-pic: none; } .tr-card__pic { display: none; } .tr-card { justify-content: center; height: fit-content; min-height: 42cqw; margin-block: auto; top: 17cqw; bottom: 19cqw; left: 8cqw; right: 8cqw; }
   .tr-talk { font-size: var(--ct-size-19); line-height: 1.2; padding: 8px 10px 10px 13px; }
+  .tr-tick { bottom: calc(var(--h) - var(--cy) - var(--r) * 1.25 + 30px); }
 }
 /* Too short to stack it all: the place's name moves to the empty corner beside the window. */
 @media (max-aspect-ratio: 1/1) and (max-height: 700px), (max-width: 480px) and (max-height: 700px), (max-height: 300px) {
-  .tr { --top: 58px; --words: 74px; --name: 0px; }
+  .tr { --top: 58px; --words: 74px; --name: 0px; } .tr[data-n="4"] { --need: 230px; }
   .tr-place { z-index: calc(var(--ct-z-base) + 2); top: 66px; } .tr-plate { padding: 6px 14px 5px 24px; } .tr-plate h2 { font-size: var(--ct-size-19); -webkit-text-stroke-width: 4px; }
   .tr-plate small { left: 22px; top: calc(100% + 1px); padding: 3px 8px; font-size: var(--ct-size-14); }
   .tr-card { top: 14cqw; bottom: 16cqw; left: 6cqw; right: 6cqw; }
   .tr-shelf { top: calc(var(--iy) + 52px); } .tr-keys, .tr-keys[data-n="4"] { top: calc(var(--iy) + 62px); bottom: 8px; gap: 6px; }
 }
-/* Zoomed until almost nothing fits: it scrolls instead, with Iris's words and the keys first and
- * the window under them. */
-@media (max-height: 300px) {
-  .tr { --r: min(43vw, 138px); --h: calc(var(--iy) + 96px + var(--need) + var(--r) * 2.5); --iy: 100px; --cy: calc(var(--iy) + 88px + var(--need) + var(--r) * 1.25); }
-  .tr-shelf { display: none; }
-  .tr-keys, .tr-keys[data-n="4"] { bottom: auto; justify-content: flex-start; }
-  .tr-place { top: calc(var(--cy) - var(--r) * 1.25); }
-}
 @media (max-width: 340px) {
   .tr-lens { left: calc(30px + var(--i) * 50px); }
   .tr { --ir: 34px; --ix: 46px; }
   .tr-talk { left: 96px; font-size: var(--ct-size-16); line-height: 1.15; padding: 7px 9px 9px 12px; }
+  .tr .tr-card p { padding-inline: 6px; }
+}
+/* Zoomed until almost nothing fits: it scrolls instead, with Iris's words and the keys first and
+ * the window under them. */
+@media (max-height: 300px) {
+  .tr { --r: min(43vw, 138px); --h: calc(var(--iy) + 70px + var(--need) + var(--r) * 2.5); --ir: 28px; --ix: 42px; --iy: 92px; --cy: calc(var(--iy) + 62px + var(--need) + var(--r) * 1.25); }
+  .tr-talk { left: 86px; right: 6px; top: calc(var(--iy) - 28px); min-height: 56px; padding: 5px 5px 7px 10px; }
+  .tr-talk::before { top: 16px; } .tr-talk::after { top: 19px; }
+  .tr-shelf { display: none; }
+  .tr-keys, .tr-keys[data-n="4"] { top: calc(var(--iy) + 36px); bottom: auto; justify-content: flex-start; gap: 4px; }
+  .tr-place { top: calc(var(--cy) - var(--r) * 1.25); }
 }
 
 /* ── A phone on its side: the window left, everything you press right ── */
@@ -228,10 +233,10 @@ button.tr-lens { cursor: pointer; touch-action: manipulation; }
 /* The shortest phones on their side: her words take the whole column. */
 @media (min-aspect-ratio: 1/1) and (min-width: 481px) and (min-height: 301px) and (max-height: 345px) {
   .tr-small { display: none; }
-  .tr-talk { left: var(--col); top: 52px; min-height: 44px; padding: 3px 10px 5px; font-size: var(--ct-size-16); } .tr-talk::before, .tr-talk::after { display: none; }
+  .tr-talk { left: var(--col); top: 52px; min-height: 44px; padding: 2px 10px 4px; font-size: var(--ct-size-16); line-height: 1.12; } .tr-talk::before, .tr-talk::after { display: none; }
   .tr-keys, .tr-keys[data-n="4"] { top: 104px; bottom: 4px; gap: 2px; }
   .tr .tr-huge { font-size: var(--ct-size-16); }
-  .tr-card { left: 8cqw; right: 8cqw; top: 12cqw; bottom: 14cqw; } .tr .tr-card p { padding: 2px 8px; } .tr .tr-card .tr-why { line-height: 1.14; } .tr .tr-card p, .tr .tr-card .tr-why, .tr .tr-why b, .tr .tr-board p, .tr .tr-board .tr-me { font-size: var(--ct-size-14); } .tr .tr-board .tr-me { top: 56cqw; left: 9cqw; right: 9cqw; } .tr .tr-board .tr-her { top: 72cqw; left: 17cqw; right: 17cqw; } .tr-board small { display: inline; margin-right: 0.5em; }
+  .tr-card { left: 8cqw; right: 8cqw; top: 15cqw; bottom: 12.5cqw; } .tr .tr-card p { padding: 2px 8px; } .tr .tr-card .tr-why { line-height: 1.14; text-align: center; } .tr .tr-why b { padding-left: 0; text-indent: 0; } .tr .tr-card p, .tr .tr-card .tr-why, .tr .tr-why b, .tr .tr-board p, .tr .tr-board .tr-me { font-size: var(--ct-size-14); } .tr .tr-board .tr-me { top: 56cqw; left: 9cqw; right: 9cqw; } .tr .tr-board .tr-her { top: 72cqw; left: 17cqw; right: 17cqw; } .tr-board small { display: inline; margin-right: 0.5em; }
 }
 
 /* ── Motion: transform and opacity only. Without it, everything above is already the end state. ── */

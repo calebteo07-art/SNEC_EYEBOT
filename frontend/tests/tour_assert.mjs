@@ -429,7 +429,10 @@ async function sizes() {
       await look(p, "1");
       await press(p, "tour-pinhole"); await stop(p, "patients", true); await look(p, "1-sharp");
       await press(p, "tour-next"); await stop(p, "flashcards", false); await look(p, "2");
-      await press(p, "tour-answer-3"); await stop(p, "flashcards", true); await look(p, "2-wrong");
+      for (const [i, name] of [[0, "2-wrong-a"], [1, "2-wrong-b"], [3, "2-wrong"]]) {
+        await press(p, `tour-answer-${i}`); await stop(p, "flashcards", true); await look(p, name);
+        if (i < 3) { await press(p, "tour-lens-0"); await press(p, "tour-lens-1"); await stop(p, "flashcards", false); }
+      }
       await press(p, "tour-lens-0"); await press(p, "tour-lens-1"); await stop(p, "flashcards", false);
       await press(p, `tour-answer-${CARD.right}`); await stop(p, "flashcards", true); await look(p, "2-right");
       await press(p, "tour-next"); await stop(p, "tutor", false); await look(p, "3");
