@@ -1486,6 +1486,10 @@ calls in both modes. What the build settled:
   key and the skip link both up at 553 it is about 36px, and it scrolls. The hint in the field
   is "Type what you say" (to Iris, "Tell Iris how"), so it fits. Checked at 390×664, 360×740 and
   375×553 as well as the sizes above, typed and out loud.
+- **Refined 2026-12-30: a refresh keeps the handover, criterion 6.** The two handover boxes are
+  graded, so what is typed in them is saved with the transcript, the ticks and the clock, and a
+  reload goes back to the handover if that is where I was. The save carries its student: another
+  student signing in on the same tab never sees it. A graded station clears it, as before.
 
 ## Patients, the waiting room (`/cases`), "The clinic waiting room" — LOCKED 2026-12-15
 Approved by me on 2026-12-15 from the mocks, with the eye drawn in code. Replaces the patient list on `competition`; when
@@ -2244,9 +2248,6 @@ change what a card pays); the leaderboard.
   not store is said in words and not drawn.
 - *Drill*: it still pays, but it is not the deck: it wins no star, and it does not count
   towards "Clear 2 decks" on Home.
-- *Criterion 3, the order of tonight's deck*: after a deck asked for by link, the review mix
-  comes next as soon as one card I have answered before is due, tagged "Due today" with the
-  number of cards. The round asks the weakest first. The review poster carries the count.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over

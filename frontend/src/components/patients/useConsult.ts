@@ -87,7 +87,8 @@ export function useConsult(caseId: string) {
   const [station, setStation] = useState<StationData | null>(null);
   const [loadError, setLoadError] = useState<"missing" | "locked" | "api" | null>(null);
   const store = typeof window === "undefined" ? null : window.sessionStorage;
-  const resumed = useRef(readSnapshot(caseId, store)).current;
+  const mine = useRef(user?.studentId ?? "").current; // whose consult this is, for as long as it is on screen
+  const resumed = useRef(readSnapshot(caseId, mine, store)).current;
   const wasResumed = useRef(hasProgress(resumed)).current;
 
   const [messages, setMessagesState] = useState<ChatMessage[]>(() => (resumed?.messages ?? []) as ChatMessage[]);
@@ -163,8 +164,8 @@ export function useConsult(caseId: string) {
   const alive = useRef(true);
 
   // ── The handover and the grade. ──
-  const [findings, setFindings] = useState("");
-  const [recommendation, setRecommendation] = useState("");
+  const [findings, setFindings] = useState(resumed?.findings ?? "");
+  const [recommendation, setRecommendation] = useState(resumed?.recommendation ?? "");
   const [dictating, setDictating] = useState<"findings" | "recommendation" | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -697,9 +698,9 @@ export function useConsult(caseId: string) {
     const first = lockRef.current ? "Hands first: press the step when you have done it."
       : `${talk && speech.canListen ? "Say" : "Type"} hello and begin.`;
     setCard({ who: "iris", name: "Iris", line: wasResumed ? "Welcome back. Carry on where you left off." : `Your patient is ready. ${first}`, note: true });
-    setPhase("yours");
+    setPhase(resumed?.handingOver ? "handover" : "yours");
     syncMic.current();
-  }, [setMicOn, setPhase, speech, station, wasResumed]);
+  }, [resumed, setMicOn, setPhase, speech, station, wasResumed]);
 
   const pressMic = useCallback(() => {
     if (modeRef.current !== "talk") return;
@@ -869,13 +870,16 @@ export function useConsult(caseId: string) {
   useEffect(() => {
     if (!caseId || !stationActive) return;
     writeSnapshot({
-      caseId,
+      caseId, student: mine,
       messages,
       ticked: [...ticked], skipped: [...skipped], autoSteps: [...autoSteps],
       chartDone: [...chartDone], askedDual: [...askedDual],
+      findings, recommendation,
+      // The card before is where a second refresh would find me: it must not forget.
+      handingOver: phase === "handover" || (phase === "before" && !!resumed?.handingOver),
       startedAt: startedAt.current,
     }, store);
-  }, [caseId, store, stationActive, messages, ticked, skipped, autoSteps, chartDone, askedDual]);
+  }, [caseId, mine, store, stationActive, messages, ticked, skipped, autoSteps, chartDone, askedDual, findings, recommendation, phase, resumed]);
 
   useEffect(() => {
     if (!stationActive) return;

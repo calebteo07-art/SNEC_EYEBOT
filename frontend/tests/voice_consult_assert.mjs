@@ -893,6 +893,53 @@ try {
     await ctx.close();
   }
 
+  // ── 8d. A refresh on the handover keeps what was typed, for the student who typed it. ──
+  {
+    const { ctx, page, net } = await boot(b);
+    await start(page);
+    await waitFloor(page, "you");
+    await turn(page, net, "Good morning, may I have your name and NRIC?");
+    await press(page, "end-key");
+    await page.waitForSelector(T("handover"));
+    await page.locator(T("handover-findings")).fill("Painful right eye with haloes since this morning.");
+    await page.locator(T("handover-recommendation")).fill("Escalate to the doc");
+    // Twice: the second one finds me on the card, before START.
+    for (let i = 0; i < 2; i++) {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForSelector(T("consult-before"), { timeout: 30000 });
+    }
+    check(/your handover/i.test(await text(page, "resumed-note")), "after a refresh on the handover the card says it is kept", await text(page, "resumed-note"));
+    await press(page, "start-key");
+    check(await page.waitForSelector(T("handover"), { timeout: 10000 }).then(() => true, () => false), "and carrying on goes back to the handover");
+    const typed = await page.locator(`${T("handover")} textarea`).evaluateAll((els) => els.map((e) => e.value));
+    check(same(typed, ["Painful right eye with haloes since this morning.", "Escalate to the doc"]), "with every word in its own box", JSON.stringify(typed));
+    // The next student opens the same patient in a tab I left open.
+    const other = { ...student, student_id: "S002", full_name: "Second Student" };
+    await ctx.route("**/api/auth/me", (r) => r.fulfill(J(other)));
+    await page.evaluate(() => {
+      const me = JSON.parse(localStorage.getItem("eyebot_user_v1"));
+      localStorage.setItem("eyebot_user_v1", JSON.stringify({ ...me, studentId: "S002", fullName: "Second Student" }));
+    });
+    const mine = await page.evaluate(() => sessionStorage.getItem("eyebot_station_v1_C001"));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(T("consult-before"), { timeout: 30000 });
+    check(/haloes/.test(mine ?? "") && (await page.locator(T("resumed-note")).count()) === 0, "the next student on this computer is offered a fresh consult, not mine");
+    await press(page, "start-key");
+    await waitFloor(page, "you");
+    await press(page, "end-key");
+    await page.waitForSelector(T("handover"));
+    const theirs = await page.locator(`${T("handover")} textarea`).evaluateAll((els) => els.map((e) => e.value));
+    check(same(theirs, ["", ""]), "and never sees a word of my handover", JSON.stringify(theirs));
+    // Mine to finish: graded, and nothing is kept.
+    await page.locator(T("handover-findings")).fill("Nothing abnormal found.");
+    await page.locator(T("handover-recommendation")).fill("Routine.");
+    await press(page, "submit-key");
+    await page.waitForSelector(T("debrief"), { timeout: 10000 });
+    await page.waitForTimeout(300);
+    check((await page.evaluate(() => sessionStorage.getItem("eyebot_station_v1_C001"))) === null, "a graded handover is not kept");
+    await ctx.close();
+  }
+
   // ── 9. The fold, at every size the lock names. ──
   const SIZES = [
     { tag: "phone 390x844", width: 390, height: 844, coarse: true },

@@ -52,7 +52,7 @@ export function Before(p: BeforeProps) {
 
         {p.resumed ? (
           <p className="pt-card__note" data-testid="resumed-note">
-            You were part-way through this consult. Everything said so far, your ticks and the clock are kept.
+            You were part-way through this consult. Everything said so far, your ticks, your handover and the clock are kept.
           </p>
         ) : null}
 

@@ -39,12 +39,20 @@ export interface SnapshotMessage {
 export interface StationSnapshot {
   v: number;
   caseId: string;
+  /** Whose consult it is. Sign-out empties the tab, but a tab left open can reload after the
+      next student has signed in, and it must not show them this one. */
+  student: string;
   messages: SnapshotMessage[];
   ticked: number[];
   skipped: number[];
   autoSteps: number[];
   chartDone: number[];
   askedDual: number[];
+  /** The handover as typed so far: it is graded, and a refresh must not lose it. */
+  findings: string;
+  recommendation: string;
+  /** I was on the handover, so that is where START puts me back. */
+  handingOver: boolean;
   /** Epoch ms the station began — restored so the clock does not reset on a reload. */
   startedAt: number;
   savedAt: number;
@@ -60,6 +68,7 @@ export interface KeyStore {
 export const snapshotKey = (caseId: string) => `eyebot_station_v${RESUME_VERSION}_${caseId}`;
 export const forfeitKey = (caseId: string) => `eyebot_station_forfeited_${caseId}`;
 
+const words = (v: unknown): string => (typeof v === "string" ? v : "");
 const nums = (v: unknown): number[] =>
   Array.isArray(v) ? v.filter((n): n is number => typeof n === "number") : [];
 
@@ -67,17 +76,17 @@ const nums = (v: unknown): number[] =>
 
     Every rejection is silent and lands on "start fresh", which is always safe. A snapshot
     is rejected when it is absent, unparseable, from another schema version, for a different
-    case, or stale. */
+    case, another student's, or stale. */
 export function readSnapshot(
-  caseId: string, store: KeyStore | null | undefined, now = Date.now(),
+  caseId: string, student: string, store: KeyStore | null | undefined, now = Date.now(),
 ): StationSnapshot | null {
-  if (!store || !caseId) return null;
+  if (!store || !caseId || !student) return null;
   let raw: string | null;
   try { raw = store.getItem(snapshotKey(caseId)); } catch { return null; }
   if (!raw) return null;
   let parsed: Partial<StationSnapshot>;
   try { parsed = JSON.parse(raw) as Partial<StationSnapshot>; } catch { return null; }
-  if (!parsed || parsed.v !== RESUME_VERSION || parsed.caseId !== caseId) return null;
+  if (!parsed || parsed.v !== RESUME_VERSION || parsed.caseId !== caseId || parsed.student !== student) return null;
   const savedAt = typeof parsed.savedAt === "number" ? parsed.savedAt : 0;
   if (!savedAt || now - savedAt > MAX_AGE_MS) return null;
 
@@ -92,12 +101,16 @@ export function readSnapshot(
   return {
     v: RESUME_VERSION,
     caseId,
+    student,
     messages,
     ticked: nums(parsed.ticked),
     skipped: nums(parsed.skipped),
     autoSteps: nums(parsed.autoSteps),
     chartDone: nums(parsed.chartDone),
     askedDual: nums(parsed.askedDual),
+    findings: words(parsed.findings),
+    recommendation: words(parsed.recommendation),
+    handingOver: parsed.handingOver === true,
     startedAt: typeof parsed.startedAt === "number" ? parsed.startedAt : savedAt,
     savedAt,
   };
@@ -144,5 +157,5 @@ export function clearStation(caseId: string, store: KeyStore | null | undefined)
 /** Is there real work in this snapshot? An empty one is not worth announcing a resume for. */
 export function hasProgress(snap: StationSnapshot | null): boolean {
   if (!snap) return false;
-  return snap.messages.length > 0 || snap.ticked.length > 0;
+  return snap.messages.length > 0 || snap.ticked.length > 0 || !!(snap.findings || snap.recommendation);
 }
