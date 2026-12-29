@@ -1924,7 +1924,7 @@ stage, and an audience in the pit. Iris is the host.
   deck**: one deck already chosen for me, with its photo, why it was chosen, its rung on the
   ladder ("Deck 2 of 5 · Steady"), five stars for the decks cleared, a one-line blurb, what
   the round pays, and START. Beside it, the **poster wall**: every deck in my syllabus pinned
-  up as a poster (photo, name, stars, `n/5`), each a little crooked on its own pastel card
+  up as a poster (photo, name, stars, `n/5` where the poster is wider than 128px), each a little crooked on its own pastel card
   with a coloured pushpin, weak spots flagged in words. Pressing a poster makes it tonight's
   deck; it starts nothing. Iris stands on the apron and waves.
 - **START pulls the curtains.** They travel to the wings, the stage lights come on and the

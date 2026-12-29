@@ -809,10 +809,14 @@
   scrollbar-color: var(--fc-gold-lo) transparent;
   mask-image: linear-gradient(to bottom, black calc(100% - 56px), transparent);
 }
+/* Its one column may shrink: an auto track grows to the star row and the photo with it, over the
+   next poster. */
 .fc-poster {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
+  container: fc-poster / inline-size;
   min-width: 0;
   border: var(--gm-out) solid var(--gm-ink);
   border-radius: var(--ct-radius-md);
@@ -840,9 +844,14 @@
   background: var(--pin, var(--fc-gold));
 }
 .fc-poster__art { width: 100%; aspect-ratio: 4 / 5; border-bottom: var(--gm-out) solid var(--gm-ink); border-radius: 11px 11px 0 0; object-fit: cover; }
-.fc-poster__name { display: block; padding: var(--ct-space-2) var(--ct-space-2) 2px; font: 700 var(--ct-size-14) / 1.2 var(--ct-font-display); text-wrap: balance; }
+.fc-poster__name { display: block; padding: var(--ct-space-2) var(--ct-space-2) 2px; font: 700 var(--ct-size-14) / 1.2 var(--ct-font-display); text-wrap: balance; overflow-wrap: break-word; }
 .fc-poster__foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 2px var(--ct-space-2) var(--ct-space-2); color: var(--ct-ink-700); font: 400 var(--ct-size-12) / 1 var(--ct-font-code); font-variant-numeric: tabular-nums slashed-zero; }
 .fc-poster .fc-stars svg { width: 15px; height: 15px; }
+/* Three across on a phone: the stars already are the count. */
+@container fc-poster (max-width: 128px) {
+  .fc-poster__foot > .fc-stars + span { display: none; }
+  .fc-poster__foot .fc-stars svg { width: 14px; height: 14px; }
+}
 .fc-poster__flag { position: absolute; top: -12px; left: -8px; transform: rotate(-5deg); }
 .fc-poster[aria-checked="true"] { box-shadow: 0 6px 0 var(--gm-ink), 0 0 0 6px var(--fc-gold), 0 6px 0 6px var(--fc-gold-lo); transform: translateY(-4px); }
 @media (hover: hover) and (pointer: fine) {

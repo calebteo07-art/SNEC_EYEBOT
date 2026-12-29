@@ -138,6 +138,24 @@ await scenario("with the due count unread the page offers a deck as before and c
   assert.doesNotMatch(await text(page, "flash-tonight-rung"), /\d|nothing/i, "no number and no all-clear that was not read");
 });
 
+await scenario("deck wall: every poster keeps to its own column, at every width", {}, async (ctx) => {
+  const page = await openRack(ctx, base);
+  for (const [width, height] of [[360, 740], [375, 667], [390, 844], [412, 915], [430, 932], [768, 1024], [844, 390], [1024, 768], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(250);
+    const wall = await page.evaluate(() => {
+      const posters = [...document.querySelectorAll('[data-testid="flash-poster"]')];
+      // The weak-spot flag hangs over the edge on purpose. Sizes, not boxes: each poster is tilted.
+      const spilt = posters.filter((p) => [...p.children].some((c) => !c.matches(".fc-poster__flag") && (c.offsetWidth > p.clientWidth + 1 || c.scrollWidth > c.clientWidth + 1)));
+      const right = Math.max(...posters.map((p) => p.offsetLeft + p.offsetWidth));
+      return { n: posters.length, spilt: spilt.map((p) => p.dataset.key), right, wide: posters[0].offsetParent.clientWidth };
+    });
+    assert.strictEqual(wall.n, 28);
+    assert.deepStrictEqual(wall.spilt, [], `${width}px: photos, names or stars wider than their poster`);
+    assert.ok(wall.right <= wall.wide + 1, `${width}px: the last column ends at ${wall.right} of ${wall.wide}`);
+  }
+}, { hasTouch: true });
+
 // ── 2 and 3 ──────────────────────────────────────────────────────────────────────
 await scenario("a round of ten: every press counts once, the combo and the pay are honest, and the drill is a cold start", {}, async (ctx, seen) => {
   const page = await openRack(ctx, base);

@@ -158,7 +158,8 @@
 .du-bar__who b { overflow: hidden; font: 700 var(--ct-size-19) / 1.1 var(--ct-font-display); white-space: nowrap; text-overflow: ellipsis; }
 .du-bar__who span { flex: none; font: 700 var(--ct-size-12) / 1 var(--ct-font-code); letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; color: var(--lb-hue-hi); }
 .du-bar[data-side="them"] { justify-items: end; }
-.du-bar[data-side="them"] .du-bar__who { flex-direction: row-reverse; }
+/* As wide as the bar, like mine, so a long name is cut short instead of growing under the clock. */
+.du-bar[data-side="them"] .du-bar__who { flex-direction: row-reverse; justify-self: stretch; }
 .du-bar[data-side="them"] .du-bar__who span { color: var(--fx-rival-hi); }
 .du-bar__track { position: relative; display: block; width: 100%; height: 20px; overflow: hidden; border: 3px solid var(--ct-white); background: var(--lb-ink); box-shadow: 0 3px 0 var(--lb-ink); transform: skewX(-20deg); }
 .du-bar[data-side="them"] .du-bar__track { transform: skewX(20deg); }

@@ -620,6 +620,27 @@ try {
     await close(env);
   }
 
+  // ── 1b. Long names: both are cut short on their own bar, and neither goes under the clock ──
+  for (const [tag, size, coarse] of [["laptop", LAPTOP, false], ["small laptop", { width: 1024, height: 768 }, false], ["phone", { width: 390, height: 844 }, true], ["small phone", { width: 360, height: 640 }, true], ["sideways", { width: 844, height: 390 }, true]]) {
+    const env = await boot(b, { size, coarse, reduced: true });
+    await env.ctx.route("**/api/leaderboard**", (r) => r.fulfill(J(JSON.parse(JSON.stringify(boardFor("race"))
+      .replaceAll("Marcus Tay", "Siti Nurhaliza Binte Mohamed Hajar").replaceAll("Siti Hajar", "Muhammad Hafiz Bin Abdul Rahman")))));
+    await open(env, "race");
+    const out = await env.page.evaluate(() => {
+      const clock = document.querySelector('[data-testid="league-clock"]').getBoundingClientRect();
+      return [...document.querySelectorAll(".du-bar")].flatMap((bar) => {
+        const own = bar.getBoundingClientRect();
+        return [...bar.querySelectorAll(".du-bar__who > *")].filter((e) => {
+          const r = e.getBoundingClientRect();
+          const under = r.left < clock.right && r.right > clock.left && r.top < clock.bottom && r.bottom > clock.top;
+          return under || r.left < own.left - 1 || r.right > own.right + 1;
+        }).map((e) => `${bar.dataset.side}: ${e.textContent}`);
+      });
+    });
+    check(out.length === 0, `${tag}: a long name and its tag stay on their own bar, clear of the clock`, out.join("; "));
+    await env.ctx.close();
+  }
+
   // ── 2. AC7, AC17, AC21: the overtake call, and when the device remembers what it saw ──
   {
     const env = await boot(b);
