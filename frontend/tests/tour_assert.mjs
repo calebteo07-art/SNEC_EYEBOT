@@ -269,7 +269,9 @@ async function drops() {
   for (const [tag, cases] of [["a locked patient", [{ ...row, locked: true }]], ["a patient who is gone", [LIST[0]]]]) {
     const { ctx, p } = await through(PSA, "tour-go", cases);
     await home(p, tag);
-    check((await store(p)).pick === null, `drop: ${tag} is not tried again`);
+    // Home is up before the patient list has said, and the pick goes when it does.
+    const dropped = await p.waitForFunction(() => localStorage.getItem("eyebot_tour_pick") === null, null, { timeout: 10_000 }).then(() => true, () => false);
+    check(dropped && at(p) === "/homepage", `drop: ${tag} is not tried again`, [(await store(p)).pick, at(p)]);
     await ctx.close();
   }
   {
