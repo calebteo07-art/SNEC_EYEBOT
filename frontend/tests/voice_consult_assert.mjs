@@ -316,6 +316,7 @@ try {
     const res = await open(page);
     const card = await text(page, "consult-before");
     check(card.includes("Mdm Tan, 64") && card.includes("painful since this morning"), "the card names the patient and their complaint", card.slice(0, 80));
+    check(!/[“”]/.test(card), "and does not put the complaint in quotation marks: the bank writes it in the third person", card.slice(0, 80));
     check(/never receives or stores your audio/i.test(card) && /browser turns your voice into text/i.test(card), "the card says where the audio goes, before any microphone");
     check(/forfeits 30 Lumens/.test(card), "the card says what leaving costs");
     const s0 = await sp(page);

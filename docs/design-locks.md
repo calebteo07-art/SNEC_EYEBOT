@@ -1530,8 +1530,9 @@ hall into the dark exam lane.
   count. A row scrolls sideways; the hall scrolls down.
 - **Each patient is drawn with the consult room's own `Patient`** from the `patient.face`
   `/api/cases` already returns (`lookOf`), shoulders up, so the patient I call is the one in
-  the chair. Each holds a paper ticket: number, minutes, name and age, the complaint in their
-  words, the procedure.
+  the chair. Each holds a paper ticket: number, minutes, name and age, the complaint, the
+  procedure. The name is never cut: it takes a second line from the complaint. The complaint
+  carries no quotation marks, because the bank writes it in the third person.
   - **Picked**: the ticket outlined in brand blue under an arrow; the patient turns to look.
   - **Locked**: the patient dozes ("zz"), the ticket greys with a lock, "Not yet" and the
     server's `unlock_hint` in its words. It can be focused to read the hint, never picked.
@@ -1572,15 +1573,19 @@ hall into the dark exam lane.
 - **Laptop**: rail | the hall. Clinic signs along the top; the wall under them: the eye
   chart | the board over the kiosk | the consult-room door; the rows, each with its post at
   the left and a ">" key; the counter fixed along the bottom.
-- **Phone upright**: HUD; clinic signs (sideways); board; the eye chart (labels in two
-  columns either side of the eye, counts as tabs); search; rows with one-line posts and
-  160 px seats; the counter fixed above the tab bar (number, name, CALL IN; the switch under
-  it). The page scrolls, the counter stays. Up to 360 px Iris steps off the counter.
+- **Phone upright**: HUD; clinic signs (sideways); board; the eye chart folded to its key
+  beside the search (opened, it takes its own row: labels in two columns either side of the
+  eye, counts as tabs); rows with one-line posts and 160 px seats; the counter fixed above the
+  tab bar (number, name and complaint across it; the switch and CALL IN under them; the
+  switch's line). The page scrolls, the counter stays. Up to 360 px Iris steps off the
+  counter. Up to 720 px of height the board and the switch's line leave the screen (the board
+  stays for a screen reader; the counter carries its number), and up to 640 px so do Iris and
+  the complaint.
 - **Phone on its side**: slim rail; board, search and counter at the left; signs, then the
-  eye chart, then the rows at the right; the switch shows its two glyphs (the words stay for
-  a screen reader).
-- **Tablet**: the phone layout, larger. Tiers by pointer, orientation and height, the shell's
-  own queries.
+  eye chart's key, then the rows at the right; the switch shows its two glyphs (the words stay
+  for a screen reader).
+- **Tablet**: the upright phone's layout, larger, with the chart open on the wall. Tiers by
+  pointer, orientation and height, the shell's own queries.
 
 **Motion and sound.** Picking lifts the ticket and turns the patient. Lighting a sign swings
 it once on its chains; pressing a chart label fades the other parts back and draws its leader
@@ -1605,9 +1610,11 @@ keyboard only (signs, the chart's labels, search, seats, the counter, in that or
 3. Queue numbers are unique in the pool and unchanged by any lens or search.
 4. Type opens `/cases/<id>/talk?mode=type` and Talk `/cases/<id>/talk`, both by a full page
    load, and the choice survives a reload.
-5. At 1440×900, 1366×768, 390×844, 360×800, 844×390, 740×360, 667×375 and a tablet, the
-   counter with CALL IN is on screen without scrolling; no sideways overflow down to 320 px;
-   every target 44 px or more on a coarse pointer.
+5. At 1440×900, 1366×768, 390×844, 360×800, 412×785, 844×390, 740×360, 667×375 and a tablet,
+   and at 390×664, 360×612 and 375×553 (what a browser's own bars leave of a phone), the
+   counter with CALL IN is on screen without scrolling, and so is the picked patient's face; no
+   sideways overflow down to 320 px; every target 44 px or more on a coarse pointer; no name
+   cut on a ticket.
 6. Its own place: it requests none of Home's room art. The chart is the old atlas plate with
    each pin where the old atlas put it, and every leader line ends on its pin, at each
    viewport in 5. *(Amended 2026-12-16, see Decided: it read "and not the old atlas plate".)*
@@ -1651,6 +1658,12 @@ What the build settled:
 - **A chart label's name is its words** ("Lens 1 patient", the noun for a screen reader only),
   so what a screen reader says is what the label shows. On a short phone on its side the eye
   gives way before a label drops under 44px.
+
+**Refined for phones (2026-12-29), criterion 5.** You walked into the room on a phone and met no
+patient: the chart, the search and the counter filled it. The chart now arrives folded to one key
+with the eye's picture on it; pressing it opens the same chart, and folded again it wears the lit
+part's name in brand blue. The counter's ticket has the full width, so CALL IN moved down beside
+the switch. Laptop and tablet keep the open chart.
 
 ## Daily check-in (`/checkin`), "Tap in at the Iris Line" Phase 5 — LOCKED 2026-12-15
 Approved from the mock on 2026-12-15. Supersedes the **Forge** check-in (shipped to

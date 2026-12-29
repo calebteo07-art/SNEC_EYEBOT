@@ -33,7 +33,7 @@ export function Counter({ c, num, mode, calling, onMode, onCall }: {
             <span className="wr-call__num" data-tier={kind}>{num}</span>
             <span className="wr-call__who">
               <b>{c.patient.name}, {c.patient.age}</b>
-              <span>“{c.patient.presenting_complaint}”</span>
+              <span>{c.patient.presenting_complaint}</span>
               <small>{procedureOf(c)} · {tierLabel(c.difficulty)} · ~{c.estimated_minutes} min</small>
             </span>
           </>

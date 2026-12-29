@@ -201,6 +201,8 @@
   background: var(--ct-brand-1000);
 }
 .wr-chart__eye img { display: block; width: 100%; height: auto; }
+/* Only an upright phone folds the chart (below). */
+.wr-chart__fold { display: none; }
 /* A pin: a white ring on the plate where the old atlas put it. */
 .wr-pin {
   position: absolute;
@@ -564,7 +566,7 @@
   position: relative;
   display: block;
   width: 178px;
-  height: 236px;
+  height: 254px;
 }
 /* The seat's one button lies over the whole drawing. */
 .wr-seat__key {
@@ -643,23 +645,24 @@
 }
 .wr-ticket__lock svg,
 .wr-ticket__seen svg { width: 13px; height: 13px; }
-.wr-ticket__name {
+/* Name and complaint share four lines: a name is never cut, and a long one takes its second
+   line from the complaint, so every ticket in a row stands as tall as the next. */
+.wr-ticket__words {
+  display: -webkit-box;
+  min-height: 72px;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+.wr-seat[data-state="locked"] .wr-ticket__words { min-height: 88px; -webkit-line-clamp: 6; line-clamp: 6; }
+.wr-ticket__name {
+  display: block;
   color: var(--ct-ink-950);
   font: 700 var(--ct-size-16) / 1.15 var(--ct-font-display);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .wr-ticket__name small { color: var(--ct-ink-700); font-weight: 600; font-size: var(--ct-size-14); }
-.wr-ticket__cc {
-  display: -webkit-box;
-  min-height: 2.5em;
-  overflow: hidden;
-  color: var(--ct-ink-800);
-  font: 400 var(--ct-size-14) / 1.25 var(--ct-font-text);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
+.wr-ticket__cc { display: block; color: var(--ct-ink-800); font: 400 var(--ct-size-14) / 1.25 var(--ct-font-text); }
 .wr-ticket__clinic {
   overflow: hidden;
   color: var(--ct-ink-700);
@@ -667,14 +670,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.wr-ticket__hint {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--ct-ink-700);
-  font: 400 var(--ct-size-12) / 1.3 var(--ct-font-text);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
+.wr-ticket__hint { display: block; color: var(--ct-ink-700); font: 400 var(--ct-size-12) / 1.3 var(--ct-font-text); }
 /* Picked: they look up at you, and the ticket rises in a blue frame under an arrow. */
 .wr-seat[data-picked] .wr-who .pt-pt { translate: -50% -8px; }
 .wr-seat[data-picked] .wr-ticket {
@@ -856,7 +852,7 @@
   .wr-post__hint { display: none; }
   .wr-post__n { grid-column: 4; }
   .wr-post__pole { display: none; }
-  .wr-pick { width: 160px; height: 226px; }
+  .wr-pick { width: 160px; height: 244px; }
   .wr-bench { padding-right: 0; }
   .wr-more { display: none; }
   .wr-counter {
@@ -883,17 +879,103 @@
   .wr-callkey { grid-area: key; margin-top: 0; }
   .wr-callkey .gm-key__face { min-width: 0; min-height: 52px; padding: 0 var(--ct-space-4); font-size: var(--ct-size-19); }
 }
-/* ── The narrowest phones: Iris steps off the counter so the ticket and CALL IN keep one row. ── */
-@media (max-width: 360px) {
-  .wr-counter { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "call key" "mode mode"; }
-  .wr-iris { display: none; }
+/* ── A phone: a patient is on screen when you walk in, so the chart folds to one key. Opened,
+      it is the whole chart in its own row. ── */
+@media (max-width: 600px) and (orientation: portrait), (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .wr-chart__fold {
+    display: grid;
+    grid-template-columns: 34px auto 16px;
+    align-items: center;
+    gap: 6px;
+    min-height: 48px;
+    padding: 0 8px 0 6px;
+    border: 0;
+    border-radius: 11px;
+    background: none;
+    color: var(--ct-ink-900);
+    font: 700 var(--ct-size-14) / 1.1 var(--ct-font-display);
+    text-align: left;
+    cursor: pointer;
+  }
+  .wr-chart__fold img { width: 34px; height: 34px; border: 2px solid var(--gm-ink); border-radius: 50%; object-fit: cover; }
+  .wr-chart__fold svg { width: 16px; height: 16px; rotate: 90deg; }
+  .wr-chart:not([data-open]) { width: max-content; padding: 0; }
+  .wr-chart:not([data-open])::before,
+  .wr-chart:not([data-open])::after,
+  .wr-chart:not([data-open]) > :is(.wr-chart__head, .wr-chart__body) { display: none; }
+  .wr-chart:not([data-open])[data-lit] { background: var(--ct-brand-600); }
+  .wr-chart:not([data-open])[data-lit] .wr-chart__fold { color: var(--ct-white); }
+  .wr-chart[data-open] .wr-chart__fold { position: absolute; top: 2px; right: 26px; z-index: var(--ct-z-raised); grid-template-columns: 16px; padding: 0 14px; }
+  .wr-chart[data-open] .wr-chart__fold > :is(img, .wr-chart__key) { display: none; }
+  .wr-chart[data-open] .wr-chart__fold svg { rotate: -90deg; }
+  .wr-chart[data-open] .wr-chart__head { min-height: 40px; align-content: center; padding-right: 60px; }
+}
+/* ── Upright, the folded chart shares its row with the search, and the counter's ticket has the
+      whole width, so CALL IN joins the switch. ── */
+@media (max-width: 600px) and (orientation: portrait) {
+  .wr-wall { grid-template-columns: auto minmax(0, 1fr); }
+  .wr-wall > :is(.wr-board, .wr-chart[data-open]) { grid-column: 1 / -1; }
+  .wr-chart[data-open] + .wr-kiosk { grid-column: 1 / -1; }
+  .wr-chart:not([data-open]) { align-items: center; }
+  .wr-chart__key { width: min-content; }
+  .wr-kiosk { gap: 5px; padding: 0 5px 0 7px; }
+  .wr-kiosk__head svg { width: 20px; height: 20px; }
+  .wr-kiosk__field { min-height: 44px; padding: 0 8px; text-overflow: ellipsis; }
+  .wr-chart[data-open] + .wr-kiosk { padding: var(--ct-space-2) var(--ct-space-3); }
+
+  .wr-hall { padding-bottom: 176px; }
+  .wr-counter {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    grid-template-areas: "iris call call" "mode mode key" "line line line";
+    gap: var(--ct-space-2) var(--ct-space-3);
+  }
+  .wr-mode { display: contents; }
+  .wr-mode .gm-seg { grid-area: mode; justify-self: start; }
+  .wr-mode p { grid-area: line; justify-self: start; }
+}
+/* What is left of a short phone once the browser's own bars are up goes to the hall: the
+   counter already shows the number the board does. */
+@media (max-width: 600px) and (orientation: portrait) and (max-height: 720px) {
+  .wr-board { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .wr-mode p { display: none; }
+  .wr-hall { padding-bottom: 150px; }
+}
+/* The shortest of them: shorter chains, slimmer signs, and the counter's ticket is a number
+   and a name. */
+@media (max-width: 600px) and (orientation: portrait) and (max-height: 640px) {
+  .wr-signs__track { padding: 12px var(--gm-pad) 6px; }
+  .wr-sign { padding-top: 4px; }
+  .wr-sign::before,
+  .wr-sign::after { height: 12px; }
+  .wr-sign__plate { min-height: 44px; }
+  .wr-wall { padding-bottom: var(--ct-space-2); }
+  .wr-hall { padding-top: 6px; padding-bottom: 118px; }
+  .wr-row { gap: 2px; }
+  .wr-post__plate { padding: 6px var(--ct-space-3) 4px; }
+  .wr-counter { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "call call" "mode key"; gap: 4px var(--ct-space-3); padding-bottom: var(--ct-space-2); }
+  .wr-iris,
   .wr-call__who span { display: none; }
+  .wr-callkey .gm-key__face { min-height: 46px; }
+  .wr-call__num { padding: 3px 7px; border-width: 2px; border-radius: 8px; box-shadow: none; font-size: var(--ct-size-16); }
+  .wr-call__who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* ── The narrowest phones: Iris steps off the counter for the ticket. ── */
+@media (max-width: 360px) {
+  .wr-counter { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "call call" "mode key" "line line"; }
+  .wr-iris { display: none; }
+  .wr-chart__fold { gap: 4px; padding: 0 6px 0 5px; }
+  .wr-kiosk { gap: 4px; }
+  .wr-kiosk__field { border-width: 2px; }
   .wr-callkey .gm-key__face { padding: 0 var(--ct-space-3); font-size: var(--ct-size-16); }
   .wr-board { column-gap: var(--ct-space-2); }
   .wr-board__num { font-size: var(--ct-size-32); }
   .wr-board__tally .wr-seen { display: none; }
   .wr-chart__body { grid-template-columns: minmax(0, 1fr) 116px minmax(0, 1fr); column-gap: var(--ct-space-2); }
   .wr-part { padding: 4px 6px; font-size: var(--ct-size-12); }
+}
+
+@media (max-width: 340px) {
+  .wr-mode .gm-seg button { min-width: 70px; padding: 0 6px; gap: 4px; }
 }
 
 /* ── Phone on its side: slim rail; left column board, search and counter; right the hall. ── */
@@ -909,7 +991,7 @@
   .wr-sign__plate { min-height: 44px; font-size: var(--ct-size-14); }
   .wr-wall { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; align-content: start; gap: var(--ct-space-2); padding: 0; }
   .wr-wall > :is(.wr-chart, .wr-board, .wr-kiosk, .wr-door) { grid-area: auto; }
-  .wr-hall > .wr-chart { margin: 0 0 var(--ct-space-3); }
+  .wr-hall > .wr-chart { margin: 0 0 var(--ct-space-2); }
   /* The eye gives way before the labels do: in a narrow hall each label keeps 44px or more. */
   .wr-chart__body { grid-template-columns: minmax(0, 1fr) clamp(88px, 36%, 160px) minmax(0, 1fr); column-gap: var(--ct-space-3); }
   .wr-part { min-height: 44px; font-size: var(--ct-size-14); }
@@ -932,7 +1014,7 @@
   .wr-post__hint { display: none; }
   .wr-post__n { grid-column: 4; }
   .wr-post__pole { display: none; }
-  .wr-pick { width: 156px; height: 222px; }
+  .wr-pick { width: 156px; height: 240px; }
   .wr-more { display: none; }
   .wr-bench { padding-right: 0; }
   .wr-counter {

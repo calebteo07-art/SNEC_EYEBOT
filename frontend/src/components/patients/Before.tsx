@@ -46,7 +46,7 @@ export function Before(p: BeforeProps) {
           </div>
           <div className="pt-card__id">
             <h1 className="pt-card__name" id="pt-before-name">{p.name}, {p.age}</h1>
-            <p className="pt-card__says">&ldquo;{p.complaint}&rdquo;</p>
+            <p className="pt-card__says">{p.complaint}</p>
           </div>
         </div>
 

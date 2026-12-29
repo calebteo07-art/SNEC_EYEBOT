@@ -8,9 +8,14 @@
  * pins and the lines are a picture of them.
  *
  * The lines are measured, not drawn by hand: each runs from its label's inner edge to its pin,
- * so they meet at every size a tier gives the chart. */
+ * so they meet at every size a tier gives the chart.
+ *
+ * On an upright phone the chart arrives folded to one key beside the search, so the first
+ * patient is on screen; the key opens it and names the part that is lit. waiting.css decides
+ * where it folds, so the server's first paint is already right. */
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { READOUT, REGIONS, type RegionId } from "@/aurora/lib/caseFilter";
+import { Glyph } from "./glyphs.tsx";
 
 const SIDE: Record<RegionId, "left" | "right"> = {
   iris: "left", cornea: "left", lens: "left", retina: "right", macula: "right", optic: "right",
@@ -56,6 +61,7 @@ export function EyeChart({ lit, counts, onPress }: {
   onPress: (id: RegionId) => void;
 }) {
   const body = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [leads, setLeads] = useState<Lead[]>([]);
 
@@ -99,14 +105,20 @@ export function EyeChart({ lit, counts, onPress }: {
   const litLabel = lit ? REGIONS.find((r) => r.id === lit)?.label : null;
 
   return (
-    <section className="wr-chart" aria-labelledby="wr-chart-t" data-lit={lit ?? undefined} data-testid="eye-chart">
+    <section className="wr-chart" aria-labelledby="wr-chart-t" data-lit={lit ?? undefined} data-open={open || undefined} data-testid="eye-chart">
+      <button type="button" className="wr-chart__fold" aria-expanded={open} aria-controls="wr-chart-b" data-testid="chart-fold" onClick={() => setOpen((o) => !o)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={PLATE} alt="" width={1200} height={896} decoding="async" />
+        <span className="wr-chart__key">{litLabel ? <><span className="gm-sr">Eye chart: </span>{litLabel}</> : "Eye chart"}</span>
+        <Glyph name="next" />
+      </button>
       <header className="wr-chart__head">
         <h2 id="wr-chart-t">The eye, from the side</h2>
         <p aria-live="polite" data-testid="chart-readout">
           {lit ? <><b>{litLabel}.</b> {READOUT[lit]}</> : "Press a part to see who is waiting with it. Press it again for the whole clinic."}
         </p>
       </header>
-      <div className="wr-chart__body" ref={body}>
+      <div className="wr-chart__body" id="wr-chart-b" ref={body}>
         <Plate lit={lit} counts={counts} />
         <svg className="wr-chart__leads" viewBox={`0 0 ${box.w || 1} ${box.h || 1}`} aria-hidden="true" data-testid="chart-leads">
           {leads.map((l) => (

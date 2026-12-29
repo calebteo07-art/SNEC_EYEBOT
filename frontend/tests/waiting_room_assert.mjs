@@ -11,8 +11,10 @@
      3. QUEUE NUMBERS are unique, and no lens or search changes one.
      4. TYPE OR TALK: Type opens /cases/<id>/talk?mode=type and Talk /cases/<id>/talk, both by a
         full page load; the choice survives a reload.
-     5. THE FOLD: the counter with CALL IN on screen without scrolling at eight sizes, no
-        sideways overflow down to 320, every target 44px or more on a coarse pointer.
+     5. THE FOLD: the counter with CALL IN and the picked patient's face on screen without
+        scrolling at every size, no sideways overflow down to 320, every target 44px or more on
+        a coarse pointer. No ticket cuts a name, and none puts a complaint in quotation marks:
+        the bank writes them in the third person.
      6. ITS OWN PLACE, AND THE OLD EYE: none of Home's room art; the chart is the old atlas
         plate (eye-atlas-plate-00), loaded, with each pin on it where the old atlas put it; every
         leader line ends on its pin, at every size in 5.
@@ -41,7 +43,7 @@ const CASES = [
   { case_id: "C001", title: "Sudden painful red eye", difficulty: "intermediate", topic: "Glaucoma", estimated_minutes: 12, set_key: "tonometry_iop", set_label: "Intraocular Pressure", patient: { name: "Mdm Tan", age: 64, presenting_complaint: "Acute pain with halos" } },
   { case_id: "C005", title: "Post-operative review", difficulty: "beginner", topic: "Cataract", estimated_minutes: 10, completed: true, set_key: "perioperative", set_label: "Pre & Post-Operative Care", patient: { name: "Mr Ong", age: 58, presenting_complaint: "Routine follow-up, no symptoms" } },
   { case_id: "C002", title: "Gradual vision loss", difficulty: "beginner", topic: "Cataract", estimated_minutes: 10, set_key: "perioperative", set_label: "Pre & Post-Operative Care", patient: { name: "Mr Lim", age: 71, presenting_complaint: "Blurred near vision" } },
-  { case_id: "C003", title: "Flashes and floaters", difficulty: "advanced", topic: "Retina", estimated_minutes: 14, set_key: "triage_referral", set_label: "Triage & Referral", patient: { name: "Ms Wong", age: 55, presenting_complaint: "New floaters since yesterday" } },
+  { case_id: "C003", title: "Flashes and floaters", difficulty: "advanced", topic: "Retina", estimated_minutes: 14, set_key: "triage_referral", set_label: "Triage & Referral", patient: { name: "Mr Subramaniam s/o Rajaratnam", age: 55, presenting_complaint: "Sudden increase in floaters and flashing lights in his left eye over the past day, and now describes a 'grey curtain' creeping in from the side" } },
   { case_id: "C004", title: "Advanced disc assessment", difficulty: "advanced", topic: "Glaucoma optic disc", estimated_minutes: 15, locked: true, unlock_hint: "Clear an intermediate glaucoma patient first.", set_key: "tonometry_iop", set_label: "Intraocular Pressure", patient: { name: "Mr Ng", age: 68, presenting_complaint: "Progressive field loss" } },
 ];
 const TOPICS = [
@@ -222,6 +224,11 @@ try {
     { tag: "laptop 1366x768", width: 1366, height: 768, coarse: false },
     { tag: "phone 390x844", width: 390, height: 844, coarse: true },
     { tag: "phone 360x800", width: 360, height: 800, coarse: true },
+    { tag: "phone 412x785", width: 412, height: 785, coarse: true },
+    // What a browser's own bars leave of a phone.
+    { tag: "phone in Safari 390x664", width: 390, height: 664, coarse: true },
+    { tag: "phone in Chrome 360x612", width: 360, height: 612, coarse: true },
+    { tag: "small phone in Safari 375x553", width: 375, height: 553, coarse: true },
     { tag: "sideways 844x390", width: 844, height: 390, coarse: true },
     { tag: "sideways 740x360", width: 740, height: 360, coarse: true },
     { tag: "sideways 667x375", width: 667, height: 375, coarse: true },
@@ -233,6 +240,41 @@ try {
     await open(page);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(500);
+    // As it stands on arrival, before anything is pressed.
+    const at = await page.evaluate(() => {
+      const top = document.querySelector('[data-testid="counter"]').getBoundingClientRect();
+      const seat = document.querySelector('[data-testid="seat"][data-picked]');
+      const eyes = [...(seat?.querySelectorAll(".pt-pt__eye") ?? [])].map((e) => {
+        const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.bottom;
+        return { y: Math.round(y), seen: seat.contains(document.elementFromPoint(x, y)) };
+      });
+      const cut = [...document.querySelectorAll(".wr-ticket__name, .wr-call__who b")].filter((n) => {
+        const box = (n.closest(".wr-ticket__words") ?? n).getBoundingClientRect(), r = n.getBoundingClientRect();
+        return r.bottom > box.bottom + 1 || n.scrollWidth > n.clientWidth + 1;
+      }).map((n) => n.textContent);
+      const quoted = [...document.querySelectorAll('[data-testid="seat"], [data-testid="counter-ticket"]')].filter((e) => /[“”]/.test(e.textContent)).length;
+      return { eyes, counter: Math.round(top.top), cut, quoted, folded: !!document.querySelector('[data-testid="chart-fold"]')?.offsetWidth };
+    });
+    check(at.eyes.length === 2 && at.eyes.every((e) => e.seen), `${vp.tag}: the picked patient looks at you on arrival, clear of the counter`, JSON.stringify(at));
+    check(at.cut.length === 0, `${vp.tag}: no patient's name is cut`, at.cut.join("; "));
+    check(at.quoted === 0, `${vp.tag}: no ticket puts a complaint in quotation marks`, String(at.quoted));
+    const phone = vp.coarse && Math.min(vp.width, vp.height) <= 600;
+    check(at.folded === phone, `${vp.tag}: the eye chart is ${phone ? "folded to its key" : "open on the wall, with no key to fold it"}`);
+    if (phone) {
+      const fold = page.locator(T("chart-fold"));
+      check((await fold.getAttribute("aria-expanded")) === "false" && !(await page.locator(".wr-part").first().isVisible()), `${vp.tag}: folded, it says so and its labels are out of the tab order`);
+      await fold.click();
+      await settle(page);
+      check((await fold.getAttribute("aria-expanded")) === "true" && (await page.locator(".wr-part:visible").count()) === 6, `${vp.tag}: its key opens the whole chart`);
+      await page.locator('.wr-part[data-part="optic"]').click();
+      await fold.click();
+      await settle(page);
+      check((await fold.innerText()).replace(/\s+/g, " ").includes("Optic disc") && same(await shown(page), expect({ region: "optic", topic: null })), `${vp.tag}: folded again, the key names the part that is lit`, await fold.innerText());
+      await fold.click();
+      await page.locator('.wr-part[data-part="optic"]').click();
+      await page.evaluate(() => { window.scrollTo(0, 0); document.querySelector('[data-testid="hall"]').scrollTop = 0; });
+      await settle(page);
+    }
     const m = await page.evaluate((coarse) => {
       const vw = window.innerWidth, vh = window.innerHeight;
       const key = document.querySelector('[data-testid="call-in"]').getBoundingClientRect();
@@ -250,7 +292,7 @@ try {
         return { id, off: Math.hypot(a.left + a.width / 2 - (e.left + e.width / 2), a.top + a.height / 2 - (e.top + e.height / 2)) };
       });
       // The old plate, loaded, and each pin on it at the old atlas's spot (percent of the plate).
-      const img = document.querySelector('[data-testid="eye-chart"] img');
+      const img = document.querySelector('[data-testid="eye-chart"] .wr-chart__eye img');
       const p = img?.getBoundingClientRect();
       const SPOT = { cornea: [12, 48], iris: [22, 51], lens: [31, 51], optic: [63, 40], macula: [61, 50], retina: [48, 73] };
       const pins = Object.entries(SPOT).map(([id, [x, y]]) => {

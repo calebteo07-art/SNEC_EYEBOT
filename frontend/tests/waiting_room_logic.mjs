@@ -126,7 +126,7 @@ assert.strictEqual(consultUrl("C001", "talk"), "/cases/C001/talk");
 assert.strictEqual(consultUrl("a b/c", "talk"), "/cases/a%20b%2Fc/talk", "an id is one path segment");
 assert.strictEqual(MODE_LINE.type, "You type. The patient writes back.");
 assert.strictEqual(MODE_LINE.talk, "You talk. The patient answers out loud.");
-assert.match(seatLabel(POOL[1], 1001, "Pre & Post-Operative Care"), /^1001 Mr Lim, 60\. “Gradual vision loss complaint”\. Pre & Post-Operative Care, about 12 minutes\.$/);
+assert.match(seatLabel(POOL[1], 1001, "Pre & Post-Operative Care"), /^1001 Mr Lim, 60\. Gradual vision loss complaint\. Pre & Post-Operative Care, about 12 minutes\.$/);
 assert.match(seatLabel(POOL[3], 3001, "x"), /Not yet: Finish 2 Developing patients in Triage first\.$/);
 assert.match(seatLabel(POOL[2], 1002, "x"), /Seen.*no Lumens/);
 

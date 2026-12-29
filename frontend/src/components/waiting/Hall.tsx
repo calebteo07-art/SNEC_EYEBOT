@@ -62,15 +62,14 @@ function Seat({ c, num, tier, picked, called, onPick }: {
               <span className="wr-ticket__min">~{c.estimated_minutes} min</span>
             )}
           </span>
-          <span className="wr-ticket__name">{p.name}<small> · {p.age}</small></span>
-          {state === "locked" ? (
-            <span className="wr-ticket__hint">{c.unlock_hint || "Clear an earlier patient to unlock."}</span>
-          ) : (
-            <>
-              <span className="wr-ticket__cc">“{p.presenting_complaint}”</span>
-              <span className="wr-ticket__clinic">{procedureOf(c)}</span>
-            </>
-          )}
+          {/* One clamp over both: a long name takes a second line from the complaint. */}
+          <span className="wr-ticket__words">
+            <span className="wr-ticket__name">{p.name}<small> · {p.age}</small></span>
+            {state === "locked"
+              ? <span className="wr-ticket__hint">{c.unlock_hint || "Clear an earlier patient to unlock."}</span>
+              : <span className="wr-ticket__cc">{p.presenting_complaint}</span>}
+          </span>
+          {state === "locked" ? null : <span className="wr-ticket__clinic">{procedureOf(c)}</span>}
           {state === "seen" ? <span className="wr-stamp">Seen</span> : null}
         </span>
       </div>

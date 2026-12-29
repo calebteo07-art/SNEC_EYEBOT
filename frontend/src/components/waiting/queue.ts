@@ -188,6 +188,7 @@ export function seatLabel(c: WaitingCase, num: number | undefined, procedure: st
   const who = `${num ?? ""} ${c.patient.name}, ${c.patient.age}`.trim();
   const state = seatState(c);
   if (state === "locked") return `${who}. Not yet: ${c.unlock_hint || "Clear an earlier patient to unlock."}`;
-  if (state === "seen") return `${who}. Seen: “${c.patient.presenting_complaint}”. Replay for practice, no Lumens.`;
-  return `${who}. “${c.patient.presenting_complaint}”. ${procedure}, about ${c.estimated_minutes} minutes.`;
+  const complaint = c.patient.presenting_complaint.replace(/\.$/, "");
+  if (state === "seen") return `${who}. Seen: ${complaint}. Replay for practice, no Lumens.`;
+  return `${who}. ${complaint}. ${procedure}, about ${c.estimated_minutes} minutes.`;
 }
