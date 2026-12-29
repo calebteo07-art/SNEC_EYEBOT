@@ -924,7 +924,7 @@
   .wr-wall > :is(.wr-board, .wr-chart[data-open]) { grid-column: 1 / -1; }
   .wr-chart[data-open] + .wr-kiosk { grid-column: 1 / -1; }
   .wr-chart:not([data-open]) { align-items: center; }
-  .wr-chart__key { width: min-content; }
+  .wr-chart__key > span { display: block; white-space: nowrap; }
   .wr-kiosk { gap: 5px; padding: 0 5px 0 7px; }
   .wr-kiosk__head svg { width: 20px; height: 20px; }
   .wr-kiosk__field { min-height: 44px; padding: 0 8px; text-overflow: ellipsis; }

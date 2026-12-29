@@ -104,13 +104,17 @@ export function EyeChart({ lit, counts, onPress }: {
   }, [measure]);
 
   const litLabel = lit ? REGIONS.find((r) => r.id === lit)?.label : null;
+  // The folded key's two lines are set here, never left to the browser: "Peripheral / retina only".
+  const words = litLabel?.split(" ") ?? [];
+  const last = words.length > 1 ? `${words.pop()} only` : "only";
+  const key = litLabel ? [words.join(" "), last] : ["Pick by", "eye part"];
 
   return (
     <section className="wr-chart" aria-labelledby="wr-chart-t" data-lit={lit ?? undefined} data-open={open || undefined} data-testid="eye-chart">
       <button type="button" className="wr-chart__fold" aria-expanded={open} aria-controls="wr-chart-b" data-testid="chart-fold" onClick={() => setOpen((o) => !o)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={PLATE} alt="" width={1200} height={896} decoding="async" />
-        <span className="wr-chart__key">{litLabel ? `${litLabel}\u00a0only` : "Pick\u00a0by eye\u00a0part"}</span>
+        <span className="wr-chart__key"><span>{key[0]}</span> <span>{key[1]}</span></span>
         <Glyph name="next" />
       </button>
       <header className="wr-chart__head">
