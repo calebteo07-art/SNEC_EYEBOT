@@ -321,6 +321,7 @@ for (const [tag, vp] of [["phone 390x844", { width: 390, height: 844 }], ["phone
     const stamp = box(".ci-stamp"), key = box(".ci-go");
     return {
       stamped: rects(".ci-board__why").some((r) => hit(r, stamp)),
+      answer: rects(".ci-board__verdict").every((r) => r.bottom <= key.top),
       key: [Math.round(key.top), Math.round(key.bottom)], onScreen: key.top >= 0 && key.bottom <= innerHeight + 0.5,
       covered: rects(".ci-board__why, .ci-board__verdict, .ci-stamp, .ci-lane:not(.is-dim) .ci-lane__text, .ci-iris__say").filter((r) => r.width && hit(r, key)).length,
     };
@@ -337,6 +338,7 @@ for (const [tag, vp] of [["phone 390x844", { width: 390, height: 844 }], ["phone
   });
   check(line.roof >= 0 && !line.under && line.flat === 0, `${tag}: the train and every station on the line are whole`, JSON.stringify(line));
   check(landed.onScreen, `${tag}: after a long question ALL ABOARD is on the screen`, JSON.stringify(landed.key));
+  check(landed.answer, `${tag}: the right answer is whole above ALL ABOARD, without scrolling`);
   await s.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await s.page.waitForTimeout(200);
   const end = await at();

@@ -458,6 +458,12 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   }
 }
 
+/* The shortest phones upright, as on their side: once I have answered, the question makes way for
+   the answer and its reason. */
+@media (max-width: 600px) and (orientation: portrait) and (max-height: 640px) {
+  .ci[data-verdict] .ci-board__q--small { display: none; }
+}
+
 /* ── Phone on its side: the line across the top, the board left, the four screens right. ── */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
   .ci { grid-template-rows: auto 1fr; height: auto; }
