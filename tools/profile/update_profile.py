@@ -100,12 +100,12 @@ async def seal_outgoing_week(profile: dict, week_start) -> None:
 _WAITS = (0, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8, 1.2)
 
 
-async def change_profile(student_id: str, work: Callable[[dict], dict | None],
+async def change_profile(student_id: str, work: Callable[[dict, date], dict | None],
                          receipt: str | None = None) -> dict:
     """The one way to change what a student has earned, or raise ProfileNotSaved.
 
-    Reads the row, asks `work` which columns to store, and stores them only if nobody has
-    written the row since. If somebody has, it starts again from the new row, so two rewards at
+    Reads the row, asks `work(profile, today)` which columns to store, and stores them only if
+    nobody has written the row since. If somebody has, it starts again from the new row, so two rewards at
     the same moment both count: from two tabs, or from two server processes. `work` may run
     several times, so it only calculates. It returns None to leave the row alone.
 
@@ -119,7 +119,7 @@ async def change_profile(student_id: str, work: Callable[[dict], dict | None],
 
     Returns the profile as it now stands."""
     mark = receipt_mark(receipt or uuid.uuid4().hex)
-    failures = 0
+    failures: list[Exception] = []
     for wait in _WAITS:
         await asyncio.sleep(wait * random.uniform(0.5, 1.5))
         try:
@@ -134,7 +134,10 @@ async def change_profile(student_id: str, work: Callable[[dict], dict | None],
             state = read_daily_state({}, today)
         if mark in state["receipts"]:
             return profile
-        fields = work(profile)
+        if len(failures) == 2:
+            log("profile_write_error", student_id=student_id, feature="profile", detail=str(failures[-1]))
+            raise ProfileNotSaved("profile could not be written") from failures[-1]
+        fields = work(profile, today)
         if fields is None:
             return profile
         state = fields.get("daily_state") or state
@@ -152,10 +155,7 @@ async def change_profile(student_id: str, work: Callable[[dict], dict | None],
         except db.ProfileChanged:
             continue
         except Exception as exc:
-            failures += 1
-            if failures == 2:
-                log("profile_write_error", student_id=student_id, feature="profile", detail=str(exc))
-                raise ProfileNotSaved("profile could not be written") from exc
+            failures.append(exc)
     raise ProfileNotSaved("the profile kept changing")
 
 
@@ -164,8 +164,8 @@ async def count_tutor_question(student_id: str) -> None:
 
     The points for the same question are saved at the same moment by another request."""
     try:
-        await change_profile(student_id, lambda profile: {
-            "daily_state": record_activity(read_daily_state(profile, app_today()), "tutor")})
+        await change_profile(student_id, lambda profile, today: {
+            "daily_state": record_activity(read_daily_state(profile, today), "tutor")})
     except Exception as exc:
         log("daily_state_error", student_id=student_id, feature="gamification", detail=str(exc))
 
@@ -173,7 +173,7 @@ async def count_tutor_question(student_id: str) -> None:
 async def update_profile(student_id: str, *, receipt: str | None = None, **what) -> None:
     """Store what a student has just done, or raise ProfileNotSaved. `what` is `earned`'s."""
     try:
-        await change_profile(student_id, lambda profile: earned(profile, **what), receipt)
+        await change_profile(student_id, lambda profile, today: earned(profile, today, **what), receipt)
     except ProfileNotSaved as exc:
         log("profile_update_error", student_id=student_id, feature="profile", detail=str(exc))
         logger.error("profile NOT updated student=%s xp_delta=%s checkin=%s: %s: %s", student_id,
@@ -183,6 +183,7 @@ async def update_profile(student_id: str, *, receipt: str | None = None, **what)
 
 def earned(
     profile: dict,
+    today: date,
     topic: str | None = None,
     score: float | None = None,
     new_missed_findings: list[str] | None = None,
@@ -202,7 +203,6 @@ def earned(
 
     Every one is an absolute value, so it is right only for the row it was worked out from:
     change_profile stores it only onto that row."""
-    today = app_today()
     today_iso = today.isoformat()
 
     # Streak — only recalculated when the student completes the daily check-in.

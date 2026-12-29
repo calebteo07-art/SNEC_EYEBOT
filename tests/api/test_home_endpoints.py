@@ -1,9 +1,7 @@
-"""The Home payload and the two claims.
+"""The Home payload.
 
-The pure mechanics are tested in tests/gamification/. What is only testable here is the
-WIRING — and above all the repeat case. Idempotent-claim and show-once-per-day invariants
-are a class of bug this project has shipped before, so claiming twice has a test on both
-endpoints and both assert the SECOND call awards nothing.
+The pure mechanics are tested in tests/gamification/, and the two claims in
+test_claims_pay_once.py. What is only testable here is the WIRING.
 """
 from datetime import date
 from unittest.mock import AsyncMock, patch
@@ -94,73 +92,6 @@ def test_home_shows_the_chest_unclaimed_then_claimed():
                                                daily_state_date=TODAY.isoformat()))), \
          patch("tools.api.routers.home.app_today", return_value=TODAY):
         assert client.get("/api/home", cookies=_cookies()).json()["chest"]["claimed"] is True
-
-
-def test_claiming_the_chest_twice_pays_once_and_pays_the_same_drop():
-    profile = _profile()
-    with patch("tools.api.routers.home.get_profile", AsyncMock(return_value=profile)), \
-         patch("tools.api.routers.home.db.update_profile", AsyncMock()) as upd, \
-         patch("tools.api.routers.home.app_today", return_value=TODAY):
-        first = client.post("/api/home/chest/claim", cookies=_cookies()).json()
-    assert first["ok"] is True
-    writes_after_first = upd.call_count
-
-    already = {"activity": {"flashcards": 0, "osce": 0, "tutor": 0, "topics": {}},
-               "quests_claimed": [], "chest_claimed": True}
-    with patch("tools.api.routers.home.get_profile",
-               AsyncMock(return_value=_profile(daily_state=already,
-                                               daily_state_date=TODAY.isoformat()))), \
-         patch("tools.api.routers.home.db.update_profile", AsyncMock()) as upd2, \
-         patch("tools.api.routers.home.app_today", return_value=TODAY):
-        second = client.post("/api/home/chest/claim", cookies=_cookies()).json()
-
-    assert second["already_claimed"] is True
-    assert second["drop"]["key"] == first["drop"]["key"]   # same prize, always
-    assert upd2.call_count == 0                            # and nothing was awarded again
-    assert writes_after_first > 0
-
-
-def test_claiming_an_incomplete_quest_pays_nothing():
-    with patch("tools.api.routers.home.get_profile", AsyncMock(return_value=_profile())), \
-         patch("tools.api.routers.home.update_profile", AsyncMock()) as award, \
-         patch("tools.api.routers.home.app_today", return_value=TODAY):
-        r = client.post("/api/home/quest/claim", json={"kind": "breadth"}, cookies=_cookies())
-    assert r.json()["ok"] is False
-    assert award.call_count == 0
-
-
-def test_claiming_a_completed_quest_twice_pays_once():
-    # xp_today=999 clears the stretch quest, whose metric is xp — no activity needed.
-    done = {"activity": {"flashcards": 0, "osce": 0, "tutor": 0, "topics": {}},
-            "quests_claimed": [], "chest_claimed": False}
-    profile = _profile(xp_today=999, daily_state=done, daily_state_date=TODAY.isoformat())
-    with patch("tools.api.routers.home.get_profile", AsyncMock(return_value=profile)), \
-         patch("tools.api.routers.home.db.update_profile", AsyncMock()), \
-         patch("tools.api.routers.home.update_profile", AsyncMock()) as award, \
-         patch("tools.api.routers.home.app_today", return_value=TODAY):
-        first = client.post("/api/home/quest/claim", json={"kind": "stretch"}, cookies=_cookies())
-    assert first.json()["ok"] is True
-    assert award.call_count == 1
-
-    already = dict(done, quests_claimed=["stretch"])
-    with patch("tools.api.routers.home.get_profile",
-               AsyncMock(return_value=_profile(xp_today=999, daily_state=already,
-                                               daily_state_date=TODAY.isoformat()))), \
-         patch("tools.api.routers.home.db.update_profile", AsyncMock()), \
-         patch("tools.api.routers.home.update_profile", AsyncMock()) as award2, \
-         patch("tools.api.routers.home.app_today", return_value=TODAY):
-        second = client.post("/api/home/quest/claim", json={"kind": "stretch"}, cookies=_cookies())
-    assert second.json()["already_claimed"] is True
-    assert award2.call_count == 0
-
-
-def test_a_claim_never_trusts_the_body_for_identity():
-    # Identity is the JWT sub. A body field naming another student must not be honoured.
-    with patch("tools.api.routers.home.get_profile", AsyncMock(return_value=_profile())) as gp, \
-         patch("tools.api.routers.home.db.update_profile", AsyncMock()), \
-         patch("tools.api.routers.home.app_today", return_value=TODAY):
-        client.post("/api/home/chest/claim", json={"student_id": "victim"}, cookies=_cookies("ann"))
-    assert gp.call_args.args[0] == "ann"
 
 
 # ── the adaptive quest stays inside the student's own discipline ──────────────────────

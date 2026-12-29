@@ -12,23 +12,15 @@ from datetime import timedelta
 
 import pytest
 
-from tests.fake_supabase import FakeSupabase
-from tools.profile.get_profile import _DEFAULTS
+from tests.fake_supabase import SID, FakeSupabase, student
 from tools.profile.update_profile import ProfileNotSaved, count_tutor_question, update_profile
 from tools.shared import db
-from tools.shared.clock import app_today, app_week_start
-
-SID = "00000000-0000-4000-8000-000000000001"
+from tools.shared.clock import app_today
 
 
 @pytest.fixture
 def store():
-    today, monday = app_today().isoformat(), app_week_start().isoformat()
-    row = {**_DEFAULTS, "student_id": SID, "role": "OA", "division": 1, "xp": 1000, "coins_earned": 5000,
-           "xp_week": 300, "xp_week_start": monday, "xp_today": 60, "xp_today_date": today, "last_active": today,
-           "hearts_reset_date": today, "daily_state": None, "daily_state_date": None, "boosts": None,
-           "updated_at": "2026-12-29T03:12:44.123456+00:00"}
-    with FakeSupabase(student_profiles=[row]).connected() as fake:
+    with FakeSupabase(student_profiles=[student(xp_today=60)]).connected() as fake:
         yield fake
 
 
@@ -81,6 +73,22 @@ async def test_a_lost_answer_is_found_even_after_somebody_else_has_written(store
     store.lose_replies = 1
     await asyncio.gather(update_profile(SID, xp_delta=20), update_profile(SID, xp_delta=100))
     assert store.row(SID)["xp"] == 1120
+
+
+@pytest.mark.asyncio
+async def test_a_second_try_that_landed_without_an_answer_is_not_called_unsaved(store, monkeypatch):
+    """The first write was refused, the second landed and timed out. The student has the points."""
+    real, tries = db.update_profile, []
+
+    async def flaky(student_id, **fields):
+        tries.append(fields)
+        if len(tries) == 1:
+            raise RuntimeError("Server disconnected")
+        await real(student_id, **fields)
+        raise TimeoutError("the read operation timed out")
+    monkeypatch.setattr("tools.shared.db.update_profile", flaky)
+    await update_profile(SID, xp_delta=20)
+    assert store.row(SID)["xp"] == 1020 and len(tries) == 2
 
 
 @pytest.mark.asyncio

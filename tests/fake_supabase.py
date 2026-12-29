@@ -13,8 +13,23 @@ import json
 from contextlib import contextmanager
 from unittest.mock import patch
 
+from tools.profile.get_profile import _DEFAULTS
+from tools.shared.clock import app_today, app_week_start
+
 KEYS = {"student_profiles": ("student_id",), "student_consent": ("student_id",),
         "league_seal": ("key",), "league_week": ("student_id", "week_start")}
+
+
+SID = "00000000-0000-4000-8000-000000000001"
+
+
+def student(student_id: str = SID, **fields) -> dict:
+    """A student_profiles row for somebody in the middle of a week, nothing earned today."""
+    today, monday = app_today().isoformat(), app_week_start().isoformat()
+    return {**_DEFAULTS, "student_id": student_id, "role": "OA", "division": 1, "xp": 1000, "coins_earned": 5000,
+            "xp_week": 300, "xp_week_start": monday, "xp_today": 0, "xp_today_date": today, "last_active": today,
+            "hearts_reset_date": today, "daily_state": None, "daily_state_date": None, "boosts": None,
+            "updated_at": "2026-12-29T03:12:44.123456+00:00", **fields}
 
 
 class FakeSupabase:
