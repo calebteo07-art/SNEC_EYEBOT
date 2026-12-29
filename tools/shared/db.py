@@ -11,6 +11,7 @@ Usage:
 import asyncio
 import os
 import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -367,20 +368,21 @@ async def get_case_results(student_id: str) -> list[dict]:
 # ── flashcard_attempts (migration 010 — per-card grading log) ──────────────────
 
 async def insert_flashcard_attempt(
-    student_id: str, card_id: str | None, topic_tag: str, correct: bool, score: int
+    student_id: str, card_id: str | None, topic_tag: str, correct: bool, score: int,
+    once: str | None = None,
 ) -> None:
     """Append a per-card flashcard attempt. Raises if the table is missing
-    (pre-migration 010) — callers best-effort-catch so the study loop still works."""
-    client = await _get_client()
-    await client.table("flashcard_attempts").insert(
-        {
-            "student_id": student_id,
-            "card_id": card_id,
-            "topic_tag": topic_tag,
-            "correct": correct,
-            "score": score,
-        }
-    ).execute()
+    (pre-migration 010) — callers best-effort-catch so the study loop still works.
+
+    `once` names this answer: logging the same one again leaves the row that is there."""
+    row = {"student_id": student_id, "card_id": card_id, "topic_tag": topic_tag,
+           "correct": correct, "score": score}
+    attempts = (await _get_client()).table("flashcard_attempts")
+    if once:
+        row["attempt_id"] = str(uuid.uuid5(uuid.NAMESPACE_OID, once))
+        await attempts.upsert(row, on_conflict="attempt_id", ignore_duplicates=True).execute()
+    else:
+        await attempts.insert(row).execute()
 
 
 async def get_flashcard_attempts(student_id: str) -> list[dict]:

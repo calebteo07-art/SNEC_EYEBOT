@@ -11,13 +11,16 @@ import asyncio
 import copy
 import json
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from tools.profile.get_profile import _DEFAULTS
 from tools.shared.clock import app_today, app_week_start
 
 KEYS = {"student_profiles": ("student_id",), "student_consent": ("student_id",),
-        "league_seal": ("key",), "league_week": ("student_id", "week_start")}
+        "league_seal": ("key",), "league_week": ("student_id", "week_start"),
+        "flashcards": ("card_id",), "flashcard_attempts": ("attempt_id",),
+        "flashcard_deck_progress": ("student_id", "topic_key", "level")}
 
 
 SID = "00000000-0000-4000-8000-000000000001"
@@ -54,7 +57,8 @@ class FakeSupabase:
     def connected(self):
         async def client():
             return self
-        with patch("tools.shared.db._get_client", new=client):
+        with patch("tools.shared.db._get_client", new=client), \
+             patch("tools.flashcards.flashcard_store._get_client", new=client):
             yield self
 
 
@@ -64,6 +68,8 @@ class _Query:
         self.values, self.tests, self.most, self.keep, self.keys = None, [], None, False, KEYS.get(name, ("id",))
 
     def _write(self, what, values):
+        if isinstance(values, dict):   # Postgres reads "now()" in a timestamp column as the time
+            values = {k: datetime.now(timezone.utc).isoformat() if v == "now()" else v for k, v in values.items()}
         self.what, self.values = what, values
         return self
 
@@ -73,7 +79,8 @@ class _Query:
     def delete(self): return self._write("delete", None)
     def order(self, *_a, **_k): return self
     def limit(self, n): self.most = n; return self
-    def eq(self, column, value): self.tests.append((column, str(value))); return self
+    def eq(self, column, value): self.tests.append((column, [str(value)])); return self
+    def in_(self, column, values): self.tests.append((column, [str(v) for v in values])); return self
 
     def upsert(self, rows, on_conflict=None, ignore_duplicates=False):
         self.keep, self.keys = ignore_duplicates, tuple(on_conflict.split(",")) if on_conflict else self.keys
@@ -84,7 +91,7 @@ class _Query:
         if self.what in ("insert", "upsert"):
             answer = []
             for new in self.values if isinstance(self.values, list) else [self.values]:
-                held = next((r for r in rows if all(r.get(k) == new.get(k) for k in self.keys)), None)
+                held = next((r for r in rows if all(k in new and r.get(k) == new[k] for k in self.keys)), None)
                 if held is not None and self.what == "insert":
                     raise RuntimeError("duplicate key value violates unique constraint")
                 if held is None:
@@ -95,7 +102,7 @@ class _Query:
                     held.update(copy.deepcopy(new))
                 answer.append(held)
             return answer
-        found = [r for r in rows if all(str(r.get(c)) == v for c, v in self.tests)][:self.most]
+        found = [r for r in rows if all(str(r.get(c)) in v for c, v in self.tests)][:self.most]
         if self.what == "update":
             for row in found:
                 row.update(copy.deepcopy(self.values))

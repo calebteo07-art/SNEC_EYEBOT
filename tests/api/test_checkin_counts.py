@@ -20,6 +20,9 @@ RIGHT = CARD["options"][CARD["correct"][0]]
 WRONG = next(o for o in CARD["options"] if o != RIGHT)
 
 
+RECEIPT = f"checkin:{app_today().isoformat()}"
+
+
 async def _answer(answer, *, done_today=False, queue=None):
     today = app_today().isoformat()
     saved, attempts = AsyncMock(), AsyncMock()
@@ -40,7 +43,7 @@ async def _answer(answer, *, done_today=False, queue=None):
 async def test_the_answer_counts_and_only_a_miss_comes_back(answer, correct):
     saved, attempts, queue = await _answer(answer)
     assert saved.await_args.kwargs == {"checkin_done": True, "topic": CARD["topic_tag"],
-                                       "score": float(correct), "one_answer": True}
+                                       "score": float(correct), "one_answer": True, "receipt": RECEIPT}
     assert (attempts.await_args.kwargs["topic_tag"], attempts.await_args.kwargs["correct"]) == (CARD["topic_tag"], correct)
     assert queue.await_count == (0 if correct else 1)
 
@@ -48,7 +51,7 @@ async def test_the_answer_counts_and_only_a_miss_comes_back(answer, correct):
 @pytest.mark.asyncio
 async def test_answering_again_the_same_day_counts_nothing_more():
     saved, attempts, queue = await _answer(WRONG, done_today=True)
-    assert saved.await_args.kwargs == {"checkin_done": True}
+    assert saved.await_args.kwargs == {"checkin_done": True, "receipt": RECEIPT}
     assert not attempts.await_count and not queue.await_count
 
 

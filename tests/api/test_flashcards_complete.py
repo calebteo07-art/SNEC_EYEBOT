@@ -117,7 +117,7 @@ async def test_complete_persists_attempts_and_feeds_retention(monkeypatch):
     # Both graded cards persisted as attempts with topic + correctness.
     assert len(attempts) == 2
     assert attempts[0] == {"student_id": "stud-test", "card_id": "c1",
-                           "topic_tag": "glaucoma", "correct": True, "score": 20}
+                           "topic_tag": "glaucoma", "correct": True, "score": 20, "once": None}
     # One retention write for the single-topic deck: accuracy 1/2 = 0.5, xp rides along.
     assert len(profile_updates) == 1
     assert profile_updates[0]["topic"] == "glaucoma"
@@ -181,9 +181,9 @@ async def test_complete_persists_attempts_from_frontend_shaped_payload(monkeypat
     assert r.status_code == 200
     assert len(attempts) == 2
     assert attempts[0] == {"student_id": "stud-test", "card_id": "f1",
-                           "topic_tag": "iop_nct", "correct": True, "score": 12}
+                           "topic_tag": "iop_nct", "correct": True, "score": 12, "once": None}
     assert attempts[1] == {"student_id": "stud-test", "card_id": "f2",
-                           "topic_tag": "iop_nct", "correct": False, "score": 2}
+                           "topic_tag": "iop_nct", "correct": False, "score": 2, "once": None}
 
 
 @pytest.mark.asyncio
@@ -222,7 +222,7 @@ async def test_complete_without_topic_tag_writes_no_attempts(monkeypatch):
     # test is for. `source` joined the call when the Home game loop made update_profile the
     # single writer of the daily activity tally: the student did finish a deck, so it counts
     # toward a "clear N decks" quest even with nothing to bucket it under.
-    assert profile_updates == [{"xp_delta": 30, "source": "flashcards", "finished": True}]
+    assert profile_updates == [{"xp_delta": 30, "source": "flashcards", "finished": True, "receipt": None}]
 
 
 @pytest.mark.asyncio

@@ -1188,13 +1188,16 @@ def _station_gaps(case: dict, raw_result: dict) -> tuple[list[str], list[str]]:
     return gaps
 
 
-async def _pay_station(*, student_id: str, case: dict, score: dict, gaps: tuple[list, list], award: int) -> bool:
-    """Store a graded station's Lumens and retention score. False if they did not land."""
+async def _pay_station(*, student_id: str, case: dict, score: dict, gaps: tuple[list, list], award: int,
+                       receipt: str) -> bool:
+    """Store a graded station's Lumens and retention score. False if they did not land, as far as
+    can be told. `receipt` is the handover's own, so paying it again never adds a second time."""
     from tools.profile.update_profile import update_profile
     try:
         await update_profile(
             student_id, topic=case["topic"], score=score["score_100"] / 100,
             new_missed_findings=gaps[0], cleared_findings=gaps[1], xp_delta=award, source="osce",
+            receipt=receipt,
         )
         return True
     except Exception:
@@ -1216,6 +1219,7 @@ async def _persist_submit(
     coaching: dict,
     checklist_detail: list[dict],
     paid: bool = False,
+    receipt: str = "",
 ) -> None:
     """Best-effort persistence for a submitted station, run as a BackgroundTask so
     these Supabase round-trips (session log + rich case grade) stay OFF the response
@@ -1247,7 +1251,7 @@ async def _persist_submit(
     if not paid:
         # Worth one more try: the row written below records the attempt, and a passed case
         # never pays again.
-        await _pay_station(student_id=student_id, case=case, score=score, gaps=gaps, award=award)
+        await _pay_station(student_id=student_id, case=case, score=score, gaps=gaps, award=award, receipt=receipt)
 
     # The additive DB columns (score sub-domains, safety verdict, missed-critical,
     # coaching block) degrade gracefully until migration 011 (see db.insert_case_result).
@@ -1321,7 +1325,7 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
     saves = BackgroundTasks()
     work = _submissions.get(key)
     if work is None:
-        work = asyncio.create_task(_grade_submission(student_id, case_id, case, body, saves))
+        work = asyncio.create_task(_grade_submission(student_id, case_id, case, body, saves, key[2]))
         _keep_submission(key, work)
     if (await asyncio.wait({work}, timeout=keepalive.KEEPALIVE_S))[0]:
         background_tasks.tasks.extend(saves.tasks)
@@ -1333,7 +1337,7 @@ async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, b
     return keepalive.slow_json(work)
 
 
-async def _grade_submission(student_id: str, case_id: str, case: dict, body: CaseSubmitRequest, background_tasks: BackgroundTasks) -> CaseSubmitResponse:
+async def _grade_submission(student_id: str, case_id: str, case: dict, body: CaseSubmitRequest, background_tasks: BackgroundTasks, handover: str) -> CaseSubmitResponse:
     messages = [{"role": m.role, "content": m.content} for m in _bounded(body.messages)]
     messages.append({
         "role": "user",
@@ -1541,7 +1545,7 @@ async def _grade_submission(student_id: str, case_id: str, case: dict, body: Cas
         already_passed = False
     award = 0 if already_passed else max(0, gross - prior_best)
     paying = asyncio.create_task(_pay_station(
-        student_id=student_id, case=case, score=score, gaps=gaps, award=award))
+        student_id=student_id, case=case, score=score, gaps=gaps, award=award, receipt=handover))
 
     # Difficulty progression: pass at 60/100 (== 24/40).
     passed = score["score_100"] >= 60
@@ -1623,6 +1627,7 @@ async def _grade_submission(student_id: str, case_id: str, case: dict, body: Cas
         },
         checklist_detail=_checklist_detail,
         paid=paid,
+        receipt=handover,
     )
 
     per_phase = _per_phase_summary(_cl_compare.get("steps", []), performed_list)

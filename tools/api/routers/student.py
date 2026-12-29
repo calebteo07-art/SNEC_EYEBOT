@@ -81,7 +81,21 @@ class StudySuggestionResponse(BaseModel):
 
 # ── Gamification sync ─────────────────────────────────────────────────────
 
-class GamificationSyncRequest(BaseModel):
+class Sent(BaseModel):
+    """What a page says about anything it sends that changes a balance."""
+    # A one-time id, the same each time the page sends this one reward again.
+    receipt: str | None = Field(default=None, max_length=64)
+    # Whose it is. NOT who is asking, which is always the token: this can only refuse.
+    student_id: str | None = Field(default=None, max_length=64)
+
+    def refuse_if_not_from(self, current_user: CurrentUser) -> None:
+        """A shared computer can send one student's points after the next has signed in: from the
+        device's queue, or from a tab that was left open. A page from before this names nobody."""
+        if self.student_id and self.student_id != current_user["sub"]:
+            raise HTTPException(status_code=409, detail="Somebody else is signed in now.")
+
+
+class GamificationSyncRequest(Sent):
     xp_delta: int = 0
     hearts_used: int = 0
     # `topic`/`score` land in student_profiles.retention_scores, which every staff-facing
@@ -112,6 +126,7 @@ async def sync_gamification(
     body: GamificationSyncRequest,
     current_user: CurrentUser = Depends(get_current_user),
 ):
+    body.refuse_if_not_from(current_user)
     student_id = current_user["sub"]
     # Clamp the client-supplied gain per request. This is the chat/tutor XP path (a few
     # Lumens per message); a single sync can't legitimately carry more, so a bound stops a
@@ -125,6 +140,7 @@ async def sync_gamification(
             score=body.score,
             xp_delta=xp_delta,
             hearts_used=body.hearts_used,
+            receipt=body.receipt,
         )
     except ProfileNotSaved:
         # The page takes the points back off the balance and queues them to send again.
@@ -459,7 +475,7 @@ class CompleteCardResult(BaseModel):
     topic_tag: str | None = None        # deck topic — feeds attempts + retention
     score: int = 0                      # per-card points (analytics only)
 
-class FlashcardCompleteRequest(BaseModel):
+class FlashcardCompleteRequest(Sent):
     results: list[CompleteCardResult] = []
     xp_delta: int = 0
     topic_key: str | None = None        # ladder topic (absent for the Mixed deck)
@@ -478,6 +494,7 @@ async def flashcards_complete(
     body: FlashcardCompleteRequest,
     current_user: CurrentUser = Depends(get_current_user),
 ):
+    body.refuse_if_not_from(current_user)
     student_id = current_user["sub"]
     # Clamp client-supplied XP per request — a single deck can't legitimately earn
     # this much (a perfect ~20-card hard deck tops out well under 500), so a bound stops a
@@ -521,7 +538,8 @@ async def flashcards_complete(
     if clears and not first:
         first = {"topic": body.topic_key}
     # ── Pay first. If that is not stored then nothing below is either, so the page can offer
-    #    to save again and the resend cannot count the deck or its answers twice.
+    #    to save again. If it IS stored and only the answer was lost, the receipt is known, and
+    #    every write below is one that a second time leaves as it was.
     if accuracy or xp_delta:
         try:
             # source="flashcards" on this one write only: one cleared deck is ONE completion,
@@ -529,7 +547,7 @@ async def flashcards_complete(
             # quest. A deck whose results carry no topic_tag (reachable through the API) still
             # counts, because the student still finished it.
             await update_profile(student_id, **first, xp_delta=xp_delta,
-                                 source="flashcards" if passed and is_deck else None, finished=is_deck)
+                                 source="flashcards" if passed and is_deck else None, finished=is_deck, receipt=body.receipt)
         except ProfileNotSaved:
             raise HTTPException(status_code=503, detail="This deck didn't save. Please try again.")
 
@@ -574,8 +592,9 @@ async def flashcards_complete(
         db.insert_flashcard_attempt(
             student_id=student_id, card_id=r.card_id, topic_tag=r.topic_tag,
             correct=bool(r.correct), score=max(0, min(int(r.score), 100)),
+            once=body.receipt and f"{student_id}:{body.receipt}:{n}",
         )
-        for r in body.results if r.topic_tag
+        for n, r in enumerate(body.results) if r.topic_tag
     ]
     if attempt_tasks:
         await asyncio.gather(*attempt_tasks, return_exceptions=True)
@@ -583,7 +602,8 @@ async def flashcards_complete(
     # The deck is paid, so a further topic whose score did not land is logged, not an error.
     for topic, score in accuracy[1:]:
         try:
-            await update_profile(student_id, topic=topic, score=score)
+            await update_profile(student_id, topic=topic, score=score,
+                                 receipt=body.receipt and f"{body.receipt}:{topic}")
         except Exception:
             pass
     try:
@@ -596,10 +616,13 @@ async def flashcards_complete(
 
 @router.post("/api/flashcards/forfeit", response_model=FlashcardCompleteResponse)
 @limiter.limit("30/minute")
-async def flashcards_forfeit(request: Request, current_user: CurrentUser = Depends(get_current_user)):
+async def flashcards_forfeit(request: Request, body: Sent | None = None,
+                             current_user: CurrentUser = Depends(get_current_user)):
     """Quit-mid-deck penalty. The server owns the flat Lumens deduction (the client is
     never trusted for the amount). update_profile floors the balance at 0 and leaves the
     lifetime coins_earned counter untouched, so an earned badge is never lost."""
+    if body:
+        body.refuse_if_not_from(current_user)
     student_id = current_user["sub"]
     try:
         await update_profile(student_id, xp_delta=-FORFEIT_PENALTY)

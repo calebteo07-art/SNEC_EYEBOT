@@ -64,11 +64,11 @@ def _shuffle_options(options: list[str], seed: str) -> list[str]:
     return opts
 
 
-async def _record_answer(student_id: str, card: dict, correct: bool) -> None:
+async def _record_answer(student_id: str, card: dict, correct: bool, once: str) -> None:
     """Put the answer on record, and a question I got wrong in tomorrow's review."""
     try:
         await db.insert_flashcard_attempt(student_id=student_id, card_id=None, topic_tag=card["topic_tag"],
-                                          correct=correct, score=0)
+                                          correct=correct, score=0, once=once)
         if not correct:
             await queue_missed_card(student_id, card)
     except Exception:
@@ -154,15 +154,17 @@ async def checkin_answer(request: Request, body: CheckinAnswerRequest, backgroun
     try:
         # The day's first answer counts towards the topic; trying the others after it does not.
         history = (await get_profile(student_id, strict=True)).get("checkin_history") or []
-        counts = app_today().isoformat() not in history
+        today = app_today().isoformat()
+        counts = today not in history
         result = {"topic": card["topic_tag"], "score": float(is_correct), "one_answer": True} if counts else {}
-        await update_profile(student_id, checkin_done=True, **result)
+        # Two tabs can both be the first by that read. The receipt lets one of them count.
+        await update_profile(student_id, checkin_done=True, receipt=f"checkin:{today}", **result)
     except Exception:
         # The page lets them answer again. Saying "done" would lose the streak tomorrow.
         raise HTTPException(status_code=503, detail="Your check-in didn't save. Please try again.")
 
     if counts:
-        background.add_task(_record_answer, student_id, card, is_correct)
+        background.add_task(_record_answer, student_id, card, is_correct, f"{student_id}:checkin:{today}")
     return CheckinAnswerResponse(
         correct=is_correct,
         feedback=card.get("explanation", ""),
