@@ -209,7 +209,7 @@ export function CheckInGate() {
             ) : answered && result && q ? (
               <>
                 <p className={`ci-board__head ci-board__head--${verdict}`}>
-                  <span className="ci-led">{result.correct ? "Gate open" : "Not this gate"}</span>
+                  <span className="ci-led">{result.correct ? "Gate open" : picked === null ? "Not this gate" : `Not gate ${letter(picked)}`}</span>
                   <span className="ci-board__topic">{q.topic}</span>
                 </p>
                 <p className="ci-board__q ci-board__q--small">{q.question}</p>

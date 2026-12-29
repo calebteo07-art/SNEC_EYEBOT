@@ -319,6 +319,7 @@ for (const [tag, vp] of [["phone 390x844", { width: 390, height: 844 }], ["phone
       covered: rects(".ci-board__why, .ci-board__verdict, .ci-stamp, .ci-lane:not(.is-dim) .ci-lane__text, .ci-iris__say").filter((r) => r.width && hit(r, key)).length,
     };
   });
+  check((await s.page.textContent(".ci-led")).trim() === `Not gate ${"ABCD"[LANE.wrong]}`, `${tag}: the board says which gate I took, whatever is below the screen`);
   const landed = await at();
   check(!landed.stamped, `${tag}: the stamp has its own row, clear of the explanation`);
   check(landed.onScreen, `${tag}: after a long question ALL ABOARD is on the screen`, JSON.stringify(landed.key));
