@@ -136,4 +136,23 @@ const ai = (text, id = "a1") => ({ type: "ai", id, text });
   assert.ok(endSessionPayload(fourMessages, false, 0), "an un-resumed conversation (baseline 0) must log normally");
 }
 
+// 8) A long conversation still saves. The request goes out with `keepalive`, and a browser refuses
+//    a keepalive body over 64 KiB without sending anything, so the longest sessions were the ones
+//    that vanished. The server reads the label and the last reply, so the oldest messages go first.
+{
+  const size = (p) => new TextEncoder().encode(JSON.stringify(p)).length;
+  const long = Array.from({ length: 300 }, (_, i) =>
+    (i % 2 ? ai(`answer ${i} ${"é".repeat(400)}`, `m${i}`) : user(`question ${i} "quoted"`, `m${i}`)));
+  const payload = endSessionPayload(long, false);
+  assert.ok(size(payload) < 64 * 1024, `a keepalive body must fit in 64 KiB, got ${size(payload)}`);
+  assert.strictEqual(payload.topic, deriveTopic(long), "the label still comes from the first question");
+  assert.strictEqual(payload.messages.at(-1).content, long.at(-1).text, "the newest messages are the ones kept");
+  assert.ok(payload.messages.length > 20, "no more is dropped than has to be");
+
+  // Two messages at the limit still fit, and one past it is cut to what the server takes.
+  const huge = endSessionPayload([user("字".repeat(8000)), ai("字".repeat(9000))], false);
+  assert.ok(size(huge) < 64 * 1024, `got ${size(huge)}`);
+  assert.strictEqual(huge.messages.at(-1).content.length, 8000);
+}
+
 console.log("tutor_end_session_logic: all assertions passed");

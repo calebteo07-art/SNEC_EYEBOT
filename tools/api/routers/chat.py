@@ -8,11 +8,12 @@ from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from starlette.background import BackgroundTask
 
 from tools.ai.guardrails.input_filter import filter_input
 from tools.ai.guardrails.output_validator import validate_output
+from tools.api.routers.cases import _bounded
 from tools.api.shared import limiter, tutor_system, _client_ip
 from tools.chatbot.log_session import log_session
 from tools.profile.get_profile import get_profile
@@ -76,13 +77,23 @@ class ChatImage(BaseModel):
     mime: Literal["image/png", "image/jpeg", "image/webp"]
     data: str = Field(max_length=_MAX_IMAGE_B64)   # base64, no data: prefix
 
+# Neither a long message nor a long thread is refused. The client sends the whole conversation
+# every time, so whatever is refused once is refused on every retry: the tutor simply stopped
+# after 50 questions. A message is cut here; a thread sheds its middle in `_bounded`.
+_MAX_CONTENT = 8000
+
 class ChatMessage(BaseModel):
     role: str
-    content: str = Field(max_length=8000)
+    content: str
     images: list[ChatImage] = Field(default_factory=list, max_length=MAX_IMAGES)
 
+    @field_validator("content")
+    @classmethod
+    def _cut(cls, text: str) -> str:
+        return text[:_MAX_CONTENT]
+
 class ChatRequest(BaseModel):
-    messages: list[ChatMessage] = Field(max_length=100)
+    messages: list[ChatMessage]
 
 
 def decode_images(images: list[ChatImage]) -> list[tuple[str, bytes]]:
@@ -127,7 +138,7 @@ def sanitize_topic(raw: str) -> str:
 
 
 class EndSessionRequest(BaseModel):
-    messages: list[ChatMessage] = Field(max_length=100)
+    messages: list[ChatMessage]
     topic: str = TOPIC_SENTINEL
     token_count: int = 0
 
@@ -149,7 +160,7 @@ class EndSessionResponse(BaseModel):
 async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = Depends(get_current_user)):
     from tools.api.shared import _student_context_block
     student_id = current_user["sub"]
-    messages = [{"role": m.role, "content": m.content} for m in body.messages]
+    messages = [{"role": m.role, "content": m.content} for m in _bounded(body.messages)]
 
     # Attachments ride the FINAL user turn only, and this is where that is enforced —
     # not the client. An image asks about the message it arrived with; carrying one
@@ -336,7 +347,7 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
 @limiter.limit("10/minute")
 async def end_session(request: Request, body: EndSessionRequest, current_user: CurrentUser = Depends(get_current_user)):
     student_id = current_user["sub"]
-    messages = [{"role": m.role, "content": m.content} for m in body.messages]
+    messages = [{"role": m.role, "content": m.content} for m in _bounded(body.messages)]
     model_name = "mock" if MOCK_MODE else MODEL
 
     # The student is on their way out, so there is nobody to tell. log_session has logged it,
