@@ -852,7 +852,9 @@
   .wr-post__n { grid-column: 4; }
   .wr-post__pole { display: none; }
   .wr-pick { width: 160px; height: 244px; }
-  .wr-bench { padding-right: 0; }
+  /* The row runs off both edges of the glass, as the signs above it do. */
+  .wr-bench-wrap { margin-inline: calc(-1 * var(--gm-pad)); }
+  .wr-bench { padding-inline: var(--gm-pad); scroll-padding-inline: var(--gm-pad); }
   .wr-more { display: none; }
   .wr-counter {
     position: fixed;
@@ -945,18 +947,21 @@
   .wr-mode p { display: none; }
   .wr-hall { padding-bottom: 150px; }
 }
-/* The shortest of them: shorter chains, slimmer signs, and the counter's ticket is a number
-   and a name. */
-@media (max-width: 600px) and (orientation: portrait) and (max-height: 640px) {
+/* Shorter chains and slimmer signs, so a patient's ticket shows its number and not only a face. */
+@media (max-width: 600px) and (orientation: portrait) and (max-height: 760px) {
   .wr-signs__track { padding: 12px var(--gm-pad) 6px; }
   .wr-sign { padding-top: 4px; }
   .wr-sign::before,
   .wr-sign::after { height: 12px; }
   .wr-sign__plate { min-height: 44px; }
   .wr-wall { padding-bottom: var(--ct-space-2); }
-  .wr-hall { padding-top: 6px; padding-bottom: 118px; }
+  .wr-hall { padding-top: 6px; }
   .wr-row { gap: 2px; }
   .wr-post__plate { padding: 6px var(--ct-space-3) 4px; }
+}
+/* The shortest of them: the counter's ticket is a number and a name. */
+@media (max-width: 600px) and (orientation: portrait) and (max-height: 640px) {
+  .wr-hall { padding-bottom: 118px; }
   .wr-counter { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "call call" "mode key"; gap: 4px var(--ct-space-3); padding-bottom: var(--ct-space-2); }
   .wr-iris,
   .wr-call__who span { display: none; }
