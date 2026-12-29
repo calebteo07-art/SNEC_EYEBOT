@@ -7,21 +7,25 @@ student/day so the correct answer is not always in the same position. Grading is
 fully deterministic (selected option text == correct option text) — no AI marks
 the check-in.
 """
+import logging
 import random as _random
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from tools.api.shared import limiter
 from tools.checkin.question_pool import checkin_pool, find_card, question_id
 from tools.flashcards.flashcard_sets import label_for
+from tools.flashcards.flashcard_store import queue_missed_card
 from tools.gamification import streak as streak_engine
 from tools.profile.get_profile import get_profile
 from tools.profile.update_profile import update_profile
+from tools.shared import db
 from tools.shared.clock import app_today
 from tools.shared.jwt_utils import get_current_user, CurrentUser
 from tools.shared.static_pools import pick_by_day_count
 
+logger = logging.getLogger("eyebot.checkin")
 router = APIRouter()
 
 # Per-student daily question cache: student_id -> (date_iso, CheckinQuestionResponse)
@@ -58,6 +62,18 @@ def _shuffle_options(options: list[str], seed: str) -> list[str]:
     opts = list(options)
     _random.Random(seed).shuffle(opts)
     return opts
+
+
+async def _record_answer(student_id: str, card: dict, correct: bool) -> None:
+    """Put the answer on record, and a question I got wrong in tomorrow's review."""
+    try:
+        await db.insert_flashcard_attempt(student_id=student_id, card_id=None, topic_tag=card["topic_tag"],
+                                          correct=correct, score=0)
+        if not correct:
+            await queue_missed_card(student_id, card)
+    except Exception:
+        logger.exception("check-in answer NOT recorded student=%s topic=%s correct=%s",
+                         student_id, card["topic_tag"], correct)
 
 
 # ── Check-in endpoints ─────────────────────────────────────────────────────
@@ -124,7 +140,8 @@ async def checkin_question(request: Request, current_user: CurrentUser = Depends
 
 @router.post("/api/checkin/answer", response_model=CheckinAnswerResponse)
 @limiter.limit("20/minute")
-async def checkin_answer(request: Request, body: CheckinAnswerRequest, current_user: CurrentUser = Depends(get_current_user)):
+async def checkin_answer(request: Request, body: CheckinAnswerRequest, background: BackgroundTasks,
+                         current_user: CurrentUser = Depends(get_current_user)):
     student_id = current_user["sub"]
     card = find_card(body.question_id)
     if card is None:
@@ -135,11 +152,17 @@ async def checkin_answer(request: Request, body: CheckinAnswerRequest, current_u
 
     # Completing the check-in marks it done (keeps the streak alive) regardless of score.
     try:
-        await update_profile(student_id, checkin_done=True)
+        # The day's first answer counts towards the topic; trying the others after it does not.
+        history = (await get_profile(student_id, strict=True)).get("checkin_history") or []
+        counts = app_today().isoformat() not in history
+        result = {"topic": card["topic_tag"], "score": float(is_correct), "one_answer": True} if counts else {}
+        await update_profile(student_id, checkin_done=True, **result)
     except Exception:
         # The page lets them answer again. Saying "done" would lose the streak tomorrow.
         raise HTTPException(status_code=503, detail="Your check-in didn't save. Please try again.")
 
+    if counts:
+        background.add_task(_record_answer, student_id, card, is_correct)
     return CheckinAnswerResponse(
         correct=is_correct,
         feedback=card.get("explanation", ""),

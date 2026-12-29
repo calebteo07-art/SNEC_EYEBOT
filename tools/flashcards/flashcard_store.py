@@ -9,7 +9,7 @@ Usage:
 import uuid
 from datetime import timedelta
 
-from tools.flashcards.sm2 import COURSE_INTERVAL_CAP
+from tools.flashcards.sm2 import COURSE_INTERVAL_CAP, course_review, due_date
 from tools.shared.clock import app_today
 from tools.shared.db import _get_client
 
@@ -128,3 +128,27 @@ async def update_card_sm2(
         .eq("card_id", card_id)
         .execute()
     )
+
+
+async def queue_missed_card(student_id: str, card: dict) -> None:
+    """File a bank card I got wrong outside a round (the check-in) as missed: due tomorrow.
+
+    A card keeps one row for life, so one I already have is planned again, never copied."""
+    client = await _get_client()
+    result = (
+        await client.table("flashcards")
+        .select("card_id, repetitions, easiness, interval_days")
+        .eq("student_id", student_id)
+        .eq("source", "static")
+        .eq("front", card["stem"])
+        .limit(1)
+        .execute()
+    )
+    if result.data:
+        row = result.data[0]
+    else:
+        saved = await insert_cards(student_id, [{"front": card["stem"], "back": card["explanation"],
+                                                 "topic_tag": card["topic_tag"], "source": "static"}])
+        row = {"card_id": saved[0]["card_id"], "repetitions": 0, "easiness": 2.5, "interval_days": 0}
+    interval, easiness, reps = course_review(2, row["repetitions"], row["easiness"], row["interval_days"])
+    await update_card_sm2(row["card_id"], interval, easiness, reps, due_date(interval))

@@ -318,3 +318,17 @@ async def test_an_earn_is_one_write_carrying_every_tally():
     assert mock_update.await_count == 1
     assert {"session_count", "daily_state", "xp", "hearts", "xp_today", "xp_week",
             "coins_earned"} <= set(mock_update.call_args.kwargs)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("before,score,after", [
+    (0.8, 0.0, 0.72),    # one wrong answer moves a topic a third as far as a bad round does
+    (0.8, 1.0, 0.82),
+    (None, 0.0, 0.585),  # never studied: a miss flags it as weak, just under the line
+    (None, 1.0, None),   # and one easy question right says nothing about it
+])
+async def test_one_answer_moves_a_topic_less_than_a_round(before, score, after):
+    profile = _profile(retention_scores={} if before is None else {"glaucoma": before})
+    kw = _main_update_kwargs(await _run(profile, TUE, topic="glaucoma", score=score, one_answer=True))
+    assert kw["retention_scores"].get("glaucoma") == after
+    assert kw["weak_topics"] == (["glaucoma"] if after == 0.585 else [])

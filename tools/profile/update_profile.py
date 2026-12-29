@@ -27,6 +27,10 @@ logger = logging.getLogger("eyebot.profile")
 
 WEAK_THRESHOLD = 0.65
 
+# How far a new score moves a topic: a round or a station, and a single question.
+ROUND_WEIGHT = 0.3
+ANSWER_WEIGHT = 0.1
+
 # Lumens awarded for completing the daily check-in (the core daily ritual), granted once
 # per day when the check-in advances the streak. Kept modest so the check-in is a reliable
 # daily anchor without dwarfing graded work (a passing OSCE station pays far more).
@@ -98,8 +102,11 @@ async def update_profile(
     xp_delta: int = 0,
     hearts_used: int = 0,
     source: str | None = None,
+    one_answer: bool = False,
 ) -> None:
     """Update the student's profile, or raise ProfileNotSaved.
+
+    `one_answer`: `score` is one question (the check-in), not a round of them.
 
     Everything stored below is an absolute value worked out from this one read, so a profile
     that could not be read is never written: a blank one would replace the whole record."""
@@ -153,8 +160,14 @@ async def update_profile(
         # bounding only the incoming score would still blend 0.7 of an out-of-range
         # history forward on an otherwise legitimate write.
         value = _fraction(score)
-        old = _fraction(retention.get(topic, value))
-        retention[topic] = round(0.3 * value + 0.7 * old, 3)
+        if not one_answer:
+            old = _fraction(retention.get(topic, value))
+            retention[topic] = round(ROUND_WEIGHT * value + (1 - ROUND_WEIGHT) * old, 3)
+        elif topic in retention or value < WEAK_THRESHOLD:
+            # A topic never scored starts at the weak line: one miss flags it, and one easy
+            # question right says nothing about it.
+            old = _fraction(retention.get(topic, WEAK_THRESHOLD))
+            retention[topic] = round(ANSWER_WEIGHT * value + (1 - ANSWER_WEIGHT) * old, 3)
 
     # Weak topics
     weak_topics = [t for t, s in retention.items() if s < WEAK_THRESHOLD]
