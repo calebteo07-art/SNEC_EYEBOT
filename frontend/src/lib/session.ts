@@ -47,6 +47,18 @@ export async function endSession(
   return false;
 }
 
+/** Has another tab signed this account out, or somebody else in? `saved` is the identity all tabs
+ *  share, `mine` the one this tab was drawn for. The cookie is shared too, so whatever this tab sent
+ *  from then on would be done in the next student's name. */
+export function accountChanged(mine: string | undefined, saved: string | null): boolean {
+  if (!mine) return false;
+  try {
+    return (JSON.parse(saved || "null")?.studentId ?? null) !== mine;
+  } catch {
+    return false;
+  }
+}
+
 /** May a new day interrupt what is on screen? Coming back to the app and changing page are natural
  *  breaks. A clock tick is not, so it waits until nobody has touched the screen for five minutes. A live
  *  consult or flashcard round is never interrupted: leaving one costs Lumens. */

@@ -8,6 +8,7 @@ from datetime import timedelta
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
+from tools.api.sent import Sent
 from tools.api.shared import limiter, _case_cache, FORFEIT_PENALTY
 from tools.flashcards.flashcard_store import (
     get_card_states, get_due_cards, get_served_static_card_ids,
@@ -80,20 +81,6 @@ class StudySuggestionResponse(BaseModel):
 
 
 # ── Gamification sync ─────────────────────────────────────────────────────
-
-class Sent(BaseModel):
-    """What a page says about anything it sends that changes a balance."""
-    # A one-time id, the same each time the page sends this one reward again.
-    receipt: str | None = Field(default=None, max_length=64)
-    # Whose it is. NOT who is asking, which is always the token: this can only refuse.
-    student_id: str | None = Field(default=None, max_length=64)
-
-    def refuse_if_not_from(self, current_user: CurrentUser) -> None:
-        """A shared computer can send one student's points after the next has signed in: from the
-        device's queue, or from a tab that was left open. A page from before this names nobody."""
-        if self.student_id and self.student_id != current_user["sub"]:
-            raise HTTPException(status_code=409, detail="Somebody else is signed in now.")
-
 
 class GamificationSyncRequest(Sent):
     xp_delta: int = 0

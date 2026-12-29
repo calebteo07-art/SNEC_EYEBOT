@@ -3,7 +3,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { leaveGuard } from "@/aurora/lib/leaveGuard";
 import { sgtToday } from "@/components/checkin/line";
-import { askAgainIn, askSession, askTimeout, endSession, newDayMayShow } from "@/lib/session";
+import { sendWaitingRewards } from "@/lib/rewards";
+import { accountChanged, askAgainIn, askSession, askTimeout, endSession, newDayMayShow } from "@/lib/session";
 
 interface User {
   fullName: string;
@@ -214,6 +215,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener("visibilitychange", back);
     };
   }, []);
+
+  const mine = user?.studentId;
+  useEffect(() => {
+    if (!mine) return;
+    // A tab drawn for somebody who has gone starts again, as whoever is signed in now.
+    const other = (e: StorageEvent) => {
+      if (e.key === "eyebot_user_v1" && accountChanged(mine, e.newValue)) window.location.reload();
+    };
+    // Rewards that waited for this student go out now, and when the network comes back.
+    sendWaitingRewards();
+    window.addEventListener("storage", other);
+    window.addEventListener("online", sendWaitingRewards);
+    return () => {
+      window.removeEventListener("storage", other);
+      window.removeEventListener("online", sendWaitingRewards);
+    };
+  }, [mine]);
 
   const login = (userData: User) => {
     turn.current += 1;

@@ -1,7 +1,7 @@
 /* The session's rules (src/lib/session.ts): who counts as signed out, when to ask again, when a
  * sign-out is real, and when a new day may take the screen. */
 import assert from "node:assert/strict";
-import { askAgainIn, askSession, askTimeout, endSession, newDayMayShow } from "../src/lib/session.ts";
+import { accountChanged, askAgainIn, askSession, askTimeout, endSession, newDayMayShow } from "../src/lib/session.ts";
 
 const reply = (status, body) => async () => ({
   status, ok: status >= 200 && status < 300,
@@ -23,6 +23,14 @@ clearTimeout(awake);
 // Two quick tries, then patient ones; the wait grows and stops growing.
 assert.deepEqual([0, 1, 2, 9].map(askTimeout), [4000, 4000, 15_000, 15_000]);
 assert.deepEqual([1, 2, 3, 4, 20].map(askAgainIn), [1500, 4500, 13_500, 40_000, 40_000]);
+
+// A tab left open while another one changes the account must not act for the next student.
+const savedAs = (studentId) => JSON.stringify({ studentId, role: "student" });
+assert.equal(accountChanged("ann", savedAs("ben")), true, "somebody else signed in");
+assert.equal(accountChanged("ann", null), true, "signed out in another tab");
+assert.equal(accountChanged("ann", savedAs("ann")), false, "the same student, saved again");
+assert.equal(accountChanged(undefined, savedAs("ben")), false, "the sign-in screen has nothing to lose");
+assert.equal(accountChanged("ann", "{oops"), false, "unreadable is not a sign-out");
 
 // Sign-out: only the server's own { ok: true } counts.
 const outWith = async (...replies) => {

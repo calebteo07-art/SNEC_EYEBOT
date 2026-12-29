@@ -83,6 +83,9 @@ async def test_yesterdays_question_is_known_today(store):
     ("/api/gamification/sync", _question()),
     ("/api/flashcards/complete", _deck()),
     ("/api/flashcards/forfeit", {"student_id": SID}),
+    ("/api/checkin/answer", {"question_id": "q", "answer": "a", "student_id": SID}),
+    ("/api/cases/any/forfeit", {"student_id": SID}),
+    ("/api/cases/any/submit", {"messages": [], "findings": "f", "recommendation": "r", "student_id": SID}),
 ])
 async def test_the_next_student_is_neither_paid_nor_charged(store, path, body):
     before = [dict(r) for r in store.tables["student_profiles"]]

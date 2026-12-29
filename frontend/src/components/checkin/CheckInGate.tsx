@@ -126,7 +126,7 @@ export function CheckInGate() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ question_id: q.question_id, answer: q.options[i] }),
+        body: JSON.stringify({ student_id: user?.studentId, question_id: q.question_id, answer: q.options[i] }),
       });
       // A JSON-bodied 401/400/429 parses fine: without this it would mark the day done
       // while the server never counted it.

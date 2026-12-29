@@ -13,6 +13,7 @@ import random as _random
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from tools.api.sent import Sent
 from tools.api.shared import limiter
 from tools.checkin.question_pool import checkin_pool, find_card, question_id
 from tools.flashcards.flashcard_sets import label_for
@@ -45,7 +46,7 @@ class CheckinQuestionResponse(BaseModel):
     options: list[str]
     question_id: str
 
-class CheckinAnswerRequest(BaseModel):
+class CheckinAnswerRequest(Sent):
     question_id: str
     answer: str          # the selected option's text
 
@@ -142,6 +143,7 @@ async def checkin_question(request: Request, current_user: CurrentUser = Depends
 @limiter.limit("20/minute")
 async def checkin_answer(request: Request, body: CheckinAnswerRequest, background: BackgroundTasks,
                          current_user: CurrentUser = Depends(get_current_user)):
+    body.refuse_if_not_from(current_user)
     student_id = current_user["sub"]
     card = find_card(body.question_id)
     if card is None:

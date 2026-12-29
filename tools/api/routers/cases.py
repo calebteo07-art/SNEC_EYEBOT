@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from tools.ai.guardrails.input_filter import filter_input
 from tools.api import keepalive
+from tools.api.sent import Sent
 from tools.api.shared import limiter, _case_cache, PATIENT_SYSTEM, FORFEIT_PENALTY, _client_ip
 from tools.cases.evaluate_response import GraderUnavailable, evaluate_case, procedure_block
 from tools.cases.get_case_progress import get_case_progress
@@ -227,7 +228,7 @@ class CaseChatRequest(BaseModel):
 class CaseChatResponse(BaseModel):
     response: str
 
-class CaseSubmitRequest(BaseModel):
+class CaseSubmitRequest(Sent):
     messages: list[ChatMessage]
     # Allied-health (OA/OT/PSA) handover, not a doctor's diagnosis/treatment:
     # what the student found + what they recommend (triage/escalate/advise).
@@ -1307,6 +1308,7 @@ async def _save_when_graded(work: asyncio.Task, saves: BackgroundTasks) -> None:
 async def case_submit(request: Request, case_id: str, body: CaseSubmitRequest, background_tasks: BackgroundTasks, current_user: CurrentUser = Depends(get_current_user)):
     """Grade a handover, however long that takes (tools/api/keepalive.py). A quick answer keeps
     its real status; a slow one has already sent 200, so a failure is in the reply."""
+    body.refuse_if_not_from(current_user)
     student_id = current_user["sub"]
     case = _case_cache.get(case_id)
     if case is None:
@@ -1672,12 +1674,15 @@ class ForfeitResponse(BaseModel):
 
 @router.post("/api/cases/{case_id}/forfeit", response_model=ForfeitResponse)
 @limiter.limit("30/minute")
-async def forfeit_station(case_id: str, request: Request, current_user: CurrentUser = Depends(get_current_user)):
+async def forfeit_station(case_id: str, request: Request, body: Sent | None = None,
+                          current_user: CurrentUser = Depends(get_current_user)):
     """Quit-mid-station penalty. Deducts a flat, server-owned Lumen amount (the client never
     sends it, so it can't be gamed) when a student leaves a virtual-patient station before
     submitting the handover. update_profile floors the balance at 0 and leaves the lifetime
     coins_earned counter untouched, so an earned badge is never lost. Called fire-and-forget
     from the client (sendBeacon on the way out), so it echoes only the penalty amount."""
+    if body:
+        body.refuse_if_not_from(current_user)
     student_id = current_user["sub"]
     # You cannot forfeit a station you were never allowed to open. Cheap insurance against
     # a forged beacon draining Lumens against arbitrary case ids, and it keeps every

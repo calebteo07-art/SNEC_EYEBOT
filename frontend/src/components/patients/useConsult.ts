@@ -34,6 +34,7 @@ import { submitErrorMessage } from "@/aurora/lib/submitError";
 import { grantAchievements } from "@/aurora/rewards/achieve";
 import { useReward } from "@/aurora/rewards/RewardProvider";
 import { cue } from "@/lib/feedback.ts";
+import { sendForfeit } from "@/lib/rewards";
 import { getSpeech, type SpeechHandle } from "@/lib/speech.ts";
 import { useAuth } from "@/screens/AuthContext";
 import {
@@ -76,6 +77,9 @@ export function useConsult(caseId: string) {
   const router = useRouter();
   const qc = useQueryClient();
   const { user } = useAuth();
+  // A ref, so the exit further down reads it without being set up again, which would fire it.
+  const student = useRef<string | undefined>(undefined);
+  student.current = user?.studentId;
   const { enqueue } = useReward();
   const speech = useMemo(() => getSpeech(), []);
 
@@ -800,6 +804,7 @@ export function useConsult(caseId: string) {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
+          student_id: user?.studentId,
           messages: toApi(messagesRef.current.slice(-MAX_TRANSCRIPT)),
           findings: findings.trim(),
           recommendation: recommendation.trim(),
@@ -882,7 +887,7 @@ export function useConsult(caseId: string) {
       if (!guard.spend()) return;
       if (wasForfeited(caseId, store)) return;
       markForfeited(caseId, store);
-      navigator.sendBeacon?.(`/api/cases/${caseId}/forfeit`);
+      sendForfeit(`/api/cases/${caseId}/forfeit`, student.current);
     };
     window.addEventListener("pagehide", beacon);
     return () => { window.removeEventListener("pagehide", beacon); beacon(); };
@@ -923,7 +928,7 @@ export function useConsult(caseId: string) {
       markForfeited(caseId, store);
       clearSnapshot(caseId, store);
       if (!already) {
-        navigator.sendBeacon?.(`/api/cases/${caseId}/forfeit`);
+        sendForfeit(`/api/cases/${caseId}/forfeit`, student.current);
         qc.invalidateQueries({ queryKey: ["progress"] });
       }
     }
