@@ -282,7 +282,7 @@ try {
       await search.evaluate((e) => { e.style.textOverflow = "clip"; });
       const bare = await page.screenshot(inside);
       await search.evaluate((e) => { e.style.textOverflow = ""; });
-      check(vp.width < 360 || dots.equals(bare), `${vp.tag}: the search hint is whole`);
+      check(dots.equals(bare), `${vp.tag}: the search hint is whole`);
       check((await fold.getAttribute("aria-expanded")) === "false" && !(await page.locator(".wr-part").first().isVisible()), `${vp.tag}: folded, it says so and its labels are out of the tab order`);
       await fold.click();
       await settle(page);

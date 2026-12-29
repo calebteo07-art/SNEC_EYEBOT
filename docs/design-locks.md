@@ -1677,7 +1677,8 @@ it says who is showing in brand blue ("Cornea only"). Each label is as wide as i
 its count, so a count never covers a letter. On a phone up to 780 px wide held sideways the eye sits above
 its labels and the lit pin points, with no lines. The SEEN stamp is on the chair beside the patient,
 never on the ticket's words. The counter's ticket has the full width, so CALL IN moved down beside
-the switch. Laptop and tablet keep the open chart.
+the switch. Laptop and tablet keep the open chart. Under 360 px the search hint is "Find by name",
+so it is never cut short.
 
 ## Daily check-in (`/checkin`), "Tap in at the Iris Line" Phase 5 — LOCKED 2026-12-15
 Approved from the mock on 2026-12-15. Supersedes the **Forge** check-in (shipped to
