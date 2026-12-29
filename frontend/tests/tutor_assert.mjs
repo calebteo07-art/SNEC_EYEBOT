@@ -43,6 +43,10 @@ const sse = (chunks) => ({
 });
 const NUDGE = ["💭 Good one. Before I tell you: ", "what do you think the eye pushes back with?"];
 const ANSWER = ["💭 Exactly, the pressure inside the eye.\n\n", "Goldmann flattens a 3.06 mm circle of cornea. ", "Normal is 10 to 21 mmHg."];
+const CUT = {
+  status: 200, contentType: "text/event-stream",
+  body: `data: ${JSON.stringify({ text: "💭 Let's think about what the" })}\n\ndata: ${JSON.stringify({ cut_off: true })}\n\ndata: [DONE]\n\n`,
+};
 const SESSIONS_KEY = `eyebot_tutor_sessions:${student.student_id}`;
 const PNG_1x1 = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -82,7 +86,7 @@ const REMOVED = "Your account is no longer on the approved list, so EyeBot's AI 
 
 /* One authenticated boot on /chat. Routes are registered AFTER seededContext so they beat the
    shared fixture (last registered wins). `replies[n]` is what the nth question gets (an array
-   of stream chunks, or null for a failed request). With `hold`, a reply waits until the
+   of stream chunks, null for a failed request, or a whole response). With `hold`, a reply waits until the
    harness calls net.release(): "while the reply is on its way" is then a state the checks
    stand in for as long as they need, not a race against a timer. Progress is stateful, the
    way the server is: a sync adds to the total the next read returns. */
@@ -110,7 +114,7 @@ async function boot(b, { replies = [NUDGE, ANSWER], hold = false, viewport = { w
     if (net.hold) await new Promise((res) => gates.push(res));
     const reply = replies[Math.min(n, replies.length - 1)];
     if (reply === REMOVED) return r.fulfill(J({ detail: REMOVED }, 403));
-    return reply ? r.fulfill(sse(reply)) : r.fulfill(J({ error: "down" }, 500));
+    return reply ? r.fulfill(Array.isArray(reply) ? sse(reply) : reply) : r.fulfill(J({ error: "down" }, 500));
   });
   const p = await ctx.newPage();
   p.on("request", (q) => net.urls.push(q.url()));
@@ -347,6 +351,28 @@ try {
     await ask(p, "Try again: what is LogMAR?");
     await settled(p, 2);
     check(net.chat.length === 2 && (await text(p, `${T("tutor-reply")}:last-of-type`)).includes("Goldmann"), "the field keeps working after a failure");
+    await ctx.close();
+  }
+
+  // ── A reply cut off half way. ──
+  console.log("\n══ a reply cut off ══");
+  {
+    const { ctx, p, net } = await boot(b, { replies: [CUT, ANSWER] });
+    await ask(p, "What is LogMAR?");
+    await settled(p, 1);
+    check((await text(p, T("tutor-reply"))).includes("cut off"), "half a reply says it is half a reply", await text(p, T("tutor-reply")));
+    check(await count(p, T("tutor-think")) === 0 && await count(p, T("tutor-turn")) === 0, "…and is nobody's turn, though it opened like a nudge");
+    check((await goldKeys(p)).pulse.length <= 1 && await count(p, T("tutor-again")) === 1, "it offers to try again, and Ask is still the only gold key");
+    await rewardsOpened(p, 1);
+    await closeReward(p);
+    const paid = await lumens(p);
+    await p.locator(T("tutor-again")).click();
+    await p.waitForFunction(() => document.querySelector('[data-testid="tutor-reply"]')?.textContent?.includes("Goldmann"), null, { timeout: 10000 }).catch(() => {});
+    check(net.chat.length === 2 && JSON.stringify(net.chat[1].messages) === JSON.stringify(net.chat[0].messages), "the same question is sent again, without the half reply", JSON.stringify(net.chat[1]));
+    check(await count(p, T("tutor-reply")) === 1 && await count(p, T("tutor-question")) === 1, "the new reply takes the half one's place");
+    check(await lumens(p) === paid, "asking again pays nothing twice", await lumens(p));
+    check(await count(p, T("tutor-again")) === 0, "a whole reply has nothing to try again");
+    check(await attr(p, T("tutor-lesson"), "aria-live") === "off" && (await text(p, T("tutor-spoken"))).includes("Normal is 10 to 21"), "a screen reader is given the finished reply, not the board as it is written", await text(p, T("tutor-spoken")));
     await ctx.close();
   }
 

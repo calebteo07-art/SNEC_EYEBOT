@@ -7,11 +7,15 @@
 import { forwardRef } from "react";
 import { parseReply } from "@/aurora/lib/parseReply";
 import type { PreparedImage } from "@/aurora/lib/tutorImages";
+import { GameKey } from "@/components/game/GameKey.tsx";
+import { CUT_NOTE } from "./board.ts";
 import { BulbIcon, TurnArrow } from "./glyphs.tsx";
 
 /* `fresh` marks a message written during this visit. Only those arrive with a slap or a
  * stroke of chalk: a reopened conversation is simply there, it does not replay itself. */
-export interface TutorReply { type: "ai"; id: string; content: string; fresh?: boolean }
+/* `ending` is set only when the reply did not finish: "cut" is half of one, "failed" is the app
+ * saying it got none. */
+export interface TutorReply { type: "ai"; id: string; content: string; ending?: "cut" | "failed"; fresh?: boolean }
 /* `images` are live previews and exist only while this thread is on screen. `imageCount` is
  * the part that is saved: attachments are never stored, so a reopened conversation says how
  * many there were. `paid` is what the question really earned, so the coin chip and the tally
@@ -58,7 +62,7 @@ function Reply({ m, streaming }: { m: TutorReply; streaming: boolean }) {
   /* The ring means "your turn", so it is drawn only once the tutor has stopped writing and a
      question back is all it wrote. While the line is still being written, nobody knows yet
      whether an answer follows it. */
-  const nudge = showThink && !showAnswer && !streaming;
+  const nudge = showThink && !showAnswer && !streaming && !m.ending;
   const paras = answer.split(/\n{2,}/);
   return (
     <div className="tu-msg" data-mid={m.id} data-fresh={m.fresh || undefined} data-testid="tutor-reply">
@@ -77,6 +81,7 @@ function Reply({ m, streaming }: { m: TutorReply; streaming: boolean }) {
             ))}
           </div>
         ) : null}
+        {m.ending === "cut" ? <p className="tu-cut" data-testid="tutor-cut">{CUT_NOTE}</p> : null}
       </div>
     </div>
   );
@@ -89,9 +94,13 @@ export const Lesson = forwardRef<HTMLDivElement, {
   waiting: boolean;
   /** The newest message is a nudge: the student goes next. */
   yourTurn: boolean;
-}>(function Lesson({ messages, streamingId, waiting, yourTurn }, ref) {
+  /** Set when the newest reply did not finish and its question can be sent again. */
+  onAgain?: () => void;
+}>(function Lesson({ messages, streamingId, waiting, yourTurn, onAgain }, ref) {
   return (
-    <div ref={ref} className="tu-body" role="log" aria-live="polite" aria-label="Conversation" tabIndex={0} data-testid="tutor-lesson">
+    /* Not live: a reply grows here a few words at a time, and a live log reads all of it out
+       again at each one. TutorScreen says the finished reply once (spokenReply). */
+    <div ref={ref} className="tu-body" role="log" aria-live="off" aria-label="Conversation" tabIndex={0} data-testid="tutor-lesson">
       <div className="tu-thread">
         {messages.map((m) =>
           m.type === "user" ? <Question key={m.id} m={m} /> : <Reply key={m.id} m={m} streaming={streamingId === m.id} />,
@@ -102,6 +111,9 @@ export const Lesson = forwardRef<HTMLDivElement, {
             <Portrait />
             <span className="tu-typing"><i /><i /><i /></span>
           </div>
+        ) : null}
+        {onAgain ? (
+          <div className="tu-again"><GameKey tone="cream" onClick={onAgain} data-testid="tutor-again">Try again</GameKey></div>
         ) : null}
         {yourTurn ? (
           /* Iris's bubble says whose turn it is in words; this is the same thing drawn. */

@@ -966,6 +966,16 @@ order (rail → HUD → NEW CHAT → lesson → attach → field → ASK).
   Phase 7. The typing-dot rules only the old Tutor used went with it; the OSCE station's
   text dots are untouched.
 
+**Refined 2026-12-29, within the lock, my call.** Criterion 2 (whose turn) and the kept rule
+"a failed reply shows the existing fallback message":
+- **A reply that did not finish says so.** Half a reply keeps its words with "This reply was cut
+  off." in pink chalk under them, never the THINK FIRST ring or "Your turn!". Under it, and under
+  a failed reply, a cream TRY AGAIN key sends the same question again. It pays no second +5 and
+  the new reply takes the old one's place. ASK stays the only gold key. A reopened thread keeps
+  the note; TRY AGAIN is not offered there for a question whose picture was never saved.
+- **A screen reader hears a reply once.** The lesson is no longer a live region (it was read out
+  again at every few words). The finished reply is said once from a hidden line.
+
 **Acceptance criteria.**
 1. Exactly one primary key on `/chat` in every state, ASK, in the DOM and on screen before
    anything is typed. Pressed empty it sends nothing and focuses the field; with a question,
@@ -1011,8 +1021,8 @@ into the gutter on a sideways phone), so every board child names its column; mix
 **Out of scope.** The tutor prompt, the knowledge base and every backend route; new Iris
 poses; rendered 3D props for the classroom (the code-drawn ones ship; a generated batch would
 be its own listed, approved change); quest progress inside the Tutor (the "Ask the tutor"
-quest counts a finished conversation, not a question, so a live tracker here would lie;
-aligning the two is backend work for its own change); the combo counter (Flashcards and the
+quest counts each answered question since 2026-12-29, so a tracker here could now be true, but
+it is its own change); the combo counter (Flashcards and the
 OSCE station, Phases 3–4); voice input; a history beyond the last three conversations; how a
 reply's text is formatted; the first-run tour's own look (Phase 7). How the tray sits above
 a phone's on-screen keyboard cannot be shown by a harness; I check that by hand on a phone.

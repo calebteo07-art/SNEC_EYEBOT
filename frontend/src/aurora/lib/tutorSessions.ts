@@ -8,7 +8,8 @@
    reopened thread can say how many rode with a question but can never show them again. */
 /* `paid` is the Lumens a question really earned when it was asked, so a reopened thread shows
    the same coin chips and the same total it showed live, and never invents one. */
-export interface StoredMessage { type: "ai" | "user"; id: string; text: string; imageCount?: number; paid?: number }
+/* `ending` is set only on a reply that did not finish, so a reopened thread still says so. */
+export interface StoredMessage { type: "ai" | "user"; id: string; text: string; imageCount?: number; paid?: number; ending?: "cut" | "failed" }
 export interface StoredSession {
   id: string;
   startedAt: number;

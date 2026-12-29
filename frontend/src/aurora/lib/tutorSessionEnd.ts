@@ -70,7 +70,8 @@ function newestThatFit(messages: EndSessionMessage[]): EndSessionMessage[] {
  * non-empty assistant one. The empty-string check is load-bearing, not belt-and-braces —
  * Tutor.tsx's sendMessage pushes the assistant bubble with `content: ""` the instant streaming
  * starts, before any text has arrived, so an "ai" entry existing is not on its own proof of a
- * reply; navigating away mid-stream must not log a half-finished thread.
+ * reply; navigating away mid-stream must not log a half-finished thread. Nor is a reply that
+ * failed: that text is the app saying it could not reach the service.
  *
  * No token-usage figure is available client-side (the SSE stream carries text only), so
  * token_count is always 0 — the same literal the pre-Aurora caller sent, and the server's own
@@ -85,7 +86,7 @@ export function endSessionPayload(
   if (messages.length <= baselineCount) return null;
 
   const hasUserReply = messages.some((m) => m.type === "user" && m.text.trim().length > 0);
-  const hasAssistantReply = messages.some((m) => m.type === "ai" && m.text.trim().length > 0);
+  const hasAssistantReply = messages.some((m) => m.type === "ai" && m.ending !== "failed" && m.text.trim().length > 0);
   if (!hasUserReply || !hasAssistantReply) return null;
 
   return {

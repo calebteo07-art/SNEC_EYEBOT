@@ -94,6 +94,7 @@ export const Tray = forwardRef<HTMLTextAreaElement, {
             ref={ref}
             className="tu-field"
             rows={1}
+            maxLength={8000} // the most the server reads of one message
             value={value}
             placeholder={placeholder}
             aria-label="Your question"

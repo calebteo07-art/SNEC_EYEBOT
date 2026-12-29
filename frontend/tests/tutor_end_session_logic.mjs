@@ -155,4 +155,12 @@ const ai = (text, id = "a1") => ({ type: "ai", id, text });
   assert.strictEqual(huge.messages.at(-1).content.length, 8000);
 }
 
+// 9) "I couldn't reach the service" is a note from the app, not a reply. A conversation with
+//    nothing else in it is not a session; half a reply is still something the tutor said.
+{
+  const failed = { ...ai("I'm having trouble reaching the service right now."), ending: "failed" };
+  assert.strictEqual(endSessionPayload([user("What is LogMAR?"), failed], false), null);
+  assert.ok(endSessionPayload([user("What is LogMAR?"), { ...ai("LogMAR is"), ending: "cut" }], false));
+}
+
 console.log("tutor_end_session_logic: all assertions passed");

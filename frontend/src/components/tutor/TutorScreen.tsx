@@ -31,10 +31,11 @@ import { cx } from "@/components/craft/cx.ts";
 import { GameKey } from "@/components/game/GameKey.tsx";
 import { flyLumens } from "@/components/game/flight.ts";
 import { motionOk } from "@/components/game/motion.ts";
-import { irisLine, isNudge, tallyGroups } from "./board.ts";
+import { canAskAgain, irisLine, isNudge, spokenReply, tallyGroups } from "./board.ts";
 import { EraserIcon, EyeDoodle } from "./glyphs.tsx";
 import { Greeting } from "./Greeting.tsx";
-import { Lesson, type TutorMessage, type TutorQuestion } from "./Lesson.tsx";
+import { Lesson, type TutorMessage, type TutorQuestion, type TutorReply } from "./Lesson.tsx";
+import { readReply } from "./stream.ts";
 import { TutorIris, type TutorMood } from "./TutorIris.tsx";
 import { Tray } from "./Tray.tsx";
 
@@ -49,11 +50,11 @@ const FALLBACK_CONTENT = apiErrorMessage("I'm having trouble reaching the servic
 
 const toStored = (m: TutorMessage): StoredMessage =>
   m.type === "ai"
-    ? { type: "ai", id: m.id, text: m.content }
+    ? { type: "ai", id: m.id, text: m.content, ending: m.ending }
     : { type: "user", id: m.id, text: m.text, imageCount: m.imageCount, paid: m.paid };
 const fromStored = (m: StoredMessage): TutorMessage =>
   m.type === "ai"
-    ? { type: "ai", id: m.id, content: m.text }
+    ? { type: "ai", id: m.id, content: m.text, ending: m.ending }
     : { type: "user", id: m.id, text: m.text, imageCount: m.imageCount, paid: m.paid };
 
 /** A fresh opener and tease that never repeat the last pair shown (kept in localStorage). */
@@ -359,7 +360,30 @@ export function TutorScreen() {
     }
     cheer();
     grantAchievements(user?.studentId ?? "", ["first_chat"]).forEach(enqueue);
+    await deliver(thread, question, sid, release);
+  };
 
+  /* TRY AGAIN, on a reply that did not finish. The same question goes back without the half
+     reply, and it was already paid for, so nothing is earned twice. */
+  const askAgain = () => {
+    if (busyRef.current || wipingRef.current || !canAskAgain(messagesRef.current)) return;
+    busyRef.current = true;
+    const release = hold();
+    releaseRef.current = release;
+    const thread = messagesRef.current.slice(0, -1);
+    const sid = sidRef.current ?? `sess-${Date.now()}`;
+    sidRef.current = sid;
+    // The pressed key is about to go: a keyboard moves on to the field.
+    if (pressedByKeyboard()) fieldRef.current?.focus({ preventScroll: true });
+    commit(thread);
+    setNotice("");
+    setWaiting(true);
+    void deliver(thread, thread[thread.length - 1] as TutorQuestion, sid, release);
+  };
+
+  /* Send the thread, which ends with `question`, and write the reply under it. */
+  const deliver = async (thread: TutorMessage[], question: TutorQuestion, sid: string, release: () => void) => {
+    const attached = question.images ?? [];
     // Attachments ride the FINAL turn only: they ask about the message they arrived with, and
     // re-sending them every turn would re-bill them. The server enforces the same rule.
     const apiMessages = thread.map((m, i) =>
@@ -376,14 +400,17 @@ export function TutorScreen() {
 
     const replyId = `ai-${Date.now() + 1}`;
     // Write the reply as it stands. A board that no longer ends with this exchange is left alone.
-    const write = (content: string) => {
+    const write = (content: string, ending?: TutorReply["ending"]) => {
       const cur = messagesRef.current;
       const last = cur[cur.length - 1];
-      if (last?.type === "ai" && last.id === replyId) commit([...cur.slice(0, -1), { ...last, content }]);
-      else if (last?.id === question.id) commit([...cur, { type: "ai", id: replyId, content, fresh: true }]);
+      if (last?.type === "ai" && last.id === replyId) commit([...cur.slice(0, -1), { ...last, content, ending }]);
+      else if (last?.id === question.id) commit([...cur, { type: "ai", id: replyId, content, ending, fresh: true }]);
     };
-    let reply = "";
-    let failure = FALLBACK_CONTENT;
+    // The reply as it ends: on the board, and saved, so a reopened thread tells the same story.
+    const finish = (content: string, ending?: TutorReply["ending"]) => {
+      write(content, ending);
+      persistThread([...thread, { type: "ai", id: replyId, content, ending }], sid);
+    };
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -393,8 +420,9 @@ export function TutorScreen() {
       });
       const refused = await refusalReason(res);
       if (refused) {
-        failure = refused;
         setRefusedId(replyId);
+        finish(refused);
+        return;
       }
       if (!res.ok || !res.body) throw new Error("Stream unavailable");
 
@@ -402,32 +430,10 @@ export function TutorScreen() {
       setWaiting(false);
       setStreamingId(replyId);
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          const data = line.slice(6);
-          if (data === "[DONE]") break;
-          try {
-            const parsed = JSON.parse(data) as { text: string };
-            if (parsed.text) {
-              reply += parsed.text;
-              write(reply);
-            }
-          } catch { /* skip malformed SSE */ }
-        }
-      }
-      persistThread([...thread, { type: "ai", id: replyId, content: reply }], sid);
+      const { text, ending } = await readReply(res.body, write);
+      finish(text || FALLBACK_CONTENT, ending === "whole" ? undefined : ending);
     } catch {
-      write(failure);
-      persistThread([...thread, { type: "ai", id: replyId, content: failure }], sid);
+      finish(FALLBACK_CONTENT, "failed");
     } finally {
       setWaiting(false);
       setStreamingId(null);
@@ -481,7 +487,7 @@ export function TutorScreen() {
 
   const busy = waiting || streamingId !== null;
   const last = messages[messages.length - 1];
-  const lastReply = last?.type === "ai" && last.content && last.content !== FALLBACK_CONTENT && last.id !== refusedId ? last.content : null;
+  const lastReply = last?.type === "ai" && last.content && !last.ending && last.content !== FALLBACK_CONTENT && last.id !== refusedId ? last.content : null;
   const yourTurn = phase === "chat" && !busy && lastReply !== null && isNudge(lastReply);
   const line = irisLine({ phase, cheering, busy, lastReply });
   const mood: TutorMood = cheering ? "groove" : waving && phase === "landing" ? "wave" : "idle";
@@ -501,6 +507,7 @@ export function TutorScreen() {
       onDrop={onDrop}
     >
       <TutorIris mood={mood} line={line} name={firstName} />
+      <p className="gm-sr" aria-live="polite" data-testid="tutor-spoken">{spokenReply(last, busy)}</p>
 
       <div className="tu-tools">
         {phase === "landing" ? (
@@ -530,7 +537,7 @@ export function TutorScreen() {
               onResume={resumeSession}
             />
           ) : (
-            <Lesson ref={lessonRef} messages={messages} streamingId={streamingId} waiting={waiting} yourTurn={yourTurn} />
+            <Lesson ref={lessonRef} messages={messages} streamingId={streamingId} waiting={waiting} yourTurn={yourTurn} onAgain={!busy && !wiping && canAskAgain(messages) ? askAgain : undefined} />
           )}
           <div className="tu-dust" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
           <div className="tu-wipe" aria-hidden="true"><i /></div>
