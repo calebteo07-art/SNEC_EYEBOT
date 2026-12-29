@@ -10,7 +10,7 @@ import { GameKey } from "@/components/game/GameKey.tsx";
 import { DoorSlip } from "@/components/lost/DoorCard.tsx";
 import { NOTES } from "@/components/lost/lostModel.ts";
 import { cue } from "@/lib/feedback.ts";
-import { TONIGHT_WHY, topicArt, topicBlurb, type TonightWhy } from "./rules.ts";
+import { TONIGHT_WHY, reviewLine, topicArt, topicBlurb, type TonightWhy } from "./rules.ts";
 import type { FlashTaunt } from "./taunts.ts";
 import { Bulbs, Stars } from "./parts.tsx";
 
@@ -27,6 +27,8 @@ export interface DeckPickProps {
   sets: FlashcardSetInfo[] | undefined;
   topicsFailed: boolean;
   weak: Set<string>;
+  /** Cards due for review today; undefined while it is not known. */
+  due: number | undefined;
   choice: { key: string | null; why: TonightWhy };
   /** The rung to replay on a cleared topic. */
   level: number | null;
@@ -80,8 +82,8 @@ export function DeckPick(p: DeckPickProps) {
             {TONIGHT_WHY[p.choice.why]}
           </span>
           <h2 data-testid="flash-tonight-name">{name}</h2>
-          <p className="fc-tonight__rung">
-            {set ? rungLine(set, cleared ? p.level ?? set.deck_count : null) : "Cards due for review come first"}
+          <p className="fc-tonight__rung" data-testid="flash-tonight-rung">
+            {set ? rungLine(set, cleared ? p.level ?? set.deck_count : null) : reviewLine(p.due)}
           </p>
           {set && (
             <span className="fc-tonight__stars">
@@ -131,13 +133,13 @@ export function DeckPick(p: DeckPickProps) {
             return (
               <li key={key ?? "mixed"} className="fc-poster" role="radio" tabIndex={on ? 0 : -1} aria-checked={on}
                 data-testid="flash-poster" data-key={key ?? "mixed"}
-                aria-label={s ? `${s.label}, ${s.decks_completed} of ${s.deck_count} decks cleared${weak ? ", a weak spot" : ""}` : "Review mix, cards due for review come first"}
+                aria-label={s ? `${s.label}, ${s.decks_completed} of ${s.deck_count} decks cleared${weak ? ", a weak spot" : ""}` : `Review mix. ${reviewLine(p.due)}`}
                 onClick={() => pick(key)} onKeyDown={(e) => walk(e, i)}>
                 {weak && <span className="fc-tag fc-tag--weak fc-poster__flag">Weak spot</span>}
                 <img className="fc-poster__art" src={topicArt(key)} alt="" width={132} height={165} loading={i < 12 ? "eager" : "lazy"} />
                 <span className="fc-poster__name">{s ? s.label : "Review mix"}</span>
                 <span className="fc-poster__foot">
-                  {s ? <><Stars won={s.decks_completed} of={s.deck_count} /><span>{s.decks_completed}/{s.deck_count}</span></> : <span>due first</span>}
+                  {s ? <><Stars won={s.decks_completed} of={s.deck_count} /><span>{s.decks_completed}/{s.deck_count}</span></> : <span>{p.due === undefined ? "due first" : p.due ? `${p.due} due` : "none due"}</span>}
                 </span>
               </li>
             );

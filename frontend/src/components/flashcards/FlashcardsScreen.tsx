@@ -11,7 +11,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  flashcardsQuery, useFlashcardComplete, useFlashcardTopics, useReasonCheck, type FlashcardItem,
+  flashcardsQuery, useFlashcardComplete, useFlashcardTopics, useReasonCheck, useReviewDue, type FlashcardItem,
 } from "@/hooks/useFlashcards";
 import { useProgress, type ProgressData } from "@/hooks/useProgress";
 import { addXP, incrementTotalCards } from "@/lib/legacy/gamification";
@@ -84,6 +84,7 @@ export function FlashcardsScreen() {
   const { enqueue } = useReward();
   const { data: sets, isError: topicsFailed } = useFlashcardTopics();
   const { data: progress } = useProgress();
+  const { data: due } = useReviewDue();
   const reasonCheck = useReasonCheck();
   const { mutate: complete } = useFlashcardComplete();
 
@@ -107,7 +108,7 @@ export function FlashcardsScreen() {
   // ── Tonight's deck: chosen for me until I press a poster. ──
   const weakTopics = progress?.weak_topics;
   const weak = useMemo(() => weakKeys(sets ?? [], weakTopics ?? []), [sets, weakTopics]);
-  const auto = useMemo(() => tonightsDeck(sets ?? [], weakTopics ?? [], query.get("topic")), [sets, weakTopics, query]);
+  const auto = useMemo(() => tonightsDeck(sets ?? [], weakTopics ?? [], query.get("topic"), due), [sets, weakTopics, query, due]);
   const choice = picked !== undefined ? { key: picked, why: "picked" as const } : auto;
 
   const begin = (cards: Flashcard[], m: Meta) => {
@@ -307,7 +308,7 @@ export function FlashcardsScreen() {
       data-curtain={view === "rack" ? "closed" : "open"} data-heat={view === "round" ? heatFor(shown.current.combo) : 0}
       data-crowd={verdict ? (round.correct ? "hop" : "duck") : view === "call" && passed ? "hop" : undefined}>
       {view === "rack" && (
-        <DeckPick sets={sets} topicsFailed={topicsFailed} weak={weak} choice={choice} level={level} onLevel={setLevel}
+        <DeckPick sets={sets} topicsFailed={topicsFailed} weak={weak} due={due} choice={choice} level={level} onLevel={setLevel}
           onPick={(key) => { setPicked(key); setLevel(null); setNote(null); }} onStart={() => void start(choice.key)}
           busy={busy} note={note} taunt={taunt} />
       )}

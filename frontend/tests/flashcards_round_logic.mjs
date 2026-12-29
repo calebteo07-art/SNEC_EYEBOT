@@ -149,7 +149,8 @@ assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 140, practice: fa
 assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 9000, practice: false }), 98, "an impossible jump is a stale balance too");
 assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 1338, practice: true }), 0);
 
-// 12) Tonight's deck: asked for, then the first weak spot not cleared, started, fresh, review.
+// 12) Tonight's deck: asked for, then cards due for review, the first weak spot not cleared,
+//     started, fresh, review.
 {
   const sets = [
     { topic_key: "triage", label: "Triage", decks_completed: 5, deck_count: 5 },
@@ -166,6 +167,9 @@ assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 1338, practice: t
   assert.deepStrictEqual(tonightsDeck(sets.filter((s) => s.topic_key !== "red_eye"), [], null), { key: "glaucoma", why: "fresh" });
   assert.deepStrictEqual(tonightsDeck([sets[0]], [], null), { key: null, why: "review" });
   assert.deepStrictEqual(tonightsDeck([], [], null), { key: null, why: "review" });
+  assert.deepStrictEqual(tonightsDeck(sets, ["iop_nct"], null, 1), { key: null, why: "due" }, "one card due is offered before a new deck");
+  assert.deepStrictEqual(tonightsDeck(sets, ["iop_nct"], "red_eye", 12), { key: "red_eye", why: "asked" }, "a deck asked for still wins");
+  assert.deepStrictEqual(tonightsDeck(sets, ["iop_nct"], null, 0), { key: "iop_nct", why: "weak" });
   assert.deepStrictEqual([...weakKeys(sets, ["Triage", "iop_nct", "Cataract grading"])], ["triage", "iop_nct"]);
 }
 

@@ -7,7 +7,9 @@ Usage:
     from tools.flashcards.flashcard_store import insert_cards, get_due_cards, update_card_sm2
 """
 import uuid
+from datetime import timedelta
 
+from tools.flashcards.sm2 import COURSE_INTERVAL_CAP
 from tools.shared.clock import app_today
 from tools.shared.db import _get_client
 
@@ -69,17 +71,22 @@ async def get_served_static_card_ids(student_id: str) -> dict[str, str]:
     return {r["front"]: r["card_id"] for r in (result.data or [])}
 
 
-async def get_due_cards(student_id: str, limit: int = 10) -> list[dict]:
-    """Return up to `limit` cards due today or earlier for `student_id`."""
+async def get_due_cards(student_id: str) -> list[dict]:
+    """Every card that may be due, longest due first, with its text and its schedule.
+
+    A few may not be due after all: `tools.flashcards.review.review_order` decides. The
+    second half of the filter finds cards sent past the course cap before there was one.
+    PostgREST answers at most 1,000 rows, so past that the longest due are the ones read.
+    """
     client = await _get_client()
-    today = app_today().isoformat()
+    today = app_today()
+    capped = today - timedelta(days=COURSE_INTERVAL_CAP - 1)
     result = (
         await client.table("flashcards")
-        .select("card_id, front, back, topic_tag, repetitions, easiness, interval_days, next_due")
+        .select("card_id, front, back, topic_tag, repetitions, easiness, interval_days, last_reviewed, next_due")
         .eq("student_id", student_id)
-        .lte("next_due", today)
+        .or_(f"next_due.lte.{today},and(interval_days.gt.{COURSE_INTERVAL_CAP},last_reviewed.lt.{capped})")
         .order("next_due")
-        .limit(limit)
         .execute()
     )
     return result.data or []

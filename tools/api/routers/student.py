@@ -13,7 +13,7 @@ from tools.flashcards.flashcard_store import (
     get_card_states, get_due_cards, get_served_static_card_ids,
     get_served_static_fronts, insert_cards, update_card_sm2,
 )
-from tools.flashcards.review import due_on, reviewed_on
+from tools.flashcards.review import due_on, review_order, reviewed_on
 from tools.flashcards.sm2 import course_review, due_date
 from tools.flashcards.static_cards import (
     get_set_cards, get_all_cards, set_card_counts, mark_typed_cards, card_by_stem,
@@ -399,22 +399,13 @@ async def flashcards_generate(
         out = await _persist([pool[i] for i in picks])
         return mark_typed_cards(out, n)
 
-    # Mixed / review → SM-2 due first (rehydrated from pool by stem), then top up.
-    out: list[dict] = []
-    try:
-        due = await get_due_cards(student_id, limit=n)
-    except Exception:
-        due = []
+    # Mixed / review → what is due, weakest first, then top up.
     index = card_by_stem(role)
-    for d in due:
-        # Only static-pool cards can be rehydrated to MCQ; orphaned due rows
-        # (edited/legacy stems) are intentionally skipped and topped up below.
-        pc = index.get(d.get("front", ""))
-        if pc:
-            merged = {**pc, "repetitions": d.get("repetitions", 0),
-                      "easiness": d.get("easiness", 2.5),
-                      "interval_days": d.get("interval_days", 0)}
-            out.append(_to_out(merged, d["card_id"]))
+    out: list[dict] = []
+    for d in (await _due_to_ask(student_id, role))[:n]:
+        merged = {**index[d["front"]], "repetitions": d["repetitions"],
+                  "easiness": d["easiness"], "interval_days": d["interval_days"]}
+        out.append(_to_out(merged, d["card_id"]))
     if len(out) < n:
         pool = get_all_cards(role)
         if pool:
@@ -424,6 +415,40 @@ async def flashcards_generate(
                                      served_idx, n=(n - len(out)))
             out += await _persist([pool[i] for i in picks])
     return mark_typed_cards(out, n)
+
+
+async def _due_to_ask(student_id: str, role: str) -> list[dict]:
+    """The due rows the review round can ask, in its order: the question is still in the
+    role's bank, and a question held on two rows is asked once. The count that offers the
+    round reads them here too, so the two agree."""
+    try:
+        rows = await get_due_cards(student_id)
+    except Exception:
+        # A round of new cards would look like a review with nothing to review.
+        raise HTTPException(status_code=503, detail="Your review cards didn't load. Please try again.")
+    index = card_by_stem(role)
+    by_stem: dict[str, dict] = {}
+    for row in review_order(rows, app_today()):
+        if row["front"] in index:
+            by_stem.setdefault(row["front"], row)
+    return list(by_stem.values())
+
+
+class FlashcardDueResponse(BaseModel):
+    due: int
+
+
+@router.get("/api/flashcards/due", response_model=FlashcardDueResponse)
+@limiter.limit("30/minute")
+async def flashcards_due(request: Request, current_user: CurrentUser = Depends(get_current_user)):
+    """How many cards I have answered before are due today."""
+    student_id = current_user["sub"]
+    role = ""
+    try:
+        role = (await get_profile(student_id)).get("role", "")
+    except Exception:
+        pass
+    return FlashcardDueResponse(due=sum(1 for r in await _due_to_ask(student_id, role) if r["last_reviewed"]))
 
 
 # ── Batched deck completion (SM-2 + XP) ──────────────────────────────────────

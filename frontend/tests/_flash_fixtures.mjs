@@ -53,6 +53,8 @@ export async function installFlash(ctx, opts = {}) {
   // Endpoints this screen must never call (the lock: weak topics come from /api/progress).
   await ctx.route("**/api/study-suggestion*", (r) => { seen.other.push(r.request().url()); return r.fulfill(J({})); });
   await ctx.route("**/api/flashcards/topics", (r) => (opts.topicsFail ? r.fulfill(J({ detail: "down" }, 500)) : r.fulfill(J({ sets: opts.topics ?? TOPICS }))));
+  // Cards due for review: none, unless the scenario is about them.
+  await ctx.route("**/api/flashcards/due", (r) => (opts.dueFails ? r.fulfill(J({ detail: "down" }, 503)) : r.fulfill(J({ due: opts.due ?? 0 }))));
   await ctx.route("**/api/flashcards/generate*", (r) => {
     seen.generate.push(r.request().url());
     if (opts.generateFail?.()) return r.fulfill(J({ detail: "down" }, 500));

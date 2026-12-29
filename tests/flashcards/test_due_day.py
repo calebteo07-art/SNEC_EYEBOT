@@ -47,4 +47,6 @@ async def test_cards_due_today_are_served_before_eight():
     with patch("tools.flashcards.flashcard_store._get_client", new=client), \
          patch("tools.shared.clock.app_now", return_value=BEFORE_WORK):
         await get_due_cards("s")
-    assert ("lte", "next_due", "2026-03-11") in query.calls
+    # The second half finds a card sent away for 147 days before there was a cap: it is due 60
+    # days after its last answer. The last day it could have been answered is 10 January.
+    assert ("or_", "next_due.lte.2026-03-11,and(interval_days.gt.60,last_reviewed.lt.2026-01-11)") in query.calls

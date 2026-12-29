@@ -2117,6 +2117,9 @@ change what a card pays); the leaderboard.
   not store is said in words and not drawn.
 - *Drill*: it still pays, but it is not the deck: it wins no star, and it does not count
   towards "Clear 2 decks" on Home.
+- *Criterion 3, the order of tonight's deck*: after a deck asked for by link, the review mix
+  comes next as soon as one card I have answered before is due, tagged "Due today" with the
+  number of cards. The round asks the weakest first. The review poster carries the count.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over

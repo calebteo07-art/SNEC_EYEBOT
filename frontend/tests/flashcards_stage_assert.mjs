@@ -121,6 +121,23 @@ await scenario("deck pick: tonight's deck is my weak spot, a poster changes it, 
   assert.strictEqual(await page.getAttribute(t("flash-stage"), "data-curtain"), "open", "START pulls the curtains");
 });
 
+await scenario("cards due for review are tonight's deck, with their number, before every deck is cleared", { due: 12, cards: deck(2) }, async (ctx, seen) => {
+  const page = await openRack(ctx, base);
+  await page.waitForSelector(`${t("flash-tonight")}[data-key="mixed"]`, { timeout: 10000 });
+  assert.match(await text(page, "flash-tonight-why"), /due today/i);
+  assert.match(await text(page, "flash-tonight-rung"), /12 cards due.*weakest first/i);
+  assert.match(await page.locator(`${t("flash-poster")}[data-key="mixed"]`).innerText(), /12 due/i, "the review poster carries the count too");
+  await start(page);
+  assert.doesNotMatch(seen.generate[0], /set_key/, "START asks for the review round");
+});
+
+await scenario("with the due count unread the page offers a deck as before and claims nothing about reviews", { dueFails: true }, async (ctx) => {
+  const page = await openRack(ctx, base);
+  assert.strictEqual(await page.getAttribute(t("flash-tonight"), "data-key"), "glaucoma");
+  await page.locator(`${t("flash-poster")}[data-key="mixed"]`).click();
+  assert.doesNotMatch(await text(page, "flash-tonight-rung"), /\d|nothing/i, "no number and no all-clear that was not read");
+});
+
 // ── 2 and 3 ──────────────────────────────────────────────────────────────────────
 await scenario("a round of ten: every press counts once, the combo and the pay are honest, and the drill is a cold start", {}, async (ctx, seen) => {
   const page = await openRack(ctx, base);

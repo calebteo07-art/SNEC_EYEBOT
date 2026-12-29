@@ -79,6 +79,19 @@ export function useFlashcardTopics() {
   });
 }
 
+/** How many cards I have answered before are due today. `undefined` until it is known. */
+export function useReviewDue() {
+  return useQuery<number>({
+    queryKey: ["flashcards", "due"],
+    queryFn: async () => {
+      const res = await fetch("/api/flashcards/due", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load the review count");
+      return (await res.json()).due;
+    },
+    staleTime: 60_000,
+  });
+}
+
 /** Load a study deck. Pass a setKey (a topic_key) to study that topic — one rung of
  *  its 5-deck difficulty ladder — or null for the mixed/review no-repeat rotation
  *  across the whole role pool. `n` is the fixed deck length (default 10).
