@@ -10,7 +10,7 @@ PRODUCTION Supabase on every pytest run.
 import pytest
 from httpx import AsyncClient, ASGITransport
 
-from tests.api.conftest import auth_headers
+from tests.api.conftest import auth_headers, new_card_states
 from tools.api.server import app
 from tools.flashcards.card_levels import DECK_COUNT, DECK_SIZE, get_deck_cards
 
@@ -43,6 +43,7 @@ def _stub(monkeypatch, *, completed_levels=None, profile_calls=None):
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update)
     monkeypatch.setattr(mod, "get_due_cards", _due)
+    monkeypatch.setattr(mod, "get_card_states", new_card_states)
     monkeypatch.setattr(mod, "update_card_sm2", _sm2)
     monkeypatch.setattr(db, "get_completed_deck_levels", _levels)
     monkeypatch.setattr(db, "mark_deck_complete", _mark)

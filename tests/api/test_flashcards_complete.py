@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from httpx import AsyncClient, ASGITransport
 from tools.api.server import app
-from tests.api.conftest import auth_headers
+from tests.api.conftest import auth_headers, new_card_states
 
 # tests/api/ -> tests/ -> repo root
 _REPO = Path(__file__).resolve().parents[2]
@@ -56,13 +56,14 @@ async def test_complete_updates_sm2_and_returns_xp(monkeypatch):
         return {"xp": 120, "hearts": 5}
     async def _update_profile(_sid, **k):
         xp_applied.append(k.get("xp_delta"))
+    monkeypatch.setattr(mod, "get_card_states", new_card_states)
     monkeypatch.setattr(mod, "update_card_sm2", _update)
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update_profile)
 
     body = {"xp_delta": 23, "results": [
-        {"card_id": "c1", "correct": True, "repetitions": 0, "easiness": 2.5, "interval_days": 0},
-        {"card_id": "c2", "correct": False, "repetitions": 2, "easiness": 2.4, "interval_days": 6},
+        {"card_id": "c1", "correct": True},
+        {"card_id": "c2", "correct": False},
     ]}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
         r = await ac.post("/api/flashcards/complete", json=body, headers=auth_headers(role="OA"))
@@ -100,6 +101,7 @@ async def test_complete_persists_attempts_and_feeds_retention(monkeypatch):
     async def _update_profile(_sid, **k): profile_updates.append(k)
     async def _attempt(**k): attempts.append(k)
 
+    monkeypatch.setattr(mod, "get_card_states", new_card_states)
     monkeypatch.setattr(mod, "update_card_sm2", _sm2)
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update_profile)
@@ -153,7 +155,7 @@ async def test_complete_persists_attempts_from_frontend_shaped_payload(monkeypat
     """The wire contract in the EXACT key set round.ts records for each scored card.
 
     Distinct from test_complete_persists_attempts_and_feeds_retention above, which sends a
-    hand-crafted minimal body: this one carries the SM-2 fields too, so it fails if the
+    hand-crafted minimal body: this one is what the page sends today, so it fails if the
     real payload shape ever stops round-tripping.
     """
     from tools.api.routers import student as mod
@@ -164,16 +166,15 @@ async def test_complete_persists_attempts_from_frontend_shaped_payload(monkeypat
     async def _update_profile(_sid, **k): pass
     async def _attempt(**k): attempts.append(k)
 
+    monkeypatch.setattr(mod, "get_card_states", new_card_states)
     monkeypatch.setattr(mod, "update_card_sm2", _sm2)
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update_profile)
     monkeypatch.setattr(mod.db, "insert_flashcard_attempt", _attempt)
 
     body = {"xp_delta": 58, "results": [
-        {"card_id": "f1", "correct": True, "repetitions": 0, "easiness": 2.5,
-         "interval_days": 1, "topic_tag": "iop_nct", "score": 12},
-        {"card_id": "f2", "correct": False, "repetitions": 2, "easiness": 2.4,
-         "interval_days": 6, "topic_tag": "iop_nct", "score": 2},
+        {"card_id": "f1", "correct": True, "topic_tag": "iop_nct", "score": 12},
+        {"card_id": "f2", "correct": False, "topic_tag": "iop_nct", "score": 2},
     ]}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
         r = await ac.post("/api/flashcards/complete", json=body, headers=auth_headers(role="OA"))
@@ -204,13 +205,14 @@ async def test_complete_without_topic_tag_writes_no_attempts(monkeypatch):
     async def _update_profile(_sid, **k): profile_updates.append(k)
     async def _attempt(**k): attempts.append(k)
 
+    monkeypatch.setattr(mod, "get_card_states", new_card_states)
     monkeypatch.setattr(mod, "update_card_sm2", _sm2)
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update_profile)
     monkeypatch.setattr(mod.db, "insert_flashcard_attempt", _attempt)
 
     body = {"xp_delta": 30, "results": [
-        {"card_id": "f1", "correct": True, "repetitions": 0, "easiness": 2.5, "interval_days": 1},
+        {"card_id": "f1", "correct": True},
     ]}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as ac:
         r = await ac.post("/api/flashcards/complete", json=body, headers=auth_headers(role="OA"))
@@ -237,6 +239,7 @@ async def test_complete_clamps_out_of_range_card_score(monkeypatch):
     async def _update_profile(_sid, **k): pass
     async def _attempt(**k): attempts.append(k)
 
+    monkeypatch.setattr(mod, "get_card_states", new_card_states)
     monkeypatch.setattr(mod, "update_card_sm2", _sm2)
     monkeypatch.setattr(mod, "get_profile", _profile)
     monkeypatch.setattr(mod, "update_profile", _update_profile)

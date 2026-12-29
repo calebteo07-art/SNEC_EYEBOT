@@ -9,10 +9,11 @@ from pydantic import BaseModel, Field, field_validator
 
 from tools.api.shared import limiter, _case_cache, FORFEIT_PENALTY
 from tools.flashcards.flashcard_store import (
-    get_due_cards, get_served_static_card_ids,
+    get_card_states, get_due_cards, get_served_static_card_ids,
     get_served_static_fronts, insert_cards, update_card_sm2,
 )
-from tools.flashcards.sm2 import next_review, due_date
+from tools.flashcards.review import due_on, reviewed_on
+from tools.flashcards.sm2 import course_review, due_date
 from tools.flashcards.static_cards import (
     get_set_cards, get_all_cards, set_card_counts, mark_typed_cards, card_by_stem,
     topic_card_counts, shuffle_card_options,
@@ -26,6 +27,7 @@ from tools.gamification.league import (
 from tools.gamification.league_rollover import run_rollover
 from tools.profile.get_profile import get_profile
 from tools.profile.update_profile import ProfileNotSaved, update_profile
+from tools.shared.clock import app_today
 from tools.shared.gemini_client import ask, MOCK_MODE, MODEL, MODEL_SMALL
 from tools.shared.jwt_utils import get_current_user, require_ai_access, require_staff, CurrentUser
 from tools.shared.role_scope import in_scope, role_focus
@@ -45,10 +47,6 @@ class FlashcardCheckRequest(BaseModel):
     question: str
     student_answer: str
     correct_answer: str
-    card_id: str | None = None          # Supabase UUID — enables SM-2 update when present
-    repetitions: int = 0                # current card repetition count
-    easiness: float = 2.5               # current easiness factor
-    interval_days: int = 0              # current interval
 
 class FlashcardCheckResponse(BaseModel):
     feedback: str
@@ -239,22 +237,6 @@ async def flashcard_check(request: Request, body: FlashcardCheckRequest, current
         score = 70
         feedback = raw[:300]
     score = max(0, min(100, score))  # clamp to the 0-100 grading scale
-
-    # Persist the SM-2 schedule update in-request. This previously enqueued to Celery
-    # (process_review.delay) and only wrote synchronously if the enqueue RAISED — but no
-    # Celery worker is deployed, so the moment REDIS_URL is set the enqueue succeeds into
-    # an unconsumed queue and every review write is silently lost. The write is a single
-    # async Supabase upsert; do it inline. Non-critical: a failure must never break the
-    # score response the student is waiting on.
-    if body.card_id:
-        quality = round(score / 20)  # map 0-100 → 0-5 for SM-2
-        try:
-            new_interval, new_ease, new_reps = next_review(
-                quality, body.repetitions, body.easiness, body.interval_days
-            )
-            await update_card_sm2(body.card_id, new_interval, new_ease, new_reps, due_date(new_interval))
-        except Exception:
-            pass
 
     return FlashcardCheckResponse(feedback=feedback, score=score, mock_mode=MOCK_MODE)
 
@@ -447,9 +429,6 @@ async def flashcards_generate(
 class CompleteCardResult(BaseModel):
     card_id: str | None = None
     correct: bool
-    repetitions: int = 0
-    easiness: float = 2.5
-    interval_days: int = 0
     topic_tag: str | None = None        # deck topic — feeds attempts + retention
     score: int = 0                      # per-card points (analytics only)
 
@@ -489,9 +468,17 @@ async def flashcards_complete(
     #    A study deck is normally one topic, so this is a single write; the XP delta rides
     #    the first retention write to avoid an extra update_profile call (and an extra
     #    session-count increment). No topic present → keep the legacy XP-only update.
+    #    Only a card's first answer of the day counts: a card I got wrong a minute ago and
+    #    now get right, its answer still on my mind, says nothing about what I will remember.
+    today = app_today()
+    try:
+        states = await get_card_states(student_id, [r.card_id for r in body.results if r.card_id])
+    except Exception:
+        raise HTTPException(status_code=503, detail="This deck didn't save. Please try again.")
+    answered_today = {cid for cid, row in states.items() if reviewed_on(row) == today}
     by_topic: dict[str, list[bool]] = {}
     for r in body.results:
-        if r.topic_tag:
+        if r.topic_tag and r.card_id not in answered_today:
             by_topic.setdefault(r.topic_tag, []).append(bool(r.correct))
     accuracy = [(topic, sum(hits) / len(hits)) for topic, hits in by_topic.items()]
     first = {"topic": accuracy[0][0], "score": accuracy[0][1]} if accuracy else {}
@@ -515,14 +502,19 @@ async def flashcards_complete(
     # Deterministic SM-2 quality: correct -> 5, missed -> 2 (<3 triggers relearn).
     # Schedule all cards concurrently — a deck can be 20 cards, and sequential awaits
     # would hold the (single) worker for 20 Supabase round-trips at deck end.
+    # Planned from the card's own row, so a card that is not mine is never written.
     async def _schedule(res: CompleteCardResult) -> None:
-        quality = 5 if res.correct else 2
-        new_interval, new_ease, new_reps = next_review(
-            quality, res.repetitions, res.easiness, res.interval_days)
+        row = states[res.card_id]
+        # A right answer moves a card on only when it was due. Practising a card just missed,
+        # or replaying a deck early, must not send it weeks away.
+        if due_on(row) > today and (res.correct or not row["repetitions"]):
+            return
+        new_interval, new_ease, new_reps = course_review(
+            5 if res.correct else 2, row["repetitions"], row["easiness"], row["interval_days"])
         await update_card_sm2(res.card_id, new_interval, new_ease,
                               new_reps, due_date(new_interval))
 
-    sm2_tasks = [_schedule(r) for r in body.results if r.card_id]
+    sm2_tasks = [_schedule(r) for r in body.results if r.card_id in states]
     if sm2_tasks:
         # return_exceptions: scheduling is non-critical; one failure never fails the response.
         await asyncio.gather(*sm2_tasks, return_exceptions=True)

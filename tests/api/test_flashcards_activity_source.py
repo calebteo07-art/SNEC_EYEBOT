@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
+from tests.api.conftest import new_card_states
 from tools.api.server import app
 from tools.shared.jwt_utils import create_access_token
 
@@ -26,6 +27,7 @@ def test_a_multi_topic_deck_records_exactly_one_flashcard_completion():
     # touches the (production) database, matching the pattern in test_flashcards_complete.py.
     with patch("tools.api.routers.student.update_profile", AsyncMock()) as upd, \
          patch("tools.api.routers.student.get_profile", AsyncMock(return_value={"xp": 0})), \
+         patch("tools.api.routers.student.get_card_states", new_card_states), \
          patch("tools.api.routers.student.update_card_sm2", AsyncMock()), \
          patch("tools.api.routers.student.db.insert_flashcard_attempt", AsyncMock()):
         resp = client.post(

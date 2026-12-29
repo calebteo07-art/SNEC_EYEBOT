@@ -85,6 +85,21 @@ async def get_due_cards(student_id: str, limit: int = 10) -> list[dict]:
     return result.data or []
 
 
+async def get_card_states(student_id: str, card_ids: list[str]) -> dict[str, dict]:
+    """card_id -> stored schedule, for this student's cards only."""
+    if not card_ids:
+        return {}
+    client = await _get_client()
+    result = (
+        await client.table("flashcards")
+        .select("card_id, repetitions, easiness, interval_days, last_reviewed, next_due")
+        .eq("student_id", student_id)
+        .in_("card_id", card_ids)
+        .execute()
+    )
+    return {r["card_id"]: r for r in (result.data or [])}
+
+
 async def update_card_sm2(
     card_id: str,
     interval: int,

@@ -28,7 +28,6 @@ export interface ReasonCheckResponse { score: number; feedback: string; mock_mod
 
 export interface CompleteCardResult {
   card_id?: string; correct: boolean;
-  repetitions?: number; easiness?: number; interval_days?: number;
   /** REQUIRED, not optional. POST /api/flashcards/complete keeps only results with a
    *  truthy topic_tag (tools/api/routers/student.py:468) -- for BOTH the
    *  flashcard_attempts insert and the per-topic retention write. Omitting it returned

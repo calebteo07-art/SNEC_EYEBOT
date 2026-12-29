@@ -207,7 +207,7 @@ await scenario("a round of ten: every press counts once, the combo and the pay a
   assert.ok(body.results.every((r) => r.topic_tag === "iop_nct" && typeof r.score === "number" && r.card_id), "each result carries its card, its topic and a score");
   assert.deepStrictEqual(body.results.map((r) => r.correct), [true, true, false, true, true, true, true, true, false, true], "the results are the round as it was played");
   assert.deepStrictEqual(body.results.map((r) => r.score), [6, 12, 2, 6, 12, 12, 12, 18, 2, 6], "each result's score is what that card paid");
-  assert.ok(body.results.every((r) => ["repetitions", "easiness", "interval_days"].every((k) => typeof r[k] === "number")), "each result hands the spaced-repetition numbers back");
+  assert.ok(body.results.every((r) => !("interval_days" in r)), "the server plans each card from its own row, never from what the page sends");
   assert.strictEqual(body.xp_delta, 88 + 32, "what is sent is the pot plus the accuracy bonus for 8 of 10");
   assert.strictEqual(body.topic_key, "glaucoma");
   assert.strictEqual(body.level, 2, "the rung saved is the rung the server served");

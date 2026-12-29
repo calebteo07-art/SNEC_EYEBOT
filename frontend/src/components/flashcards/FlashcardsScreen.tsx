@@ -42,7 +42,7 @@ function toCard(c: FlashcardItem, i: number): Flashcard {
     id: i + 1, stem: c.stem, options: c.options, correct: c.correct, qtype: c.qtype,
     kind: c.kind, explanation: c.explanation, requiresExplanation: c.requires_explanation,
     tag: c.topic_tag, difficulty: (c.difficulty || "") as Difficulty | "",
-    card_id: c.card_id, repetitions: c.repetitions, easiness: c.easiness, interval_days: c.interval_days,
+    card_id: c.card_id,
   };
 }
 

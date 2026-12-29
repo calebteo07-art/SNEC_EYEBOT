@@ -130,7 +130,7 @@ export interface Flashcard {
   difficulty: Difficulty | "";
   /** Present only for free-text tutor-seeded cards (no options) → flip-to-reveal path. */
   freeText?: boolean;
-  card_id?: string; repetitions?: number; easiness?: number; interval_days?: number;
+  card_id?: string;
 }
 
 /** A card is only renderable if the study UI can present it without crashing:

@@ -7,7 +7,7 @@ based on how well the student answered (quality score 0-5).
 Reference: SuperMemo SM-2 algorithm (Wozniak, 1987)
 
 Usage (from other tools):
-    from tools.flashcards.sm2 import next_review
+    from tools.flashcards.sm2 import course_review
 
 Self-test:
     python -m tools.flashcards.sm2
@@ -17,6 +17,10 @@ import sys
 from datetime import timedelta
 
 from tools.shared.clock import app_today
+
+# The longest a card waits however often it is answered right. SM-2 alone plans 1, 6, 17, 49,
+# 147 and then 456 days: past any assessment the card was learned for.
+COURSE_INTERVAL_CAP = 60
 
 
 def next_review(
@@ -65,6 +69,21 @@ def next_review(
             new_interval = round(interval * new_easiness)
 
     return new_interval, new_easiness, new_repetitions
+
+
+def course_review(
+    quality: int,
+    repetitions: int,
+    easiness: float,
+    interval: int,
+) -> tuple[int, float, int]:
+    """SM-2 as the app plans with it: no card waits longer than the course cap.
+
+    Only the interval is held. Easiness and repetitions move as SM-2 moves them, so a row
+    keeps everything SM-2 knows about it."""
+    new_interval, new_easiness, new_repetitions = next_review(
+        quality, repetitions, easiness, interval)
+    return min(new_interval, COURSE_INTERVAL_CAP), new_easiness, new_repetitions
 
 
 def due_date(interval: int) -> str:

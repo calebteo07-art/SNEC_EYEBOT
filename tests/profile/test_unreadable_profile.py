@@ -15,6 +15,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.api.conftest import new_card_states
 from tools.api.server import app
 from tools.profile.get_profile import get_profile
 from tools.profile.update_profile import ProfileNotSaved, update_profile
@@ -224,6 +225,7 @@ def test_a_deck_that_was_dropped_saves_nothing_so_it_can_be_sent_again(store):
     with patch("tools.shared.db.mark_deck_complete", new=AsyncMock()) as cleared, \
          patch("tools.shared.db.get_completed_deck_levels", new=AsyncMock(return_value={})), \
          patch("tools.shared.db.insert_flashcard_attempt", new=AsyncMock()) as attempt, \
+         patch("tools.api.routers.student.get_card_states", new=new_card_states), \
          patch("tools.api.routers.student.update_card_sm2", new=AsyncMock()) as scheduled:
         r = _call("POST", "/api/flashcards/complete", json={
             "xp_delta": 40, "topic_key": "glaucoma", "level": 1,
