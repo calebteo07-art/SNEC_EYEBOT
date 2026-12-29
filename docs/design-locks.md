@@ -1612,7 +1612,8 @@ keyboard only (signs, the chart's labels, search, seats, the counter, in that or
    load, and the choice survives a reload.
 5. At 1440×900, 1366×768, 390×844, 360×800, 412×785, 844×390, 740×360, 667×375 and a tablet,
    and at 390×664, 360×612 and 375×553 (what a browser's own bars leave of a phone), the
-   counter with CALL IN is on screen without scrolling, and so is the picked patient's face; no
+   counter with CALL IN is on screen without scrolling, and so is the picked patient's face
+   (upright and 600 px tall or more, their ticket's number too); no
    sideways overflow down to 320 px; every target 44 px or more on a coarse pointer; no name
    cut on a ticket.
 6. Its own place: it requests none of Home's room art. The chart is the old atlas plate with

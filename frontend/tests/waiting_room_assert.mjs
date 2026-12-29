@@ -225,6 +225,7 @@ try {
     { tag: "phone 390x844", width: 390, height: 844, coarse: true },
     { tag: "phone 360x800", width: 360, height: 800, coarse: true },
     { tag: "phone 412x785", width: 412, height: 785, coarse: true },
+    { tag: "phone 360x740", width: 360, height: 740, coarse: true },
     // What a browser's own bars leave of a phone.
     { tag: "phone in Safari 390x664", width: 390, height: 664, coarse: true },
     { tag: "phone in Chrome 360x612", width: 360, height: 612, coarse: true },
@@ -253,13 +254,19 @@ try {
         return r.bottom > box.bottom + 1 || n.scrollWidth > n.clientWidth + 1;
       }).map((n) => n.textContent);
       const quoted = [...document.querySelectorAll('[data-testid="seat"], [data-testid="counter-ticket"]')].filter((e) => /[“”]/.test(e.textContent)).length;
-      return { eyes, counter: Math.round(top.top), cut, quoted, folded: !!document.querySelector('[data-testid="chart-fold"]')?.offsetWidth };
+      const num = seat?.querySelector(".wr-ticket__num")?.getBoundingClientRect();
+      const bench = document.querySelector(".wr-bench").getBoundingClientRect();
+      return { num: num && Math.round(num.bottom), edges: [Math.round(bench.left), Math.round(innerWidth - bench.right)], eyes, counter: Math.round(top.top), cut, quoted, folded: !!document.querySelector('[data-testid="chart-fold"]')?.offsetWidth };
     });
     check(at.eyes.length === 2 && at.eyes.every((e) => e.seen), `${vp.tag}: the picked patient looks at you on arrival, clear of the counter`, JSON.stringify(at));
     check(at.cut.length === 0, `${vp.tag}: no patient's name is cut`, at.cut.join("; "));
     check(at.quoted === 0, `${vp.tag}: no ticket puts a complaint in quotation marks`, String(at.quoted));
     const phone = vp.coarse && Math.min(vp.width, vp.height) <= 600;
     check(at.folded === phone, `${vp.tag}: the eye chart is ${phone ? "folded to its key" : "open on the wall, with no key to fold it"}`);
+    if (phone && vp.height > vp.width && vp.height >= 600) {
+      check(at.num <= at.counter, `${vp.tag}: the picked ticket's number is on the first screen, clear of the counter`, JSON.stringify([at.num, at.counter]));
+      check(at.edges.every((e) => e === 0), `${vp.tag}: the row runs off both edges of the screen`, at.edges.join());
+    }
     if (phone) {
       const fold = page.locator(T("chart-fold"));
       const says = async () => (await fold.innerText()).replace(/\s+/g, " ").trim();
