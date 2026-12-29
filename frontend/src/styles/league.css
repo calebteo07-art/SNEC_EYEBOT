@@ -303,7 +303,8 @@
 .du-warptag {
   position: absolute;
   top: 0;
-  left: calc(var(--padL) + var(--tag) + var(--gapT) + max((100% - var(--padL) - var(--tag) - var(--gapT) - var(--padR)) * var(--w), var(--shipw) + 8px));
+  /* Centred on the line, but never closer to the panel's edge than half its own words. */
+  left: min(calc(var(--padL) + var(--tag) + var(--gapT) + max((100% - var(--padL) - var(--tag) - var(--gapT) - var(--padR)) * var(--w), var(--shipw) + 8px)), calc(100% - var(--padR) - 122px));
   transform: translateX(-50%);
   padding: 4px 10px;
   border: 2px solid var(--ct-lumen-500);
@@ -680,6 +681,8 @@
   .du-lanes { --row: 38px; }
   .du-pilot { width: 196px; }
   .du-vs { font-size: calc(var(--ct-size-16) * 5.25); }
+  /* Under the number: beside it, the words ran over my pilot's face. */
+  .du-bar__xp small { display: block; margin-top: 4px; }
 }
 
 /* ══ One column at laptop sizes: 701 to 1239 px wide and not a phone (a tablet on its side, a

@@ -43,6 +43,7 @@ import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
 import { J, student, progress, mockApis, seededContext } from "./_mocks.mjs";
 import { LEAGUES, boardFor, filteredBoard, resultFor, seenFor, sgtDay, weekKey } from "./_league_fixtures.mjs";
+import { covered, cut, onLaptops } from "./_laptops.mjs";
 
 const base = process.argv[2] ?? `http://127.0.0.1:${process.env.HARNESS_PORT ?? 3000}`;
 let failed = 0;
@@ -817,6 +818,21 @@ try {
       check(env.errors.length === 0, `AC13 ${label}: the sweep raises no page error`, env.errors.join(" | "));
       await close(env);
     }
+  }
+
+  // ── 4b. AC13: a small laptop. The warp line's sign once ran off the panel, and "this week"
+  //    across my pilot's face. ──
+  {
+    const env = await boot(b, { size: LAPTOP_SHORT, reduced: true });
+    for (const view of ["race", "hold", "ember"]) {
+      await open(env, view);
+      await onLaptops(env.page, async (tag) => {
+        const off = await cut(env.page, ".du-warptag, .du-bar__xp, .du-bar__who span");
+        const face = await covered(env.page, ".du-bar__xp", ".du-pilot > .du-face", 12); // her picture is clear for 13 px a side
+        check(off.length === 0 && face.length === 0, `AC13 ${tag} ${view}: the warp line's sign and both totals are whole, clear of the pilots`, [...off, ...face].join(" | "));
+      });
+    }
+    await close(env);
   }
 
   // ── 5. AC13: a tablet's coarse pointer, upright or on its side ──
