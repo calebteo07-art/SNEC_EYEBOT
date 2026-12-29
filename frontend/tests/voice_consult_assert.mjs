@@ -531,6 +531,17 @@ try {
   }
 
   // ── 6. Hands: a key, never words. ──
+  // Iris used to open every consult with "Say hello and begin", also when only a key worked.
+  for (const [opens, station, line] of [
+    ["talking", HANDS, /ready\. (Say|Type) hello and begin\.$/],
+    ["a hands step", { ...HANDS, examination_actions: [chip(1, "Check doctor's order", "manual", { quick: true }), ...HANDS.examination_actions.slice(1)] }, /ready\. Hands first: press the step/],
+  ]) {
+    const { ctx, page } = await boot(b, { station });
+    await start(page);
+    await waitFor(async () => /ready/.test(await text(page, "caption")));
+    check(line.test(await text(page, "caption")), `a consult that opens on ${opens}: Iris says what works`, await text(page, "caption"));
+    await ctx.close();
+  }
   {
     const { ctx, page, net, errors } = await boot(b, {
       station: HANDS,

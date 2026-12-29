@@ -693,8 +693,10 @@ export function useConsult(caseId: string) {
     if (!clockRebased.current) { clockRebased.current = true; startedAt.current = Date.now(); }
     setNowMs(Date.now());
     setMicOn(talk && speech.canListen && !faultRef.current);
-    const verb = talk && speech.canListen ? "Say" : "Type";
-    setCard({ who: "iris", name: "Iris", line: wasResumed ? "Welcome back. Carry on where you left off." : `Your patient is ready. ${verb} hello and begin.`, note: true });
+    // Iris names the thing that works: some stations open on a step only a key can do.
+    const first = lockRef.current ? "Hands first: press the step when you have done it."
+      : `${talk && speech.canListen ? "Say" : "Type"} hello and begin.`;
+    setCard({ who: "iris", name: "Iris", line: wasResumed ? "Welcome back. Carry on where you left off." : `Your patient is ready. ${first}`, note: true });
     setPhase("yours");
     syncMic.current();
   }, [setMicOn, setPhase, speech, station, wasResumed]);

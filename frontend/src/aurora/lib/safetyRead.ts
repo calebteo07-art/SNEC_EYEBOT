@@ -27,5 +27,6 @@ export function safetyRead(safe: boolean | null, missedCritical: string[]): Safe
   }
   const step = missedCritical[0];
   return { tone: "bad", word: "Flagged", note: step ?? "a critical step was missed",
-    line: `Critical step missed: ${step ?? "a must-do safety step"}.` };
+    // Most checklist steps already end in a full stop.
+    line: `Critical step missed: ${(step ?? "a must-do safety step").trim().replace(/[.\s]+$/, "")}.` };
 }

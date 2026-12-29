@@ -19,6 +19,9 @@ assert.match(ok.line, /Safety check passed/);
 assert.strictEqual(bad.tone, "bad");
 assert.match(bad.line, /Critical step missed: Confirm the patient's identity\./);
 assert.match(safetyRead(false, []).line, /Critical step missed/, "unsafe with no name still says so");
+// The checklist writes its steps with a full stop, and the debrief added another.
+assert.ok(safetyRead(false, ["Check for allergies by asking the patient."]).line.endsWith("asking the patient."), "one full stop, not two");
+assert.ok(!safetyRead(false, ["Check for allergies by asking the patient."]).line.endsWith(".."), "one full stop, not two");
 
 // A score over the line with a critical step missed is not congratulated as a clean pass.
 assert.strictEqual(passLine(78, 60, true), "You passed this consult.");
