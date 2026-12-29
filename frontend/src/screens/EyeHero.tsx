@@ -28,7 +28,9 @@ export interface GazeHandle {
   saccade(): void;
 }
 
-const SRC = "/brand/login-eye.png";
+/* WebP at the photograph's own size and near-lossless quality (98): 305 kB for its 1.5 MB PNG,
+   and no pixel moved by more than 8 levels in 255. The PNG beside it is the master. */
+const SRC = "/brand/login-eye.webp";
 /* Max travel in px — the iris looks toward the cursor (bigger now that it's an
    isolated iris disc, so the gaze read clearly). */
 const TRAVEL = 34;

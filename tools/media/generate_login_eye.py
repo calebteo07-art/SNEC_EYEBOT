@@ -7,7 +7,8 @@ melts into the #FDFDFC login field. Portrait (3:4) so a tall right-hand column
 shows the eye plus surrounding face.
 
 PAID API — run deliberately. Generates N candidates so we can pick the most
-real-looking one, then copy the winner to brand/login-eye.png.
+real-looking one, then copy the winner to brand/login-eye.png (the master) and
+encode it beside that as login-eye.webp (quality 98), the copy sign-in loads.
 
     python tools/media/generate_login_eye.py --count 3
 

@@ -25,10 +25,10 @@ const SIDE: Record<RegionId, "left" | "right"> = {
    order they are read and tabbed in. */
 const ORDER: RegionId[] = ["iris", "cornea", "lens", "optic", "macula", "retina"];
 
-/* The plate and its pins, unchanged from the old atlas (eye-atlas-plate-00.png, 1200x896): the
-   anterior pole on the left (cornea, iris, lens), the posterior on the right (optic disc,
+/* The plate and its pins, unchanged from the old atlas (eye-atlas-plate-00, 1200x896; the
+   PNG beside the WebP is the master): the anterior pole on the left (cornea, iris, lens), the posterior on the right (optic disc,
    macula), the peripheral retina on the lower wall. Percentages of the plate. */
-const PLATE = "/media/accents/eye-atlas-plate-00.png";
+const PLATE = "/media/accents/eye-atlas-plate-00.webp";
 const PIN: Record<RegionId, { x: number; y: number }> = {
   cornea: { x: 12, y: 48 }, iris: { x: 22, y: 51 }, lens: { x: 31, y: 51 },
   optic: { x: 63, y: 40 }, macula: { x: 61, y: 50 }, retina: { x: 48, y: 73 },

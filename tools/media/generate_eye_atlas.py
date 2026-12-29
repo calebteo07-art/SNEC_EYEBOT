@@ -13,7 +13,8 @@ clickable anatomy labels on top, so the raster must stay clean.
 
 PAID API -- run deliberately. Generates N candidates so we can pick the most
 clinically correct, most beautiful one, then copy the winner to
-frontend/public/media/accents/eye-atlas-plate-00.png.
+frontend/public/media/accents/eye-atlas-plate-00.png (the master) and encode it
+beside that as a .webp (quality 98), the copy the eye chart loads.
 
     python tools/media/generate_eye_atlas.py --count 4
     python tools/media/generate_eye_atlas.py --count 3 --fundus   # standalone fundus
