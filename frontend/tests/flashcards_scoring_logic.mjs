@@ -10,6 +10,7 @@ import assert from "node:assert";
 import {
   cardBase, comboMultiplier, cardPoints, sessionBonus, XP_ATTEMPT,
 } from "../src/components/flashcards/rules.ts";
+import { ACHIEVEMENTS } from "../src/aurora/rewards/catalog.ts";
 
 // 1) Difficulty scales the per-card base — harder is worth more; blank/unknown → medium.
 assert.strictEqual(cardBase("easy"), 4);
@@ -24,6 +25,8 @@ assert.strictEqual(comboMultiplier(2), 2);
 assert.strictEqual(comboMultiplier(4), 2);
 assert.strictEqual(comboMultiplier(5), 3);
 assert.strictEqual(comboMultiplier(50), 3, "the multiplier is capped at ×3");
+// The achievement names the multiplier the card paid: "a ×4 combo" sat above "Best combo ×3".
+assert.ok(ACHIEVEMENTS.combo_godlike.subtitle.includes(`×${comboMultiplier(50)} combo`), ACHIEVEMENTS.combo_godlike.subtitle);
 
 // 3) Per-card points: base × combo when correct; a flat consolation (never a deduction) on a miss.
 assert.strictEqual(cardPoints("hard", true, 5), 24);   // 8 × ×3
