@@ -251,6 +251,21 @@ def get_or_create_context_cache(static_system: str, key: str) -> str | None:
         return None
 
 
+class ReplyCutOff(Exception):
+    """A streamed reply stopped before its end. The words already yielded are all there is."""
+
+
+# Every other way a stream can finish (nothing said, or STOP) is a whole reply.
+_CUT_SHORT = {"MAX_TOKENS", "SAFETY", "RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII",
+              "LANGUAGE", "OTHER"}
+
+
+def _was_cut_short(chunk) -> bool:
+    candidates = getattr(chunk, "candidates", None) or [None]
+    reason = getattr(candidates[0], "finish_reason", None)
+    return getattr(reason, "name", None) in _CUT_SHORT
+
+
 def stream_ask(
     system_prompt: str,
     messages: list[dict],
@@ -259,14 +274,16 @@ def stream_ask(
     model: str | None = None,
     thinking_level: str = "MINIMAL",
     cached_content: str | None = None,
+    report_cut_off: bool = False,
 ):
     """Stream a conversation to Gemini via the google-genai SDK, yielding text chunks LIVE.
 
     becky §1: tokens are yielded as they arrive — no full-response buffering. Multi-key
     fallback + transient-error retry still apply to failures BEFORE the first token (where
     quota / availability errors almost always surface). Once the first token has been sent,
-    a mid-stream error simply ends the stream with the partial answer already delivered —
-    the SSE wrappers in chat.py / cases.py close that cleanly.
+    a mid-stream error simply ends the stream with the partial answer already delivered.
+    With report_cut_off, a reply that stopped early (an error, or the token cap) raises
+    ReplyCutOff after its last words instead, so the caller can say so.
     """
     if MOCK_MODE:
         for word in _mock_response(feature).split(" "):
@@ -297,7 +314,7 @@ def stream_ask(
     _clients = _ensure_sdk_clients()[:1] if cached_content else _ensure_sdk_clients()
     for sdk_client in _clients:
         for attempt in range(3):
-            started = False
+            started = cut = False
             try:
                 for chunk in sdk_client.models.generate_content_stream(
                     model=_model,
@@ -305,11 +322,14 @@ def stream_ask(
                     config=config,
                 ):
                     text = chunk.text
+                    cut = cut or _was_cut_short(chunk)
                     if text:
                         started = True
                         yield text                # live, token-by-token
+                if cut and started and report_cut_off:
+                    raise ReplyCutOff("stopped before its end")
                 return                            # stream finished cleanly
-            except RuntimeError:
+            except (RuntimeError, ReplyCutOff):
                 raise
             except Exception as exc:
                 if started:
@@ -317,6 +337,8 @@ def stream_ask(
                     # (that would replay duplicate tokens). End the stream; the SSE
                     # layer closes gracefully. This is the one reliability tradeoff
                     # becky §1 accepts: failures cluster before the first token.
+                    if report_cut_off:
+                        raise ReplyCutOff(str(exc)) from exc
                     return
                 msg = str(exc)
                 if "429" in msg or "RESOURCE_EXHAUSTED" in msg or "quota" in msg.lower():

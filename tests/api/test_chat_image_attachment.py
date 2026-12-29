@@ -51,6 +51,13 @@ def _img(mime="image/png", data=PNG_B64):
     return {"mime": mime, "data": data}
 
 
+@pytest.fixture(autouse=True)
+def _question_tally():
+    """An answered question is counted on the profile afterwards; not what this file is about."""
+    with patch("tools.api.routers.chat.count_tutor_question", new=AsyncMock()):
+        yield
+
+
 class _Spy:
     """Records the kwargs of every stream_ask call and yields one benign chunk."""
 

@@ -92,6 +92,21 @@ async def seal_outgoing_week(profile: dict, week_start) -> None:
         pass
 
 
+async def count_tutor_question(student_id: str) -> None:
+    """One answered question towards today's "Ask the tutor" quest. Never raises.
+
+    Writes the tally and nothing else. The points for the same question are saved at the same
+    moment by update_profile, which stores absolute values from its own read, so a wider write
+    here could put an old balance back."""
+    try:
+        profile = await get_profile(student_id, strict=True)
+        today = app_today()
+        await db.update_profile(student_id, daily_state=record_activity(read_daily_state(profile, today), "tutor"),
+                                daily_state_date=today.isoformat())
+    except Exception as exc:
+        log("daily_state_error", student_id=student_id, feature="gamification", detail=str(exc))
+
+
 async def update_profile(
     student_id: str,
     topic: str | None = None,
@@ -224,9 +239,10 @@ async def update_profile(
     gain = apply_division_bonus(xp_delta + streak_bonus, profile.get("division"),
                                 boost_multiplier(profile, app_now()))
 
-    # The daily activity tally — the substrate every Home quest computes from. One writer,
-    # so a quest bar can never disagree with what the student actually did.
-    if source:
+    # The daily activity tally — the substrate every Home quest computes from. A tutor question
+    # is counted as it is answered (count_tutor_question), so ending the conversation is not
+    # one more.
+    if source and source != "tutor":
         try:
             updates.update(daily_state=record_activity(read_daily_state(profile, today), source, topic),
                            daily_state_date=today_iso)

@@ -26,6 +26,13 @@ _UNSAFE = {"safe": False, "reason": "prompt_injection"}
 
 
 @pytest.fixture(autouse=True)
+def _question_tally():
+    """An answered question is counted on the profile afterwards; not what this file is about."""
+    with patch("tools.api.routers.chat.count_tutor_question", new=AsyncMock()):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def _stub_profile_read():
     """/api/chat loads the student's profile to build the tutor context.
 

@@ -16,6 +16,13 @@ from tools.shared.jwt_utils import create_access_token
 client = TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def _question_tally():
+    """An answered question is counted on the profile afterwards; not what this file is about."""
+    with patch("tools.api.routers.chat.count_tutor_question", new=AsyncMock()):
+        yield
+
+
 def _thread(exchanges: int) -> list[dict]:
     out = []
     for i in range(exchanges):

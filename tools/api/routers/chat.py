@@ -17,7 +17,7 @@ from tools.api.routers.cases import _bounded
 from tools.api.shared import limiter, tutor_system, _client_ip
 from tools.chatbot.log_session import log_session
 from tools.profile.get_profile import get_profile
-from tools.profile.update_profile import update_profile
+from tools.profile.update_profile import count_tutor_question, update_profile
 from tools.progress.get_progress import get_progress as _get_progress
 from tools.shared import db
 from tools.shared.audit_log import log as audit_log
@@ -248,21 +248,22 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
 
     def _tutor_stream():
         """Tutor tokens: try the cached path, fall back to the inline prompt on a
-        pre-first-token failure (cache expired/evicted/quota). Never breaks the reply."""
+        pre-first-token failure (cache expired/evicted/quota). A failure after the first
+        token is passed on: replaying would repeat the words already sent."""
         if cache_name:
             started = False
             try:
                 for chunk in stream_ask(
                     system_prompt="", messages=cached_messages, max_tokens=1024,
                     feature="chatbot", model=MODEL, thinking_level="MINIMAL",
-                    cached_content=cache_name,
+                    cached_content=cache_name, report_cut_off=True,
                 ):
                     started = True
                     yield chunk
                 return
             except Exception:
                 if started:
-                    return  # partial already sent — stop (don't replay duplicate tokens)
+                    raise
                 # pre-token cache failure → fall through to the inline path below
 
         for chunk in stream_ask(
@@ -279,7 +280,7 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
             feature="image" if image_parts else "chatbot",
             model=FLASH_MODEL if image_parts else MODEL,
             # becky §2: conversational tutoring doesn't need a thinking budget — MINIMAL.
-            thinking_level="MINIMAL",
+            thinking_level="MINIMAL", report_cut_off=True,
         ):
             yield chunk
 
@@ -293,7 +294,11 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
     # labels and the offending number (`suspect_IOP_mmHg:85.0`), never the reply's prose.
     flagged: list[str] = []
 
-    async def _audit_flagged_output():
+    answered = False
+
+    async def _after_reply():
+        if answered:
+            await count_tutor_question(student_id)
         if flagged:
             # No guard: insert_audit_event swallows everything internally by design.
             await db.insert_audit_event(action="output_flagged", actor=student_id,
@@ -301,23 +306,28 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
                                         ip=_client_ip(request))
 
     def sse_stream():
+        nonlocal answered
         full_response: list[str] = []
+        failed_msg = "I'm having trouble reaching the service right now — please try again in a moment."
         try:
             for chunk in _tutor_stream():
                 full_response.append(chunk)
                 yield f"data: {json.dumps({'text': chunk})}\n\n"
-        except RuntimeError as exc:
-            if "quota_exceeded" in str(exc):
+            answered = bool("".join(full_response).strip())
+            if not answered:
+                yield f"data: {json.dumps({'text': failed_msg, 'failed': True})}\n\n"
+        except Exception as exc:
+            print(f"[chat-error] {type(exc).__name__}: {exc}", flush=True)
+            if "".join(full_response).strip():
+                # Half an answer must never read as the answer: the page says so and offers
+                # to ask again.
+                yield f"data: {json.dumps({'cut_off': True})}\n\n"
+            elif "quota_exceeded" in str(exc):
                 _quota_msg = "API quota reached for today — the service resets at midnight. In the meantime, the tutor is running in practice mode."
                 yield f"data: {json.dumps({'text': _quota_msg, 'quota_exceeded': True})}\n\n"
             else:
-                _err_msg = "I'm having trouble reaching the service right now — please try again in a moment."
-                yield f"data: {json.dumps({'text': _err_msg})}\n\n"
-        except Exception as _exc:
-            import traceback; traceback.print_exc()
-            print(f"[chat-error] {type(_exc).__name__}: {_exc}", flush=True)
-            _err_msg = "I'm having trouble reaching the service right now — please try again in a moment."
-            yield f"data: {json.dumps({'text': _err_msg})}\n\n"
+                import traceback; traceback.print_exc()
+                yield f"data: {json.dumps({'text': failed_msg, 'failed': True})}\n\n"
 
         # ── Stage 2: Output validation (runs after stream completes) ────────
         try:
@@ -340,7 +350,7 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
     # SSE flush headers: stop Render's proxy (and any gzip layer) from coalescing the
     # stream so live tokens actually reach the client chunk-by-chunk (see becky §8).
     return StreamingResponse(sse_stream(), media_type="text/event-stream",
-                             background=BackgroundTask(_audit_flagged_output), headers={
+                             background=BackgroundTask(_after_reply), headers={
         "Cache-Control": "no-cache",
         "X-Accel-Buffering": "no",
         "Connection": "keep-alive",
