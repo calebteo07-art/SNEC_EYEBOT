@@ -32,6 +32,7 @@
 import assert from "node:assert";
 import { chromium } from "playwright";
 import { seededContext, student, progress } from "./_mocks.mjs";
+import { cut, onLaptops } from "./_laptops.mjs";
 import { installFlash, openRack, start, answer, next, play, deck, num, paidFor } from "./_flash_fixtures.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
@@ -155,6 +156,15 @@ await scenario("deck wall: every poster keeps to its own column, at every width"
     assert.ok(wall.right <= wall.wide + 1, `${width}px: the last column ends at ${wall.right} of ${wall.wide}`);
   }
 }, { hasTouch: true });
+
+await scenario("a small laptop: the topic and all four answers are whole, however long the card", { cards: deck(2, {}, { long: true }) }, async (ctx) => {
+  const page = await openRack(ctx, base);
+  await start(page);
+  await onLaptops(page, async (tag) => {
+    assert.strictEqual(await page.locator(".fc-opt").count(), 4);
+    assert.deepStrictEqual(await cut(page, ".fc-tag--topic, .fc-opt__face"), [], `${tag}: a topic or an answer is cut`);
+  });
+});
 
 // ── 2 and 3 ──────────────────────────────────────────────────────────────────────
 await scenario("a round of ten: every press counts once, the combo and the pay are honest, and the drill is a cold start", {}, async (ctx, seen) => {

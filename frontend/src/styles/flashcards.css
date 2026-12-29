@@ -420,6 +420,13 @@
 @container (max-width: 300px) {
   .fc-board__top:has(.fc-tag--multi) .fc-tag--topic { display: none; }
 }
+/* On a laptop's narrow board the count makes way for the topic's whole name: the bulbs above show
+   it, and the board's own label says it. */
+@media (pointer: fine) and (min-width: 701px) {
+  @container (max-width: 480px) {
+    .fc-tag--count { display: none; }
+  }
+}
 .fc-tag--multi { flex: none; background: var(--ct-lumen-100); color: var(--ct-lumen-900); }
 .fc-tag--count { flex: none; background: var(--ct-white); color: var(--ct-ink-900); font-family: var(--ct-font-code); letter-spacing: 0; font-variant-numeric: tabular-nums slashed-zero; }
 .fc-stake {
@@ -1340,8 +1347,9 @@
   .fc-score { font-size: var(--ct-size-44); }
   .fc-coach { font-size: var(--ct-size-16); }
 }
-/* The same stage on its shortest: smaller type on the keys so four still fit. */
-@media (orientation: landscape) and (min-width: 701px) and (max-height: 599px) and (not ((pointer: coarse) and (max-height: 520px))) {
+/* The same stage on its shortest (a 720 px laptop inside a browser): smaller type on the keys so
+   four still fit. */
+@media (orientation: landscape) and (min-width: 701px) and (max-height: 660px) and (not ((pointer: coarse) and (max-height: 520px))) {
   .fc-round .fc-opt__face { padding-block: 4px; font-size: var(--ct-size-16); line-height: 1.2; }
   .fc-round .fc-lamp { width: 40px; height: 40px; }
 }
