@@ -7,8 +7,8 @@ Usage:
     from tools.flashcards.flashcard_store import insert_cards, get_due_cards, update_card_sm2
 """
 import uuid
-from datetime import date
 
+from tools.shared.clock import app_today
 from tools.shared.db import _get_client
 
 
@@ -72,7 +72,7 @@ async def get_served_static_card_ids(student_id: str) -> dict[str, str]:
 async def get_due_cards(student_id: str, limit: int = 10) -> list[dict]:
     """Return up to `limit` cards due today or earlier for `student_id`."""
     client = await _get_client()
-    today = date.today().isoformat()
+    today = app_today().isoformat()
     result = (
         await client.table("flashcards")
         .select("card_id, front, back, topic_tag, repetitions, easiness, interval_days, next_due")

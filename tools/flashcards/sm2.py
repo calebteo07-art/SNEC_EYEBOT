@@ -10,11 +10,13 @@ Usage (from other tools):
     from tools.flashcards.sm2 import next_review
 
 Self-test:
-    python tools/flashcards/sm2.py
+    python -m tools.flashcards.sm2
 """
 
 import sys
-from datetime import date, timedelta
+from datetime import timedelta
+
+from tools.shared.clock import app_today
 
 
 def next_review(
@@ -66,8 +68,8 @@ def next_review(
 
 
 def due_date(interval: int) -> str:
-    """Return ISO date string for next review, `interval` days from today."""
-    return (date.today() + timedelta(days=interval)).isoformat()
+    """Return ISO date string for next review, `interval` Singapore days from today."""
+    return (app_today() + timedelta(days=interval)).isoformat()
 
 
 if __name__ == "__main__":
