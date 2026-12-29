@@ -179,11 +179,15 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
 
     # ── Stage 1: Input filter (regex + keyword + optional LLM) ───────────────
     try:
+        # The last exchange comes too: a follow-up rarely repeats what it is about.
         guard = await filter_input(last_user_msg, student_role=role,
-                                   images_attached=bool(image_parts))
+                                   images_attached=bool(image_parts),
+                                   context="\n".join(m["content"][-600:] for m in messages[-3:-1]))
         if not guard["safe"]:
+            # A blocked NRIC is the one query the local trace must not keep either.
+            shown = "" if guard["reason"] == "identity_number" else f" query={last_user_msg[:80]!r}"
             audit_log("input_blocked", student_id=student_id, feature="guardrail",
-                      detail=f"reason={guard['reason']} query={last_user_msg[:80]!r}")
+                      detail=f"reason={guard['reason']}{shown}")
             # Durable twin of the ephemeral line above (survives redeploy, queryable). The
             # durable detail carries only the reason — never the raw user query.
             await db.insert_audit_event(action="input_blocked", actor=student_id,
@@ -191,7 +195,9 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
                                         ip=_client_ip(request))
 
             def _blocked_stream():
-                msg = "I'm here to help with ophthalmology and eye care education. Please ask a clinical question."
+                msg = ("Please leave out NRIC, FIN and passport numbers, then ask me again."
+                       if guard["reason"] == "identity_number" else
+                       "I'm here to help with ophthalmology and eye care education. Please ask a clinical question.")
                 yield f"data: {json.dumps({'text': msg})}\n\n"
                 yield "data: [DONE]\n\n"
 
