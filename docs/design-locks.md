@@ -1960,7 +1960,10 @@ stage, and an audience in the pit. Iris is the host.
 - **The board flips.** A real 3D flip to its other side: PERFECT! or MISS on a ribbon, what
   the card paid and how ("6 for the card × 2 combo"), the explanation, and the tutor's note
   on my typed reason when the card asked for one. The explanation is not in the page until
-  the answer is locked.
+  the answer is locked. My own wrong answer is always on screen with the verdict, clear of
+  NEXT (2026-12-29): the marked keys close up, and on an upright phone mine comes first,
+  straight under the explanation. On a narrow board SELECT ALL takes the place of the count,
+  which the ten bulbs already show, so the topic is readable.
 - **The combo sign.** A marquee beside the board (across the top on a phone): the multiplier
   in lights, five bulbs that light one per right answer in a row (×2 at two, ×3 at five),
   "3 in a row" in words, and the **pot**: the Lumens this round has earned so far. It has
