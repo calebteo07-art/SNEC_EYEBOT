@@ -1,0 +1,266 @@
+/* The first-login tour, "Bring it into focus" (docs/design-locks.md). Iris's lens machine, hung in
+ * the Studio's painted bay: her eye in the small window, each stop in the big one, four lenses on
+ * the wheel for where you are and the way back.
+ *
+ * Three layouts, one set of parts. On a laptop everything is placed on a 1440 by 900 sheet, and
+ * --u is one of its pixels: it follows whichever of the width, the height, or the height left
+ * above the shelf runs out first. Upright phones stack; a phone on its side puts the window left
+ * and the keys right. --r is the big window's radius, and the ring around it is 1.25 of that. */
+.tr {
+  --ink: var(--ct-brand-1000); --emit: var(--ct-brand-400); --core: var(--ct-brand-100);
+  --bay-wide: url(/brand/studio/bay-wide.webp); --bay-tall: url(/brand/studio/bay-tall.webp);
+  --h: 100dvh;
+  --shelf: max(calc(var(--h) * 0.1756), 126px);
+  --u: min(calc(100dvw / 1440), calc((var(--h) - var(--shelf)) / 742));
+  --ox: calc((100dvw - 1440 * var(--u)) / 2);
+  --oy: calc((var(--h) - var(--shelf) - 742 * var(--u)) / 2);
+  --r: calc(282 * var(--u)); --cx: calc(var(--ox) + 900 * var(--u)); --cy: calc(var(--oy) + 366 * var(--u));
+  --ir: calc(190 * var(--u)); --ix: calc(var(--ox) + 268 * var(--u)); --iy: calc(var(--oy) + 292 * var(--u));
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  overflow: hidden; color: var(--ct-white); font: 400 var(--ct-size-16)/1.4 var(--ct-font-text);
+  --card-pic: url(/media/flashcards/topics/pinhole.png);
+  background: linear-gradient(color-mix(in oklch, var(--ct-brand-1000) 46%, transparent) 0 0), var(--bay-wide) 78% 30% / auto 120dvh, var(--ct-brand-1000);
+}
+.tr::backdrop { background: var(--ct-brand-1000); }
+/* The card's photo loads with the tour, so stop 2 never opens on an empty frame. */
+.tr::after { content: ""; position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; background: var(--card-pic); }
+.tr :focus-visible { outline: 3px solid var(--ct-white); outline-offset: 3px; }
+.tr p, .tr h2 { margin: 0; }
+.tr-stage { position: relative; width: 100%; height: var(--h); overflow: hidden; }
+/* The guard's loading spinner is still behind the tour, repainting for nobody. */
+body:has(.tr[open]) .spinner { display: none; }
+
+/* No word left alone on a line. */
+.tr-talk span { display: block; }
+.tr :is(.tr-talk span, .tr-tick, .tr-first, .tr-card p, .tr-board p, .tr-opt .gm-key__label) { text-wrap: balance; }
+.tr .tr-card .tr-why { text-wrap: pretty; }
+
+/* ── The machine ── */
+.tr-body { position: absolute; left: var(--ox); top: var(--oy); width: calc(1440 * var(--u)); height: calc(900 * var(--u)); overflow: visible; }
+.tr-ring { position: absolute; left: calc(var(--x) - var(--q) * 1.25); top: calc(var(--y) - var(--q) * 1.25); width: calc(var(--q) * 2.5); height: calc(var(--q) * 2.5); overflow: visible; pointer-events: none; }
+/* The dial turns about its own centre. */
+.tr-dial { position: absolute; inset: 0; transform-origin: var(--cx) var(--cy); pointer-events: none; }
+.tr-num, .tr-arc, .tr-sign { text-anchor: middle; font-weight: 700; font-family: var(--ct-font-display); }
+.tr-num { font-family: var(--ct-font-code); }
+.tr-win { position: absolute; left: calc(var(--x) - var(--q)); top: calc(var(--y) - var(--q)); width: calc(var(--q) * 2); height: calc(var(--q) * 2); border-radius: 50%; overflow: hidden; container-type: size; background: var(--ct-brand-950); }
+.tr-big { --x: var(--cx); --y: var(--cy); --q: var(--r); }
+.tr-small { --x: var(--ix); --y: var(--iy); --q: var(--ir); }
+.tr-win.tr-small { background: radial-gradient(circle at 50% 42%, var(--ct-brand-600), var(--ct-brand-900) 72%); }
+/* Larger than her window, so its rim hides the ragged foot of iris.png. */
+.tr-iris { position: absolute; left: 50%; top: 50%; width: 164cqw; max-width: none; height: auto; transform: translate(-49.5%, -45%); }
+
+/* ── The four lenses: where you are, and the way back ── */
+.tr-lens { position: absolute; left: calc(var(--ox) + var(--lx) * var(--u)); top: calc(var(--oy) + var(--ly) * var(--u)); display: grid; place-items: center; width: max(44px, calc(84 * var(--u))); height: max(44px, calc(84 * var(--u))); padding: 0; translate: -50% -50%; border: max(3px, calc(4 * var(--u))) solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 34% 28%, var(--ct-brand-600), var(--ct-brand-900) 70%); color: var(--ct-white); box-shadow: 0 0 0 calc(5 * var(--u)) var(--ct-brand-700), 0 0 0 calc(8 * var(--u)) var(--ink); }
+button.tr-lens { cursor: pointer; touch-action: manipulation; }
+.tr-lens img { width: 58%; height: 58%; object-fit: contain; }
+.tr-lens > svg { width: 46%; height: 46%; }
+.tr-lens[data-s="on"] { background: radial-gradient(circle at 34% 28%, var(--ct-white), var(--ct-brand-300) 78%); color: var(--ink); box-shadow: 0 0 0 calc(5 * var(--u)) var(--ct-white), 0 0 0 calc(9 * var(--u)) var(--emit), 0 0 0 calc(12 * var(--u)) var(--ink); }
+.tr-lens[data-s="to"] img, .tr-lens[data-s="to"] > svg { opacity: 0.62; }
+.tr-lens i { position: absolute; right: -9%; bottom: -9%; display: grid; place-items: center; width: max(22px, calc(34 * var(--u))); height: max(22px, calc(34 * var(--u))); border: max(2px, calc(3 * var(--u))) solid var(--ink); border-radius: 50%; background: var(--ct-success-600); color: var(--ct-white); }
+.tr-lens i svg { width: 60%; height: 60%; stroke-width: 4; }
+
+/* ── What Iris says ── */
+.tr-talk { position: absolute; left: calc(var(--ox) + 40 * var(--u)); top: calc(var(--oy) + 562 * var(--u)); width: calc(472 * var(--u)); padding: calc(18 * var(--u)) calc(24 * var(--u)) calc(21 * var(--u)); border: 3px solid var(--ink); border-radius: calc(18 * var(--u)); background: var(--ct-white); box-shadow: 0 calc(6 * var(--u)) 0 var(--ink); color: var(--ct-ink-950); font: 600 max(var(--ct-size-16), calc(30 * var(--u)))/1.32 var(--ct-font-display); }
+.tr-talk::before, .tr-talk::after { content: ""; position: absolute; left: calc(204 * var(--u)); bottom: 100%; width: calc(40 * var(--u)); height: calc(26 * var(--u)); background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.tr-talk::after { bottom: calc(100% - 7px); left: calc(210 * var(--u)); width: calc(28 * var(--u)); height: calc(22 * var(--u)); background: var(--ct-white); }
+
+/* ── The shelf: the place's name on the Studio's banner, and the keys ── */
+.tr-shelf { position: absolute; inset: auto 0 0; height: var(--shelf); background: linear-gradient(to bottom, var(--ct-brand-900) 0 6px, var(--emit) 6px 10px, var(--core) 10px 12px, var(--emit) 12px 14px, var(--ink) 14px 18px, transparent 18px), repeating-linear-gradient(to right, transparent 0 234px, var(--ink) 234px 238px, var(--ct-brand-800) 238px 240px), linear-gradient(in oklch to bottom, var(--ct-brand-900), var(--ct-brand-950)); }
+/* The plate runs off the left edge, so its slant never shows a gap. */
+.tr-place { position: absolute; left: 0; bottom: calc(var(--shelf) - 126 * var(--u)); }
+.tr-plate { position: relative; margin-left: -24px; padding: calc(14 * var(--u)) calc(44 * var(--u)) calc(14 * var(--u)) calc(40 * var(--u) + 26px); border-radius: 8px; transform: skewX(-12deg); transform-origin: 0 100%; background: linear-gradient(in oklch to bottom, var(--ct-brand-700), var(--ct-brand-900)); box-shadow: inset 0 0 0 2px var(--ct-brand-600), inset 0 6px 0 var(--emit), inset 0 8px 0 var(--core), inset 0 11px 0 var(--emit), 0 0 0 3px var(--ink), 0 calc(10 * var(--u)) 0 3px var(--ink); white-space: nowrap; }
+.tr-plate h2 { color: var(--ct-white); font: 700 calc(64 * var(--u))/1 var(--ct-font-display); letter-spacing: 0.01em; text-transform: uppercase; -webkit-text-stroke: calc(7 * var(--u)) var(--ink); paint-order: stroke fill; text-shadow: 0 calc(5 * var(--u)) 0 var(--ct-brand-700); }
+.tr-plate small { position: absolute; left: calc(40 * var(--u) + 22px); top: calc(-22 * var(--u)); padding: calc(5 * var(--u)) calc(14 * var(--u)) calc(6 * var(--u)); border: 3px solid var(--ink); border-radius: 7px; background: var(--ct-brand-200); color: var(--ink); font: 700 max(var(--ct-size-14), calc(16 * var(--u)))/1 var(--ct-font-display); letter-spacing: 0.04em; text-transform: uppercase; }
+.tr-keys { position: absolute; left: calc(548 * var(--u)); right: calc(40 * var(--u)); bottom: 0; height: calc(var(--shelf) - 18px); display: flex; align-items: center; justify-content: center; gap: calc(18 * var(--u)); }
+.tr-keys[data-n="4"] { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; align-content: center; max-width: 960px; margin-inline: auto; }
+.tr-keys[data-n="4"] .gm-key { display: flex; width: 100%; }
+.tr-keys .gm-key:focus-visible { z-index: calc(var(--ct-z-base) + 1); } /* its ring lies over the next key */
+.tr .tr-opt { text-transform: none; letter-spacing: 0; font-size: max(var(--ct-size-16), calc(19 * var(--u))); }
+.tr .tr-opt .gm-key__face { min-height: 44px; }
+.tr .tr-opt .gm-key__label { white-space: normal; line-height: 1.08; text-align: center; }
+.tr .tr-ask { font-size: max(var(--ct-size-16), calc(23 * var(--u))); }
+.tr .tr-ask .gm-key__face { min-height: max(48px, calc(64 * var(--u))); padding: 0 max(14px, calc(26 * var(--u))); }
+.tr .gm-key svg { width: 24px; height: 24px; }
+.tr .tr-huge { font-size: max(var(--ct-size-16), calc(25 * var(--u))); --key-lift: 8px; }
+.tr .tr-keys .gm-key--cream { font-size: max(var(--ct-size-16), calc(20 * var(--u))); }
+.tr .tr-keys .gm-key--cream .gm-key__face { padding: 0 max(14px, calc(26 * var(--u))); }
+.tr .tr-huge .gm-key__face { min-height: max(54px, calc(70 * var(--u))); padding: 0 max(20px, calc(34 * var(--u))); }
+.tr-skip { position: absolute; right: max(12px, calc(28 * var(--u))); top: max(10px, calc(22 * var(--u))); z-index: calc(var(--ct-z-base) + 3); }
+.tr-first { max-width: 330px; color: var(--ct-white); font: 500 max(var(--ct-size-16), calc(18 * var(--u)))/1.35 var(--ct-font-text); }
+.tr-first b { display: block; font: 700 1em/1.3 var(--ct-font-display); }
+
+/* ── What the window shows: sizes in cqw of the window ── */
+.tr-scene, .tr-sc { position: absolute; inset: 0; }
+.tr-sc > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tr-stamp { position: absolute; z-index: calc(var(--ct-z-base) + 3); left: calc(var(--cx) + var(--r) * 0.36); top: calc(var(--cy) + var(--r) * 0.66); padding: calc(9 * var(--u)) calc(20 * var(--u)) calc(10 * var(--u)); border: max(3px, calc(4 * var(--u))) solid var(--ink); border-radius: 9px; background: linear-gradient(in oklch to bottom, var(--ct-success-600), var(--ct-success-700)); color: var(--ct-white); font: 700 max(var(--ct-size-19), calc(32 * var(--u)))/1 var(--ct-font-display); text-transform: uppercase; transform: rotate(-7deg) skewX(-8deg); box-shadow: 0 calc(6 * var(--u)) 0 var(--ink); -webkit-text-stroke: calc(5 * var(--u)) var(--ct-success-900); paint-order: stroke fill; white-space: nowrap; }
+.tr-stamp[data-tone="miss"] { background: linear-gradient(in oklch to bottom, var(--ct-lumen-100), var(--ct-lumen-500)); color: var(--ink); -webkit-text-stroke: 0; }
+.tr-room { background: radial-gradient(circle at 50% 44%, var(--ct-brand-800), var(--ct-brand-1000) 76%); }
+/* A still copy, blurred once. The two copies cross-fade; the blur itself never moves. */
+.tr-blur { filter: blur(1.35cqw); }
+.tr-sharp { opacity: 0; }
+.tr-room[data-sharp] .tr-sharp { opacity: 1; }
+.tr-room[data-sharp] .tr-paddle { opacity: 0; transform: translate(-31cqw, -22cqw) scale(1.5); }
+.tr-paddle { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 82% 73%; }
+.tr-velvet { background: repeating-linear-gradient(to right, var(--v-lo) 0 3.4cqw, var(--v) 3.4cqw 6.6cqw, var(--v-hi) 6.6cqw 8.6cqw, var(--v) 8.6cqw 11cqw); --v: color-mix(in oklab, var(--ct-danger-700) 66%, var(--ct-brand-1000)); --v-hi: color-mix(in oklab, var(--ct-danger-600) 74%, var(--ct-brand-950)); --v-lo: color-mix(in oklab, var(--ct-danger-900) 62%, var(--ct-brand-1000)); }
+.tr-velvet::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 46%, color-mix(in oklch, var(--ct-lumen-100) 34%, transparent), transparent 58%); }
+.tr-card { position: absolute; left: 17cqw; right: 17cqw; top: 8.5cqw; bottom: 11cqw; display: flex; flex-direction: column; border: max(3px, 0.7cqw) solid var(--ink); border-radius: 3.2cqw; background: var(--ct-white); box-shadow: 0 1.4cqw 0 var(--ink); color: var(--ct-ink-950); overflow: hidden; }
+.tr-card__pic { flex: 1 1 0; min-height: 0; background: var(--card-pic) 46% 55% / 118% var(--ct-brand-200); box-shadow: 0 max(3px, 0.7cqw) 0 var(--ink); margin-bottom: max(3px, 0.7cqw); }
+.tr .tr-card p { padding: 2.4cqw 3.5cqw 3.2cqw; font: 600 max(var(--ct-size-16), 4.4cqw)/1.22 var(--ct-font-display); text-align: center; }
+.tr .tr-card .tr-why { font: 500 max(var(--ct-size-16), 3.7cqw)/1.3 var(--ct-font-text); text-align: left; }
+.tr-why b { display: block; margin-bottom: 0.4cqw; padding-left: 1.35em; text-indent: -1.35em; color: var(--ct-success-700); font: 700 max(var(--ct-size-16), 3.7cqw)/1.2 var(--ct-font-display); }
+.tr-why b svg { display: inline-block; width: 1em; height: 1em; margin-right: 0.35em; vertical-align: -0.12em; stroke-width: 4; }
+.tr-why b[data-tone="no"] { color: var(--ct-danger-700); font-weight: 600; }
+.tr-board { background: radial-gradient(circle at 50% 40%, color-mix(in oklab, var(--ct-success-700) 52%, var(--ct-ink-800)), color-mix(in oklab, var(--ct-success-900) 62%, var(--ct-ink-950)) 84%); --chalk: color-mix(in oklab, var(--ct-lumen-500) 45%, var(--ct-lumen-50)); }
+.tr-chalk { fill: none; stroke: var(--ct-ink-0); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.tr-chalk[data-c="ray"] { stroke: var(--chalk); }
+.tr-chalk[data-c="eye"] { stroke: var(--ct-brand-300); }
+.tr .tr-board p { position: absolute; left: 13cqw; right: 13cqw; text-align: center; color: var(--ct-ink-0); font: 600 max(var(--ct-size-16), 5.1cqw)/1.15 var(--ct-font-display); }
+.tr .tr-board .tr-me { top: 57cqw; color: var(--chalk); font-size: max(var(--ct-size-16), 4.4cqw); }
+.tr .tr-board .tr-her { top: 71cqw; }
+.tr .tr-board .tr-ask0 { top: 64cqw; font-size: max(var(--ct-size-19), 5.8cqw); }
+.tr-board small { display: block; color: var(--ct-ink-0); font: 600 max(var(--ct-size-14), 2.7cqw)/1.3 var(--ct-font-text); }
+.tr-hall { --t: color-mix(in oklab, color-mix(in oklab, var(--ct-success-700) 52%, var(--ct-brand-800)) 92%, var(--ct-ink-950)); --w: color-mix(in oklab, color-mix(in oklab, var(--ct-success-100) 46%, var(--ct-brand-100)) 72%, var(--ct-white)); background: var(--w); }
+.tr-hall::before { content: ""; position: absolute; inset: 62% 0 0; border-top: max(2px, 0.8cqw) solid var(--ink); background: var(--t); }
+.tr-who { position: absolute; left: 19cqw; top: 13cqw; width: 62cqw; height: 76cqw; container-type: size; }
+.tr-seat { position: absolute; top: 47cqw; left: 4cqw; width: 25cqw; height: 34cqw; border: max(3px, 0.7cqw) solid var(--ink); border-radius: 5cqw 5cqw 2cqw 2cqw; background: linear-gradient(to bottom, var(--sh) 0 8%, var(--s) 8% 60%, var(--ink) 60% 62%, var(--sh) 62% 74%, var(--sl) 74%); --s: color-mix(in oklab, var(--ct-warning-500) 58%, var(--ct-danger-500)); --sh: color-mix(in oklab, var(--s) 62%, var(--ct-warning-100)); --sl: color-mix(in oklab, var(--s) 70%, var(--ct-danger-900)); }
+.tr-seat + .tr-seat { left: 71cqw; }
+.tr-led { position: absolute; left: 50%; top: 6.5cqw; z-index: calc(var(--ct-z-base) + 2); transform: translateX(-50%); padding: 0.9cqw 2.8cqw 1.2cqw; border: max(3px, 0.7cqw) solid var(--ink); border-radius: 2.1cqw; background: var(--ct-ink-950); box-shadow: 0 0.9cqw 0 var(--ink), inset 0 0 0 3px var(--ct-ink-800); color: var(--ct-danger-500); font: 700 max(var(--ct-size-19), 5.3cqw)/1 var(--ct-font-code); letter-spacing: 0.06em; }
+/* The staff room, from its own board: cork, tape, a card per student, no names. */
+.tr-cork { --cork: color-mix(in oklab, var(--ct-warning-500) 38%, var(--ct-paper)); --frame: color-mix(in oklab, var(--ct-warning-700) 46%, var(--ct-ink-800)); background: linear-gradient(to bottom, var(--w) 0 78%, var(--ink) 78% 78.8%, var(--fl) 78.8%); --w: color-mix(in oklab, var(--ct-brand-100) 60%, var(--ct-white)); --fl: color-mix(in oklab, var(--ct-ink-700) 70%, var(--ct-brand-900)); }
+.tr-tape { fill: color-mix(in oklab, var(--ct-lumen-100) 80%, var(--ct-white)); }
+.tr-tick { position: absolute; z-index: calc(var(--ct-z-base) + 2); left: var(--cx); top: calc(var(--cy) + var(--r) * 0.63); translate: -50% 0; width: max(268px, calc(380 * var(--u))); padding: calc(12 * var(--u)) calc(18 * var(--u)) calc(13 * var(--u)); border: max(3px, calc(4 * var(--u))) solid var(--ink); border-radius: calc(14 * var(--u)); background: var(--ct-white); box-shadow: 0 calc(7 * var(--u)) 0 var(--ink); color: var(--ct-ink-950); text-align: center; font: 500 max(var(--ct-size-16), calc(19 * var(--u)))/1.3 var(--ct-font-text); }
+.tr-tick b { display: block; font: 700 max(var(--ct-size-16), calc(23 * var(--u)))/1.2 var(--ct-font-display); }
+
+/* A small landscape screen: the line about the wait goes under the keys, not down their side. */
+@media (min-aspect-ratio: 1/1) and (max-width: 1140px) and (min-height: 521px) {
+  .tr-keys:has(.tr-first) { flex-wrap: wrap; align-content: center; row-gap: 5px; }
+  .tr-first { flex-basis: 100%; max-width: none; text-align: center; } .tr-first b { display: inline; }
+}
+
+/* ── An upright phone, and anything zoomed until it is that small ── */
+@media (max-aspect-ratio: 1/1), (max-width: 480px), (max-height: 300px) {
+  .tr {
+    --u: 0.5px; --h: max(100dvh, 520px); --need: 80px; --top: 66px; --words: 74px; --name: 90px;
+    --r: min(43vw, calc((var(--h) - var(--top) - var(--words) - var(--name) - var(--need)) / 2.5));
+    --cx: 50dvw; --cy: calc(var(--top) + var(--r) * 1.25);
+    --ir: 42px; --ix: 62px; --iy: calc(var(--cy) + var(--r) * 1.25 + 24px);
+    overflow: hidden auto;
+    background: linear-gradient(color-mix(in oklch, var(--ct-brand-1000) 40%, transparent) 0 0), var(--bay-tall) 50% 0 / cover, var(--ct-brand-1000);
+  }
+  .tr[data-n="4"] { --need: 222px; } .tr[data-n="3"] { --need: 206px; } .tr[data-n="2"] { --need: 146px; }
+  .tr-body { display: none; }
+  .tr-lens { left: calc(38px + var(--i) * 54px); top: 34px; width: 44px; height: 44px; border-width: 3px; box-shadow: 0 0 0 2px var(--ct-brand-700); z-index: calc(var(--ct-z-base) + 3); }
+  .tr-lens[data-s="on"] { box-shadow: 0 0 0 3px var(--emit); }
+  .tr-lens i { width: 22px; height: 22px; right: -6px; bottom: -6px; border-width: 2px; }
+  .tr-skip { right: 12px; top: 10px; }
+  .tr-talk { left: 122px; right: 10px; width: auto; top: calc(var(--iy) - 37px); min-height: 74px; display: flex; align-items: center; padding: 9px 14px 11px; border-radius: 14px; box-shadow: 0 6px 0 var(--ink); font-size: var(--ct-size-19); }
+  .tr-talk::before { left: -17px; bottom: auto; top: 24px; width: 17px; height: 24px; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
+  .tr-talk::after { left: -10px; bottom: auto; top: 27px; width: 14px; height: 18px; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
+  .tr-shelf { top: calc(var(--iy) + 104px); height: auto; background: linear-gradient(to bottom, var(--ct-brand-900) 0 3px, var(--emit) 3px 6px, var(--ink) 6px 9px, transparent 9px), linear-gradient(in oklch to bottom, var(--ct-brand-900), var(--ct-brand-950)); }
+  .tr-place { bottom: auto; top: calc(var(--iy) + 72px); }
+  .tr-plate { margin-left: -14px; padding: 9px 26px 8px 32px; box-shadow: inset 0 0 0 2px var(--ct-brand-600), inset 0 4px 0 var(--emit), inset 0 5px 0 var(--core), inset 0 7px 0 var(--emit), 0 0 0 3px var(--ink), 0 6px 0 3px var(--ink); }
+  .tr-plate h2 { font-size: var(--ct-size-32); -webkit-text-stroke-width: 5px; text-shadow: 0 3px 0 var(--ct-brand-900); }
+  .tr-plate small { left: calc(100% + 12px); top: 9px; padding: 5px 10px; border-width: 2px; font-size: var(--ct-size-14); }
+  .tr-keys, .tr-keys[data-n="4"] { left: 16px; right: 16px; top: calc(var(--iy) + 128px); bottom: 12px; height: auto; max-width: 560px; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 8px; margin-inline: auto; }
+  .tr-keys .gm-key { display: flex; width: 100%; }
+  .tr .tr-opt { font-size: var(--ct-size-16); } .tr .tr-ask { font-size: var(--ct-size-19); } .tr .tr-ask .gm-key__face { min-height: 54px; }
+  .tr .tr-huge { font-size: var(--ct-size-19); } .tr .tr-huge .gm-key__face { min-height: 58px; padding: 0 12px; }
+  .tr-first { max-width: none; font-size: var(--ct-size-16); text-align: center; } .tr-first b { display: inline; }
+  .tr-stamp { left: auto; right: max(8px, calc(50dvw - var(--r) * 1.12)); padding: 6px 13px 7px; border-width: 3px; box-shadow: 0 5px 0 var(--ink); font-size: var(--ct-size-19); -webkit-text-stroke-width: 4px; }
+  .tr-card { left: 13cqw; right: 13cqw; top: 11cqw; bottom: 13cqw; border-radius: 13px; box-shadow: 0 5px 0 var(--ink); }
+  .tr .tr-card p { padding: 8px 10px 10px; font-size: max(var(--ct-size-16), min(var(--ct-size-19), 5.2cqw)); } .tr .tr-card .tr-why { font-size: var(--ct-size-16); }
+  /* Hung from the rim, so a longer name grows up, never down over Iris's words. */
+  .tr-tick { top: auto; bottom: calc(var(--h) - var(--cy) - var(--r) * 1.25 + 20px); width: min(272px, 85vw); padding: 7px 10px 8px; border-width: 3px; border-radius: 14px; box-shadow: 0 5px 0 var(--ink); font-size: var(--ct-size-16); } .tr-tick b { font-size: var(--ct-size-16); }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 780px), (max-width: 480px) and (max-height: 780px), (max-height: 300px) {
+  /* No photo, so the card is as tall as its words: the round rim never cuts its corners. */
+  .tr { --card-pic: none; } .tr-card__pic { display: none; } .tr-card { justify-content: center; height: fit-content; min-height: 42cqw; margin-block: auto; top: 17cqw; bottom: 19cqw; left: 8cqw; right: 8cqw; }
+  .tr-talk { font-size: var(--ct-size-19); line-height: 1.2; padding: 8px 10px 10px 13px; }
+}
+/* Too short to stack it all: the place's name moves to the empty corner beside the window. */
+@media (max-aspect-ratio: 1/1) and (max-height: 700px), (max-width: 480px) and (max-height: 700px), (max-height: 300px) {
+  .tr { --top: 58px; --words: 74px; --name: 0px; }
+  .tr-place { z-index: calc(var(--ct-z-base) + 2); top: 66px; } .tr-plate { padding: 6px 14px 5px 24px; } .tr-plate h2 { font-size: var(--ct-size-19); -webkit-text-stroke-width: 4px; }
+  .tr-plate small { left: 22px; top: calc(100% + 1px); padding: 3px 8px; font-size: var(--ct-size-14); }
+  .tr-card { top: 14cqw; bottom: 16cqw; left: 6cqw; right: 6cqw; }
+  .tr-shelf { top: calc(var(--iy) + 52px); } .tr-keys, .tr-keys[data-n="4"] { top: calc(var(--iy) + 62px); bottom: 8px; gap: 6px; }
+}
+/* Zoomed until almost nothing fits: it scrolls instead, with Iris's words and the keys first and
+ * the window under them. */
+@media (max-height: 300px) {
+  .tr { --r: min(43vw, 138px); --h: calc(var(--iy) + 96px + var(--need) + var(--r) * 2.5); --iy: 100px; --cy: calc(var(--iy) + 88px + var(--need) + var(--r) * 1.25); }
+  .tr-shelf { display: none; }
+  .tr-keys, .tr-keys[data-n="4"] { bottom: auto; justify-content: flex-start; }
+  .tr-place { top: calc(var(--cy) - var(--r) * 1.25); }
+}
+@media (max-width: 340px) {
+  .tr-lens { left: calc(30px + var(--i) * 50px); }
+  .tr { --ir: 34px; --ix: 46px; }
+  .tr-talk { left: 96px; font-size: var(--ct-size-16); line-height: 1.15; padding: 7px 9px 9px 12px; }
+}
+
+/* ── A phone on its side: the window left, everything you press right ── */
+@media (min-aspect-ratio: 1/1) and (min-width: 481px) and (min-height: 301px) and (max-height: 520px) {
+  .tr { --u: 0.5px; --r: min(calc((var(--h) - 20px) / 2.5), calc((100dvw - 300px) / 2.5)); --cx: calc(10px + var(--r) * 1.25); --cy: calc(var(--h) / 2); --col: calc(var(--r) * 2.5 + 26px); --ir: 27px; --ix: calc(var(--col) + 34px); --iy: 84px; background: linear-gradient(color-mix(in oklch, var(--ct-brand-1000) 46%, transparent) 0 0), var(--bay-wide) 78% 30% / cover, var(--ct-brand-1000); }
+  .tr-body { display: none; }
+  .tr-lens { left: calc(var(--col) + 24px + var(--i) * 47px); top: 28px; width: 44px; height: 44px; border-width: 3px; box-shadow: 0 0 0 2px var(--ct-brand-700); }
+  .tr-lens[data-s="on"] { box-shadow: 0 0 0 3px var(--emit); }
+  .tr-lens i { width: 20px; height: 20px; right: -5px; bottom: -5px; border-width: 2px; }
+  .tr-skip { right: 10px; top: 5px; }
+  .tr-talk { left: calc(var(--col) + 80px); right: 16px; width: auto; top: 58px; min-height: 50px; display: flex; align-items: center; padding: 2px 10px 4px 12px; border-radius: 12px; box-shadow: 0 4px 0 var(--ink); font-size: var(--ct-size-16); }
+  .tr-talk::before { left: -15px; bottom: auto; top: 14px; width: 15px; height: 20px; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
+  .tr-talk::after { left: -8px; bottom: auto; top: 17px; width: 11px; height: 14px; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
+  .tr-shelf { display: none; }
+  .tr-place { z-index: calc(var(--ct-z-base) + 2); top: 10px; bottom: auto; } .tr-plate { margin-left: -14px; padding: 7px 14px 6px 24px; } .tr-plate h2 { font-size: var(--ct-size-19); -webkit-text-stroke-width: 4px; }
+  .tr-plate small { left: 22px; top: calc(100% + 1px); padding: 3px 8px; border-width: 2px; font-size: var(--ct-size-14); }
+  .tr-keys, .tr-keys[data-n="4"] { left: var(--col); right: 16px; top: 116px; bottom: 6px; height: auto; max-width: 560px; margin: 0; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 4px; }
+  .tr-keys .gm-key { display: flex; width: 100%; }
+  .tr-first { max-width: none; text-align: center; } .tr-first b { display: inline; }
+  .tr-card { left: 13cqw; right: 13cqw; top: 13cqw; bottom: 17cqw; border-radius: 12px; } .tr { --card-pic: none; } .tr-card__pic { display: none; } .tr-card { justify-content: center; height: fit-content; min-height: 42cqw; margin-block: auto; }
+  .tr .tr-card p { padding: 6px 10px; }
+  .tr-stamp { font-size: var(--ct-size-19); padding: 5px 12px 6px; -webkit-text-stroke-width: 4px; }
+  .tr-tick { top: auto; bottom: 16px; width: calc(var(--r) * 1.8); padding: 5px 8px 6px; border-width: 3px; border-radius: 12px; } .tr-tick b { font-size: var(--ct-size-16); }
+}
+/* Short ones: the card's reason is the longest text here, so it steps down a size. */
+@media (min-aspect-ratio: 1/1) and (min-width: 481px) and (min-height: 301px) and (max-height: 375px) {
+  .tr .tr-card .tr-why, .tr .tr-why b { font-size: var(--ct-size-14); }
+}
+/* The shortest phones on their side: her words take the whole column. */
+@media (min-aspect-ratio: 1/1) and (min-width: 481px) and (min-height: 301px) and (max-height: 345px) {
+  .tr-small { display: none; }
+  .tr-talk { left: var(--col); top: 52px; min-height: 44px; padding: 3px 10px 5px; font-size: var(--ct-size-16); } .tr-talk::before, .tr-talk::after { display: none; }
+  .tr-keys, .tr-keys[data-n="4"] { top: 104px; bottom: 4px; gap: 2px; }
+  .tr .tr-huge { font-size: var(--ct-size-16); }
+  .tr-card { left: 8cqw; right: 8cqw; top: 12cqw; bottom: 14cqw; } .tr .tr-card p { padding: 2px 8px; } .tr .tr-card .tr-why { line-height: 1.14; } .tr .tr-card p, .tr .tr-card .tr-why, .tr .tr-why b, .tr .tr-board p, .tr .tr-board .tr-me { font-size: var(--ct-size-14); } .tr .tr-board .tr-me { top: 56cqw; left: 9cqw; right: 9cqw; } .tr .tr-board .tr-her { top: 72cqw; left: 17cqw; right: 17cqw; } .tr-board small { display: inline; margin-right: 0.5em; }
+}
+
+/* ── Motion: transform and opacity only. Without it, everything above is already the end state. ── */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .tr-scene { animation: tr-turn 420ms var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .tr-dial { animation: tr-notch 560ms var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .tr-sharp { transition: opacity 260ms 160ms var(--ct-ease-out); }
+  html:not([data-motion="reduce"]) .tr-paddle { transition: transform var(--ct-dur-move) var(--ct-ease-out), opacity 160ms 200ms linear; }
+  html:not([data-motion="reduce"]) .tr-stamp { animation: tr-stamp 260ms 240ms var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .tr-talk { animation: tr-say 240ms var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .tr-iris[data-beat="0"] { animation: tr-nod-a 420ms var(--ct-ease-out); }
+  html:not([data-motion="reduce"]) .tr-iris[data-beat="1"] { animation: tr-nod-b 420ms var(--ct-ease-out); }
+  html:not([data-motion="reduce"]) .tr-plate { animation: tr-place 280ms var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) :is(.tr-keys > *, .tr-why, .tr-me) { animation: tr-rise 240ms var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .tr-keys > :nth-child(2) { animation-delay: 45ms; }
+  html:not([data-motion="reduce"]) .tr-keys > :nth-child(3) { animation-delay: 90ms; }
+  html:not([data-motion="reduce"]) .tr-keys > :nth-child(4) { animation-delay: 135ms; }
+  html:not([data-motion="reduce"]) .tr-her { animation: tr-rise 260ms 420ms var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .tr-who { animation: tr-sit 480ms 160ms var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .tr-tick { animation: tr-rise 280ms 260ms var(--ct-ease-out) backwards; }
+  html:not([data-motion="reduce"]) .tr-lens i { animation: tr-pop 260ms var(--ct-ease-out) backwards; }
+}
+@keyframes tr-turn { from { opacity: 0; transform: rotate(-16deg) scale(1.06); } }
+@keyframes tr-notch { from { transform: rotate(-30deg); } }
+@keyframes tr-stamp { from { opacity: 0; transform: rotate(-7deg) skewX(-8deg) scale(1.7); } }
+@keyframes tr-say { from { opacity: 0; transform: translateY(6px) scale(0.97); } }
+@keyframes tr-nod-a { 40% { transform: translate(-49.5%, -46.6%) scale(1.02); } }
+@keyframes tr-nod-b { 40% { transform: translate(-49.5%, -46.6%) scale(1.02); } }
+@keyframes tr-place { from { opacity: 0; transform: translateX(-48px) skewX(-12deg); } }
+@keyframes tr-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes tr-sit { from { transform: translateY(46%); } }
+@keyframes tr-pop { from { opacity: 0; transform: scale(0.4); } }

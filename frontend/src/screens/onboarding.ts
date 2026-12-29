@@ -12,7 +12,7 @@ export interface StageInput {
   /** Server truth from GET /api/avatar — the per-account first-run signal.
       undefined = still loading. */
   customized: boolean | undefined;
-  /** Device-local: the first-run tour ran to completion. Splits tour-vs-Studio WITHIN a
+  /** Device-local: the first-run tour has started here. Splits tour-vs-Studio WITHIN a
       first run; never used to detect one (a new device would look fresh). */
   tourSeen: boolean;
   /** Device-local, per calendar day. */

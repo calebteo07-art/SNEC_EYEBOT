@@ -4,7 +4,6 @@
    it is discoverable from the style entrypoint rather than being an orphan file. */
 @import "../aurora/breakpoints.css";
 @import "../aurora/aurora.css";
-@import "../aurora/tour/tour.css";
 @import "../aurora/motion.css";
 @import "../aurora/brand-mascot.css";
 @import "../aurora/eyecon.css";
@@ -36,6 +35,9 @@
 @import "./staffroom-accounts.css";
 @import "./staffroom-audit.css";
 @import "./studio.css";
+/* The first login: the password card and the tour ("Bring it into focus", 2026-12-29). */
+@import "./password.css";
+@import "./tour.css";
 
 /* Host styles previously inlined in the Vite index.html */
 html, body { height: 100%; margin: 0; }

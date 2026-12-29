@@ -1,7 +1,7 @@
 "use client";
 /* The account menu, opened from the HUD profile button: the student's Eyecon and name, Edit
  * Eyecon (the Studio), the Game sounds switch (on by default; my call in the Full arcade
- * amendment), Change password and Log out. The SNEC lockup sits here, under the menu, as it
+ * amendment), Replay the tour, Change password and Log out. The SNEC lockup sits here, under the menu, as it
  * did under the old rail's account sheet. */
 import { useState, useSyncExternalStore } from "react";
 import { SIGN_OUT_FAILED, useAuth, useSignOut } from "@/screens/AuthContext";
@@ -12,6 +12,7 @@ import { displayName } from "@/aurora/lib/displayName";
 import { Sheet } from "@/components/craft/Sheet.tsx";
 import { cue } from "@/lib/feedback.ts";
 import { isSoundOn, setSoundOn, subscribeSound } from "@/lib/sound.ts";
+import { useTour } from "@/components/tour/TourProvider.tsx";
 import { GameKey } from "./GameKey.tsx";
 
 const TRACK: Record<string, string> = {
@@ -24,6 +25,7 @@ export function AccountSheet({ open, onClose }: { open: boolean; onClose: () => 
   const { user } = useAuth();
   const { signOut, signingOut, signOutFailed } = useSignOut();
   const { data: avatar } = useAvatar();
+  const { replay } = useTour();
   const soundOn = useSyncExternalStore(subscribeSound, isSoundOn, () => true);
   const [changingPassword, setChangingPassword] = useState(false);
   const staff = user?.role === "trainer" || user?.role === "admin";
@@ -57,6 +59,17 @@ export function AccountSheet({ open, onClose }: { open: boolean; onClose: () => 
               }}
             />
           </div>
+          <GameKey
+            block
+            tone="cream"
+            data-testid="menu-tour"
+            onClick={() => {
+              onClose();
+              replay();
+            }}
+          >
+            Replay the tour
+          </GameKey>
           <GameKey
             block
             tone="cream"

@@ -38,7 +38,7 @@ at `86b8686`, when Home, the Tutor and the first version of the voice consult we
 | C | Daily check-in | Dark "Forge" flame | MRT gate: answer to tap through; the streak is stations on a train line | 1 | Caleb | **Wave 1, in design with me** |
 | L | The League | Podium and rows | Starlane Duel: you against the student just ahead, every ship in its lane, the warp line is promotion | 2 | Caleb | **Built** (locked, Phase 6) |
 | S1 | Eyecon Studio | Tile grid | Iris's wardrobe: a mirror and hanging outfits | 2 | | Planned: propose a mock first |
-| S2 | Sign-in and first-run tour | Iris photo and a form | Iris's front door: you knock, Iris peeks through the peephole | 2 | | Planned: propose a mock first |
+| S2 | Sign-in and first-run tour | Iris photo and a form | The tour is a phoropter: Iris drops in a lens and each mode comes into focus | 2 | Caleb | **Tour and password card built** (locked, 2026-12-29); sign-in stays as it is |
 | A | Staff console | Basic admin | Staff room: calm, data first, in the craft system | 3 | | Planned: propose a mock first |
 | E | 404, error and empty states | Plain pages | Iris lost in the corridors, "After hours": a dark clinic corridor where the door tells the truth | 3 | Caleb | **Built** (2026-12-28, look still open to my changes) |
 | | Cleanup | | Delete the legacy code the lanes freed on `competition`; a full harness sweep | 3 | Caleb | Planned (mine) |
@@ -208,15 +208,16 @@ Two places, so two lanes: S1 (Studio) and S2 (sign-in and the first-run tour).
 
 - **Owns:** `frontend/src/aurora/screens/EyeconStudio.tsx`, `frontend/src/aurora/studio.css`,
   `frontend/src/aurora/eyecon.css`, `frontend/src/aurora/avatar/`, `frontend/src/app/(shell)/studio/`,
-  `frontend/src/hooks/useAvatar.ts` (S1); `frontend/src/aurora/tour/`, `frontend/src/screens/OnboardingScreen.tsx`,
-  `onboarding.ts`, `EyeHero.tsx`, `ChangePasswordModal.tsx`, `frontend/src/app/(auth)/page.tsx`
+  `frontend/src/hooks/useAvatar.ts` (S1); `frontend/src/components/tour/`, `frontend/src/styles/tour.css`,
+  `password.css`, `frontend/src/screens/OnboardingScreen.tsx`, `onboarding.ts`, `EyeHero.tsx`, `ChangePasswordModal.tsx`, `frontend/src/app/(auth)/page.tsx`
   (S2); the `eyecon_*` harnesses (S1) and the `tour_*`, `onboarding_*` and `display_name_*`
   harnesses (S2).
 - **The places:** S1, Iris's wardrobe, with a mirror and hanging outfits. S2, Iris's front
   door: the student knocks and Iris peeks through the peephole.
 - **Brief:** the Studio is a fixed preset library (about 103 tiles, no regeneration). Studio
   still pins the old Manrope font: removing that is part of S1. First-login order (password,
-  tour, Studio, check-in) and show-once rules stay.
+  tour, Studio, check-in) and show-once rules stay. **Built, 2026-12-29:** the first-login tour
+  ("Bring it into focus") and the password card. Sign-in itself keeps its look.
 
 ## Lane A: staff console, the staff room (wave 3, planned)
 

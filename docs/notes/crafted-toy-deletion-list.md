@@ -85,7 +85,8 @@ Line counts as of 2026-12-14 (frontend/src).
 - [ ] `aurora/eyecon.css` (14): NOT the Studio's. It lays out `<Eyecon>`'s composite, which the
       Studio still draws for a pre-preset look; it goes when the composite does.
 - [ ] `aurora/brand-mascot.css` (60): NOT the Studio's. `BrandSplash` uses it; it goes with that.
-- [ ] `aurora/tour/tour.css` (51): onboarding, Phase 7
+- [x] `aurora/tour/tour.css` (51): the first-login tour (2026-12-29, "Bring it into focus";
+      `components/tour/` and `styles/tour.css` now). The whole `aurora/tour/` folder went with it.
 - [ ] `styles/eyebot.css` (1,304 lines, ~83% dead): login, Phase 7
 - [x] `aurora/console/console.css` (435): staff console, Phase 8. Gone with the staff room.
 - [ ] `aurora/motion.css` (113), `fx/fx.css` (110): when the last Reveal/fx consumer is gone

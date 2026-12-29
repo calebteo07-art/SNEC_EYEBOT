@@ -1,151 +1,466 @@
-/* Behavioral assert for the first-run grand tour (the ACTIVE path; aurora_assert already
-   proves it stays dormant when eyebot_tour_seen is seeded). Mirrors the aurora harness mock
-   setup but (a) does NOT seed eyebot_tour_seen and (b) mocks /api/avatar as UNCUSTOMIZED.
-   The tour is stop 2 of 4 (password → tour → Studio → check-in), so it must fire for a
-   student who has neither built an Eyecon nor checked in. Drives the whole cross-route
-   walkthrough, then verifies the hand-off to the Studio and show-once persistence.
-   Run against a warm standalone server: node frontend/tests/tour_assert.mjs http://127.0.0.1:3000 */
+/* The first-login tour on the built app (docs/design-locks.md, "Bring it into focus"): every stop
+ * walked by hand and by keyboard, a wrong answer, Skip and Esc, once only, the pick that waits for
+ * the Studio and the check-in, the picks that are dropped, each role, a replay, reduced motion, and
+ * every key at every size, down to 320 px and a page zoomed to 400%.
+ *
+ * Run: node frontend/tests/tour_assert.mjs [base]
+ * SHOTS=<folder> saves a picture of every screen. SIZE=390x844 and ONLY=<text> narrow a run. */
 import { chromium } from "playwright";
-import { activeSteps } from "../src/aurora/tour/tourSteps.ts";
-const base = process.argv[2] ?? "http://127.0.0.1:3000";
+import { J, mockApis, seededContext, sgtToday } from "./_mocks.mjs";
+import { CARD, LINES, PICKS, stopWords, TURNS } from "../src/components/tour/lines.ts";
+
+const base = process.argv[2] ?? "http://127.0.0.1:3100";
 const b = await chromium.launch();
-
-const studentUser = {
-  full_name: "Test Student", email: "student@snec.com.sg", student_id: "S001",
-  role: "student", student_role: "OA", must_change: false,
+const fails = [];
+let passes = 0;
+const check = (cond, msg, got) => {
+  if (cond) { passes += 1; return console.log("PASS:", msg); }
+  fails.push(msg);
+  console.error(`FAIL: ${msg}${got === undefined ? "" : ` (got ${typeof got === "string" ? got : JSON.stringify(got)})`}`);
 };
-const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
-await ctx.addInitScript((u) => {
-  if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.resolve({ scope: "/" });
-  try { indexedDB.deleteDatabase("eyebot"); } catch {}
-  localStorage.setItem("eyebot_user_v1", JSON.stringify(u));
-  localStorage.setItem("eyebot_rail_pinned", "1");
-  // NB: no eyebot_checkin_date — the tour now PRECEDES the check-in, so it must fire for a
-  // student who hasn't checked in. And a fresh context has no eyebot_tour_seen, so the first
-  // load is genuinely first-run; we deliberately do NOT clear it here, which would also wipe
-  // the value the app persists on finish and break the show-once reload check below.
-}, studentUser);
-await ctx.addCookies([{ name: "eyebot_token", value: "pw-harness", domain: new URL(base).hostname, path: "/" }]);
-const JSON_OK = (body) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-await ctx.route("**/api/**", (r) => r.fulfill(JSON_OK({})));
-await ctx.route("**/api/auth/me", (r) => r.fulfill(JSON_OK(studentUser)));
-// UNCUSTOMIZED avatar → server truth, and the per-account first-run signal that fires the
-// tour. The Eyecon narrator falls back to the default look — exactly what a new student sees
-// before they reach the Studio.
-await ctx.route("**/api/avatar", (r) => r.fulfill(JSON_OK({ config: {}, axes: {}, customized: false })));
-await ctx.route("**/api/progress", (r) => r.fulfill(JSON_OK({
-  xp: 1240, level: 7, streak: 4, daily_goal: 100, xp_today: 60,
-  streak_detail: { current: 4, best: 9, tier: "First Light", next_tier: "Clear View", to_next: 1, done_today: false, week: [], month: [] },
-})));
-await ctx.route("**/api/cases", (r) => r.fulfill(JSON_OK({ cases: [
-  { case_id: "C001", title: "Red eye", difficulty: "beginner", topic: "Glaucoma", estimated_minutes: 10,
-    patient: { name: "Mdm Tan", age: 64, presenting_complaint: "Pain" } },
-] })));
+const tid = (id) => `[data-testid="${id}"]`;
+const at = (p) => new URL(p.url()).pathname;
+const arrive = (p, path, timeout = 15_000) => p.waitForURL((u) => u.pathname === path, { timeout }).then(() => true, () => false);
+const shown = (p, id, timeout = 15_000) => p.locator(tid(id)).waitFor({ timeout }).then(() => true, () => false);
+const gone = (p, id, timeout = 5000) => p.locator(tid(id)).waitFor({ state: "detached", timeout }).then(() => true, () => false);
 
-let failed = false;
-const check = (cond, msg) => { if (cond) console.log("PASS:", msg); else { console.error("FAIL:", msg); failed = true; } };
+/** One person, as the server names them and as the browser saves them. */
+const person = (id, name, role, studentRole = "") => ({
+  server: { full_name: name, email: `${id.toLowerCase()}@snec.com.sg`, student_id: id, role, student_role: studentRole, must_change: false },
+  saved: { fullName: name, email: `${id.toLowerCase()}@snec.com.sg`, studentId: id, role, studentRole, mustChangePassword: false },
+});
+const PSA = person("S001", "Test Student", "student", "PSA");
+const OA = person("S001", "Test Student", "student", "OA");
+const OT = person("S001", "Test Student", "student", "OT");
+const OTHER = person("S002", "Second Student", "student", "PSA");
+const TRAINER = person("T001", "Site Trainer", "trainer");
+const STAFF = person("A001", "Site Admin", "admin");
+const caseRow = (id, name, extra = {}) => ({
+  case_id: id, title: "Vision check", difficulty: "beginner", topic: "Distance VA", estimated_minutes: 10, locked: false, completed: false,
+  patient: { name, age: 50, presenting_complaint: "Blurry" }, ...extra,
+});
+/** What a briefing reads before it opens. */
+const station = (row) => ({
+  case: row, examination_actions: [],
+  checklist: { procedure_name: "Distance vision", source: "checklist", total_steps: 1, critical_count: 1,
+    phases: [{ phase: 1, name: "Preparation", steps: [{ step_number: 1, action: "Identify the patient", critical: true, category: "patient_identification", notes: null }] }] },
+});
+const LIST = [caseRow("C001", "Mdm Tan"), caseRow(TURNS.fatimah.caseId, "Mdm Fatimah"), caseRow(TURNS.koh.caseId, "Mr Koh")];
 
-const page = await ctx.newPage();
-const tour = page.locator('[data-testid="tour"]');
-const stepAttr = () => tour.getAttribute("data-step");
-
-await page.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
-
-// 1) It fires on the first dashboard landing, on the welcome step, with the Eyecon narrator.
-await tour.waitFor({ state: "visible", timeout: 20000 }).catch(() => {});
-check(await tour.count() === 1, "tour overlay fires on the first /dashboard landing");
-check(await stepAttr() === "welcome", "starts on the welcome step");
-check(await page.locator(".tour-head .eyecon-wrap").count() === 1, "Eyecon narrator avatar renders in the card");
-check(((await page.locator(".tour-title").first().textContent()) ?? "").includes("Welcome"), "welcome copy is shown");
-check((await page.locator('[data-testid="tour-next"]').textContent()) === "Next →", "advance CTA reads 'Next →' (not the finale label)");
-
-// 2) Walk the whole student walkthrough (no admin stop for a student).
-// The order, the routes and the anchors all come from the tour model itself. This used to be
-// a hard-coded list of ids, which is a second copy of the truth and drifts the moment a stop
-// is added — a new step was simply never walked, and the harness stayed green saying so.
-const walk = activeSteps("student");
-check(walk.length > 6 && walk[0].id === "welcome" && walk.at(-1).id === "finish",
-  "the student walk is a whole tour (welcome … finish)");
-for (let i = 1; i < walk.length; i++) {
-  const step = walk[i];
-  // The provider pushes only when the route actually changes — same condition, same source.
-  const navigates = step.route !== walk[i - 1].route;
-  await page.locator('[data-testid="tour-next"]').click();
-  // For cross-route steps, wait for the client navigation to settle before asserting the URL
-  // (data-step flips synchronously with setIndex while router.push resolves asynchronously).
-  if (navigates) {
-    await page.waitForURL((u) => new URL(u).pathname === step.route, { timeout: 20000 }).catch(() => {});
+/** A new person's browser: signed in, never saw the tour, no Eyecon, no check-in today. What it
+ *  starts with is written once, so every later load finds only what the app itself saved. */
+async function open(who, viewport, { cases = LIST, extra, customized = false, checkedIn = false, mustChange = false } = {}) {
+  const ctx = await seededContext(b, base, null, viewport, extra);
+  const server = { who: who.server, customized, cases, ai: 0, mustChange };
+  await ctx.addInitScript(([saved, day]) => {
+    try {
+      if (localStorage.getItem("test_seeded")) return;
+      localStorage.setItem("test_seeded", "yes");
+      localStorage.setItem("eyebot_user_v1", JSON.stringify(saved));
+      if (day) localStorage.setItem("eyebot_checkin_date", day);
+    } catch { /* about:blank */ }
+  }, [{ ...who.saved, mustChangePassword: mustChange }, checkedIn ? sgtToday() : null]);
+  await ctx.addCookies([{ name: "eyebot_token", value: "pw-harness", domain: new URL(base).hostname, path: "/" }]);
+  await mockApis(ctx, who.server);
+  await ctx.route("**/api/auth/me", (r) => (server.who ? r.fulfill(J({ ...server.who, must_change: server.mustChange })) : r.fulfill(J({ detail: "expired" }, 401))));
+  await ctx.route("**/api/avatar", (r) => r.fulfill(J({ config: {}, axes: {}, customized: server.customized })));
+  await ctx.route("**/api/cases", (r) => (server.cases ? r.fulfill(J({ cases: server.cases })) : r.fulfill(J({ detail: "down" }, 500))));
+  for (const row of LIST.slice(1)) {
+    await ctx.route(`**/api/cases/${row.case_id}`, (r) => r.fulfill(J(row)));
+    await ctx.route(`**/api/cases/${row.case_id}/station`, (r) => r.fulfill(J(station(row))));
   }
-  await page.waitForFunction(
-    (s) => document.querySelector('[data-testid="tour"]')?.getAttribute("data-step") === s,
-    step.id, { timeout: 20000 },
-  ).catch(() => {});
-  check(await stepAttr() === step.id, `advances to the "${step.id}" step`);
-  if (navigates) {
-    check(new URL(page.url()).pathname === step.route, `navigated to ${step.route} for the "${step.id}" step`);
+  for (const ai of ["**/api/chat", "**/api/chat/**", "**/api/cases/*/chat"]) await ctx.route(ai, (r) => { server.ai += 1; return r.fulfill(J({})); });
+  const p = await ctx.newPage();
+  await p.goto(`${base}/homepage`, { waitUntil: "domcontentloaded" });
+  return { ctx, server, p };
+}
+const stop = (p, name, done) => p.waitForFunction(([s, n, d]) => {
+  const t = document.querySelector(s);
+  return t?.dataset.stop === n && t.dataset.done === String(d);
+}, [tid("tour"), name, done], { timeout: 8000 }).then(() => true, () => false);
+const press = (p, id) => p.locator(tid(id)).click();
+/** To the last stop, with the right answer. */
+async function toLast(p) {
+  await press(p, "tour-pinhole"); await stop(p, "patients", true); await press(p, "tour-next");
+  await stop(p, "flashcards", false); await press(p, `tour-answer-${CARD.right}`); await stop(p, "flashcards", true); await press(p, "tour-next");
+  await stop(p, "tutor", false); await press(p, "tour-ask-0"); await stop(p, "tutor", true); await press(p, "tour-next");
+  return stop(p, "turn", false);
+}
+const store = (p) => p.evaluate(() => ({ seen: localStorage.getItem("eyebot_tour_seen"), pick: localStorage.getItem("eyebot_tour_pick") }));
+
+/* 1. The four stops, what each teaches, and what a screen reader hears. */
+async function walk() {
+  // The card's photo is on its way before the student gets there, and only where it is drawn.
+  for (const [width, height, drawn] of [[1280, 800, true], [390, 844, true], [320, 568, false]]) {
+    const { ctx, p } = await open(PSA, { width, height });
+    await shown(p, "tour");
+    await p.waitForLoadState("networkidle");
+    const asked = await p.evaluate(() => performance.getEntriesByType("resource").some((r) => r.name.endsWith("/topics/pinhole.png")));
+    check(asked === drawn, `walk: at ${width}x${height} the photo is ${drawn ? "fetched before stop 2" : "never fetched"}`);
+    await ctx.close();
   }
-  // THE ANCHOR RESOLVED. A step whose target never matches degrades to a centred card with
-  // no spotlight — it still advances, still reads as a step, and every id/route check above
-  // still passes. So the spotlight is the only thing that proves the selector is real in the
-  // running app, which is exactly what goes stale when a component is renamed.
-  if (step.target) {
-    await page.locator(".tour-spot").waitFor({ state: "visible", timeout: 8000 }).catch(() => {});
-    check(await page.locator(".tour-spot").count() === 1,
-      `spotlights a real anchor for the "${step.id}" step (${step.target})`);
+  const { ctx, server, p } = await open(PSA, { width: 1280, height: 800 });
+  check(await shown(p, "tour"), "walk: a new student lands on the tour");
+  check((await store(p)).seen === "true", "walk: it is marked seen the moment it starts");
+  await p.locator(tid("hud")).waitFor({ state: "attached" }); // the shell has loaded, so Home has had its chance
+  check(await p.locator(tid("home-root")).count() === 0, "walk: Home is not mounted behind it");
+  const heard = () => p.locator(tid("tour-said")).textContent();
+  const focus = () => p.evaluate(() => document.activeElement?.dataset.testid ?? document.activeElement?.tagName);
+  const says = () => p.locator(tid("tour-says")).innerText();
+  const modal = await p.evaluate((s) => { const d = document.querySelector(s); return d.matches("dialog:modal") && !!d.getAttribute("aria-label"); }, tid("tour"));
+  check(modal, "walk: it is a named modal dialog");
+  check(await heard() === stopWords(0, LINES.patients.say) && await focus() === "tour-pinhole", "walk: stop 1 is announced, with its key in focus", [await heard(), await focus()]);
+  await press(p, "tour-pinhole");
+  check(await stop(p, "patients", true) && await says() === LINES.patients.done, "walk: the pinhole makes the chart sharp, and she says what Patients is for");
+  await p.waitForTimeout(700);
+  check(await p.evaluate(() => getComputedStyle(document.querySelector(".tr-sharp")).opacity) === "1", "walk: the sharp chart covers the blurred one");
+  await press(p, "tour-next");
+  check(await stop(p, "flashcards", false) && await heard() === stopWords(1, LINES.flashcards.say) && await focus() === "tour-answer-0", "walk: stop 2 is announced, with the first answer in focus");
+  check(await p.locator(".tr-card").innerText() === CARD.stem, "walk: the card is the deck's own");
+  await press(p, "tour-answer-3");
+  check(await stop(p, "flashcards", true) && await says() === LINES.flashcards.wrong, "walk: a wrong answer is met kindly");
+  const why = await p.locator(".tr-card").innerText();
+  check([CARD.options[3], CARD.options[CARD.right], CARD.why].every((t) => why.includes(t)), "walk: it shows their answer, the right one and the card's own reason", why);
+  await press(p, "tour-lens-1").catch(() => {});
+  await press(p, "tour-lens-0");
+  check(await stop(p, "patients", false), "walk: an earlier lens goes back to do it again");
+  await press(p, "tour-lens-1");
+  check(await stop(p, "flashcards", false), "walk: and its lens returns to the card");
+  await press(p, `tour-answer-${CARD.right}`);
+  check(await stop(p, "flashcards", true) && await says() === LINES.flashcards.right, "walk: the right answer is celebrated");
+  await press(p, "tour-next");
+  check(await stop(p, "tutor", false) && await heard() === stopWords(2, LINES.tutor.say) && await focus() === "tour-ask-0", "walk: stop 3 is announced, with the first question in focus");
+  await press(p, "tour-ask-1");
+  check(await stop(p, "tutor", true) && (await p.locator(".tr-board").innerText()).includes(PICKS[1].back), "walk: Iris asks one back");
+  await press(p, "tour-next");
+  check(await stop(p, "turn", false) && await heard() === stopWords(3, TURNS.fatimah.say) && await focus() === "tour-go", "walk: stop 4 is announced, with the gold key in focus");
+  check(await p.locator(".tr-led").innerText().then((t) => t.endsWith("1002"), () => false), "walk: her ticket is the one she holds in the waiting room");
+  check((await p.locator(tid("tour-waits")).innerText()).includes(LINES.first), "walk: it says what comes first");
+  check(server.ai === 0, "walk: nothing asked the AI", server.ai);
+  await ctx.close();
+}
+
+/* 2. By keyboard alone. Focus never leaves the tour. */
+async function keyboard() {
+  const { ctx, p } = await open(OA, { width: 390, height: 844 });
+  await shown(p, "tour");
+  const strays = [];
+  const bare = [];
+  for (let i = 0; i < 6; i++) {
+    await p.keyboard.press("Tab");
+    const f = await p.evaluate(() => { const a = document.activeElement; const c = getComputedStyle(a); return { in: a === document.body || !!a.closest("dialog"), body: a === document.body, ring: parseFloat(c.outlineWidth) >= 2 && c.outlineStyle !== "none", t: a.textContent.slice(0, 20) }; });
+    if (!f.in) strays.push(f.t);
+    if (!f.body && !f.ring) bare.push(f.t);
+  }
+  check(strays.length === 0 && bare.length === 0, "keyboard: Tab stays inside, and every key shows its ring", { strays, bare });
+  await p.locator(tid("tour-pinhole")).focus();
+  for (const [name, done] of [["patients", true], ["flashcards", false], ["flashcards", true], ["tutor", false], ["tutor", true], ["turn", false]]) {
+    await p.keyboard.press("Enter");
+    if (!(await stop(p, name, done))) { check(false, `keyboard: Enter reaches ${name} ${done ? "done" : ""}`); break; }
+    await p.waitForFunction(() => document.activeElement?.closest(".tr-keys"), null, { timeout: 3000 }).catch(() => {});
+  }
+  check(await stop(p, "turn", false), "keyboard: seven presses of Enter walk the whole tour");
+  await p.keyboard.press("Enter");
+  check(await arrive(p, "/studio") && (await store(p)).pick !== null, "keyboard: and the last one keeps the pick", at(p));
+  await ctx.close();
+}
+
+/* 3. Skip and Esc end it for good, and keep nothing. A reload in the middle never repeats it. */
+async function once() {
+  for (const how of ["Skip", "Esc"]) {
+    const { ctx, p } = await open(PSA, { width: 390, height: 844 });
+    await shown(p, "tour");
+    await press(p, "tour-pinhole"); await stop(p, "patients", true);
+    if (how === "Skip") await press(p, "tour-skip"); else await p.keyboard.press("Escape");
+    check(await gone(p, "tour") && await arrive(p, "/studio"), `once: ${how} goes on to the Studio`, at(p));
+    check((await store(p)).pick === null, `once: ${how} keeps no pick`);
+    await p.goto(`${base}/homepage`, { waitUntil: "domcontentloaded" });
+    await arrive(p, "/studio");
+    check(await p.locator(tid("tour")).count() === 0 && at(p) === "/studio", `once: after ${how} it never comes back`);
+    await ctx.close();
+  }
+  const { ctx, p } = await open(PSA, { width: 390, height: 844 });
+  await shown(p, "tour");
+  await press(p, "tour-pinhole"); await stop(p, "patients", true);
+  await p.reload({ waitUntil: "domcontentloaded" });
+  check(await arrive(p, "/studio") && await p.locator(tid("tour")).count() === 0, "once: a reload in the middle goes on to the Studio, not back to the start", at(p));
+  await ctx.close();
+}
+
+/* 4. The pick waits through the Studio and the check-in, then opens once. The Studio and the
+ *    check-in have harnesses of their own, so what they save is set here directly. */
+async function through(who, key, cases) {
+  const made = await open(who, { width: 1280, height: 800 });
+  const { p, server } = made;
+  await shown(p, "tour");
+  if (!(await toLast(p))) check(false, `pick: ${who.saved.role} ${who.saved.studentRole} reached the last stop`);
+  await press(p, key);
+  await arrive(p, "/studio");
+  if (cases !== undefined) server.cases = cases;
+  server.customized = true;
+  await p.evaluate((day) => localStorage.setItem("eyebot_checkin_date", day), sgtToday());
+  return made;
+}
+const HER = `/cases/${TURNS.fatimah.caseId}/talk`;
+const HIM = `/cases/${TURNS.koh.caseId}/talk`;
+
+async function picks() {
+  for (const [who, tag, want] of [[PSA, "a PSA", HER], [OA, "an OA", HER], [OT, "an OT", HIM]]) {
+    const { ctx, server, p } = await through(who, "tour-go");
+    check((await store(p)).pick !== null && at(p) === "/studio", `pick: ${tag}'s patient waits while the Studio is open`);
+    const loads = [];
+    p.on("request", (r) => { if (r.isNavigationRequest() && r.frame() === p.mainFrame()) loads.push(new URL(r.url()).pathname); });
+    await p.goto(`${base}/homepage`, { waitUntil: "domcontentloaded" });
+    check(await arrive(p, want), `pick: after the check-in ${tag} gets the right patient`, at(p));
+    check(loads.at(-1) === want, `pick: ${tag}'s consult is a page load of its own, so the microphone is allowed`, loads);
+    const mic = await p.evaluate(() => document.featurePolicy?.allowsFeature?.("microphone"));
+    check(mic !== false, `pick: the browser allows ${tag}'s consult the microphone`, mic);
+    check((await store(p)).pick === null, `pick: ${tag}'s pick is used up`);
+    check(await p.locator(tid("start-key")).waitFor({ timeout: 15_000 }).then(() => true, () => false), `pick: ${tag} reads the briefing first, nothing has started`);
+    check(server.ai === 0, `pick: ${tag}'s consult did not start by itself`, server.ai);
+    await p.goto(`${base}/homepage`, { waitUntil: "domcontentloaded" });
+    check(await shown(p, "hud") && at(p) === "/homepage", `pick: the next Home is ${tag}'s own again`, at(p));
+    await ctx.close();
+  }
+  for (const [who, tag] of [[TRAINER, "a trainer"], [STAFF, "an admin"]]) {
+    const { ctx, p } = await through(who, "tour-go");
+    await p.goto(`${base}/homepage`, { waitUntil: "domcontentloaded" });
+    check(await arrive(p, "/admin"), `pick: ${tag} opens the staff room`, at(p));
+    await ctx.close();
+  }
+  const { ctx, p } = await through(PSA, "tour-deck");
+  await p.goto(`${base}/homepage`, { waitUntil: "domcontentloaded" });
+  check(await arrive(p, "/flashcards") && (await store(p)).pick === null, "pick: a deck opens the decks", at(p));
+  await ctx.close();
+}
+
+/* 5. The picks that are dropped, without a word. */
+async function drops() {
+  const home = async (p, tag) => {
+    await p.goto(`${base}/homepage`, { waitUntil: "domcontentloaded" });
+    check(await shown(p, "hud") && at(p) === "/homepage", `drop: ${tag}, Home shows`, at(p));
+  };
+  const row = LIST[1];
+  for (const [tag, cases] of [["a locked patient", [{ ...row, locked: true }]], ["a patient who is gone", [LIST[0]]]]) {
+    const { ctx, p } = await through(PSA, "tour-go", cases);
+    await home(p, tag);
+    check((await store(p)).pick === null, `drop: ${tag} is not tried again`);
+    await ctx.close();
+  }
+  {
+    const { ctx, server, p } = await through(PSA, "tour-go", null);
+    await home(p, "when the list can't be read");
+    check((await store(p)).pick !== null, "drop: when the list can't be read, the pick is kept");
+    server.cases = LIST;
+    await p.goto(`${base}/homepage`, { waitUntil: "domcontentloaded" });
+    check(await arrive(p, HER), "drop: and it opens on the next load", at(p));
+    await ctx.close();
+  }
+  {
+    const { ctx, server, p } = await through(PSA, "tour-go");
+    const kept = (await store(p)).pick;
+    server.who = OTHER.server; // the same clinic computer, and someone else's session
+    await p.goto(`${base}/homepage`, { waitUntil: "domcontentloaded" });
+    await p.waitForTimeout(2500);
+    check(kept !== null && !at(p).startsWith("/cases") && (await store(p)).pick === null, "drop: another student never gets it, and it is removed", [at(p), (await store(p)).pick]);
+    await ctx.close();
+  }
+  {
+    const { ctx, server, p } = await through(PSA, "tour-go");
+    server.who = null;
+    await p.goto(`${base}/homepage`, { waitUntil: "domcontentloaded" });
+    await arrive(p, "/");
+    check((await store(p)).pick === null, "drop: a session that ends takes the pick with it", (await store(p)).pick);
+    await ctx.close();
   }
 }
 
-// 3) Finale label + end + persistence + hand-off to the next stage.
-check((await page.locator('[data-testid="tour-next"]').textContent()) === "Let's go!", "finale CTA reads \"Let's go!\"");
-await page.locator('[data-testid="tour-next"]').click();
-await tour.waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
-check(await tour.count() === 0, "tour ends after the finale");
-check(await page.evaluate(() => localStorage.getItem("eyebot_tour_seen")) === "true", "eyebot_tour_seen persisted true on finish");
-// The tour is stop 2 of 4: ending it must hand the student straight to the welcome Studio.
-await page.waitForURL((u) => new URL(u).pathname === "/studio", { timeout: 20000 }).catch(() => {});
-check(new URL(page.url()).pathname === "/studio", "finishing the tour hands off to the welcome Studio");
+/* 6. A replay from the account sheet: no Studio, no check-in, and the pick opens at once. */
+async function replays() {
+  for (const [key, want] of [["tour-go", HER], ["tour-deck", "/flashcards"]]) {
+    const { ctx, p } = await open(PSA, { width: 390, height: 844 }, { customized: true, checkedIn: true });
+    await shown(p, "hud-profile");
+    check(await p.locator(tid("tour")).count() === 0, "replay: a returning student is not shown the tour");
+    await press(p, "hud-profile"); await press(p, "menu-tour");
+    check(await shown(p, "tour") && await p.locator(tid("home-root")).count() === 1, "replay: the account sheet starts it, over the page they were on");
+    await toLast(p);
+    check(await p.locator(tid("tour-waits")).count() === 0 && await p.locator(tid("tour-deck")).innerText().then((t) => t.toLowerCase() === LINES.deckReplay.toLowerCase()), "replay: nothing waits");
+    await press(p, key);
+    check(await arrive(p, want), `replay: ${key} opens at once`, at(p));
+    check((await store(p)).pick === null, "replay: nothing is kept");
+    await ctx.close();
+  }
+  const { ctx, p } = await open(PSA, { width: 1280, height: 800 }, { customized: true, checkedIn: true });
+  await shown(p, "hud-profile");
+  await press(p, "hud-profile"); await press(p, "menu-tour"); await shown(p, "tour");
+  await p.keyboard.press("Escape");
+  check(await gone(p, "tour") && at(p) === "/homepage", "replay: Esc leaves them where they were");
+  check(await p.evaluate(() => document.activeElement?.dataset.testid) === "hud-profile", "replay: and hands focus back", await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
+  await ctx.close();
+}
 
-// 4) Show-once AND resume-at-the-right-rung: a reload must not replay the tour, and must
-//    resume at the Studio — NOT the check-in. This is the hole the "loading" stage closes.
-await page.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
-await page.waitForTimeout(2500);
-check(await tour.count() === 0, "tour does NOT reappear after completion (show-once invariant)");
-check(new URL(page.url()).pathname === "/studio", "a reload after the tour resumes at the Studio, not the check-in");
+/* 7. Never behind the forced password card, which used to mark it seen before anyone saw it. */
+async function password() {
+  const { ctx, server, p } = await open(PSA, { width: 1280, height: 800 }, { mustChange: true });
+  await shown(p, "password-card");
+  await p.waitForTimeout(1200);
+  check(await p.locator(tid("tour")).count() === 0 && (await store(p)).seen === null, "password: the tour waits for it", await store(p));
+  await ctx.route("**/api/auth/change-password", (r) => { server.mustChange = false; return r.fulfill(J({ ok: true })); });
+  const boxes = p.locator(`${tid("password-card")} input`);
+  await boxes.nth(0).fill("brand-new-1"); await boxes.nth(1).fill("brand-new-1"); await boxes.nth(1).press("Enter");
+  check(await shown(p, "tour"), "password: and follows it");
+  await ctx.close();
+  for (const [width, height] of [[844, 390], [740, 360], [667, 375]]) {
+    const side = await open(PSA, { width, height }, { mustChange: true });
+    await shown(side.p, "password-card");
+    const end = await side.p.locator(`${tid("password-card")} button[type="submit"]`).evaluate((k) => k.getBoundingClientRect().bottom);
+    check(end <= height, `password: at ${width}x${height} its key is on screen`, end);
+    await side.ctx.close();
+  }
+}
 
-// 5) Interrupted first run: the tour marks itself seen the moment it STARTS, so a reload BEFORE
-//    finishing it must not replay it — the student is handed straight on to the Studio (its next
-//    onboarding rung). Regression: it used to persist "seen" only on finish, so any interruption
-//    (F5 mid-tour, a closed tab) restarted the whole walk on every subsequent load.
-const ctx2 = await b.newContext({ viewport: { width: 1440, height: 900 } });
-await ctx2.addInitScript((u) => {
-  if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.resolve({ scope: "/" });
-  try { indexedDB.deleteDatabase("eyebot"); } catch {}
-  localStorage.setItem("eyebot_user_v1", JSON.stringify(u));
-  localStorage.setItem("eyebot_rail_pinned", "1");
-}, studentUser);
-await ctx2.addCookies([{ name: "eyebot_token", value: "pw-harness", domain: new URL(base).hostname, path: "/" }]);
-await ctx2.route("**/api/**", (r) => r.fulfill(JSON_OK({})));
-await ctx2.route("**/api/auth/me", (r) => r.fulfill(JSON_OK(studentUser)));
-await ctx2.route("**/api/avatar", (r) => r.fulfill(JSON_OK({ config: {}, axes: {}, customized: false })));
-await ctx2.route("**/api/progress", (r) => r.fulfill(JSON_OK({
-  xp: 1240, level: 7, streak: 4, daily_goal: 100, xp_today: 60,
-  streak_detail: { current: 4, best: 9, tier: "First Light", next_tier: "Clear View", to_next: 1, done_today: false, week: [], month: [] },
-})));
+/* 8. Reduced motion: the screen simply changes. Otherwise only transform and opacity move. */
+async function motion() {
+  for (const reduced of [true, false]) {
+    const { ctx, p } = await open(PSA, { width: 390, height: 844 }, { extra: { reducedMotion: reduced ? "reduce" : "no-preference" } });
+    await shown(p, "tour");
+    // Under reduced motion the app cuts every transition to 0.01 ms: that is a change, not a movement.
+    const moving = () => p.evaluate((s) => document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime > 1 && document.querySelector(s)?.contains(a.effect.target)).flatMap((a) => (a.transitionProperty ? [a.transitionProperty] : a.effect.getKeyframes().flatMap((k) => Object.keys(k)))).filter((k) => !["offset", "easing", "composite", "computedOffset"].includes(k)), tid("tour"));
+    const all = new Set();
+    for (const id of ["tour-pinhole", "tour-next", "tour-answer-0", "tour-next", "tour-ask-0", "tour-next"]) {
+      await press(p, id);
+      await p.waitForTimeout(30);
+      for (const k of await moving()) all.add(k);
+    }
+    const behind = await p.evaluate((s) => document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime === Infinity && !document.querySelector(s).contains(a.effect.target)).map((a) => a.animationName), tid("tour"));
+    check(behind.length === 0, "motion: nothing goes on moving behind the tour", behind);
+    if (reduced) check(all.size === 0, "motion: with reduced motion nothing moves", [...all]);
+    else check(all.size > 0 && [...all].every((k) => ["transform", "opacity"].includes(k)), "motion: only transform and opacity move", [...all]);
+    await ctx.close();
+  }
+}
 
-const page2 = await ctx2.newPage();
-const tour2 = page2.locator('[data-testid="tour"]');
-await page2.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
-await tour2.waitFor({ state: "visible", timeout: 20000 }).catch(() => {});
-check(await tour2.count() === 1, "interrupt case: tour fires on the first landing");
-check(await page2.evaluate(() => localStorage.getItem("eyebot_tour_seen")) === "true",
-  "eyebot_tour_seen persisted true as soon as the tour STARTS (not only on finish)");
-// Reload WITHOUT ever finishing the tour.
-await page2.goto(base + "/homepage", { waitUntil: "domcontentloaded" });
-await page2.waitForTimeout(2500);
-check(await tour2.count() === 0, "tour does NOT replay after an interrupted (unfinished) first run");
-await page2.waitForURL((u) => new URL(u).pathname === "/studio", { timeout: 20000 }).catch(() => {});
-check(new URL(page2.url()).pathname === "/studio", "an interrupted tour hands the student on to the Studio");
+/* 9. Every screen at every size: each key on the screen, uncovered and at least 44 px, and no words
+ *    cut, clipped or covered. A page zoomed to 400% scrolls instead. */
+const SIZES = [[1440, 900], [1366, 768], [1366, 650], [1280, 720], [1280, 593], [1920, 1080], [1024, 768], [768, 1024], [390, 844], [390, 664], [360, 740],
+  [320, 640], [320, 568], [320, 256], [844, 390], [740, 360], [667, 375], [568, 320]];
+const inspect = (p) => p.evaluate((sel) => {
+  const out = [];
+  const root = document.querySelector(sel);
+  const floor = Math.max(innerHeight, root.scrollHeight);
+  const box = (e) => e.getBoundingClientRect();
+  const hit = (a, c, s = 2) => a.left < c.right - s && c.left < a.right - s && a.top < c.bottom - s && c.top < a.bottom - s;
+  if (root.scrollHeight > root.clientHeight + 1 && innerHeight > 300) out.push(`scrolls ${root.scrollHeight}`);
+  if (root.scrollWidth > root.clientWidth) out.push("scrolls sideways");
+  if (box(root.querySelector(".tr-keys button")).bottom > innerHeight) out.push("the first key is below the screen");
+  let keys = 0;
+  for (const k of root.querySelectorAll("button")) {
+    keys += 1;
+    const q = box(k);
+    const t = (k.textContent.trim() || k.getAttribute("aria-label")).slice(0, 22);
+    if (q.left < -0.5 || q.top < -0.5 || q.right > innerWidth + 0.5 || q.bottom > floor + 0.5) out.push(`off the screen: ${t}`);
+    if (q.width < 43.5 || q.height < 43.5) out.push(`small: ${t} ${Math.round(q.width)}x${Math.round(q.height)}`);
+    for (const [fx, fy] of [[0.5, 0.5], [0.15, 0.5], [0.85, 0.5], [0.5, 0.2], [0.5, 0.8]]) {
+      const y = q.top + q.height * fy;
+      if (y > innerHeight) break;
+      const e = document.elementFromPoint(q.left + q.width * fx, y);
+      if (e && !k.contains(e)) { out.push(`covered: ${t} by ${e.className?.baseVal ?? e.className}`); break; }
+    }
+  }
+  for (const e of root.querySelectorAll("*")) {
+    if (!(e instanceof HTMLElement) || !e.getClientRects().length || e.closest(".gm-sr") || ![...e.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim())) continue;
+    const s = getComputedStyle(e);
+    if (e.scrollWidth > e.clientWidth + 2 && s.display !== "inline") out.push(`clipped: ${e.textContent.slice(0, 22)}`);
+    const q = box(e);
+    if (!e.closest(".tr-place") && (q.left < 0 || q.right > innerWidth || q.bottom > floor)) out.push(`cut: ${e.textContent.slice(0, 20)}`);
+  }
+  const parts = [".tr-talk", ".tr-keys > *", ".tr-plate", ".tr-tick", ".tr-skip", ".tr-lens"].flatMap((s) => [...root.querySelectorAll(s)].map((e) => [s, box(e)]));
+  parts.forEach(([a, x], i) => parts.slice(i + 1).forEach(([c, y]) => { if (!(a === c && a === ".tr-lens") && hit(x, y)) out.push(`overlap: ${a} and ${c}`); }));
+  const card = root.querySelector(".tr-card");
+  if (card && !card.querySelector(".tr-card__pic")?.getClientRects().length && !card.querySelector(".tr-why")) {
+    const c = box(card), w = box(card.closest(".tr-win"));
+    const far = Math.hypot(c.width / 2, Math.max(w.top + w.height / 2 - c.top, c.bottom - w.top - w.height / 2)) - 13 * (Math.SQRT2 - 1);
+    if (far > w.width / 2 + 2) out.push(`the round edge cuts the card's corners by ${Math.round(far - w.width / 2)}`);
+  }
+  if (card) for (const e of card.querySelectorAll("p")) if (e.scrollHeight > e.clientHeight + 1 || box(e).bottom > box(card).bottom + 1 || box(e).top < box(card).top) out.push("the card's words don't fit");
+  const chalk = [...root.querySelectorAll(".tr-board p")].map(box);
+  if (chalk.length === 2 && hit(chalk[0], chalk[1], 1)) out.push("the two lines on the board run into each other");
+  const face = root.querySelector(".tr-who .pt-pt__head");
+  const ticket = root.querySelector(".tr-tick");
+  if (face && box(ticket).top < box(face).top + box(face).height * 0.62) out.push("the ticket covers their face");
+  const win = box(root.querySelector(".tr-win.tr-big"));
+  const R = win.width / 2;
+  for (const e of root.querySelectorAll(".tr-win.tr-big p")) {
+    const words = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let n = words.nextNode(); n; n = words.nextNode()) {
+      if (n.parentElement.closest(".gm-sr")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const l of range.getClientRects()) for (const [x, y] of [[l.left, l.top], [l.right, l.top], [l.left, l.bottom], [l.right, l.bottom]]) if (Math.hypot(x - win.left - R, y - win.top - R) > R) out.push(`the round edge cuts: ${n.textContent.slice(0, 16)}`);
+    }
+  }
+  return { out: [...new Set(out)], keys };
+}, tid("tour"));
 
+// CI's Linux draws these letters about 2% wider than Windows, so any other system tries both widths.
+const SPACINGS = process.platform === "linux" ? [""] : ["", "0.02em"];
+async function sizes() {
+  const only = process.env.SIZE?.split(",");
+  let keys = 0;
+  for (const [width, height] of SIZES.filter(([w, h]) => !only || only.includes(`${w}x${h}`))) {
+    const tag = `${width}x${height}`;
+    const bad = [];
+    const look = async (p, name) => {
+      await p.waitForFunction(() => document.getAnimations().every((a) => a.effect.getComputedTiming().endTime === Infinity), null, { timeout: 5000 });
+      for (const wide of SPACINGS) {
+        const style = wide ? await p.addStyleTag({ content: `*:not(#x) { letter-spacing: ${wide} !important; }` }) : null;
+        const r = await inspect(p);
+        await style?.evaluate((n) => n.remove());
+        keys += r.keys;
+        if (r.out.length) bad.push(`${name}${wide ? ", wider letters" : ""}: ${r.out.join(", ")}`);
+      }
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${name}-${tag}.png` });
+    };
+    const quick = { extra: { reducedMotion: "reduce" } };
+    {
+      const { ctx, p } = await open(PSA, { width, height }, quick);
+      await shown(p, "tour");
+      await p.evaluate(() => document.fonts.ready);
+      await look(p, "1");
+      await press(p, "tour-pinhole"); await stop(p, "patients", true); await look(p, "1-sharp");
+      await press(p, "tour-next"); await stop(p, "flashcards", false); await look(p, "2");
+      await press(p, "tour-answer-3"); await stop(p, "flashcards", true); await look(p, "2-wrong");
+      await press(p, "tour-lens-0"); await press(p, "tour-lens-1"); await stop(p, "flashcards", false);
+      await press(p, `tour-answer-${CARD.right}`); await stop(p, "flashcards", true); await look(p, "2-right");
+      await press(p, "tour-next"); await stop(p, "tutor", false); await look(p, "3");
+      await press(p, "tour-ask-0"); await stop(p, "tutor", true); await look(p, "3-hole");
+      await press(p, "tour-lens-0"); await press(p, "tour-lens-2"); await stop(p, "tutor", false);
+      await press(p, "tour-ask-1"); await stop(p, "tutor", true); await look(p, "3-when");
+      await press(p, "tour-next"); await stop(p, "turn", false); await p.locator(".tr-led").waitFor({ timeout: 5000 }).catch(() => {}); await look(p, "4-assistant");
+      await ctx.close();
+    }
+    for (const [name, who] of [["4-technician", OT], ["4-staff", STAFF]]) {
+      const { ctx, p } = await open(who, { width, height }, quick);
+      await shown(p, "tour"); await toLast(p); await p.locator(".tr-led").waitFor({ timeout: name === "4-staff" ? 1 : 5000 }).catch(() => {}); await look(p, name);
+      await ctx.close();
+    }
+    {
+      const { ctx, p } = await open(PSA, { width, height }, { ...quick, customized: true, checkedIn: true });
+      if (width >= 360 && height >= 360) {
+        await shown(p, "hud-profile"); await press(p, "hud-profile"); await press(p, "menu-tour");
+        await shown(p, "tour"); await toLast(p); await look(p, "4-replay");
+      }
+      await ctx.close();
+    }
+    check(bad.length === 0, `sizes: ${tag}, every key is there and every word is whole`, bad.join(" | "));
+  }
+  console.log(`(${keys} keys looked at)`);
+}
+
+for (const job of [walk, keyboard, once, picks, drops, replays, password, motion, sizes]) {
+  if (process.env.ONLY && !job.name.includes(process.env.ONLY)) continue;
+  try { await job(); } catch (e) { check(false, `${job.name}: ran to the end`, String(e).split("\n").slice(0, 3).join(" ")); }
+}
 await b.close();
-if (failed) { console.error("\nTOUR ASSERT: FAILURES ABOVE"); process.exit(1); }
-console.log("\nTOUR ASSERT: all checks passed.");
+console.log(fails.length ? `\n${fails.length} FAILED, ${passes} passed` : `\nPASS: tour (${passes} checks)`);
+process.exit(fails.length ? 1 : 0);

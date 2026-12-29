@@ -3,6 +3,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { leaveGuard } from "@/aurora/lib/leaveGuard";
 import { sgtToday } from "@/components/checkin/line";
+import { PICK_KEY, TOUR_KEY } from "@/components/tour/tour.ts";
 import { sendWaitingRewards } from "@/lib/rewards";
 import { accountChanged, askAgainIn, askSession, askTimeout, endSession, newDayMayShow } from "@/lib/session";
 
@@ -96,11 +97,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
      a new account on a shared browser rehydrates the PREVIOUS student's cache — including their
      customized=true flag — which silently skips the mandatory Eyecon Studio gate AND the
      first-run tour (both key off server truth read through that cache). Clearing forces a fresh
-     per-account fetch, and resetting eyebot_tour_seen makes the tour first-run for the new account. */
+     per-account fetch, and resetting TOUR_KEY makes the tour first-run for the new account. */
   const resetUserScopedState = () => {
     queryClient.clear();
     try {
-      localStorage.removeItem("eyebot_tour_seen"); // first-run tour is per-account, not per-device
+      localStorage.removeItem(TOUR_KEY); // first-run tour is per-account, not per-device
+      localStorage.removeItem(PICK_KEY); // and so is what they picked at the end of it
       // So is today's check-in: the server says whether the next account has done theirs.
       localStorage.removeItem(CHECKIN_DATE_KEY);
     } catch { /* storage unavailable — non-fatal */ }

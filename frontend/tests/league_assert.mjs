@@ -893,7 +893,7 @@ try {
     await page.locator(T("lost-reload")).click({ force: true });
     await page.waitForSelector(T("league-duel"), { timeout: 30_000 }).then(() => ok("AC11: RELOAD reads the board again"), () => bad("AC11: RELOAD did not bring the board back"));
 
-    // A body with no entries list (the tour harness answers every call with {}) is an error,
+    // A body with no entries list (a call answered with a bare {}) is an error,
     // not a board: it once took the whole shell down to "Something went wrong".
     await open(env, "malformed", { settle: false });
     await page.waitForSelector(T("league-failed"), { timeout: 60_000 }).catch(() => {});

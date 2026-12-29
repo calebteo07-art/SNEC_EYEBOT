@@ -8,7 +8,6 @@
  * Run: node frontend/tests/auth_assert.mjs [base] */
 import { chromium } from "playwright";
 import { J, admin, mockApis, seededContext, sgtToday, student } from "./_mocks.mjs";
-import { activeSteps } from "../src/aurora/tour/tourSteps.ts";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3100";
 const host = new URL(base).hostname;
@@ -146,7 +145,7 @@ async function readCard(p, name) {
   };
 }
 
-/* 4. The first login: a password to set, then the tour, whose Next button stays on the screen. */
+/* 4. The first login: a password to set, then the tour (tour_assert walks the tour itself). */
 async function firstLogin(v) {
   const tag = `first login ${v.width}x${v.height}`;
   const ctx = await stranger(v);
@@ -184,17 +183,17 @@ async function firstLogin(v) {
     const esc = await p.evaluate(() => ({ modal: !!document.querySelector("dialog[open]")?.matches(":modal"), shut: window.__shut }));
     check(esc.modal && esc.shut === 0, `${tag}: Esc can't skip it, even for a moment`, esc);
   }
-  const boxes = p.locator(".change-pw-card input");
+  const boxes = p.locator(".pw-card input");
   await boxes.nth(0).fill("brand-new-1");
   await boxes.nth(1).fill("brand-new-2");
   await p.keyboard.press("Enter");
-  check(await p.locator('.change-pw-card [role="alert"]').filter({ hasText: "do not match" }).waitFor({ timeout: 3000 }).then(() => true, () => false),
+  check(await p.locator('.pw-card [role="alert"]').filter({ hasText: "do not match" }).waitFor({ timeout: 3000 }).then(() => true, () => false),
     `${tag}: a mistake is announced`);
   await boxes.nth(1).fill("brand-new-1");
   await p.keyboard.press("Enter");
-  check(await p.locator(".change-pw-card").getByText("Choose a different password.").waitFor({ timeout: 3000 }).then(() => true, () => false) && changed === 1,
+  check(await p.locator(".pw-card").getByText("Choose a different password.").waitFor({ timeout: 3000 }).then(() => true, () => false) && changed === 1,
     `${tag}: a refusal from the server is shown`);
-  const eyes = p.locator(".change-pw-card .login-input-action");
+  const eyes = p.locator(".pw-card .pw-eye");
   await eyes.nth(1).click();
   check(await boxes.nth(1).getAttribute("type") === "text", `${tag}: the second eye button shows the second password`);
   reply = J({ ok: true });
@@ -202,34 +201,11 @@ async function firstLogin(v) {
 
   const tour = p.locator(tid("tour"));
   check(await tour.waitFor({ timeout: 20_000 }).then(() => true, () => false), `${tag}: the tour follows the password`, at(p));
-  const off = [];
-  const walk = activeSteps("student");
-  for (const [i, step] of walk.entries()) {
-    if (!(await until(p, ([sel, id]) => document.querySelector(sel)?.getAttribute("data-step") === id, [tid("tour"), step.id], 12_000))) { off.push(`${step.id}: never shown`); break; }
-    // At rest: the card has stopped moving and, where the step points at something, found it.
-    await until(p, ([sel, needsSpot]) => {
-      const card = document.querySelector(".tour-card");
-      if (!card || (needsSpot && !document.querySelector(".tour-spot"))) return false;
-      const r = card.getBoundingClientRect();
-      const now = [r.top, r.left, r.height].map(Math.round).join();
-      const same = window.__card === now;
-      window.__card = now;
-      window.__still = same ? (window.__still ?? 0) + 1 : 0;
-      return window.__still > 12;
-    }, [tid("tour"), !!step.target], 9000);
-    const r = await p.evaluate((sel) => {
-      window.__still = 0;
-      const card = document.querySelector(".tour-card").getBoundingClientRect();
-      const n = document.querySelector(sel);
-      const q = n.getBoundingClientRect();
-      const mid = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
-      return { top: Math.round(card.top), left: Math.round(card.left), right: Math.round(innerWidth - card.right), bottom: Math.round(innerHeight - q.bottom), hit: !!mid && (mid === n || n.contains(mid)) };
-    }, tid("tour-next"));
-    if (r.top < 0 || r.left < 0 || r.right < 0 || r.bottom < 0 || !r.hit) off.push(`${step.id}: ${JSON.stringify(r)}`);
-    if (process.env.SHOTS && i < 8) await p.screenshot({ path: `${process.env.SHOTS}/tour-${v.width}x${v.height}-${step.id}.png` });
-    if (step !== walk.at(-1)) await p.keyboard.press("ArrowRight");
-  }
-  check(off.length === 0, `${tag}: Next is on the screen at every one of the tour's ${walk.length} steps`, off.join(" | "));
+  const key = await p.locator(tid("tour-pinhole")).evaluate((n) => {
+    const q = n.getBoundingClientRect();
+    return q.top >= 0 && q.left >= 0 && q.right <= innerWidth && q.bottom <= innerHeight && n.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2));
+  }).catch(() => null);
+  check(key === true, `${tag}: with its first key on the screen`, key);
   await ctx.close();
 }
 
@@ -248,18 +224,18 @@ async function changePassword() {
   const c = await readCard(p, "Change password");
   check(c.found && c.focus && c.labels === 3, "change password: a named dialog, ready to type in, all three fields named", c);
   await p.keyboard.press("Escape");
-  const shut = await until(p, () => !document.querySelector(".change-pw-card"), null, 3000);
+  const shut = await until(p, () => !document.querySelector(".pw-card"), null, 3000);
   check(shut, "change password: Esc closes it");
   if (!shut) await p.getByRole("button", { name: "Close" }).last().click();
   check(await until(p, (sel) => document.activeElement?.matches(sel), tid("hud-profile"), 3000), "change password: focus goes back to the profile",
     await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 90)));
   await open();
-  const boxes = p.locator(".change-pw-card input");
+  const boxes = p.locator(".pw-card input");
   await boxes.nth(0).fill("old-pass-1");
   await boxes.nth(1).fill("new-pass-1");
   await boxes.nth(2).fill("new-pass-1");
   await p.keyboard.press("Enter");
-  check(await until(p, () => !document.querySelector(".change-pw-card"), null, 4000) && at(p) === "/homepage", "change password: saving closes it");
+  check(await until(p, () => !document.querySelector(".pw-card"), null, 4000) && at(p) === "/homepage", "change password: saving closes it");
   await ctx.close();
 }
 

@@ -232,6 +232,27 @@ CRAFT_STATES.push(
   { route: "/checkin", state: "failed", enter: async (page) => { await shows("checkin-failed")(page); await page.waitForTimeout(600); }, expects: /\/api\/checkin\/question$/, setup: (ctx) => ctx.route("**/api/checkin/question", down) },
   { route: "/admin/no-such-page", state: "staff 404", user: admin, enter: shows("staff-note"), expects: /\/admin\/no-such-page$/ },
 );
+/* The first login (docs/design-locks.md, "Bring it into focus", 2026-12-29): the tour's chart, a
+   wrong answer, the board answered, the last stop, and the forced password card before it.
+   tour_assert walks the tour itself. */
+const firstLogin = (mustChange) => async (ctx) => {
+  await ctx.addInitScript(() => { try { localStorage.removeItem("eyebot_tour_seen"); } catch {} });
+  await ctx.route("**/api/avatar", (r) => r.fulfill(J({ config: {}, axes: {}, customized: false })));
+  if (mustChange) await ctx.route("**/api/auth/me", (r) => r.fulfill(J({ ...student, must_change: true })));
+};
+const tourTo = (keys) => async (page) => {
+  await page.waitForSelector('[data-testid="tour-pinhole"]', { timeout: 30000 });
+  for (const key of keys) await page.locator(`[data-testid="${key}"]`).click({ force: true });
+  await page.waitForTimeout(1500); // the lens turns and the chart sharpens: audit the resting stop
+};
+const TO_BOARD = ["tour-pinhole", "tour-next", "tour-answer-0", "tour-next", "tour-ask-0"];
+CRAFT_STATES.push(
+  { route: "/homepage", state: "tour, chart", setup: firstLogin(false), enter: tourTo([]) },
+  { route: "/homepage", state: "tour, wrong answer", setup: firstLogin(false), enter: tourTo(["tour-pinhole", "tour-next", "tour-answer-3"]) },
+  { route: "/homepage", state: "tour, board", setup: firstLogin(false), enter: tourTo(TO_BOARD) },
+  { route: "/homepage", state: "tour, your turn", setup: firstLogin(false), enter: tourTo([...TO_BOARD, "tour-next"]) },
+  { route: "/homepage", state: "set your password", setup: firstLogin(true), enter: shows("password-card") },
+);
 /* The staff room (docs/design-locks.md, "The staff room", 2026-12-16): every /admin route, as an
    admin so Accounts and Audit render, waiting until the room has read its data. */
 const roomReady = async (page) => {
@@ -380,7 +401,8 @@ for (const { route, state, enter, init, setup, user, vps, expects } of SCREENS) 
     check(small.length === 0, `${at}: tap targets at least ${min}px`, small);
 
     // Keyboard pass: every tabbable element takes focus in turn and shows a 2px ring.
-    const tabbable = await page.evaluate(() => [...document.querySelectorAll("button, a[href], input, select, textarea, [tabindex]")]
+    // An open modal dialog makes the page behind it inert, so only what is inside it counts.
+    const tabbable = await page.evaluate(() => [...([...document.querySelectorAll("dialog:modal")].at(-1) ?? document).querySelectorAll("button, a[href], input, select, textarea, [tabindex]")]
       .filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length && !el.closest("[hidden],[inert],dialog:not([open])")).length);
     await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
     const seen = new Set();
@@ -392,7 +414,7 @@ for (const { route, state, enter, init, setup, user, vps, expects } of SCREENS) 
         if (!el || el === document.body) return null;
         const cs = getComputedStyle(el);
         const ring = cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2;
-        const key = el.id || `${el.tagName}:${(el.textContent || el.getAttribute("aria-label") || el.getAttribute("name") || "").trim().slice(0, 40)}:${Math.round(el.getBoundingClientRect().top + scrollY)}`;
+        const key = el.id || `${el.tagName}:${(el.textContent || el.getAttribute("aria-label") || el.getAttribute("name") || "").trim().slice(0, 40)}:${Math.round(el.getBoundingClientRect().top + scrollY)}:${Math.round(el.getBoundingClientRect().left)}`;
         return { key, ring, label: `${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 30)}"` };
       });
       if (!f) continue;

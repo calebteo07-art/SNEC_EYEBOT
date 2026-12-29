@@ -15,7 +15,7 @@ import { AuthProvider } from "@/screens/AuthContext";
 import { ErrorBoundary } from "@/screens/ErrorBoundary";
 import { SignalLost } from "@/components/lost/SignalLost.tsx";
 import { RewardProvider } from "@/aurora/rewards/RewardProvider";
-import { TourProvider } from "@/aurora/tour/TourProvider";
+import { TourProvider } from "@/components/tour/TourProvider.tsx";
 
 export function Providers({ children }: { children: ReactNode }) {
   /* Register the service worker on load (unchanged from PHOTOPIC). */
@@ -31,8 +31,8 @@ export function Providers({ children }: { children: ReactNode }) {
         <SignalLost />
         <AuthProvider>
           <RewardProvider>
-            {/* Wraps children (not a sibling) so CheckInGuard can read tour state and
-                suppress its redirects while the tour drives its own cross-route walk. */}
+            {/* Wraps children (not a sibling) so CheckInGuard can hold its redirects while the
+                first-login tour is on screen, and the account sheet can replay it. */}
             <TourProvider>
               <div style={{ position: "relative", minHeight: "100%" }}>{children}</div>
             </TourProvider>
