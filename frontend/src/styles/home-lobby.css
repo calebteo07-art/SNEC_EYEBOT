@@ -633,6 +633,8 @@ button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
 @media (max-width: 340px), (pointer: coarse) and (orientation: landscape) and (max-height: 520px) and (max-width: 700px) {
   .hl-quest { grid-template-columns: minmax(0, 1fr) auto; }
   .hl-quest__ico { display: none; }
+  .hl-league[data-state="unknown"] .hl-obj__plate { padding-inline: 3px; }
+  .hl-league[data-state="unknown"] .hl-obj__plate b { letter-spacing: 0; }
 }
 /* A tablet held upright: the same column, with room to breathe. */
 @media (pointer: coarse) and (orientation: portrait) and (min-width: 600px) {

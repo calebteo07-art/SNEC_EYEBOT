@@ -407,6 +407,9 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 /* ── Signal lost: a pill in the HUD's own row, or a strip above a page that has no HUD. ── */
 .gm-pill.lc-signal { gap: 9px; margin-left: 0; padding-left: 12px; }
+@media (max-width: 340px) {
+  .gm-pill.lc-signal { gap: 6px; padding-left: 8px; }
+}
 .lc-signal__bars { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--ct-ink-300); stroke-width: 3.6; stroke-linecap: round; }
 .lc-signal__bars .x { stroke: color-mix(in oklch, var(--ct-danger-500) 80%, var(--ct-white)); }
 .lc-signal-top { --strip: calc(40px + env(safe-area-inset-top, 0px)); position: sticky; top: 0; z-index: var(--ct-z-toast); display: grid; align-items: end; justify-items: center; height: var(--strip); background: var(--ct-brand-1000); }
@@ -486,6 +489,7 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .lc-front .lc-keys > :is([data-gold], .gm-key--gold) { grid-column: 1 / -1; }
   .lc-front .lc-keys > .gm-key { display: flex; }
   .lc-front .lc-keys:has(> .gm-key + .gm-key) > .gm-key { grid-column: auto; }
+  .lc-front .lc-keys > .gm-key + .gm-key .gm-key__face { padding: 0 6px; }
   .lc-ref { padding: 2px 8px; border-radius: var(--ct-radius-sm); background: var(--lc-deep); }
   .lc-rods { left: 12px; right: 12px; }
   .lc--shell .lc-hall { --vy: 60cqh; bottom: 150px; }

@@ -32,7 +32,7 @@ const check = (cond, m, detail = "") => (cond ? ok(m) : bad(`${m}${detail ? ` ($
 
 const TOUCH = { hasTouch: true, isMobile: true };
 const SIZES = {
-  laptop: [1440, 900], phone: [390, 844, TOUCH], "small phone": [360, 640, TOUCH],
+  laptop: [1440, 900], phone: [390, 844, TOUCH], "small phone": [360, 640, TOUCH], "narrow phone": [320, 700, TOUCH],
   "sideways 740": [740, 360, TOUCH], "sideways 667": [667, 375, TOUCH], tablet: [820, 1180, TOUCH],
   "short laptop": [1366, 768],
 };
@@ -73,6 +73,18 @@ const look = (page, scope) => page.evaluate((sel) => {
     wave: root.querySelector(".lc-iris > img")?.getAttribute("src") ?? "",
     h1: document.querySelectorAll("h1").length,
     mains: document.querySelectorAll("main").length,
+    // Words that run out of what holds them: a key, a pill, a plate on Home's floor.
+    spilt: [...document.querySelectorAll(`${sel} .gm-key, .gm-pill, .hl-obj__plate`)].filter(seen).filter((e) => {
+      const k = e.getBoundingClientRect(), walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      let out = k.right > innerWidth || k.left < 0;
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!n.data.trim() || n.parentElement.closest(".gm-sr") || !seen(n.parentElement)) continue;
+        const r = document.createRange(); r.selectNodeContents(n);
+        const t = r.getBoundingClientRect();
+        out ||= t.right > k.right - 2 || t.left < k.left + 2;
+      }
+      return out;
+    }).map((e) => e.innerText.replace(/\s+/g, " ")),
     overflow: document.documentElement.scrollWidth - innerWidth,
     loops: document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getTiming().iterations === Infinity).length,
   };
@@ -148,6 +160,7 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     }
     check(s.golds === 1 && /continue home/i.test(s.keys[0]), `404 ${size}: CONTINUE HOME is the one gold key`, s.keys.join(" | "));
     check(s.keyInView, `404 ${size}: the gold key is in view without scrolling`);
+    check(s.spilt.length === 0, `404 ${size}: every key holds its words`, s.spilt.join(" | "));
     check(s.overflow <= 0, `404 ${size}: no sideways overflow`, String(s.overflow));
     check(s.loops === 0, `404 ${size}: nothing loops with reduced motion`, String(s.loops));
     const d = await doors(page);
@@ -198,7 +211,7 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     { name: "a student screen", path: "/homepage", hud: true, broken: ["**/api/home", { quests: [null], chest: null, boost: null, league: null }] },
     { name: "check-in", path: "/checkin", broken: ["**/api/checkin/question", { question_id: "X", question: "Q", topic: "T", options: 5 }] },
   ];
-  for (const c of CRASHES) for (const size of ["laptop", "short laptop", "phone", "small phone", "sideways 740", "sideways 667"]) {
+  for (const c of CRASHES) for (const size of ["laptop", "short laptop", "phone", "small phone", "narrow phone", "sideways 740", "sideways 667"]) {
     let mended = false;
     const { ctx, page } = await boot(size, { setup: (x) => x.route(c.broken[0], (r) => (mended ? r.fallback() : r.fulfill(J(c.broken[1])))) });
     await go(page, c.path);
@@ -206,6 +219,7 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     const s = await look(page, T("crash"));
     check(s.keyInView && s.golds === 1 && /reload/i.test(s.keys[0]), `crash, ${c.name}, ${size}: RELOAD is the one gold key, in view`, `${s.keyInView} ${s.golds} ${s.keys.join(" | ")}`);
     check(s.overflow <= 0 && s.loops === 0, `crash, ${c.name}, ${size}: no overflow, no loops`, `${s.overflow} ${s.loops}`);
+    check(s.spilt.length === 0, `crash, ${c.name}, ${size}: every key holds its words`, s.spilt.join(" | "));
     const torch = await torchPainted(page);
     check(torch > 0.4, `crash, ${c.name}, ${size}: the torch is painted over her thumb`, `${Math.round(torch * 100)}% of it`);
     const red = await page.evaluate(() => {
@@ -276,14 +290,15 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     { id: "consult-locked", path: "/cases/C004/talk", api: ["**/api/cases/C004/station", down(403)], empty: true, golds: 1 },
     { id: "quests-failed", path: "/homepage", api: ["**/api/home", down()], says: /quests/, golds: 1, slip: true },
     { id: "checkin-failed", path: "/checkin", api: ["**/api/checkin/question", down()], says: /question/, golds: 1, slip: true },
-    { id: "flash-topics-failed", path: "/flashcards", api: ["**/api/flashcards/topics", down()], says: /decks/, golds: 1, slip: true, below: ["phone", "small phone"] },
+    { id: "flash-topics-failed", path: "/flashcards", api: ["**/api/flashcards/topics", down()], says: /decks/, golds: 1, slip: true, below: ["phone", "small phone", "narrow phone"] },
   ];
-  for (const st of STATES) for (const size of ["laptop", "phone", "small phone", "sideways 740", "sideways 667"]) {
+  for (const st of STATES) for (const size of ["laptop", "phone", "small phone", "narrow phone", "sideways 740", "sideways 667"]) {
     const { ctx, page } = await boot(size, { setup: (x) => x.route(...st.api) });
     await go(page, st.path);
     const at = `${st.name ?? st.id} ${size}`;
     try { await ready(page, T(st.id)); } catch { bad(`${at}: never appeared (${(await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 160)})`); await ctx.close(); continue; }
     const s = await look(page, T(st.id));
+    check(s.spilt.length === 0, `${at}: every key, pill and plate holds its words`, s.spilt.join(" | "));
     check(s.golds === st.golds, `${at}: ${st.golds} gold key${st.golds === 1 ? "" : "s"} on screen`, String(s.golds));
     check(st.below?.includes(size) || s.keyInView, `${at}: its key is in view without scrolling`);
     check(s.overflow <= 0 && s.loops === 0, `${at}: no overflow, no loops with reduced motion`, `${s.overflow} ${s.loops}`);
@@ -408,7 +423,7 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
   }
 
   // ── 8. Offline. ──
-  for (const size of ["laptop", "phone", "sideways 667"]) {
+  for (const size of ["laptop", "phone", "narrow phone", "sideways 667"]) {
     const { ctx, page } = await boot(size);
     await go(page, "/homepage");
     await ready(page, T("quest-board"));
@@ -427,6 +442,8 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     }, T("signal-lost"));
     check(o.n === 1 && o.inHud && o.inView && o.clash === 0 && o.overflow <= 0, `offline ${size}: one pill, in the HUD, covering nothing`, JSON.stringify(o));
     check(o.risk === 0 && /signal lost/i.test(o.text) && /can’t save/i.test(o.text), `offline ${size}: it says what stops working, in the streak clock's place`, o.text);
+    const spilt = (await look(page, "body")).spilt;
+    check(spilt.length === 0, `offline ${size}: every key, pill and plate holds its words`, spilt.join(" | "));
     const home = await page.evaluate(() => ({
       golds: document.querySelectorAll('[data-testid^="quest-claim"].gm-key--gold').length, claims: document.querySelectorAll('[data-testid^="quest-claim"]').length,
       chest: document.querySelector('[data-testid="chest-tile"]').innerText, say: document.querySelector('[data-testid="greeting"]').innerText,
