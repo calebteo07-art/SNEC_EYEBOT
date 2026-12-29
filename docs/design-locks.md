@@ -738,6 +738,9 @@ game sits inside it:
   brief first put the plates in a slim fourth column. Built, that column left the room's
   instruments poking out between loose tiles; one console reads as a game panel and gives
   Iris the whole left of the room.)*
+  *(Refined 2026-12-30: on a window under the console's full height the Free play cards go flat
+  only while none of them is the key. With PLAY on the first card all three keep their height, so
+  the key is never cut by its plate; and today's flame stands clear of THIS WEEK.)*
 - **Phone** (coarse, portrait): HUD; stage (chest · Iris · shield, bubble above) with the room
   as a band behind it; quest board; Free play; streak week and badges; game tab bar. Fold
   budget at 390×844: HUD, stage and all three quests with their buttons sit above the tab
@@ -1494,6 +1497,11 @@ calls in both modes. What the build settled:
   student signing in on the same tab never sees it. A graded station clears it, as before.
 - **Refined 2026-12-30: a failed patient's keys on a phone.** Up to 660px wide the gold key has a
   full row to itself, on top, and the other two share the row under it.
+- **Refined 2026-12-30: a short laptop, criterion 7.** A browser's own bars leave about 650 px of a
+  768 px screen and 600 of a 720 px one. From 1001 px wide and up to 700 px tall the hands key stands
+  beside Iris instead of over her head, where it covered the patient's name, and the patient and
+  their lamp sit a little to the right of centre. The file tightens, so "Talk instead" and both
+  handover fields are in view without a scroll. Checked at 1366×768, 1280×720, 1366×650 and 1280×600.
 
 ## Patients, the waiting room (`/cases`), "The clinic waiting room" — LOCKED 2026-12-15
 Approved by me on 2026-12-15 from the mocks, with the eye drawn in code. Replaces the patient list on `competition`; when
@@ -1680,6 +1688,15 @@ never on the ticket's words. The counter's ticket has the full width, so CALL IN
 the switch. Laptop and tablet keep the open chart. Under 360 px the search hint is "Find by name",
 so it is never cut short.
 
+**Refined for small laptops (2026-12-30), criterion 5.** With the whole bank waiting the board has to
+hold "143 WAITING", and at 1366 px wide it cut the word; at 1280 it ran onto the consult-room door.
+Under a 768 px screen the wall also left no patient in view at all. Up to 1400 px wide the board's
+number is smaller and its columns closer, so it reads whole, clear of the door. The signs, the chart,
+the board and the counter then close up in two steps, at 800 px tall and at 740, so the picked
+patient's face and ticket number stand clear of the counter. A window up to 1260 px wide drops the
+door, as one up to 1180 px did before. Criterion 5 now also holds at 1280×720, 1366×650 and 1280×600,
+the last two being what a browser's own bars leave of a small laptop.
+
 ## Daily check-in (`/checkin`), "Tap in at the Iris Line" Phase 5 — LOCKED 2026-12-15
 Approved from the mock on 2026-12-15. Supersedes the **Forge** check-in (shipped to
 `main` 2026-07-13). The Forge never had a section in this file: its rules lived in my notes
@@ -1730,7 +1747,8 @@ Tutor, Flashcards, the consult room and the waiting room are all rooms.
     reached through a "… N stops" gap, and the stops before the window fold into one
     "Earlier: IR 1 to N" stub. The Forge's heat meter promised a "7-day blaze": the backend
     has no 7-day milestone, so the line shows the real tiers only.
-- **The gate.** "TAP IN FOR TODAY" (the page's one `<h1>`) is the blue header tab of a dark
+- **The gate.** "TAP IN FOR TODAY" (the page's one `<h1>`; "TAPPED IN TODAY" once I have
+  answered, since 2026-12-30) is the blue header tab of a dark
   passenger-information board hung from the viaduct: LED-amber "TODAY'S QUESTION", the topic
   chip, the question in white Atkinson. Under it, four lane screens (white enamel, a letter
   roundel, the answer, a tap glyph), each on a stalk over its own lane in a row of steel
@@ -1914,6 +1932,16 @@ The check-in harness checks every day of that week at phone, phone on its side, 
 laptop, before and after the tap, at a streak of 9 (20/20 Vision today) and 3 (the train
 waiting on yesterday's First Light), and fails if any two stations' labels come within 2 px
 of each other.
+
+**Refined 2026-12-30, within the lock: a small laptop (Layout, criterion 1).** On a short window the
+board grew upwards over the Iris Line, and a long answer pushed the sign off the top of the page,
+where no scroll reaches. The board now never rises past the line: a longer answer runs down and
+scrolls, with ALL ABOARD held at the bottom edge up to 740 px tall, as on a phone. The rods hang from
+behind the line's plate. Up to 800 px tall the line moves up between the logo and the sound key, and
+the board, the lanes and the gates tighten (the gate row gives down to 66 px). Up to 1500 px wide the
+stops stand closer, so the next tier at the end of the line is on the plate and not cut by its edge.
+Checked at 1366×768, 1280×720, 1366×650 and 1280×600, before and after the tap, with an everyday
+question and the longest.
 
 **Out of scope.** Every backend route and the question source; the streak engine and its
 tiers; `CheckInGuard`, `onboardingStage` and the first-login order; Home's HUD streak and
@@ -2262,6 +2290,9 @@ change what a card pays); the leaderboard.
 - *Criterion 3, the order of tonight's deck*: after a deck asked for by link, the review mix
   comes next as soon as one card I have answered before is due, tagged "Due today" with the
   number of cards. The round asks the weakest first. The review poster carries the count.
+- *Layout, laptop (2026-12-30)*: on the two-column stage the topic shows whole. Where the board is
+  under 480 px wide "Q 1/10" makes way for it, since the bulbs above count the cards. The smaller type
+  on the answer keys now starts at 660 px tall, so all four are in view at 1280×600.
 
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
@@ -2669,6 +2700,9 @@ ranked in it at the close.
   - **Under 820 px tall** the duel is 220 px instead of 272, and the lanes are 38 px. At
     1366 × 768 my lane is in view in every state. Measured: at most 749 px, in `early` and
     `monday`, where I am in the last lane.
+  - *(2026-12-30)* The warp line's sign never leaves the panel: near the edge it stops half its own
+    width short. Under 820 px tall "this week" sits under my total, clear of my pilot. Checked at
+    1366 × 768, 1280 × 720, 1366 × 650 and 1280 × 600.
 - *Phone upright.* One column, in this order:
   1. the panel, edge to edge: a 250 px duel, comms, and lanes of 36 px;
   2. the sticky gold key;
@@ -3160,6 +3194,8 @@ check-in, decks and streak sheet failed; offline on, off, and outside the shell;
    least 44 px wide at every size; on a phone they also go without a sign. Each room's key carries a chip of its door's colour.
 7. The primary key is in view without scrolling at those four sizes. One exception: on an upright
    phone the deck wall's slip sits under Tonight's deck, whose START is in view.
+   *(2026-12-30: at 1280x600 too, what a browser leaves of a small laptop. The shut waiting room's
+   wall is lower there, so its key is not below the fold.)*
 8. The four scenes run at 24 fps or better with the processor slowed 4x. Nothing flashes more than
    three times a second. With reduced motion nothing loops, drops or swings.
 9. The League's card keeps every surface past 270 degrees, as the League's lock asks.
