@@ -418,7 +418,7 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-board .ci-board__hint { display: none; }
   .ci-board .ci-board__verdict { font-size: var(--ct-size-16); }
   .ci-board .ci-board__why { font-size: var(--ct-size-14); padding-right: 0; }
-  .ci-board__stamp { position: static; margin-top: 8px; }
+  .ci-board .ci-board__stamp { position: static; margin-top: var(--ct-space-3); }
   .ci-lanes { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; }
   .ci-lane::before { display: none; }
   .ci-lane__screen { min-height: 50px; padding: 7px 10px; }
@@ -446,6 +446,14 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-foot { padding: 10px 0 12px; flex-direction: column; gap: 4px; }
   .ci-skip__cost { text-align: center; }
   .ci-go { width: 100%; min-width: 0; }
+  /* Answered, ALL ABOARD stays at the bottom edge while a long question scrolls behind it. The
+     foot spans the whole column so it can stick, and the last row keeps its place clear. */
+  .ci[data-verdict] .ci-gate { grid-template-rows: auto auto auto 84px; }
+  .ci[data-verdict] .ci-foot {
+    grid-row: 1 / -1; align-self: end; position: sticky; bottom: 0; z-index: var(--ct-z-sticky);
+    margin: 0 -10px; padding: var(--ct-space-4) 10px max(12px, env(safe-area-inset-bottom));
+    background: linear-gradient(in oklab to top, color-mix(in oklab, var(--ct-paper) 70%, var(--ct-paper-line)) 78%, transparent);
+  }
 }
 
 /* ── Phone on its side: the line across the top, the board left, the four screens right. ── */
@@ -481,7 +489,7 @@ button.ci-lane:active .ci-lane__screen, .ci-lane[aria-busy="true"] .ci-lane__scr
   .ci-board .ci-board__hint, .ci-board__q--small { display: none; }
   .ci-board .ci-board__why { font-size: var(--ct-size-14); line-height: 1.4; padding-right: 0; }
   .ci-board .ci-board__verdict { margin-top: 0; font-size: var(--ct-size-16); }
-  .ci-board__stamp { position: static; margin-top: 6px; }
+  .ci-board .ci-board__stamp { position: static; margin-top: 10px; }
   .ci-lanes { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 6px 0 0; }
   .ci-lane.is-dim { display: none; }
   .ci-lane::before { display: none; }

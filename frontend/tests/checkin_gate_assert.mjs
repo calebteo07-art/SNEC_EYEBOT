@@ -291,6 +291,47 @@ for (const [tag, vp, touch] of [["laptop", { width: 1440, height: 900 }, false],
   await s.ctx.close();
 }
 
+/* ── 1 + 5: a wrong answer to a long question, the tallest this screen gets. The stamp has its
+   own row, clear of the explanation; ALL ABOARD is on the screen without scrolling; and with the
+   page scrolled to its end, the key covers nothing I still have to read. The heights are what a
+   phone browser's own bars leave, as well as the whole screen. ── */
+for (const [tag, vp] of [["phone 390x844", { width: 390, height: 844 }], ["phone in Safari 390x664", { width: 390, height: 664 }],
+  ["phone in Chrome 360x612", { width: 360, height: 612 }], ["small phone in Safari 375x553", { width: 375, height: 553 }],
+  ["phone on its side 844x390", { width: 844, height: 390 }], ["laptop 1366x768", { width: 1366, height: 768 }]]) {
+  const s = await station(b, { viewport: vp, touch: vp.width < 1000, answer: { correct: false, correct_answer: LONG[1],
+    feedback: "A history of raised pressure or laser may mean narrow angles. Dilating a narrow angle can trigger acute angle closure, so the doctor decides before any drop goes in. Record what she said and who you told." } });
+  await s.ctx.route("**/api/checkin/question", (r) => r.fulfill(J({
+    question_id: "OA-LONG", topic: "Pupil dilation", options: LONG,
+    question: "Before you instil tropicamide 1% for a dilated fundus examination, a 71-year-old patient tells you that she had \"high pressure and a laser\" in the left eye years ago. What do you do first?",
+  })));
+  await open(s);
+  await s.page.locator("button.ci-lane").nth(LANE.wrong).click({ force: true });
+  await s.page.waitForSelector(".ci-stamp", { timeout: 8000 });
+  await s.page.waitForTimeout(900);
+  const at = () => s.page.evaluate(() => {
+    const rects = (sel) => [...document.querySelectorAll(sel)].flatMap((e) => { const g = document.createRange(); g.selectNodeContents(e); return [...g.getClientRects()]; });
+    const hit = (a, z) => a.left < z.right && a.right > z.left && a.top < z.bottom - 0.5 && a.bottom > z.top + 0.5;
+    const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+    const stamp = box(".ci-stamp"), key = box(".ci-go");
+    return {
+      stamped: rects(".ci-board__why").some((r) => hit(r, stamp)),
+      key: [Math.round(key.top), Math.round(key.bottom)], onScreen: key.top >= 0 && key.bottom <= innerHeight + 0.5,
+      covered: rects(".ci-board__why, .ci-board__verdict, .ci-stamp, .ci-lane:not(.is-dim) .ci-lane__text, .ci-iris__say").filter((r) => r.width && hit(r, key)).length,
+    };
+  });
+  const landed = await at();
+  check(!landed.stamped, `${tag}: the stamp has its own row, clear of the explanation`);
+  check(landed.onScreen, `${tag}: after a long question ALL ABOARD is on the screen`, JSON.stringify(landed.key));
+  await s.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await s.page.waitForTimeout(200);
+  const end = await at();
+  check(end.covered === 0 && end.onScreen, `${tag}: at the end of the page the key covers no words`, JSON.stringify(end));
+  if (process.env.SHOT) await s.page.screenshot({ path: `${process.env.SHOT}ci-${vp.width}x${vp.height}-end.png` });
+  await s.page.evaluate(() => window.scrollTo(0, 0));
+  if (process.env.SHOT) await s.page.screenshot({ path: `${process.env.SHOT}ci-${vp.width}x${vp.height}.png` });
+  await s.ctx.close();
+}
+
 /* ── 6: the line's plates never overlap, whatever the date. The line's shape is the calendar's
    (rest stops are narrow, the tiers fall where the streak puts them), so a fixed date proves
    one shape only: on 2026-12-21, a Monday, the lit 20/20 Vision plate reached over Sunday's

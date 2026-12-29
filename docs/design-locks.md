@@ -1833,7 +1833,8 @@ lanes A to D → skip; after an answer, ALL ABOARD).
 **Acceptance criteria.**
 1. At most one gold key on `/checkin`; after an answer exactly one, ALL ABOARD, on screen at
    every viewport. Before an answer, four lane buttons, each at least 44×44 on a coarse
-   pointer.
+   pointer. On an upright phone the key is pinned to the bottom edge and a long explanation
+   scrolls behind it (2026-12-29); the stamp keeps a row of its own, never on the explanation.
 2. Shown once a day, with the repeat case: an answer marks the day; reloading `/checkin` when
    status says done goes Home without drawing a lane; after a skip the guard does not send the
    student back that day; a failed answer leaves the day unmarked and the lanes usable; two
