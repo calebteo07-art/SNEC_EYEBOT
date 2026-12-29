@@ -161,7 +161,7 @@ export function QuestBoard({
             })}
           </ol>
           <p className="hl-board__reset" data-testid="quest-reset">
-            {allDone ? "Every quest claimed. " : ""}New quests in <b>{now === null ? "…" : formatCountdown(sgtMsToMidnight(now))}</b>
+            {allDone ? "Every quest claimed. " : "Finish one, then claim its Lumens here. "}New quests in <b>{now === null ? "…" : formatCountdown(sgtMsToMidnight(now))}</b>
           </p>
         </>
       ) : loading ? (

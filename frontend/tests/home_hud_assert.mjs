@@ -173,6 +173,7 @@ try {
     check(posts.chest === 1, "two fast taps on the chest send one POST", `${posts.chest} sent`);
     const cer = await p.locator('[data-testid="chest-ceremony"]').innerText().catch(() => "");
     check(cer.includes(GRANTED), "the ceremony names what the claim response granted", cer.replace(/\s+/g, " ").slice(0, 80));
+    check(cer.includes("counts double"), "the ceremony says what the boost does", cer.replace(/\s+/g, " ").slice(0, 160));
     const cerAt = await offCentre(p);
     check(centred(cerAt), "the ceremony opens in the middle of the screen", JSON.stringify(cerAt));
     await p.locator('[data-testid="chest-ceremony-go"]').click();

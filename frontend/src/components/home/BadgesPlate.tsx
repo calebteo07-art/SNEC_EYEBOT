@@ -70,6 +70,7 @@ export function BadgesPlate({ lumens, failed }: { lumens: number | undefined; fa
         </p>
       )}
       <Sheet open={open} onClose={() => setOpen(false)} title="Badges" variant="sheet">
+        {open && known ? <p className="hl-plate__note" data-testid="badge-help">Every Lumen you earn counts towards the next badge. Once it’s yours, you keep it.</p> : null}
         {open && known ? (
           <ol className="hl-shelf" data-testid="badge-shelf">
             {LUMEN_BADGES.map((b) => {

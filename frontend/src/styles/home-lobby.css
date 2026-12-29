@@ -345,6 +345,7 @@ button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
   color: var(--ct-text-muted);
   font-size: var(--ct-size-14);
   text-align: center;
+  text-wrap: balance;
 }
 .hl-board__reset b { color: var(--gm-ink); font: 700 var(--ct-size-14) / 1 var(--ct-font-display); }
 
@@ -454,6 +455,7 @@ button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
 @media (hover: hover) and (pointer: fine) {
   .hl-badges:hover .hl-badges__medals img:not([data-locked]) { transform: translateY(-4px) rotate(-5deg); }
 }
+.hl-plate__note:has(+ .hl-shelf) { margin-bottom: var(--ct-space-4); }
 .hl-shelf {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
@@ -485,6 +487,8 @@ button.hl-obj__btn:active .hl-obj__art { transform: scale(0.94); }
 
 /* ── The chest opening. The showpiece itself is game.css (`.gm-show`); this is the chest. ── */
 .hl-cer__closed { opacity: 0; }
+/* A phone on its side: a smaller chest, so its lid and the key are both on screen. */
+@media (max-height: 480px) { .hl-cer .gm-show__art { width: 104px; height: 104px; } }
 
 /* ── A short laptop screen: the console tightens so the whole lobby still fits. ── */
 @media (pointer: fine) and (max-height: 880px) and (min-width: 701px) {

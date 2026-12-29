@@ -186,6 +186,7 @@ await np.waitForSelector('[data-testid="badge-shelf"]', { timeout: 6000 });
 const shelf = '[data-testid="badge-shelf"] [data-testid="badge"]';
 if ((await np.locator(shelf).count()) !== 20) { console.error("FAIL: expected 20 Lumens badges on the shelf"); process.exit(1); }
 if ((await np.locator(`${shelf} img`).count()) !== 20) { console.error("FAIL: Lumens badges missing medallion art"); process.exit(1); }
+if (!/Every Lumen you earn counts/.test(await np.locator('[data-testid="badge-help"]').innerText())) { console.error("FAIL: the badge shelf does not say how a badge is won"); process.exit(1); }
 const bCollected = await np.locator(`${shelf}[data-state="collected"]`).count();
 const bNext = await np.locator(`${shelf}[data-state="next"]`).count();
 const bLocked = await np.locator(`${shelf}[data-state="locked"]`).count();

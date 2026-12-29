@@ -13,7 +13,14 @@ import { cue } from "@/lib/feedback.ts";
 import { GameKey } from "@/components/game/GameKey.tsx";
 import { motionOk, tokenColours } from "@/components/game/motion.ts";
 
-export function ChestCeremony({ label, onClose }: { label: string; onClose: () => void }) {
+/** What each prize does, said at the moment it is won (chest.py and streak.py are the rules). */
+const DOES: Record<string, string> = {
+  xp2x: "It’s running now: every Lumen you earn counts double.",
+  xp2x_long: "It’s running now: every Lumen you earn counts double.",
+  freeze: "Miss one weekday, and it keeps your streak alive.",
+};
+
+export function ChestCeremony({ prize, label, onClose }: { prize: string; label: string; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -47,7 +54,7 @@ export function ChestCeremony({ label, onClose }: { label: string; onClose: () =
       <div className="gm-show__copy">
         <p className="gm-show__eyebrow">Today’s chest</p>
         <h2 className="gm-show__h" id="hl-cer-h">{label}</h2>
-        <p className="gm-show__note">Added to your account. A new chest is sealed for you tomorrow.</p>
+        <p className="gm-show__note">{DOES[prize] ?? "Added to your account."} A new chest is sealed for you tomorrow.</p>
       </div>
       <GameKey tone="gold" size="lg" data-testid="chest-ceremony-go" onClick={() => ref.current?.close()}>
         Nice!

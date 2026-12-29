@@ -23,7 +23,7 @@ const ART = "/brand/home/";
 
 export function Chest({ chest, loading }: { chest: ChestState | null; loading?: boolean }) {
   const [justClaimed, setJustClaimed] = useState<string | null>(null);
-  const [ceremony, setCeremony] = useState(false);
+  const [ceremony, setCeremony] = useState<string | null>(null); // the prize's key
   const [failed, setFailed] = useState(false);
   const claim = useClaimChest();
   const inFlight = useRef(false);
@@ -52,7 +52,7 @@ export function Chest({ chest, loading }: { chest: ChestState | null; loading?: 
         }
         const won = res.drop?.label ?? null;
         setJustClaimed(won ?? ""); // reconcile to spent either way
-        if (!res.already_claimed && won) setCeremony(true);
+        if (!res.already_claimed && won) setCeremony(res.drop?.key ?? "");
       },
       onError: () => setFailed(true),
     });
@@ -60,7 +60,7 @@ export function Chest({ chest, loading }: { chest: ChestState | null; loading?: 
 
   // Focus returns to the chest, which by now has been rebuilt from a <button> into a <div>.
   const closeCeremony = useCallback(() => {
-    setCeremony(false);
+    setCeremony(null);
     tile.current?.focus();
   }, []);
 
@@ -101,7 +101,7 @@ export function Chest({ chest, loading }: { chest: ChestState | null; loading?: 
       {failed ? (
         <p className="hl-obj__err" role="alert">{apiErrorMessage("Couldn’t open today’s chest")}</p>
       ) : null}
-      {ceremony && justClaimed ? <ChestCeremony label={justClaimed} onClose={closeCeremony} /> : null}
+      {ceremony !== null && justClaimed ? <ChestCeremony prize={ceremony} label={justClaimed} onClose={closeCeremony} /> : null}
     </div>
   );
 }
