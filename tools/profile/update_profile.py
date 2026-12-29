@@ -104,9 +104,11 @@ async def update_profile(
     hearts_used: int = 0,
     source: str | None = None,
     one_answer: bool = False,
+    finished: bool = False,
 ) -> None:
     """Update the student's profile, or raise ProfileNotSaved.
 
+    `finished`: a session that ended without a `source`, a deck below its pass mark.
     `one_answer`: `score` is one question (the check-in), not a round of them.
 
     Everything stored below is an absolute value worked out from this one read, so a profile
@@ -179,16 +181,19 @@ async def update_profile(
     findings = (findings + list(new_missed_findings or []))[-20:]
 
     velocity = _calc_velocity(old_retention, retention)
-    session_count = int(profile.get("session_count") or 0) + 1
 
     updates: dict = {
-        "session_count": session_count,
         "last_active": today_iso,
         "retention_scores": retention,
         "weak_topics": weak_topics,
         "missed_findings": findings,
         "learning_velocity": velocity,
     }
+    # A session is something finished: a tutor conversation, a deck or a station. Those writes
+    # name a source, except a deck that was not cleared, which says `finished`. It counted every write once, so each tutor question was one and
+    # the beginner support meant for five sessions ended after five questions.
+    if source or finished:
+        updates["session_count"] = int(profile.get("session_count") or 0) + 1
     if checkin_done:
         updates["streak"] = new_streak
         updates["checkin_done_today"] = True

@@ -222,7 +222,7 @@ async def test_complete_without_topic_tag_writes_no_attempts(monkeypatch):
     # test is for. `source` joined the call when the Home game loop made update_profile the
     # single writer of the daily activity tally: the student did finish a deck, so it counts
     # toward a "clear N decks" quest even with nothing to bucket it under.
-    assert profile_updates == [{"xp_delta": 30, "source": "flashcards"}]
+    assert profile_updates == [{"xp_delta": 30, "source": "flashcards", "finished": True}]
 
 
 @pytest.mark.asyncio

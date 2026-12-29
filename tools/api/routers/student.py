@@ -494,8 +494,8 @@ async def flashcards_complete(
 
     # ── Feed per-topic flashcard accuracy into retention_scores (the mastery signal).
     #    A study deck is normally one topic, so this is a single write; the XP delta rides
-    #    the first retention write to avoid an extra update_profile call (and an extra
-    #    session-count increment). No topic present → keep the legacy XP-only update.
+    #    the first retention write to avoid an extra update_profile call. No topic present →
+    #    keep the legacy XP-only update.
     #    Only a card's first answer of the day counts: a card I got wrong a minute ago and
     #    now get right, its answer still on my mind, says nothing about what I will remember.
     today = app_today()
@@ -516,6 +516,7 @@ async def flashcards_complete(
     passed = sum(r.correct for r in body.results) * 100 >= DECK_PASS_MARK * len(body.results)
     whole_deck = len(body.results) >= DECK_SIZE
     practice = bool(body.results) and all(r.card_id in answered_today for r in body.results)
+    is_deck = whole_deck or not practice
     clears = bool(body.topic_key and body.level) and whole_deck and passed
     if clears and not first:
         first = {"topic": body.topic_key}
@@ -528,7 +529,7 @@ async def flashcards_complete(
             # quest. A deck whose results carry no topic_tag (reachable through the API) still
             # counts, because the student still finished it.
             await update_profile(student_id, **first, xp_delta=xp_delta,
-                                 source="flashcards" if passed and (whole_deck or not practice) else None)
+                                 source="flashcards" if passed and is_deck else None, finished=is_deck)
         except ProfileNotSaved:
             raise HTTPException(status_code=503, detail="This deck didn't save. Please try again.")
 

@@ -25,7 +25,7 @@ def _profile(**kwargs):
 def _main_update_kwargs(mock_update):
     """Return the kwargs of the db.update_profile call that persists the session fields."""
     for call in mock_update.call_args_list:
-        if "session_count" in call.kwargs:
+        if "retention_scores" in call.kwargs:
             return call.kwargs
     raise AssertionError("db.update_profile was never called with the session fields")
 
@@ -93,9 +93,34 @@ NEXT_MON = date(2026, 5, 11)
 
 
 @pytest.mark.asyncio
-async def test_update_profile_increments_session_count():
-    mock_update = await _run(_profile(), date(2026, 5, 5))
+@pytest.mark.parametrize("source", ["tutor", "flashcards", "osce"])
+async def test_a_finished_session_adds_one_to_the_count(source):
+    mock_update = await _run(_profile(), date(2026, 5, 5), source=source)
     assert _main_update_kwargs(mock_update)["session_count"] == 3
+
+
+@pytest.mark.asyncio
+async def test_a_deck_below_the_pass_mark_is_a_session_and_not_a_cleared_deck():
+    """It names no source, because it does nothing for "Clear 2 decks", but it was finished."""
+    main = _main_update_kwargs(await _run(_profile(), date(2026, 5, 5), xp_delta=20, finished=True))
+    assert main["session_count"] == 3
+    assert "daily_state" not in main
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("write", [
+    {"xp_delta": 5},                            # the points for one tutor question
+    {"role": "OA"},
+    {"xp_delta": -30},                          # a forfeit is the opposite of finishing
+    {"xp_delta": 40},                           # a quest claim
+    {"topic": "glaucoma", "score": 1.0},        # the second topic of one deck
+    {"checkin_done": True},                     # one question a day is not a session
+])
+async def test_no_other_save_counts_as_a_session(write):
+    """Every write used to add one, so five tutor questions used up the beginner support that
+    is meant to last five sessions, and staff read the inflated number as "Sessions"."""
+    mock_update = await _run(_profile(), date(2026, 5, 5), **write)
+    assert "session_count" not in _main_update_kwargs(mock_update)
 
 
 @pytest.mark.asyncio

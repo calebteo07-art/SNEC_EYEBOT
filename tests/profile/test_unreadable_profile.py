@@ -127,7 +127,8 @@ async def test_a_save_that_half_fails_stores_nothing_so_sending_it_again_pays_on
     paid = store.row["xp"] - _ROW["xp"]
     assert paid > 0
     assert store.row["coins_earned"] - _ROW["coins_earned"] == paid
-    assert store.row["session_count"] == _ROW["session_count"] + 1
+    # Counted once for a finished round, and a check-in is not one.
+    assert store.row["session_count"] == _ROW["session_count"] + ("source" in _WRITES[what])
 
 
 @pytest.mark.asyncio
