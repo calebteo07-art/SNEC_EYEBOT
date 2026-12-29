@@ -106,16 +106,20 @@ async function walk() {
   check(await p.locator(tid("home-root")).count() === 0, "walk: Home is not mounted behind it");
   const heard = () => p.locator(tid("tour-said")).textContent();
   const focus = () => p.evaluate(() => document.activeElement?.dataset.testid ?? document.activeElement?.tagName);
+  /* Said and focused in an effect, so a moment after the stop itself: up to 190 ms on a slow
+     machine. Waited for, because a check that read it at once went red on CI. */
+  const told = (words, key) => p.waitForFunction(([s, w, k]) => document.querySelector(s)?.textContent === w && document.activeElement?.dataset.testid === k,
+    [tid("tour-said"), words, key], { timeout: 4000 }).then(() => true, () => false);
   const says = () => p.locator(tid("tour-says")).innerText();
   const modal = await p.evaluate((s) => { const d = document.querySelector(s); return d.matches("dialog:modal") && !!d.getAttribute("aria-label"); }, tid("tour"));
   check(modal, "walk: it is a named modal dialog");
-  check(await heard() === stopWords(0, LINES.patients.say) && await focus() === "tour-pinhole", "walk: stop 1 is announced, with its key in focus", [await heard(), await focus()]);
+  check(await told(stopWords(0, LINES.patients.say), "tour-pinhole"), "walk: stop 1 is announced, with its key in focus", [await heard(), await focus()]);
   await press(p, "tour-pinhole");
   check(await stop(p, "patients", true) && await says() === LINES.patients.done, "walk: the pinhole makes the chart sharp, and she says what Patients is for");
   await p.waitForTimeout(700);
   check(await p.evaluate(() => getComputedStyle(document.querySelector(".tr-sharp")).opacity) === "1", "walk: the sharp chart covers the blurred one");
   await press(p, "tour-next");
-  check(await stop(p, "flashcards", false) && await heard() === stopWords(1, LINES.flashcards.say) && await focus() === "tour-answer-0", "walk: stop 2 is announced, with the first answer in focus");
+  check(await stop(p, "flashcards", false) && await told(stopWords(1, LINES.flashcards.say), "tour-answer-0"), "walk: stop 2 is announced, with the first answer in focus", [await heard(), await focus()]);
   check(await p.locator(".tr-card").innerText() === CARD.stem, "walk: the card is the deck's own");
   await press(p, "tour-answer-3");
   check(await stop(p, "flashcards", true) && await says() === LINES.flashcards.wrong, "walk: a wrong answer is met kindly");
@@ -129,11 +133,11 @@ async function walk() {
   await press(p, `tour-answer-${CARD.right}`);
   check(await stop(p, "flashcards", true) && await says() === LINES.flashcards.right, "walk: the right answer is celebrated");
   await press(p, "tour-next");
-  check(await stop(p, "tutor", false) && await heard() === stopWords(2, LINES.tutor.say) && await focus() === "tour-ask-0", "walk: stop 3 is announced, with the first question in focus");
+  check(await stop(p, "tutor", false) && await told(stopWords(2, LINES.tutor.say), "tour-ask-0"), "walk: stop 3 is announced, with the first question in focus", [await heard(), await focus()]);
   await press(p, "tour-ask-1");
   check(await stop(p, "tutor", true) && (await p.locator(".tr-board").innerText()).includes(PICKS[1].back), "walk: Iris asks one back");
   await press(p, "tour-next");
-  check(await stop(p, "turn", false) && await heard() === stopWords(3, TURNS.fatimah.say) && await focus() === "tour-go", "walk: stop 4 is announced, with the gold key in focus");
+  check(await stop(p, "turn", false) && await told(stopWords(3, TURNS.fatimah.say), "tour-go"), "walk: stop 4 is announced, with the gold key in focus", [await heard(), await focus()]);
   check(await p.locator(".tr-led").innerText().then((t) => t.endsWith("1002"), () => false), "walk: her ticket is the one she holds in the waiting room");
   check((await p.locator(tid("tour-waits")).innerText()).includes(LINES.first), "walk: it says what comes first");
   check(server.ai === 0, "walk: nothing asked the AI", server.ai);
