@@ -38,6 +38,7 @@
 */
 import { chromium } from "playwright";
 import { student, seededContext, J } from "./_mocks.mjs";
+import { covered, cut, onLaptops } from "./_laptops.mjs";
 
 const base = process.argv[2] ?? `http://127.0.0.1:${process.env.HARNESS_PORT ?? 3000}`;
 let failed = 0;
@@ -1020,6 +1021,38 @@ try {
     if (vp.width > 320) check(m.out.length === 0 && m.wide <= 0 && !!key && key.y >= 0 && key.y + key.height <= vp.height + 1, `${vp.tag}: and with the hands key on show`, `${m.out.join(",")} key ${JSON.stringify(key)}`);
     check(m.small.length === 0 && errors.length === 0, `${vp.tag}: hands targets hold, and no page error`, `${m.small.join("; ")} ${errors.join(" | ")}`);
     void net;
+    await ctx.close();
+  }
+
+  // ── 9b. A small laptop: the hands key once covered the patient's name, "Talk instead" lay
+  //    under the card's own keys, and the handover's second field below the fold. ──
+  {
+    const { ctx, page } = await boot(b, { station: HANDS, viewport: { width: 1366, height: 768 }, extra: { reducedMotion: "reduce" },
+      observe: (sent) => (sent.already_ticked.includes(1) ? [] : [1]) });
+    await page.goto(`${base}${TALK}?mode=type`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(T("consult-before"), { timeout: 30000 });
+    await onLaptops(page, async (tag) => {
+      const off = [...await cut(page, `${T("consult-before")} button`), ...await covered(page, T("talk-instead"), ".pt-card__keys")];
+      check(off.length === 0, `card ${tag}: START and "Talk instead" are both in view`, off.join(" | "));
+    });
+    await press(page, "start-key");
+    await page.waitForSelector(T("consult"), { timeout: 15000 });
+    await page.locator(T("type-field")).fill("Good morning, may I have your name and NRIC?");
+    await page.locator(T("type-field")).press("Enter");
+    await waitFloor(page, "hands");
+    await onLaptops(page, async (tag) => {
+      const off = [...await covered(page, ".pt-bar__who", ".pt-hands"), ...await cut(page, ".pt-bar__who, .pt-hands")];
+      check(off.length === 0, `hands ${tag}: the hands key is whole, clear of the patient's name`, off.join(" | "));
+    });
+    await press(page, "end-key");
+    await page.waitForSelector(T("handover"), { timeout: 8000 });
+    await onLaptops(page, async (tag) => {
+      const under = await page.evaluate(() => {
+        const keys = document.querySelector(".pt-card__keys").getBoundingClientRect().top;
+        return [...document.querySelectorAll('[data-testid="handover"] textarea')].map((e) => Math.round(e.getBoundingClientRect().bottom - keys));
+      });
+      check(under.length === 2 && under.every((y) => y <= 0), `handover ${tag}: both fields stand whole above the keys`, JSON.stringify(under));
+    });
     await ctx.close();
   }
 
