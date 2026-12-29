@@ -8,10 +8,17 @@ Usage:
 
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
+
+
+def repeated_findings(findings: list | None) -> list[str]:
+    """The findings missed more than once, most often first: the only ones anything may call
+    consistent. One miss is not a pattern."""
+    return [f for f, times in Counter(map(str, findings or [])).most_common() if times > 1]
 
 
 def summarize_gaps(profile: dict) -> str:
@@ -23,7 +30,7 @@ def summarize_gaps(profile: dict) -> str:
     """
     try:
         weak = json.loads(profile.get("weak_topics", "[]") or "[]")
-        findings = json.loads(profile.get("missed_findings", "[]") or "[]")
+        findings = repeated_findings(json.loads(profile.get("missed_findings", "[]") or "[]"))
         scores = json.loads(profile.get("retention_scores", "{}") or "{}")
     except (json.JSONDecodeError, TypeError):
         return ""

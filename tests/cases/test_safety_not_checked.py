@@ -44,6 +44,6 @@ async def test_the_trainer_is_not_told_safe_either(critical, performed, stored):
     with patch("tools.api.routers.cases.log_session", new=AsyncMock()), \
          patch("tools.api.routers.cases.log_case_completion", new=log):
         await _persist_submit(student_id="s", case={"title": "t"}, case_id="c", messages=[],
-                              score=_score(critical, performed), award=0, missed=[], passed=True,
+                              score=_score(critical, performed), award=0, gaps=([], []), passed=True,
                               coaching={}, checklist_detail=[], paid=True)
     assert log.await_args.kwargs["safe"] is stored

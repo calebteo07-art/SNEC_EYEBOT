@@ -1165,13 +1165,28 @@ def _build_checklist_detail(steps: list[dict], *, performed: set[int],
     return detail
 
 
-async def _pay_station(*, student_id: str, case: dict, score: dict, missed: list, award: int) -> bool:
+def _station_gaps(case: dict, raw_result: dict) -> tuple[list[str], list[str]]:
+    """(the parts of this station below the pass mark, the parts that cleared it), each named
+    by the station's set so that two misses in Pupil Dilation share a name.
+
+    Read off the part's score. Its feedback was searched for "miss" before, so "nothing was
+    missed" counted as a miss."""
+    role = case.get("role") or "OA"
+    where = label_for(role, case.get("topic_set") or resolve_set(role, case["topic"]))
+    gaps: tuple[list[str], list[str]] = ([], [])
+    for part in ("history", "investigations", "diagnosis", "management"):
+        held = int(raw_result.get(f"{part}_score", 0)) * 10 >= OSCE_PASS_MARK
+        gaps[held].append(f"{part} gap in {where}")
+    return gaps
+
+
+async def _pay_station(*, student_id: str, case: dict, score: dict, gaps: tuple[list, list], award: int) -> bool:
     """Store a graded station's Lumens and retention score. False if they did not land."""
     from tools.profile.update_profile import update_profile
     try:
         await update_profile(
             student_id, topic=case["topic"], score=score["score_100"] / 100,
-            new_missed_findings=missed, xp_delta=award, source="osce",
+            new_missed_findings=gaps[0], cleared_findings=gaps[1], xp_delta=award, source="osce",
         )
         return True
     except Exception:
@@ -1188,7 +1203,7 @@ async def _persist_submit(
     messages: list,
     score: dict,
     award: int,
-    missed: list,
+    gaps: tuple[list, list],
     passed: bool,
     coaching: dict,
     checklist_detail: list[dict],
@@ -1224,7 +1239,7 @@ async def _persist_submit(
     if not paid:
         # Worth one more try: the row written below records the attempt, and a passed case
         # never pays again.
-        await _pay_station(student_id=student_id, case=case, score=score, missed=missed, award=award)
+        await _pay_station(student_id=student_id, case=case, score=score, gaps=gaps, award=award)
 
     # The additive DB columns (score sub-domains, safety verdict, missed-critical,
     # coaching block) degrade gracefully until migration 011 (see db.insert_case_result).
@@ -1484,11 +1499,7 @@ async def _grade_submission(student_id: str, case_id: str, case: dict, body: Cas
     # the response (lumens_awarded). The Lumens are stored while the coach is still writing,
     # so the response can say what was really saved without the student waiting longer; every
     # other write is deferred to a BackgroundTask at the end of the handler.
-    missed: list[str] = []
-    for domain in ("history_feedback", "investigations_feedback", "diagnosis_feedback", "management_feedback"):
-        feedback = raw_result.get(domain, "")
-        if feedback and any(w in feedback.lower() for w in ("miss", "forgot", "lack", "no mention")):
-            missed.append(f"{domain.replace('_feedback', '')} gap in {case['topic']}")
+    gaps = _station_gaps(case, raw_result)
     # Difficulty-scaled, grade-scaled gross reward, then TWO guards against farming one case.
     #
     # 1. Once the case has been PASSED, it pays nothing, ever again (user-directed: "their
@@ -1522,7 +1533,7 @@ async def _grade_submission(student_id: str, case_id: str, case: dict, body: Cas
         already_passed = False
     award = 0 if already_passed else max(0, gross - prior_best)
     paying = asyncio.create_task(_pay_station(
-        student_id=student_id, case=case, score=score, missed=missed, award=award))
+        student_id=student_id, case=case, score=score, gaps=gaps, award=award))
 
     # Difficulty progression: pass at 60/100 (== 24/40).
     passed = score["score_100"] >= 60
@@ -1594,7 +1605,7 @@ async def _grade_submission(student_id: str, case_id: str, case: dict, body: Cas
         messages=messages,
         score=score,
         award=award,
-        missed=missed,
+        gaps=gaps,
         passed=passed,
         coaching={
             "highlights": coaching.highlights,

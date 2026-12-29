@@ -97,6 +97,7 @@ async def update_profile(
     topic: str | None = None,
     score: float | None = None,
     new_missed_findings: list[str] | None = None,
+    cleared_findings: list[str] | None = None,
     checkin_done: bool = False,
     role: str | None = None,
     xp_delta: int = 0,
@@ -172,19 +173,10 @@ async def update_profile(
     # Weak topics
     weak_topics = [t for t, s in retention.items() if s < WEAK_THRESHOLD]
 
-    # Missed findings — already a list from Supabase JSONB
-    findings = list(profile.get("missed_findings") or [])
-
-    def _is_near_duplicate(new: str, existing: list) -> bool:
-        new_words = set(new.lower().split())
-        return any(len(new_words & set(f.lower().split())) >= 3 for f in existing)
-
-    if new_missed_findings:
-        for f in new_missed_findings:
-            if not _is_near_duplicate(f, findings):
-                findings.append(f)
-        if len(findings) > 20:
-            findings = findings[-20:]
+    # Missed findings: the last 20, one entry a miss, so a finding's count is how often it
+    # stands there (see summarize_gaps.repeated_findings). Doing it well takes it off.
+    findings = [f for f in (profile.get("missed_findings") or []) if f not in (cleared_findings or [])]
+    findings = (findings + list(new_missed_findings or []))[-20:]
 
     velocity = _calc_velocity(old_retention, retention)
     session_count = int(profile.get("session_count") or 0) + 1

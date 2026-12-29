@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from limits import parse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 
+from tools.profile.summarize_gaps import repeated_findings
 from tools.shared.config import is_production, super_admin_email
 from tools.shared.role_scope import role_focus
 
@@ -206,7 +207,7 @@ async def _student_context_block(student_id: str, profile: dict | None = None) -
 
     scores = profile.get("retention_scores") or {}
     weak = profile.get("weak_topics") or []
-    findings = profile.get("missed_findings") or []
+    findings = repeated_findings(profile.get("missed_findings"))
 
     lines = ["## Student Profile (use to personalise your response)"]
     if role_desc:

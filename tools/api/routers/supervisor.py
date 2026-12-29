@@ -7,6 +7,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from tools.api.shared import limiter
+from tools.profile.summarize_gaps import repeated_findings
 from tools.shared import db
 from tools.shared.identity import resolve_names
 from tools.shared.jwt_utils import require_staff, CurrentUser
@@ -137,7 +138,7 @@ async def supervisor_student(student_id: str, current_user: CurrentUser = Depend
         return StudentProfileResponse(
             student_id=str(profile["student_id"]),
             weak_topics=profile.get("weak_topics") or [],
-            missed_findings=profile.get("missed_findings") or [],
+            missed_findings=repeated_findings(profile.get("missed_findings")),
             retention_scores=profile.get("retention_scores") or {},
             session_count=int(profile.get("session_count") or 0),
             streak=int(profile.get("streak") or 0),

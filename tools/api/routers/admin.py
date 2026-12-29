@@ -17,6 +17,7 @@ from tools.api.shared import limiter, _client_ip
 from tools.cases.topic_sets import SET_LABELS
 from tools.flashcards.flashcard_sets import FLASHCARD_TOPICS
 from tools.profile.get_profile import get_profile
+from tools.profile.summarize_gaps import repeated_findings
 from tools.shared import db
 from tools.shared.config import app_base_url, super_admin_email
 from tools.gamification.streak import resolve_streak
@@ -940,7 +941,7 @@ def _build_student_findings(profile: dict, sessions: list[dict], cases: list[dic
                          "text": "No virtual-patient stations attempted yet — start them on beginner cases."})
 
     weak_topics = [str(t).replace("_", " ") for t in (profile.get("weak_topics") or [])][:3]
-    missed_findings = [str(m) for m in (profile.get("missed_findings") or [])][:3]
+    missed_findings = repeated_findings(profile.get("missed_findings"))[:3]
     bits = [f"Learning velocity: {profile.get('learning_velocity', 'stable')}."]
     if weak_topics:
         bits.append("Recurring weak topics: " + ", ".join(weak_topics) + ".")
@@ -1189,7 +1190,7 @@ async def admin_student_detail(student_id: str, request: Request,
     cases = [_case_row(c) for c in case_rows]
 
     retention_scores = profile.get("retention_scores") or {}
-    missed_findings = profile.get("missed_findings") or []
+    missed_findings = repeated_findings(profile.get("missed_findings"))
 
     total_tokens = sum(s["token_count"] for s in sessions)
 
