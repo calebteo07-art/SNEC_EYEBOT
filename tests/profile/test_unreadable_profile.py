@@ -240,7 +240,7 @@ def test_a_deck_that_was_dropped_saves_nothing_so_it_can_be_sent_again(store):
 _QUEST = {"kind": "decks", "title": "Clear a deck", "target": 1, "reward_xp": 30,
           "metric": "flashcards", "progress": 1, "complete": True, "claimed": False}
 _STATE = {"activity": {"flashcards": 1, "osce": 0, "tutor": 0, "topics": {}},
-          "quests_claimed": [], "chest_claimed": False, "receipts": []}
+          "quests_claimed": [], "chest_claimed": False, "quest_topic": "", "receipts": []}
 
 
 def test_a_chest_or_quest_claim_from_an_unread_profile_writes_nothing(store):

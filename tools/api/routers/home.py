@@ -15,7 +15,7 @@ from tools.gamification.chest import boost_multiplier, roll_chest
 from tools.gamification.daily_state import read_daily_state
 from tools.gamification.leaderboard import rank_entries, would_be_rank_for
 from tools.gamification.league import TOP_DIVISION, division_name, promote_count
-from tools.gamification.quests import daily_quests, is_complete, quest_progress
+from tools.gamification.quests import daily_quests, discipline, is_complete, quest_progress, todays_topic
 from tools.profile.get_profile import get_profile
 from tools.profile.update_profile import ProfileNotSaved, change_profile, earned
 from tools.progress.get_progress import DAILY_XP_GOAL
@@ -42,13 +42,8 @@ def _activity_for_quests(state: dict, profile: dict, today) -> dict:
 def _quest_payload(profile: dict, student_id: str, today) -> tuple[list[dict], dict]:
     state = read_daily_state(profile, today)
     activity = _activity_for_quests(state, profile, today)
-    # The DISCIPLINE (OA/PSA/OT), which is what student_profiles.role holds — the account
-    # role lives elsewhere. Resolved exactly as checkin.py does, so the two features that
-    # pick a topic for a student can never pick from different pools. An absent role falls
-    # through to the shared clinical pool inside topics_for, the same as everywhere else.
-    role = str(profile.get("role") or "OA").upper()
-    quests = daily_quests(student_id, today, list(profile.get("weak_topics") or []), role,
-                          DAILY_XP_GOAL)
+    topic = todays_topic(profile, state, student_id, today)
+    quests = daily_quests(student_id, today, [topic] if topic else [], discipline(profile), DAILY_XP_GOAL)
     # `metric` is what the quest counts ("flashcards" | "topic:<key>" | "osce" | "tutor" | "xp").
     # Home's quest board reads it to know where a quest's GO key leads. Additive: nothing an
     # older client reads has moved.

@@ -22,6 +22,7 @@ from tools.gamification.chest import boost_multiplier
 from tools.gamification.daily_state import RECEIPTS_KEPT, read_daily_state, receipt_mark, record_activity
 from tools.gamification.leaderboard import weekly_tally
 from tools.gamification.league import apply_division_bonus
+from tools.gamification.quests import todays_topic
 from tools.profile.get_profile import get_profile
 from tools.shared import db
 from tools.shared.audit_log import log
@@ -142,7 +143,8 @@ async def change_profile(student_id: str, work: Callable[[dict, date], dict | No
             return profile
         state = fields.get("daily_state") or state
         fields = {**fields, "daily_state_date": today.isoformat(),
-                  "daily_state": {**state, "receipts": [*state["receipts"], mark][-RECEIPTS_KEPT:]}}
+                  "daily_state": {**state, "receipts": [*state["receipts"], mark][-RECEIPTS_KEPT:],
+                                  "quest_topic": todays_topic(profile, state, student_id, today)}}
         if "xp_week" in fields:
             # Seal the OUTGOING week before this write discards it: xp_week is ignored at the
             # boundary, not cleared, so this is the last moment last week's score exists

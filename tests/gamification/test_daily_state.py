@@ -26,7 +26,7 @@ def test_an_absent_column_reads_as_empty():
 
 def test_todays_stamp_reads_the_stored_blob():
     stored = {"activity": {"flashcards": 3, "osce": 0, "tutor": 0, "topics": {}},
-              "quests_claimed": ["adaptive"], "chest_claimed": True, "receipts": ["a1"]}
+              "quests_claimed": ["adaptive"], "chest_claimed": True, "quest_topic": "glaucoma", "receipts": ["a1"]}
     profile = {"daily_state": stored, "daily_state_date": "2026-08-04"}
     assert read_daily_state(profile, TODAY) == stored
 

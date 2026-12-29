@@ -18,6 +18,7 @@ EMPTY_STATE = {
     "activity": {"flashcards": 0, "osce": 0, "tutor": 0, "topics": {}},
     "quests_claimed": [],
     "chest_claimed": False,
+    "quest_topic": None,   # see quests.todays_topic: None is not picked yet, "" is picked none
     # Marks of the last rewards stored, so one that arrives twice is paid once. Written with the
     # balance in the same statement, and kept past midnight: a phone may resend yesterday's.
     "receipts": [],
@@ -56,6 +57,8 @@ def read_daily_state(profile: dict, today) -> dict:
     if isinstance(claimed, list):
         state["quests_claimed"] = [str(c) for c in claimed]
     state["chest_claimed"] = bool(stored.get("chest_claimed"))
+    if stored.get("quest_topic") is not None:
+        state["quest_topic"] = str(stored["quest_topic"])
     return state
 
 
