@@ -1693,8 +1693,8 @@ hold "143 WAITING", and at 1366 px wide it cut the word; at 1280 it ran onto the
 Under a 768 px screen the wall also left no patient in view at all. Up to 1400 px wide the board's
 number is smaller and its columns closer, so it reads whole, clear of the door. The signs, the chart,
 the board and the counter then close up in two steps, at 800 px tall and at 740, so the picked
-patient's face and ticket number stand clear of the counter. A window up to 1260 px wide drops the
-door, as one up to 1180 px did before. Criterion 5 now also holds at 1280×720, 1366×650 and 1280×600,
+patient's face and ticket number stand clear of the counter, and the ticket clear of their mouth. A
+window up to 1260 px wide drops the door, as one up to 1180 px did before. Criterion 5 now also holds at 1280×720, 1366×650 and 1280×600,
 the last two being what a browser's own bars leave of a small laptop.
 
 ## Daily check-in (`/checkin`), "Tap in at the Iris Line" Phase 5 — LOCKED 2026-12-15

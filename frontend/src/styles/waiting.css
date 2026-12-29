@@ -829,7 +829,9 @@
   .wr-sign__plate { min-height: 42px; }
   .wr-chart__head { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--ct-space-4); width: 0; min-width: 100%; min-height: 38px; }
   .wr-chart__body { grid-template-columns: minmax(0, 1fr) 180px minmax(0, 1fr); column-gap: var(--ct-space-4); }
-  .wr-pick { height: 240px; }
+  /* The ticket drops as the seat shortens, so it stays off the patient's mouth. */
+  .wr-pick { height: 246px; }
+  .wr-ticket { bottom: 4px; }
 }
 @media (max-height: 740px) and (min-width: 701px) and (pointer: fine) {
   .wr-signs__track { padding-block: 12px 4px; }

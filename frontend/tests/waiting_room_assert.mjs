@@ -386,9 +386,11 @@ try {
       const p = await page.evaluate(() => {
         const seat = document.querySelector('[data-testid="seat"][data-picked]'), top = document.querySelector('[data-testid="counter"]').getBoundingClientRect().top;
         const low = (e) => Math.round(e.getBoundingClientRect().bottom - top);
-        return { eyes: [...seat.querySelectorAll(".pt-pt__eye")].map(low), num: low(seat.querySelector(".wr-ticket__num")) };
+        const mouth = seat.querySelector(".pt-pt__mouth").getBoundingClientRect().bottom, own = seat.querySelector(".wr-ticket").getBoundingClientRect().top;
+        return { face: low(seat.querySelector(".pt-pt__mouth")), num: low(seat.querySelector(".wr-ticket__num")), mouth: Math.round(mouth - own) };
       });
-      check(p.eyes.length === 2 && [...p.eyes, p.num].every((y) => y <= 0), `full clinic ${at}: the picked patient's face and number are clear of the counter`, JSON.stringify(p));
+      check(p.face <= 0 && p.num <= 0, `full clinic ${at}: the picked patient's face and number are clear of the counter`, JSON.stringify(p));
+      check(p.mouth <= -6, `full clinic ${at}: and their own ticket stands clear of their mouth`, JSON.stringify(p));
     });
     await ctx.close();
   }
