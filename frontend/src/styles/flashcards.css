@@ -409,7 +409,18 @@
   white-space: nowrap;
 }
 .fc-tag--topic { display: block; min-width: 0; overflow: hidden; line-height: 24px; text-overflow: ellipsis; }
-.fc-tag--multi { background: var(--ct-lumen-100); color: var(--ct-lumen-900); }
+/* On a narrow board the topic is readable or it is not there. SELECT ALL takes the place of the
+   count, which the ten bulbs above already show. */
+.fc-board__in { container-type: inline-size; }
+@container (max-width: 480px) {
+  .fc-tag { min-height: 24px; padding: 0 10px; font-size: var(--ct-size-12); }
+  .fc-tag--topic { line-height: 20px; }
+  .fc-board__top:has(.fc-tag--multi) .fc-tag--count { display: none; }
+}
+@container (max-width: 300px) {
+  .fc-board__top:has(.fc-tag--multi) .fc-tag--topic { display: none; }
+}
+.fc-tag--multi { flex: none; background: var(--ct-lumen-100); color: var(--ct-lumen-900); }
 .fc-tag--count { flex: none; background: var(--ct-white); color: var(--ct-ink-900); font-family: var(--ct-font-code); letter-spacing: 0; font-variant-numeric: tabular-nums slashed-zero; }
 .fc-stake {
   flex: none;
@@ -518,6 +529,10 @@
 .fc-opt[data-verdict="right"] .fc-lamp { background: linear-gradient(in oklab to bottom, var(--ct-success-50), var(--ct-success-100)); color: var(--ct-success-900); }
 .fc-opt[data-verdict="wrong"] { --opt-hi: var(--ct-danger-600); --opt-lo: var(--ct-danger-700); --opt-lip: var(--ct-danger-900); --opt-ink: var(--ct-white); box-shadow: 0 0 0 var(--gm-out) var(--gm-ink); }
 .fc-opt[data-verdict="wrong"] .fc-lamp { background: linear-gradient(in oklab to bottom, var(--ct-danger-50), var(--ct-danger-100)); color: var(--ct-danger-900); }
+/* Marked, the keys close up, so all four sit above NEXT with my own wrong one among them. */
+.fc-opt:is([data-verdict="right"], [data-verdict="wrong"]) .fc-opt__face { min-height: min(var(--fc-key, 76px), 60px); }
+.fc-opt[data-verdict="wrong"],
+.fc-verdict { scroll-margin-block: var(--ct-space-2); }
 .fc-opt[data-verdict="other"] { --opt-hi: var(--fc-plate-hi); --opt-lo: var(--fc-plate); --opt-lip: var(--gm-ink); }
 .fc-opt[data-verdict="other"] .fc-opt__face { min-height: 40px; padding-block: var(--ct-space-1); color: var(--ct-brand-200); font-size: var(--ct-size-16); transform: translateY(var(--opt-lift)); }
 .fc-opt[data-verdict="other"] .fc-lamp { width: 30px; height: 30px; font-size: var(--ct-size-14); }
@@ -909,14 +924,21 @@
     grid-template-columns: auto auto minmax(0, 1fr);
     grid-template-rows: auto max-content max-content minmax(59px, 1fr);
     gap: var(--ct-space-3);
-    margin-inline: calc(var(--ct-space-2) * -1);
-    padding: 0 var(--ct-space-2) var(--ct-space-3);
+    /* The headroom at the top is the burst word's: it stands above the sign's edge, and this
+       box clips whatever leaves it. */
+    margin: calc(var(--ct-space-4) * -1) calc(var(--ct-space-2) * -1) 0;
+    padding: var(--ct-space-4) var(--ct-space-2) var(--ct-space-3);
     overflow: hidden auto;
     overscroll-behavior: contain;
     /* Focus and scroll-into-view stop above the sticky gold key, not under it. */
     scroll-padding-bottom: calc(59px + var(--ct-space-3));
   }
   .fc-round .fc-board { max-height: none; }
+  .fc-sign .fc-sign__burst { top: -11px; padding-block: 2px; }
+  /* A short phone has room for the verdict and one key: mine, when it was wrong. No transition,
+     because reduced motion gives every property a 0.01 ms one and the row would be measured
+     (Round.tsx scrolls to it) before it had moved. */
+  .fc-opt[data-verdict="wrong"] { order: -1; transition-property: none; }
   /* A single-answer card has no gold key until it is answered: no row is held for one. */
   .fc-round:not(:has(.fc-foot .gm-key)) { grid-template-rows: auto max-content max-content 0; }
   .fc-host { display: none; }
@@ -976,6 +998,20 @@
   .fc-call .fc-board { grid-column: 1; grid-row: 2; align-self: start; margin-top: var(--ct-space-3); }
   .fc-call .fc-foot { grid-column: 1; grid-row: 3; flex-direction: column; align-items: stretch; }
   .fc-score { font-size: var(--ct-size-44); }
+}
+/* A phone with its browser's bars showing: the verdict and what it paid share a line, so the
+   answer it is about still fits under the explanation. */
+@media (max-width: 700px) and (min-height: 521px) and (max-height: 700px) {
+  .fc-round .fc-board { padding-block: var(--ct-space-4) var(--ct-space-3); }
+  .fc-round .fc-board__in:has(.fc-paid) { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px var(--ct-space-3); }
+  .fc-round .fc-paid { display: contents; }
+  .fc-round .fc-board__in:has(.fc-paid) > :not(.fc-verdict),
+  .fc-round .fc-paid small { flex: 1 0 100%; max-width: 100%; text-align: center; }
+}
+/* The smallest phone inside its browser: a miss says what I got wrong before it says why the
+   combo went, which the sign shows anyway. */
+@media (max-width: 700px) and (min-height: 521px) and (max-height: 580px) {
+  .fc-round .fc-board__in:has(.fc-verdict[data-verdict="wrong"]) :is(.fc-paid small, .fc-why__label) { display: none; }
 }
 /* A tablet has the room for the laptop's type. */
 @media (pointer: coarse) and (orientation: portrait) and (min-width: 700px) {

@@ -45,7 +45,7 @@ export function sessionBonus(accuracy: number): number {
 
 /** Game-phrased combo callout for the loud gamification popup (ricoe B3). Returns
  *  null below the first multiplier tier (combo < 2); escalates with the streak and
- *  the top phrase repeats past the ×4 cap. Kept in one place so the burst word and the
+ *  the top phrase repeats past the ×3 cap. Kept in one place so the burst word and the
  *  multiplier can never disagree with comboMultiplier. */
 export function comboCallout(combo: number): { word: string; sub: string } | null {
   if (combo >= 10) return { word: "GODLIKE", sub: `${combo} in a row` };

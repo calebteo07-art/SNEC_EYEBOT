@@ -25,7 +25,7 @@
 import assert from "node:assert";
 import { chromium } from "playwright";
 import { seededContext, student } from "./_mocks.mjs";
-import { installFlash, openRack, start } from "./_flash_fixtures.mjs";
+import { TOPICS, answer, deck, installFlash, next, openRack, start } from "./_flash_fixtures.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const b = await chromium.launch();
@@ -159,6 +159,83 @@ await check("locking submits exactly the visible selection", async () => {
 });
 
 await ctx.close();
+
+/* 4. A verdict I can see. After a wrong pick-all my own wrong answer was the last row, and it
+   sat under NEXT on a laptop and on a phone, so the one thing the miss had to teach was the
+   one thing hidden. On the same rounds: the topic chip shrank to "N..." beside SELECT ALL, and
+   the burst word was cut off by the top edge of the scrolling round. */
+const PRESBYOPIA = {
+  ...MULTI_CARD[0], card_id: "m2", topic_tag: "distance_visual_acuity",
+  stem: "Select ALL findings consistent with simple presbyopia.",
+  options: ["Reduced near vision that improves with a reading add", "Normal distance vision", "Onset around the 40s-50s", "Sudden painful loss of vision"],
+  explanation: "Presbyopia gives reduced near vision corrected by a reading add, normal distance vision, and onset in the 40s-50s. Sudden painful vision loss is NOT presbyopia.",
+};
+for (const [vp, touch] of [[[1440, 900], false], [[1366, 768], false], [[820, 1180], true], [[390, 844], true], [[390, 664], true], [[360, 612], true], [[375, 553], true], [[844, 390], true], [[667, 375], true]]) {
+  const size = vp.join("x");
+  const c = await seededContext(b, base, student, { width: vp[0], height: vp[1] }, { reducedMotion: "reduce", ...(touch ? { hasTouch: true, isMobile: true } : {}) });
+  await installFlash(c, { cards: [...deck(2), PRESBYOPIA, ...deck(1, { card_id: "z1" }, { long: true })] });
+  const p = await openRack(c, base);
+  await start(p);
+  await answer(p, 0);
+  await next(p);
+  await answer(p, 0);
+
+  await check(`${size}: the burst word is whole`, async () => {
+    const cut = await p.evaluate(() => {
+      const el = document.querySelector('[data-testid="flash-burst"]');
+      const r = el.getBoundingClientRect();
+      for (let a = el.parentElement; a; a = a.parentElement) {
+        if (getComputedStyle(a).overflowY === "visible") continue;
+        const z = a.getBoundingClientRect();
+        if (r.top < z.top - 0.5 || r.left < z.left - 0.5 || r.right > z.right + 0.5) return `${el.textContent} loses ${Math.round(z.top - r.top)} px to ${a.className}`;
+      }
+      return "";
+    });
+    assert.strictEqual(cut, "");
+  });
+  await next(p);
+  await p.waitForSelector('[data-testid="flash-multi"]', { timeout: 8000 });
+  if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}fc-${size}-ask.png` });
+
+  // Whole, or enough of it to know which topic it is, or not there: never "N...".
+  await check(`${size}: every topic's name is readable beside SELECT ALL`, async () => {
+    const short = await p.evaluate((labels) => {
+      const el = document.querySelector(".fc-tag--topic");
+      const was = el.textContent;
+      const out = labels.filter((l) => { el.textContent = l; return el.clientWidth && el.clientWidth < Math.min(el.scrollWidth, 120); });
+      el.textContent = was;
+      return out;
+    }, TOPICS.map((t) => t.label));
+    assert.deepStrictEqual(short, []);
+  });
+
+  for (const i of [0, 1, 3]) await p.locator('[data-testid="flash-option"]').nth(i).click();
+  await p.locator('[data-testid="flash-lock"]:not([disabled])').click({ force: true });
+  await p.waitForSelector('[data-testid="flash-advance"]:not([disabled])', { timeout: 10000 });
+  await p.waitForTimeout(500);
+  if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}fc-${size}-miss.png` });
+  await check(`${size}: my own wrong answer is on screen, clear of NEXT`, async () => {
+    const hidden = await p.evaluate(() => {
+      const out = [];
+      for (const el of document.querySelectorAll('.fc-opt[data-verdict="wrong"] .fc-opt__face, .fc-verdict')) {
+        const r = el.getBoundingClientRect();
+        // The row is there if its top, its middle and its bottom are what a finger would hit.
+        for (const y of [r.top + 6, r.top + r.height / 2, r.bottom - 6]) {
+          const hit = document.elementFromPoint(r.left + r.width / 2, y);
+          if (!hit || !el.contains(hit)) out.push(`${el.className} at ${Math.round(y)}: ${hit?.className ?? "off screen"}`);
+        }
+      }
+      return out;
+    });
+    assert.deepStrictEqual(hidden, []);
+  });
+  await next(p);
+  await check(`${size}: the next card starts from its top`, async () => {
+    await p.waitForSelector('[data-testid="flash-round"][data-phase="ask"]', { timeout: 8000 });
+    assert.strictEqual(await p.evaluate(() => document.querySelector(".fc-round").scrollTop), 0);
+  });
+  await c.close();
+}
 await b.close();
 
 if (failures) {

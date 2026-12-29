@@ -109,6 +109,16 @@ function Card({ s, card, dispatch, topic, combo, frozen, reasonNote, onReason }:
     const t = setTimeout(() => setFace("back"), FLIP_MS);
     return () => clearTimeout(t);
   }, [verdict]);
+  // A card starts from its top, however far down the last one was read.
+  useEffect(() => { boardRef.current?.closest(".fc-round")?.scrollTo(0, 0); }, []);
+  // While the board is edge-on, bring what it turned up into view: my own wrong answer, then
+  // the verdict, which wins when a short phone has no room for both.
+  useEffect(() => {
+    if (face !== "back") return;
+    boardRef.current?.closest(".fc-round")?.scrollTo(0, 0);
+    boardRef.current?.parentElement?.querySelector('.fc-opt[data-verdict="wrong"]')?.scrollIntoView({ block: "nearest" });
+    boardRef.current?.querySelector(".fc-verdict")?.scrollIntoView({ block: "nearest" });
+  }, [face]);
   useEffect(() => {
     if (face !== "back") return;
     const t = setTimeout(() => setReady(true), SETTLE_MS);
