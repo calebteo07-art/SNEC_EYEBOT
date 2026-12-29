@@ -76,7 +76,9 @@ function ArrowRight({ size = 14 }: { size?: number }) {
 const TOO_MANY = "Too many tries in a minute. Wait a minute, then try again.";
 
 /* ── OnboardingScreen ─────────────────────────────────────── */
-export function OnboardingScreen() {
+/** `fonts`: the classes that name the faces this screen draws, declared by its page so that the
+ *  page's HTML preloads them. */
+export function OnboardingScreen({ fonts }: { fonts: string }) {
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
   const { login, setMustChangePassword, user, checkFailed } = useAuth();
@@ -185,7 +187,7 @@ export function OnboardingScreen() {
 
   /* ── Render ───────────────────────────────────────────── */
   return (
-    <div className="screen-login" style={{ position: "fixed", inset: 0, display: "flex", alignItems: "center", overflow: "hidden", background: "#FFFFFF" }}>
+    <div className={`screen-login ${fonts}`} style={{ position: "fixed", inset: 0, display: "flex", alignItems: "center", overflow: "hidden", background: "#FFFFFF" }}>
       {/* Pure white field; the iris disc floats on the right. */}
       <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: "#FFFFFF" }} />
       {/* The Gaze, made real — a living macro photograph that watches you */}

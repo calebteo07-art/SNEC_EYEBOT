@@ -10,7 +10,9 @@
  *   - every face layout.tsx declares is a .woff2 in src/fonts with its licence beside it, and
  *     its variable is on <html>;
  *   - the three families that came from Google keep the weights declared there, one rule per
- *     weight, so a weight outside the list draws as it always did.
+ *     weight, so a weight outside the list draws as it always did;
+ *   - only sign-in preloads: the two faces it draws, declared by its own page. The root layout is
+ *     every route's, so a preload there makes a game screen fetch a face it never draws.
  *
  * Run: node frontend/tests/fonts_local_logic.mjs */
 import assert from "node:assert";
@@ -19,6 +21,7 @@ import path from "node:path";
 
 const FE = path.resolve(import.meta.dirname, "..");
 const LAYOUT = path.join(FE, "src/app/layout.tsx");
+const SIGN_IN = path.join(FE, "src/app/(auth)/page.tsx");
 const FONTS = path.join(FE, "src/fonts");
 const walk = (dir) => readdirSync(dir).flatMap((f) => {
   const p = path.join(dir, f);
@@ -37,21 +40,25 @@ for (const f of [...walk(path.join(FE, "src")), ...walk(path.join(FE, "scripts")
 }
 
 /* 2. Every declared face is here, with its licence. */
-const layout = read(LAYOUT);
-const faces = [...layout.matchAll(/const\s+(\w+)\s*=\s*localFont\(\{([\s\S]*?)\n\}\);/g)].map(([, name, body]) => ({
-  name,
-  files: [...new Set([...body.matchAll(/["'](\.\.\/fonts\/[^"']+)["']/g)].map((m) => m[1]))],
+const layout = read(LAYOUT), signIn = read(SIGN_IN);
+const facesIn = (file, text) => [...text.matchAll(/const\s+(\w+)\s*=\s*localFont\(\{([\s\S]*?)\n\}\);/g)].map(([, name, body]) => ({
+  name, file, text,
+  preload: !/preload:\s*false/.test(body),
+  files: [...new Set([...body.matchAll(/["']((?:\.\.\/)+fonts\/[^"']+)["']/g)].map((m) => m[1]))],
   weights: [...body.matchAll(/weight:\s*["']([\d ]+)["']/g)].map((m) => m[1]),
   variable: body.match(/variable:\s*["'](--[\w-]+)["']/)?.[1],
 }));
-assert.strictEqual(faces.length, layout.match(/localFont\(/g)?.length, "this check no longer reads every localFont() call in layout.tsx");
-const html = layout.match(/<html\b[^>]*?className=\{`([^`]*)`\}/)?.[1] ?? "";
+const faces = [...facesIn(LAYOUT, layout), ...facesIn(SIGN_IN, signIn)];
+const declaring = walk(path.join(FE, "src")).filter((f) => /\.tsx?$/.test(f) && read(f).includes("localFont("));
+assert.deepStrictEqual(declaring.sort(), [LAYOUT, SIGN_IN].sort(), "a font is declared by the root layout or by sign-in's page, and nowhere else");
+assert.strictEqual(faces.length, (layout + signIn).match(/localFont\(/g)?.length, "this check no longer reads every localFont() call");
+const worn = { [LAYOUT]: layout.match(/<html\b[^>]*?className=\{`([^`]*)`\}/)?.[1] ?? "", [SIGN_IN]: signIn.match(/<OnboardingScreen fonts=\{`([^`]*)`\}/)?.[1] ?? "" };
 const licences = readdirSync(FONTS).filter((f) => f.endsWith(".OFL.txt"));
 for (const face of faces) {
   assert.ok(face.files.length > 0, `${face.name} names no file`);
-  assert.ok(face.variable && html.includes("${" + face.name + ".variable}"), `${face.name}.variable is not on <html>`);
+  assert.ok(face.variable && worn[face.file].includes("${" + face.name + ".variable}"), `${face.name}.variable is not on ${face.file === LAYOUT ? "<html>" : "sign-in"}`);
   for (const p of face.files) {
-    const file = path.resolve(path.dirname(LAYOUT), p);
+    const file = path.resolve(path.dirname(face.file), p);
     assert.ok(path.dirname(file) === FONTS && existsSync(file), `${face.name}: ${p} is not a file in src/fonts`);
     assert.strictEqual(readFileSync(file).subarray(0, 4).toString("latin1"), "wOF2", `${face.name}: ${p} is not a WOFF2 file`);
     /* A file's family is its name up to `latin` or `wght`; its licence's copyright names it. */
@@ -67,7 +74,18 @@ for (const face of faces) {
 for (const [variable, weights] of Object.entries({
   "--font-sans-src": ["100 900"], "--font-mono-src": ["400", "500"], "--font-outfit": ["300", "400", "500", "600"],
 })) {
-  assert.deepStrictEqual(faces.find((f) => f.variable === variable)?.weights, weights, `${variable} must keep the weights ${weights.join(", ")}`);
+  const copies = faces.filter((f) => f.variable === variable);
+  assert.ok(copies.length > 0, `${variable} is declared`);
+  for (const f of copies) assert.deepStrictEqual(f.weights, weights, `${variable} must keep the weights ${weights.join(", ")}`);
+}
+
+/* 4. Only sign-in preloads, and a family declared twice has one name, so its page's copy is the
+   one used there and the text never changes face. */
+assert.deepStrictEqual(faces.filter((f) => f.file === LAYOUT && f.preload).map((f) => f.name), [], "the root layout preloads nothing");
+assert.deepStrictEqual(faces.filter((f) => f.file === SIGN_IN && f.preload).map((f) => f.name).sort(), ["inter", "outfit"], "sign-in preloads the two faces it draws");
+for (const f of faces.filter((x) => x.file === SIGN_IN)) {
+  const root = faces.find((x) => x.file === LAYOUT && x.variable === f.variable);
+  if (root) assert.deepStrictEqual([root.name, root.weights, root.files.map((p) => path.basename(p))], [f.name, f.weights, f.files.map((p) => path.basename(p))], `${f.name} is the same face in both places`);
 }
 
 console.log(`fonts_local_logic: all assertions passed (${faces.length} faces)`);
