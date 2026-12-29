@@ -85,6 +85,11 @@ const look = (page, scope) => page.evaluate((sel) => {
       }
       return out;
     }).map((e) => e.innerText.replace(/\s+/g, " ")),
+    // A panel's door keeps its whole sign inside the picture.
+    signCut: [...root.querySelectorAll(":is(.lc-card__art, .lc-slip__art) .lc-door__sign")].filter(seen).filter((e) => {
+      const s = e.getBoundingClientRect(), a = e.closest(".lc-card__art, .lc-slip__art").getBoundingClientRect();
+      return s.top < a.top || s.left < a.left || s.right > a.right;
+    }).length,
     overflow: document.documentElement.scrollWidth - innerWidth,
     loops: document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getTiming().iterations === Infinity).length,
   };
@@ -299,6 +304,7 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     try { await ready(page, T(st.id)); } catch { bad(`${at}: never appeared (${(await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 160)})`); await ctx.close(); continue; }
     const s = await look(page, T(st.id));
     check(s.spilt.length === 0, `${at}: every key, pill and plate holds its words`, s.spilt.join(" | "));
+    check(s.signCut === 0, `${at}: the door's sign is whole`);
     check(s.golds === st.golds, `${at}: ${st.golds} gold key${st.golds === 1 ? "" : "s"} on screen`, String(s.golds));
     check(st.below?.includes(size) || s.keyInView, `${at}: its key is in view without scrolling`);
     check(s.overflow <= 0 && s.loops === 0, `${at}: no overflow, no loops with reduced motion`, `${s.overflow} ${s.loops}`);

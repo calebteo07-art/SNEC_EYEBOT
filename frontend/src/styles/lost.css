@@ -408,7 +408,7 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* ── Signal lost: a pill in the HUD's own row, or a strip above a page that has no HUD. ── */
 .gm-pill.lc-signal { gap: 9px; margin-left: 0; padding-left: 12px; }
 @media (max-width: 340px) {
-  .gm-pill.lc-signal { gap: 6px; padding-left: 8px; }
+  .gm-pill.lc-signal { gap: 6px; padding-left: 8px; font-size: var(--ct-size-16); }
 }
 .lc-signal__bars { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--ct-ink-300); stroke-width: 3.6; stroke-linecap: round; }
 .lc-signal__bars .x { stroke: color-mix(in oklch, var(--ct-danger-500) 80%, var(--ct-white)); }
@@ -509,6 +509,7 @@ a.lc-door { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* A short phone: the card's scene gives way first, so its key stays on the glass. */
 @media (pointer: coarse) and (orientation: portrait) and (max-height: 700px) {
   .lc-card__art { --fl: 18px; --ph: 12px; --iw: 76px; --u: 5.4px; height: 146px; }
+  .lc-card__art .lc-door { --fh: 15.2em; } /* shorter, so its sign stays under the card's edge */
   .lc-card .lc-say { gap: 6px; padding: 12px 12px 16px; }
   .lc-card .lc-keys { margin-top: 2px; }
   .lc-stage { min-height: calc(100dvh - 210px); }
