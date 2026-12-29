@@ -4,6 +4,8 @@ Ranked, top first. Every item and every epic phase names the check that proves i
 done. Mark an item `blocked: <why>` instead of deleting it; move finished work to the
 journal. Epics ship one phase per run, and every phase works on its own.
 
+**In hand since 2026-12-29 18:45 UTC: the merge of `competition` (63 commits ahead, tip `f3dc092`, green; 32 files conflict).** Another run may take it after 2026-12-30 03:00 UTC if no merge commit has landed; until then, an overlapping run picks nothing that touches flashcards, the tour, fonts or the shell.
+
 1. **Epic: the memory engine.** Phase 1 (2026-12-21): `tools/flashcards/fsrs.py` is
    FSRS-6, exact against the reference. Phase 2 (2026-12-21): deck completion schedules
    with it when `FLASHCARD_SCHEDULER=fsrs`; default off, migration 020 written and not
