@@ -99,6 +99,8 @@ const RAW = /boom_internal|TypeError|undefined|null|Cannot read|is not a functio
 const ready = async (page, sel) => {
   await page.waitForSelector(sel, { timeout: 30000 });
   await page.evaluate(() => document.fonts.ready);
+  // Iris and her torch come in together once her picture has decoded, however busy the machine is.
+  await page.waitForFunction(() => !document.querySelector(".lc-iris:not([data-there])"), null, { timeout: 15000 }).catch(() => {});
   if (wide) await page.evaluate(() => {
     const all = [...document.body.querySelectorAll("*")].filter((e) => e.style).map((e) => { const c = getComputedStyle(e); return [e, (parseFloat(c.letterSpacing) || 0) + parseFloat(c.fontSize) * 0.02]; });
     for (const [e, px] of all) e.style.letterSpacing = `${px}px`;
