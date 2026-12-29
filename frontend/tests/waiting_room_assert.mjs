@@ -351,9 +351,9 @@ try {
     check(m.wide <= 0, `${vp.tag}: nothing overflows sideways`, String(m.wide));
     check(m.small.length === 0, `${vp.tag}: every target is 44px or more`, m.small.join("; "));
     const far = m.leads.filter((l) => l.off > 2);
-    if (vp.coarse && vp.width > vp.height && vp.width <= 700) check(!(await page.locator(T("chart-leads")).isVisible()), `${vp.tag}: with the eye above its labels, no line is drawn across them`);
+    if (vp.coarse && vp.width > vp.height && vp.width <= 780) check(!(await page.locator(T("chart-leads")).isVisible()), `${vp.tag}: with the eye above its labels, no line is drawn across them`);
     else check(m.leads.length === 6 && far.length === 0, `${vp.tag}: every leader line ends on its part`, JSON.stringify(m.leads.map((l) => [l.id, Math.round(l.off)])));
-    check(/eye-atlas-plate-00/.test(m.plate.src) && m.plate.loaded && m.plate.w >= 80, `${vp.tag}: the chart is the old atlas plate, loaded`, JSON.stringify(m.plate));
+    check(/eye-atlas-plate-00/.test(m.plate.src) && m.plate.loaded && m.plate.w >= (vp.width > 340 ? 100 : 80), `${vp.tag}: the chart is the old atlas plate, loaded and big enough to read`, JSON.stringify(m.plate));
     const off = m.pins.filter((q) => q.off > 2);
     check(off.length === 0, `${vp.tag}: each pin sits where the old atlas put it`, JSON.stringify(m.pins.map((q) => [q.id, Math.round(q.off)])));
     // Home's room is its lobby and chest; the rail's and the HUD's icons also live in brand/home.
