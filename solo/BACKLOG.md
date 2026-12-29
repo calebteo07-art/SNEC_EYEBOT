@@ -4,8 +4,6 @@ Ranked, top first. Every item and every epic phase names the check that proves i
 done. Mark an item `blocked: <why>` instead of deleting it; move finished work to the
 journal. Epics ship one phase per run, and every phase works on its own.
 
-**In hand since 2026-12-29 18:45 UTC: the merge of `competition` (63 commits ahead, tip `f3dc092`, green; 32 files conflict).** Another run may take it after 2026-12-30 03:00 UTC if no merge commit has landed; until then, an overlapping run picks nothing that touches flashcards, the tour, fonts or the shell.
-
 1. **Epic: the memory engine.** Phase 1 (2026-12-21): `tools/flashcards/fsrs.py` is
    FSRS-6, exact against the reference. Phase 2 (2026-12-21): deck completion schedules
    with it when `FLASHCARD_SCHEDULER=fsrs`; default off, migration 020 written and not
@@ -33,6 +31,29 @@ journal. Epics ship one phase per run, and every phase works on its own.
    96% of the cards met and loses 14 to 50 points over the whole bank at every line up to
    300 (journal). Decided: the deck pick does not say "review first".
    The epic rests here: what is left needs real review history.
+   Merged with `competition` on 2026-12-30: the review round, its count and its scheduling
+   rules are `competition`'s now (`tools/flashcards/review.py`, `GET /api/flashcards/due`,
+   cards planned from their own rows and moved only when due). Mine behind it: the forecast
+   endpoint, FSRS under the flag through the same read and the same gate, the term tool.
+   On the poster the forecast says a recall and a week and counts nothing to review (lock
+   amendment 2026-12-30). What that left:
+   - The term tool still measures `forecast.review_order`, an order the app no longer
+     serves (`term.py` lines near 73 and 148, and the docstrings in `forecast.py`). Make
+     its "weakest" order `review.review_order`, re-run phases 7 and 8, and say what moved.
+     Check: `test_term.py` holds the tool's order to the round's own function.
+   - `competition` puts the review mix up as tonight's deck from one due card. Phase 8
+     measured that holding new decks for a waiting pile costs 14 to 50 points over the bank,
+     and one due card makes a round of one review and nine new cards. A note for Caleb is
+     in the journal (2026-12-30); it is his rule, so nothing changes here.
+   - The forecast's response carries fields no screen reads now (`slipping`, `estimated`,
+     `days[].slipping`, `topics`, `next`, and the read of card text for `next`). Either a
+     screen uses them (a "what goes next" list is the charter's first line) or they go.
+   - Lock criteria 19 to 21 of the 2026-12-21 amendment still describe "14+ slipped" and
+     the ten-slipped rule; the 2026-12-30 amendment withdraws them in a paragraph above.
+     Rewrite the three in place.
+   - `POST /api/flashcards/complete` reads every card id of a deck in one query, so an id
+     that is no UUID fails the deck with 503 (`competition`'s behaviour; the page sends
+     only ids the server gave it). My normalising of ids went with the merge.
    - Open, unranked: the result leans on FSRS's long tail for a card met once. If review
      history ever exists, check how much of a once-seen card is left after 100 days before
      trusting it.
@@ -87,6 +108,23 @@ journal. Epics ship one phase per run, and every phase works on its own.
      - The palette is the last thing drawn in `--surface`, `--hairline` and `--ink-2` on a
        game screen: its plate is the old shell's white card over the arcade. Its face was
        fixed on 2026-12-22; its look needs concepts and a lock.
+   - Merged 2026-12-30: `lost.css` ("After hours", 47 kB raw) and `password.css` (4 kB)
+     are on every route, since any screen can draw them: every route's CSS is about 43 kB
+     raw heavier than on 2026-12-29 (`/homepage` 110.7 to 154.0, the sign-in 90.3 to 133.3).
+     Most of `lost.css` is the 404's corridor and the crash screen, drawn on almost no
+     visit. Split what an error boundary draws (its own chunk, as the tour and the ceremony
+     bring theirs) from the small slips that live screens draw (`DoorSlip`, the signal pill).
+     Check: `/homepage` CSS under 125 kB raw, and `lost_assert` green on the same build.
+   - The tour's chunk imports `tour.css` and `patients.css` itself, and `(lost)/admin`
+     imports the staff room's seven (`route_styles_logic.mjs` part 0 and part 2). The next
+     merge: any new component of `competition`'s that draws another screen's parts needs
+     the same, and the test names the route.
+   - `EyeconStudio.tsx` writes `aurora-api-error--page`, a class whose rule I deleted on
+     2026-12-22: the studio's failed-load notice has lost its width and margin. And
+     `aurora/components/StatCard.tsx` is imported by nothing.
+   - `GET /api/cases/{id}/checklist` calls the blocking checklist reader on the event loop
+     and answers 500 when the read fails (`cases.py` near 748; the same on `competition`,
+     and no screen calls the route). Thread it under a timeout and answer 503, or delete it.
    - `ApiErrorNotice` is drawn by the studio alone, and its rules load on every route
      (about 1 kB, in `aurora.css`). Move them to `styles/studio.css`.
      Check: `route_styles_assert.mjs` finds no `.aurora-api-error` rule on Home (read the class in `ApiErrorNotice.tsx` first).

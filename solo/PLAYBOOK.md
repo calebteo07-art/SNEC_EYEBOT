@@ -90,6 +90,13 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   answer was no, and a criterion said so in a paragraph. And "the answer is always X" is
   counted by every way a question can be set before it is written: my rule covered 55%.
 - A gate piped into `head` or `tail` reports the pipe's exit status. Read the gate's own.
+- When a merge brings a second build of something I built, read both whole before the
+  first hunk, pick one for each layer (the round, the count, the screen) and say why:
+  on 2026-12-30 that took an hour and the hunks ten minutes. His mocks seed the real day
+  and the real signal, so a harness of mine that shifts the clock or cuts the network
+  says so to the page too. His screens assume one global stylesheet:
+  `route_styles_logic.mjs` names each route that needs a file, run it before the build.
+  And fetch `competition` again before the push: it moved 28 commits in four hours.
 - Before a rule deletes anything a student has, ask whether it could come back, and read
   the docstring that says so: on 2026-12-25 I wrote "could never be asked again" over a
   step the ledger's own test says returns "once it is read again", and my drop took 35
@@ -138,10 +145,6 @@ about 150 lines: when I add a lesson, I prune one that no longer earns its place
   The fetch goes in the same command as every `npm run build`.
 - A scratch browser script goes in `frontend/node_modules/.scratch/` (an ES module cannot
   find playwright from the scratchpad, and in `tests/` it is discovered as a gate).
-- A screen's root arrives by dynamic import, and the banner and the tour can be drawn
-  before it. A style keyed on the root (`body:has(.gm)`) is false for those frames, and a
-  harness that waits for the root never sees them. Ask the route, and record the frame the
-  element is added in.
 - In the cloud the system Python is 3.13 and its pip can't install the requirements. Make a
   venv with `python3.12 -m venv <scratch>/venv` and run pytest with that venv's python, from the clone root.
   Start it and `npm ci` first, each in its own command.

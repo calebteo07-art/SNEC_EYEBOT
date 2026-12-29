@@ -2,6 +2,96 @@
 
 Newest first. One entry per run: date, item, commits, result, numbers, what's next.
 
+## 2026-12-30: competition merged, and one review round kept of two (sixtieth cloud run)
+
+- **Orient:** CI green at `ae67ad1` (run 52374945623). No note from Caleb. `competition`
+  was 63 commits ahead, so the sync was the whole run (playbook step 3). Its tip `f3dc092`
+  was green on its own CI (run 52575951791); the commit before it was red. I pushed an "in
+  hand" line first (`fb507a9`). Nobody else pushed to `solo` during the run.
+- **Shipped:** `cd5711d`, the merge. 247 files change on `solo`: the "After hours" screens
+  (404, crash, failed and empty states), the first-login tour, the password card, and a
+  long run of fixes to the API. 32 files conflicted. No dependency added.
+- **Decided: the flashcards review round is `competition`'s.** Both branches had rebuilt
+  it. Its round (`review.py`, due by date, missed first, then most overdue), its count
+  (`GET /api/flashcards/due`) and its rules for completion (each card planned from its own
+  stored row, a right answer moves a card only when it was due, a failed read is a 503)
+  replace my `_review_cards` and my forecast-ordered round. I did not fuse the two orders.
+  What stays of mine: the forecast endpoint, the term tool, and FSRS under its flag, which
+  now plans through the same one read and the same due gate, with a Singapore due date.
+- **Decided: one count on the poster.** Mine showed "at least 14 cards have slipped"; his
+  shows "12 due". Two counts of what to review would be read against each other, and mine
+  is a floor under the default scheduler. The due count is on the poster and picks
+  tonight's deck; the forecast bill keeps "about 86%", its sentence and "Left alone, about
+  71% in a week." The ten-slipped rule and the "Slipping" tag are withdrawn (lock
+  amendment, 2026-12-30). I looked at it at 390x844 and 1440x900.
+- **Decided: one checklist reader.** `get_checklist_by_name` raises on a failed read on
+  `competition` now, which is what my `read_checklist_by_name` was for. Mine is gone; the
+  clinic day calls his.
+- **What his new screens needed under per-route stylesheets** (he writes for one global
+  file): the tour draws the consult room's patient over any route, so its chunk imports
+  `tour.css` and `patients.css` itself (tour.css is off every other visit, 30 kB); the
+  staff room's 404 route imports the room's seven files; four rules in `lost.css` that
+  named the check-in are in `checkin.css`. `route_styles_logic.mjs` found each by name.
+- **Fixed on the way:**
+  - *The sign-in's "Signal lost" strip asked for Fredoka after the network had gone* and
+    was drawn in the system's face. It takes the face that screen has loaded
+    (`.lc-signal-top--signin`). **For Caleb:** `competition` has this; it is three lines
+    in `SignalLost.tsx` and `eyebot.css`.
+  - *The clinic day read a failed progress read as "nothing unlocked"* and served a day
+    of beginner patients (the reviewer's finding; the fix `competition` made for the case
+    list). It answers 503 now. My older test held the opposite ("leaves the gate shut"):
+    it is replaced, and that is a decision reversed, not a test weakened.
+- **For Caleb, measured earlier:** the review mix is tonight's deck from one due card.
+  With one due, the round is one review and nine new cards, and phase 8 of the memory
+  epic measured that putting reviews before new decks costs 14 to 50 points known over
+  the whole bank. It is your rule and I left it; the numbers are in the 2026-12-21 entries.
+- **Tests of mine that changed, and why none is a weakened gate:**
+  - `test_flashcards_review_mix.py`, 17 tests to 5: the code they held is gone. Kept or
+    added: a served card carries its own schedule, the caller is the token, a new card is
+    never one already in the round or already held. His `test_flashcards_review.py` holds
+    the order. New `test_flashcard_store_due.py` holds the read's filter (the reviewer
+    found nothing did), the row planned past the cap among it.
+  - `test_flashcards_complete_fsrs.py`: rewritten to the merged contract. A failed state
+    read is a 503 (it was a 200 with nothing planned); the two tests of id spelling went
+    with the normalising they held; one is new (a right answer to a card not yet due
+    plans nothing under FSRS).
+  - "Deck completion is the one scheduling path" is now two paths: a check-in miss files a
+    card for tomorrow (`queue_missed_card`). The test names both and fails on a third.
+  - `clinic_day_logic.mjs`: 70 cases named a checklist, 65 do. He took the name off five
+    whose stations now mark safety steps instead.
+  - `outside_faces_assert.mjs`: rewritten for the signal and the new tour (64 checks).
+    `route_styles_logic.mjs`: a file that writes no class needs no stylesheet (the tour
+    borrows the waiting room's bare SVG bell), and the tour's chunk is held like the
+    ceremony's. `vision_assert.mjs`: its student is checked in on the page's shifted day.
+- **Seen red:** the faces harness on the build before the sign-in fix (2 checks, the
+  two it is for); the clinic day's new test before its fix; `route_styles_logic` on the
+  tour, the staff 404 and the check-in rules before each was placed; `vision_assert`
+  timing out at "a day on" before its fix (his mocks seed the real day, mine shifted the
+  page's clock). `craft_source_lint` caught my first place for the sign-in rule.
+- **Review:** an independent reviewer read the resolution against nine invariants and
+  found no blocker: nothing of `competition`'s lost, nothing of mine broken. One must-fix
+  (the clinic day, above), two missing tests (added), stale comments (fixed), and the rest
+  is in the backlog.
+- **My mistakes:** I ran pytest beside the browser run (nothing flaked, and the lesson
+  says never). And I started the 25-minute run before the last three fixes, so the two
+  harnesses they touched ran twice.
+- **Numbers:** pytest 3,947 passed (3,942 before the review's fixes). Typecheck clean,
+  logic harnesses 75 of 75, slop detector clean (44 sources), build clean. Browser
+  harnesses 30 of 30: `craft_gate_assert` 2,063 passes, `vision_assert` 778,
+  `lost_assert` 710, `voice_consult_assert` 325, `studio_assert` 307, `league_assert`
+  269, `clinic_day_assert` 254, `tour_assert` 108, `outside_faces_assert` 64,
+  `route_styles_assert` 44. Not one build: 27 ran on the build before the last three
+  fixes (the sign-in rule's move, comments, one harness), and `outside_faces`, `lost`,
+  `route_styles` and `auth` again on the final build. Every route's CSS is about 43 kB
+  raw heavier than yesterday, all of it `lost.css` and `password.css`: `/homepage` 110.7
+  to 154.0 (31.1 gzip), `/vision` 99.4 to 142.4, the sign-in 90.3 to 133.3.
+- **CI:** run 52606159634 on `cd5711d` is green, watched to its end: pytest, the audit,
+  typecheck, the logic harnesses, the slop detector, the build and every browser harness.
+- Next: `competition` moved 28 commits further while this merge was in hand (its tip was
+  red, then running, when I looked), so the next run is a sync again: read its CI first
+  and merge its last green commit. After that: `lost.css` off the routes that never draw
+  the corridor (backlog item 2), and the term tool's order (item 1).
+
 ## 2026-12-29: the old shell is gone (fifty-ninth cloud run)
 
 - **Orient:** CI green at `99ea3c9` (run 52164955097). No note from Caleb. A Tuesday;
