@@ -32,7 +32,7 @@
 import assert from "node:assert";
 import { chromium } from "playwright";
 import { seededContext, student, progress } from "./_mocks.mjs";
-import { installFlash, openRack, start, answer, next, deck, num } from "./_flash_fixtures.mjs";
+import { installFlash, openRack, start, answer, next, play, deck, num } from "./_flash_fixtures.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const b = await chromium.launch();
@@ -64,6 +64,8 @@ async function clearBanner(page) {
     await go.first().click({ force: true });
   }
 }
+/* The one gold key of the curtain call. */
+const goldKey = (page) => page.evaluate(() => [...document.querySelectorAll('.fc-foot .gm-key--gold')].map((k) => k.dataset.testid).join());
 /* What a combo of n in a row multiplies by: the old screen's rule, kept to the number. */
 const mult = (n) => (n >= 5 ? 3 : n >= 2 ? 2 : 1);
 
@@ -218,6 +220,8 @@ await scenario("a round of ten: every press counts once, the combo and the pay a
   await hudIs(page, hud0 + 111);
   assert.match(await text(page, "flash-drill"), /drill the 2 you missed/i);
   assert.strictEqual(await page.getAttribute(t("flash-stage"), "data-view"), "results");
+  assert.match(await text(page, "flash-star"), /glaucoma deck 2 of 5 cleared/i, "8 of 10 clears the deck");
+  assert.strictEqual(await goldKey(page), "flash-new-deck", "after a cleared deck the main key is a new one");
 
   // 3. The drill: the two missed cards, a cold combo, an empty pot, no fetch, one more save.
   await page.locator(t("flash-drill")).click({ force: true });
@@ -234,6 +238,8 @@ await scenario("a round of ten: every press counts once, the combo and the pay a
   await page.waitForTimeout(400);
   assert.strictEqual(seen.complete.length, 2, "the drill saved once more, and once only");
   assert.strictEqual(seen.complete[1].results.length, 2);
+  assert.strictEqual(seen.complete[1].level, undefined, "a drill is not a rung of the ladder");
+  assert.strictEqual(await page.locator(t("flash-star")).count(), 0, "a drill earns no star");
   assert.strictEqual(await page.locator(t("flash-drill")).count(), 0, "nothing missed, nothing to drill");
 
   // NEW DECK goes back to the deck pick with the curtains shut, and the next START is a new fetch.
@@ -246,6 +252,42 @@ await scenario("a round of ten: every press counts once, the combo and the pay a
   assert.strictEqual(await num(page, "flash-pot"), 0, "a new deck starts from an empty pot");
   assert.strictEqual(await num(page, "flash-run"), 0);
   assert.deepStrictEqual(seen.other, [], "the screen called an endpoint the lock rules out");
+});
+
+// ── 2, below the pass mark ───────────────────────────────────────────────────────
+await scenario("five out of ten clears nothing: no star, no cheer, paid all the same, and the main key drills the misses", {}, async (ctx, seen) => {
+  const page = await openRack(ctx, base);
+  assert.match(await text(page, "flash-tonight-meta"), /6 right clears it/i, "the deck pick says what clears a deck");
+  await start(page);
+  await play(page, [true, true, true, true, true, false, false, false, false, false]);
+  await page.waitForSelector(`${t("flash-results")}[data-payout="paid"]`, { timeout: 10000 });
+  await page.waitForTimeout(500);
+  assert.strictEqual(await page.locator(t("reward-banner")).filter({ hasText: /first deck down/i }).count(), 0, "a deck I did not clear is not my first cleared deck");
+  await clearBanner(page);
+  assert.match(await text(page, "flash-not-cleared"), /not cleared yet/i);
+  assert.strictEqual(await page.locator(t("flash-star")).count(), 0, "no star below the mark");
+  assert.doesNotMatch(await text(page, "flash-results"), /\bof 5 cleared/i, "nothing on the call says cleared");
+  assert.notStrictEqual(await page.getAttribute(t("flash-stage"), "data-crowd"), "hop", "the audience does not cheer");
+  assert.strictEqual(await num(page, "flash-paid-total"), 111, "what I got right still pays");
+  assert.strictEqual(await goldKey(page), "flash-drill", "the main key is the cards I missed");
+  await page.locator(t("flash-drill")).click({ force: true });
+  await asking(page);
+  assert.match(await page.textContent(".fc-tag--count"), /Q 1\/5/, "the drill is the five I missed");
+  await play(page, [true, true, true, true, true]);
+  await page.waitForSelector(`${t("flash-results")}[data-payout="paid"]`, { timeout: 10000 });
+  await clearBanner(page);
+  assert.strictEqual(await page.locator(t("flash-star")).count(), 0, "five right out of the five I missed is not the deck");
+  assert.strictEqual(seen.complete[1].level, undefined);
+});
+
+await scenario("a cleared deck whose star was not stored says so", { starFail: true }, async (ctx) => {
+  const page = await openRack(ctx, base);
+  await start(page);
+  await play(page, Array(10).fill(true));
+  await page.waitForSelector(`${t("flash-results")}[data-payout="paid"]`, { timeout: 10000 });
+  await clearBanner(page);
+  assert.strictEqual(await page.locator(t("flash-star")).count(), 0);
+  assert.match(await text(page, "flash-star-failed"), /star did not save/i);
 });
 
 // ── 2, with the drum roll at full length ─────────────────────────────────────────
@@ -290,6 +332,7 @@ await scenario("a failed save says so and pays nothing; Save again twice pays on
   await page.waitForSelector(`${t("flash-results")}[data-payout="failed"]`, { timeout: 10000 });
   await clearBanner(page);
   assert.ok(await page.locator(t("flash-save-failed")).count(), "a save that failed is said in words");
+  assert.strictEqual(await goldKey(page), "flash-save-retry", "the main key saves the round, not one that walks away from it");
   assert.strictEqual(await num(page, "flash-paid-total"), 0, "nothing is shown as paid when the save failed");
   await page.waitForTimeout(600);
   assert.strictEqual(await hud(page), hud0, "the HUD does not move when the save failed");

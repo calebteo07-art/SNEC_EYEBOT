@@ -42,13 +42,17 @@ export interface CompleteCardResult {
 export interface CompletePayload {
   results: CompleteCardResult[];
   xp_delta: number;
-  /** The ladder rung just cleared. Both are needed to record progress — without
-   *  them the server treats the deck as unplaced (the Mixed deck) and files no
-   *  progress, which is correct for Mixed and a bug anywhere else. */
+  /** The ladder rung just played. The server clears it at 6 out of 10. Without both the
+   *  round has no rung to clear, which is right for the review mix and for a drill. */
   topic_key?: string;
   level?: number;
 }
-export interface CompleteResponse { xp: number; level: number; }
+export interface CompleteResponse {
+  xp: number;
+  level: number;
+  /** This round earned its deck's star, and the star is stored. */
+  cleared?: boolean;
+}
 
 export interface FlashcardSetInfo {
   set_key: string;

@@ -164,6 +164,13 @@ export function loadSessionCards(): Flashcard[] {
   return [];
 }
 
+/** Per cent right that clears a deck: 6 of its 10. Mirrors DECK_PASS_MARK in
+ *  tools/flashcards/card_levels.py; the server decides what is cleared, this only words it. */
+const DECK_PASS_MARK = 60;
+export function roundPassed(right: number, total: number): boolean {
+  return total > 0 && right * 100 >= DECK_PASS_MARK * total;
+}
+
 /** Score tiers drive the coach copy. */
 export type ScoreTier = "high" | "good" | "fair" | "low";
 

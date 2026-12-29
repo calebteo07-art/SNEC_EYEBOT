@@ -2107,6 +2107,17 @@ change what a card pays); the leaderboard.
   palette rule on the stage and the scene, side-tab on the scene only. Every other Impeccable
   rule, and every other check of the gate, still runs on all four states.
 
+**A bad result leads somewhere (2026-12-29).** What changed, each against the criterion it touches.
+- *Criterion 2, the gold key is the next step* and *Curtain call*: a deck is cleared at 6 out
+  of 10, the same mark that passes a station (my call). Below it there is no star, confetti,
+  bow or hop from the audience; the ribbon turns from green to blue and reads NOT CLEARED YET;
+  and the gold key is DRILL THE n YOU MISSED, with NEW DECK beside it in blue. What I got
+  right still pays, and the same rung is next. Decks cleared before this stay cleared.
+- *Criterion 8*: when the save failed, the gold key is SAVE AGAIN. A star the server could
+  not store is said in words and not drawn.
+- *Drill*: it still pays, but it is not the deck: it wins no star, and it does not count
+  towards "Clear 2 decks" on Home.
+
 ## The League (`/leaderboard`), "Starlane Duel" Phase 6 — LOCKED 2026-12-16
 I approved it on 2026-12-16 ("Yes, build it") and it is built. I formed it the same day over
 five rounds of questions and three rounds of looks:

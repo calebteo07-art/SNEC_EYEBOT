@@ -19,6 +19,9 @@ from tools.flashcards.static_cards import get_topic_cards
 
 DECK_SIZE = 10
 DECK_COUNT = 5
+# Per cent right to clear a deck: 6 of its 10, the same mark that passes a station
+# (OSCE_PASS_MARK in tools/api/routers/cases.py). My call, 2026-12-29.
+DECK_PASS_MARK = 60
 
 _TIER_RANK = {"easy": 0, "medium": 1, "hard": 2}
 

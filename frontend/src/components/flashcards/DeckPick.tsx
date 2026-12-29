@@ -93,7 +93,7 @@ export function DeckPick(p: DeckPickProps) {
           <p className="fc-tonight__meta" data-testid="flash-tonight-meta">
             {cleared
               ? "Practice round: you cleared this topic, so it pays no Lumens."
-              : "10 questions · 4 to 8 Lumens a card, ×3 on a run"}
+              : `10 questions${set ? ", 6 right clears it" : ""} · 4 to 8 Lumens a card, ×3 on a run`}
           </p>
         </div>
         {set && cleared && (

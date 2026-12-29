@@ -124,7 +124,22 @@ async def test_practice_does_not_raise_the_topic_score(play):
     cards = Cards(a=_held(6), b=_held(6))
     assert [k.get("score") for k in await play(cards, ("a", False), ("b", True))] == [0.5]
     practice = await play(cards, ("a", True))
-    assert [(k.get("topic"), k.get("score"), k["xp_delta"]) for k in practice] == [(None, None, 5)]
+    # It pays, but it is not another deck for "Clear 2 flashcard decks" either.
+    assert [(k.get("topic"), k.get("score"), k["xp_delta"], k.get("source")) for k in practice] == [(None, None, 5, None)]
+
+
+@pytest.mark.asyncio
+async def test_the_whole_deck_again_the_same_day_can_still_clear_it(play, monkeypatch):
+    """It counts as a cleared deck, but the topic's score is not lifted by answers I just saw."""
+    ids = [f"c{i}" for i in range(10)]
+    cards = Cards(**{c: {} for c in ids})
+
+    async def _mark(*_a): return None
+    monkeypatch.setattr(mod.db, "mark_deck_complete", _mark)
+    first = await play(cards, *[(c, False) for c in ids], topic_key="glaucoma", level=1)
+    again = await play(cards, *[(c, True) for c in ids], topic_key="glaucoma", level=1)
+    assert [(k["source"], k["topic"], k.get("score")) for k in first + again] == [
+        (None, "glaucoma", 0.0), ("flashcards", "glaucoma", None)]
 
 
 @pytest.mark.asyncio

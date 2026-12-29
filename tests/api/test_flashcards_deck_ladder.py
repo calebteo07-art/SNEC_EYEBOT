@@ -64,10 +64,11 @@ def _stems(level):
     return [c["stem"] for c in get_deck_cards("OA", TOPIC, level)]
 
 
-def _results(topic=TOPIC, n=DECK_SIZE):
+def _results(topic=TOPIC, n=DECK_SIZE, right=None):
     """A realistic deck submission — every card carries its topic_tag, which is
     what routes the XP through the per-topic retention write."""
-    return [{"card_id": f"id{i}", "correct": True, "topic_tag": topic} for i in range(n)]
+    right = n if right is None else right
+    return [{"card_id": f"id{i}", "correct": i < right, "topic_tag": topic} for i in range(n)]
 
 
 # ── Serving the ladder ──────────────────────────────────────────────────────
@@ -194,10 +195,63 @@ async def test_finishing_a_deck_records_that_level(monkeypatch):
     monkeypatch.setattr(db, "mark_deck_complete", _mark)
 
     r = await _post("/api/flashcards/complete", {
-        "results": [], "xp_delta": 40, "topic_key": TOPIC, "level": 2,
+        "results": _results(), "xp_delta": 40, "topic_key": TOPIC, "level": 2,
     })
-    assert r.status_code == 200
+    assert (r.status_code, r.json()["cleared"]) == (200, True)
     assert marked == [(TOPIC, 2)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("right,cleared", [(10, True), (6, True), (5, False), (0, False)])
+async def test_a_deck_is_cleared_at_six_out_of_ten(monkeypatch, right, cleared):
+    """The same pass mark as a station. Below it the rung stays open, and what I got right
+    still pays."""
+    calls, marked = [], []
+    _stub(monkeypatch, completed_levels={TOPIC: [1]}, profile_calls=calls)
+    from tools.shared import db
+
+    async def _mark(sid, topic, level): marked.append((topic, level))
+    monkeypatch.setattr(db, "mark_deck_complete", _mark)
+
+    r = await _post("/api/flashcards/complete", {
+        "results": _results(right=right), "xp_delta": 40, "topic_key": TOPIC, "level": 2})
+    assert r.json()["cleared"] is cleared
+    assert marked == ([(TOPIC, 2)] if cleared else [])
+    assert calls[0]["xp_delta"] == 40
+    # "Clear 2 decks in Triage" on Home counts the same decks.
+    assert calls[0].get("source") == ("flashcards" if cleared else None)
+
+
+def test_a_deck_and_a_station_share_one_pass_mark():
+    from tools.api.routers.cases import OSCE_PASS_MARK
+    from tools.flashcards.card_levels import DECK_PASS_MARK
+    assert DECK_PASS_MARK == OSCE_PASS_MARK
+
+
+@pytest.mark.asyncio
+async def test_practising_the_missed_cards_does_not_clear_the_deck(monkeypatch):
+    """Four right out of the four I missed is not ten questions."""
+    _stub(monkeypatch)
+    from tools.shared import db
+    marked = []
+
+    async def _mark(sid, topic, level): marked.append((topic, level))
+    monkeypatch.setattr(db, "mark_deck_complete", _mark)
+    r = await _post("/api/flashcards/complete", {
+        "results": _results(n=4), "xp_delta": 40, "topic_key": TOPIC, "level": 2})
+    assert (r.json()["cleared"], marked) == (False, [])
+
+
+@pytest.mark.asyncio
+async def test_a_deck_whose_star_did_not_save_is_not_reported_as_cleared(monkeypatch):
+    _stub(monkeypatch)
+    from tools.shared import db
+
+    async def _down(*_a): raise RuntimeError("timeout")
+    monkeypatch.setattr(db, "mark_deck_complete", _down)
+    r = await _post("/api/flashcards/complete", {
+        "results": _results(), "xp_delta": 40, "topic_key": TOPIC, "level": 2})
+    assert (r.status_code, r.json()["cleared"]) == (200, False)
 
 
 @pytest.mark.asyncio

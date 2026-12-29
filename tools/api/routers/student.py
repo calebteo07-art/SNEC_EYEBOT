@@ -1,6 +1,7 @@
 """Student profile and learning endpoints."""
 import asyncio
 import json
+import logging
 import random
 from datetime import timedelta
 
@@ -19,7 +20,7 @@ from tools.flashcards.static_cards import (
     topic_card_counts, shuffle_card_options,
 )
 from tools.flashcards.flashcard_sets import sets_for, split_set_key, topic_sets_for
-from tools.flashcards.card_levels import DECK_COUNT, DECK_SIZE, get_deck_cards
+from tools.flashcards.card_levels import DECK_COUNT, DECK_PASS_MARK, DECK_SIZE, get_deck_cards
 from tools.gamification.leaderboard import final_standings, rank_entries, would_be_rank_for
 from tools.gamification.league import (
     DIVISION_MULTIPLIERS, TOP_DIVISION, division_multiplier, division_name, promote_count,
@@ -35,6 +36,7 @@ from tools.shared.static_pools import pick_next_unseen
 from tools.shared import db
 from tools.supervisor.topic_crosswalk import is_known_tag
 
+logger = logging.getLogger("eyebot.flashcards")
 router = APIRouter()
 
 
@@ -441,6 +443,7 @@ class FlashcardCompleteRequest(BaseModel):
 class FlashcardCompleteResponse(BaseModel):
     xp: int
     level: int
+    cleared: bool = False               # this round earned its deck's star, and it is stored
 
 
 @router.post("/api/flashcards/complete", response_model=FlashcardCompleteResponse)
@@ -482,23 +485,36 @@ async def flashcards_complete(
             by_topic.setdefault(r.topic_tag, []).append(bool(r.correct))
     accuracy = [(topic, sum(hits) / len(hits)) for topic, hits in by_topic.items()]
     first = {"topic": accuracy[0][0], "score": accuracy[0][1]} if accuracy else {}
+    # ── Below the pass mark a deck pays for what was right and is not cleared: no star, the
+    #    same rung next time, and nothing towards "Clear 2 decks" on Home. Nor is practising
+    #    cards already answered today a deck, unless it is the whole deck again.
+    passed = sum(r.correct for r in body.results) * 100 >= DECK_PASS_MARK * len(body.results)
+    whole_deck = len(body.results) >= DECK_SIZE
+    practice = bool(body.results) and all(r.card_id in answered_today for r in body.results)
+    clears = bool(body.topic_key and body.level) and whole_deck and passed
+    if clears and not first:
+        first = {"topic": body.topic_key}
     # ── Pay first. If that is not stored then nothing below is either, so the page can offer
     #    to save again and the resend cannot count the deck or its answers twice.
     if accuracy or xp_delta:
         try:
-            # source="flashcards" on this one write only: one completed deck is ONE completion,
+            # source="flashcards" on this one write only: one cleared deck is ONE completion,
             # and tagging every topic in it would let a three-topic deck clear a three-deck
             # quest. A deck whose results carry no topic_tag (reachable through the API) still
             # counts, because the student still finished it.
-            await update_profile(student_id, **first, xp_delta=xp_delta, source="flashcards")
+            await update_profile(student_id, **first, xp_delta=xp_delta,
+                                 source="flashcards" if passed and (whole_deck or not practice) else None)
         except ProfileNotSaved:
             raise HTTPException(status_code=503, detail="This deck didn't save. Please try again.")
 
-    if body.topic_key and body.level:
+    cleared = False
+    if clears:
         try:
             await db.mark_deck_complete(student_id, body.topic_key, body.level)
+            cleared = True
         except Exception:
-            pass  # pre-migration 015 — the deck still grades, progress just doesn't stick
+            logger.exception("deck star NOT stored student=%s topic=%s level=%s",
+                             student_id, body.topic_key, body.level)
     # Deterministic SM-2 quality: correct -> 5, missed -> 2 (<3 triggers relearn).
     # Schedule all cards concurrently — a deck can be 20 cards, and sequential awaits
     # would hold the (single) worker for 20 Supabase round-trips at deck end.
@@ -549,7 +565,7 @@ async def flashcards_complete(
         xp = int(profile.get("xp") or 0)
     except Exception:
         xp = 0
-    return FlashcardCompleteResponse(xp=xp, level=(xp // 500) + 1)
+    return FlashcardCompleteResponse(xp=xp, level=(xp // 500) + 1, cleared=cleared)
 
 
 @router.post("/api/flashcards/forfeit", response_model=FlashcardCompleteResponse)

@@ -60,12 +60,16 @@ export async function installFlash(ctx, opts = {}) {
   });
   await ctx.route("**/api/flashcards/check", (r) => { seen.check += 1; return r.fulfill(J({ score: 88, feedback: "Good: you tied the pressure to the disc.", mock_mode: true })); });
   await ctx.route("**/api/flashcards/complete", (r) => {
-    seen.complete.push(r.request().postDataJSON());
+    const sent = r.request().postDataJSON();
+    seen.complete.push(sent);
     if (opts.completeFail?.(seen.complete.length)) return r.fulfill(J({ detail: "down" }, 500));
     // What the server pays is its own business (it adds the streak and league bonuses), so
     // it is deliberately not what the page sent.
     seen.paid += typeof opts.pays === "function" ? opts.pays(seen.complete.length) : opts.pays ?? 111;
-    return r.fulfill(J({ xp: progress.xp + seen.paid, level: 3 }));
+    // The server's own rule: a whole ladder deck with 6 of its 10 right, and the star stored.
+    const right = sent.results.filter((x) => x.correct).length;
+    const cleared = !!sent.level && sent.results.length >= 10 && right >= 6 && !opts.starFail;
+    return r.fulfill(J({ xp: progress.xp + seen.paid, level: 3, cleared }));
   });
   return seen;
 }

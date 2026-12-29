@@ -675,6 +675,7 @@
 .fc-verdict svg { width: 22px; height: 22px; }
 .fc-verdict[data-verdict="right"] { background: linear-gradient(in oklab to bottom, var(--ct-success-500), var(--ct-success-700)); }
 .fc-verdict[data-verdict="wrong"] { background: linear-gradient(in oklab to bottom, var(--ct-danger-500), var(--ct-danger-700)); }
+.fc-verdict[data-verdict="open"] { background: linear-gradient(in oklab to bottom, var(--ct-brand-500), var(--ct-brand-700)); }
 .fc-paid {
   display: inline-flex;
   flex-wrap: wrap;

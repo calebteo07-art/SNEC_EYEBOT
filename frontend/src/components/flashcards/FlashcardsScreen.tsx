@@ -28,7 +28,7 @@ import { flyLumens } from "@/components/game/flight.ts";
 import { cue } from "@/lib/feedback.ts";
 import {
   type Difficulty, type Flashcard, comboCallout, comboMultiplier, heatFor, hostLine, isRenderableCard,
-  loadSessionCards, lumensPaid, sessionBonus, tonightsDeck, weakKeys,
+  loadSessionCards, lumensPaid, roundPassed, sessionBonus, tonightsDeck, weakKeys,
 } from "./rules.ts";
 import { roundReducer, startRound, type RoundAction, type RoundState } from "./round.ts";
 import { TAUNTS } from "./taunts.ts";
@@ -202,6 +202,7 @@ export function FlashcardsScreen() {
   // ── The curtain call: one save a round. FINISH twice, or a re-render, saves once. ──
   const right = round.marks.filter(Boolean).length;
   const bonus = sessionBonus(round.marks.length ? right / round.marks.length : 0);
+  const passed = roundPassed(right, round.marks.length);
   const practice = !!meta.key && meta.count > 0 && meta.done >= meta.count;
   const saved = useRef(false);
   const save = () => {
@@ -212,12 +213,14 @@ export function FlashcardsScreen() {
     const before = balance.current ?? qc.getQueryData<ProgressData>(["progress"])?.xp ?? null;
     complete({
       results: round.results, xp_delta: sent,
-      // The rung goes with a ladder deck only: the review deck spans topics and has none.
-      ...(meta.key && meta.served ? { topic_key: meta.key, level: meta.served } : {}),
+      // The rung goes with a ladder deck only: the review deck spans topics and has none, and
+      // a drill is not the deck.
+      ...(meta.key && meta.served ? { topic_key: meta.key, ...(meta.drill ? {} : { level: meta.served }) } : {}),
     }, {
       onSuccess: (d) => {
         balance.current = d.xp > 0 ? d.xp : null;
-        setPayout(practice ? { state: "practice" } : { state: "paid", lumens: lumensPaid({ sent, before, after: d.xp, practice }) });
+        setPayout(practice ? { state: "practice" }
+          : { state: "paid", lumens: lumensPaid({ sent, before, after: d.xp, practice }), cleared: d.cleared === true });
       },
       onError: () => { saved.current = false; setPayout({ state: "failed" }); },
     });
@@ -226,7 +229,8 @@ export function FlashcardsScreen() {
     if (view !== "round" || round.phase !== "done") return;
     setView("call");
     try { addXP(bonus); } catch { /* as above */ }
-    const ids = ["first_deck"];
+    const ids: string[] = [];
+    if (passed && !meta.drill) ids.push("first_deck");
     if (right === round.marks.length && right > 0 && !meta.drill) ids.push("perfect_deck");
     if (comboMultiplier(round.best) >= 3) ids.push("combo_godlike");
     grantAchievements(user?.studentId ?? "", ids).forEach(enqueue);
@@ -264,7 +268,7 @@ export function FlashcardsScreen() {
   const drill = () => {
     if (round.missed.length === 0) return;
     // The round just saved may have cleared this topic's last deck: the drill is then practice.
-    const cleared = payout.state === "paid" && !!meta.key && meta.served > 0 && !meta.drill;
+    const cleared = payout.state === "paid" && payout.cleared;
     begin(round.missed, { ...meta, deck: `${meta.deck} drill`, rung: "", done: meta.done + (cleared ? 1 : 0), drill: true });
   };
   const leave = (href: string) => { chargeForfeit(); setDialog(null); router.push(href); };
@@ -284,7 +288,7 @@ export function FlashcardsScreen() {
   const labelFor = (tag: string) => labels[tag] ?? ((tag || "general").replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()));
   const reasonAvg = reasonScores.current.length
     ? Math.round(reasonScores.current.reduce((a, b) => a + b, 0) / reasonScores.current.length) : null;
-  const newStar = payout.state === "paid" && !!meta.key && meta.served > 0 && !meta.drill;
+  const hasRung = !!meta.key && meta.served > 0 && !meta.drill && !practice;
   const leaving = dialog !== null && typeof dialog === "object";
   const confirm = dialog === "switch" || dialog === "quit" || leaving;
   // The pause sheet hands over to a confirm by changing `dialog`. Sheet reports only a close I
@@ -301,7 +305,7 @@ export function FlashcardsScreen() {
         Impeccable's palette rule is waived for them and every other rule still runs. */}
     <div className="fc" data-testid="flash-stage" data-impeccable-ignore="ai-color-palette" data-view={view === "call" ? "results" : view}
       data-curtain={view === "rack" ? "closed" : "open"} data-heat={view === "round" ? heatFor(shown.current.combo) : 0}
-      data-crowd={verdict ? (round.correct ? "hop" : "duck") : view === "call" ? "hop" : undefined}>
+      data-crowd={verdict ? (round.correct ? "hop" : "duck") : view === "call" && passed ? "hop" : undefined}>
       {view === "rack" && (
         <DeckPick sets={sets} topicsFailed={topicsFailed} weak={weak} choice={choice} level={level} onLevel={setLevel}
           onPick={(key) => { setPicked(key); setLevel(null); setNote(null); }} onStart={() => void start(choice.key)}
@@ -317,7 +321,7 @@ export function FlashcardsScreen() {
       )}
       {view === "call" && (
         <CurtainCall ref={totalRef} s={round} bonus={bonus} payout={payout} reasonAvg={reasonAvg}
-          cleared={newStar ? { label: meta.deck, level: meta.served, of: meta.count, won: Math.min(meta.count, meta.done + 1) } : null}
+          rung={hasRung ? { label: meta.deck, level: meta.served, of: meta.count, won: Math.min(meta.count, meta.done + 1) } : null}
           onRetry={save} onNewDeck={toRack} onDrill={drill} onDone={() => router.push("/homepage")} />
       )}
 

@@ -7,6 +7,7 @@
 import assert from "node:assert";
 import { startRound, roundReducer } from "../src/components/flashcards/round.ts";
 import {
+  roundPassed,
   tonightsDeck, weakKeys, heatFor, stakeFor, lumensPaid, hostLine,
 } from "../src/components/flashcards/rules.ts";
 
@@ -167,6 +168,10 @@ assert.strictEqual(lumensPaid({ sent: 98, before: 1240, after: 1338, practice: t
   assert.deepStrictEqual(tonightsDeck([], [], null), { key: null, why: "review" });
   assert.deepStrictEqual([...weakKeys(sets, ["Triage", "iop_nct", "Cataract grading"])], ["triage", "iop_nct"]);
 }
+
+// 12b) Six out of ten is a pass, at any length, and nothing answered is not.
+assert.deepStrictEqual([[6, 10], [10, 10], [5, 10], [0, 10], [3, 5], [1, 2], [0, 0]].map(([r, n]) => roundPassed(r, n)),
+  [true, true, false, false, true, false, false]);
 
 // 13) Iris says what just happened, in words, and names the burst at the old counts.
 {
