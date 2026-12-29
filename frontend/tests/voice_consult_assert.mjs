@@ -665,7 +665,8 @@ try {
     await press(page, "submit-key");
     await page.waitForSelector(T("debrief"), { timeout: 10000 });
     const sent = net.submit[1];
-    check(net.submit.length === 2 && same(Object.keys(sent), ["messages", "findings", "recommendation", "performed_steps", "skipped_steps"]), "a retry posts again, with the typed station's body", Object.keys(sent).join(","));
+    check(net.submit.length === 2 && same(Object.keys(sent), ["student_id", "messages", "findings", "recommendation", "performed_steps", "skipped_steps"]), "a retry posts again, with the typed station's body", Object.keys(sent).join(","));
+    check(sent.student_id === student.student_id, "and it names the signed-in student, so the server can refuse a tab left open by somebody else", String(sent.student_id));
     check(sent.messages.every((m) => same(Object.keys(m), ["role", "content"])) && sent.messages[0].content === "Good morning, may I have your name and NRIC?"
       && sent.messages[1].content === REPLY.join("").trim() && same(sent.performed_steps, [1]),
       "the spoken transcript is graded exactly as a typed one would be", JSON.stringify(sent.messages.map((m) => Object.keys(m))));
