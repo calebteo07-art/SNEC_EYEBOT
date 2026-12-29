@@ -15,7 +15,7 @@
  *
  * Type mode (locked 2026-12-15) is the same engine with the call taken out: the recogniser
  * never opens, nothing is spoken, and a reply shows as it streams. `?mode=type` says which. */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { admit, chipOutcome, dualHalf, panelOnlySteps, type DualKind } from "@/aurora/lib/dualStep";
@@ -958,8 +958,9 @@ export function useConsult(caseId: string) {
       })
     : [];
 
-  // The gate moved: the student is not stuck any more.
-  useEffect(() => { setAttempts(0); }, [gateStep]);
+  // The gate moved: the student is not stuck any more. Before the paint, or the new step's key
+  // spends a frame beside the old step's skip link and the whole desk jumps.
+  useLayoutEffect(() => { setAttempts(0); }, [gateStep]);
   // A hands-only step closes the mic, and the step after it opens it again.
   useEffect(() => { syncMic.current(); }, [handsOnly, phase, micOn, fault, target, mode]);
 

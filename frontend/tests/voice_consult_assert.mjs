@@ -841,6 +841,10 @@ try {
   const SIZES = [
     { tag: "phone 390x844", width: 390, height: 844, coarse: true },
     { tag: "phone 360x800", width: 360, height: 800, coarse: true },
+    // The same phones with the browser's own bars up, and the shortest one.
+    { tag: "phone 360x740", width: 360, height: 740, coarse: true },
+    { tag: "phone 390x664", width: 390, height: 664, coarse: true },
+    { tag: "phone 375x553", width: 375, height: 553, coarse: true },
     { tag: "sideways 844x390", width: 844, height: 390, coarse: true },
     { tag: "sideways 740x360", width: 740, height: 360, coarse: true },
     { tag: "sideways 667x375", width: 667, height: 375, coarse: true },
@@ -867,10 +871,14 @@ try {
         const r = el.getBoundingClientRect();
         return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, w: r.width, h: r.height };
       };
-      const names = ["patient", "plate", "mic-key", "end-key", "caption"];
+      // Under 600px tall the patient's picture steps out, for the patient's words.
+      const names = [...(vw <= 480 && vh <= 600 ? [] : ["patient"]), "plate", "mic-key", "end-key", "caption"];
+      // On screen means above the tab bar: what lies under it cannot be pressed.
+      const bar = document.querySelector(".gm-nav")?.getBoundingClientRect();
+      const floor = bar && bar.top > vh / 2 ? bar.top : vh;
       const out = names.filter((id) => {
         const r = box(id);
-        return !r || r.w < 8 || r.h < 8 || r.top < -1 || r.left < -1 || r.right > vw + 1 || r.bottom > vh + 1;
+        return !r || r.w < 8 || r.h < 8 || r.top < -1 || r.left < -1 || r.right > vw + 1 || r.bottom > floor + 1;
       });
       const small = coarse ? [...document.querySelectorAll('[data-testid="consult"] button')].filter((el) => {
         const r = el.getBoundingClientRect();
@@ -1111,10 +1119,17 @@ try {
       const vw = window.innerWidth, vh = window.innerHeight;
       const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, w: r.width, h: r.height }; };
       const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+      const bar = document.querySelector(".gm-nav")?.getBoundingClientRect();
+      const floor = bar && bar.top > vh / 2 ? bar.top : vh;
       const out = ["plate", "type-field", "type-send", "end-key"].filter((id) => {
         const r = box(q(id));
-        return !r || r.w < 8 || r.h < 8 || r.top < -1 || r.left < -1 || r.right > vw + 1 || r.bottom > vh + 1;
+        return !r || r.w < 8 || r.h < 8 || r.top < -1 || r.left < -1 || r.right > vw + 1 || r.bottom > floor + 1;
       });
+      // Words that run out of what holds them: the floor line onto the field, a key off its strip.
+      const typebox = box(document.querySelector(".pt-typebox")), said = box(q("floor-line"));
+      if (said && typebox && said.bottom > typebox.top && said.top < typebox.bottom) out.push("floor-line over the field");
+      const strip = box(q("hands"));
+      if (strip && [...q("hands").querySelectorAll("button")].some((e) => box(e).right > strip.right + 1)) out.push("a key off its strip");
       // The newest line starts inside the script's visible box.
       const log = box(q("log"));
       const lines = [...document.querySelectorAll('[data-testid="log"] > li')];
@@ -1124,8 +1139,12 @@ try {
         const r = el.getBoundingClientRect();
         return r.width > 0 && (r.width < 44 || r.height < 44);
       }).map((el) => `${el.getAttribute("data-testid") ?? el.textContent.trim().slice(0, 12)} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`) : [];
-      return { out, newest, small, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth, tall: document.documentElement.scrollHeight - vh };
+      return { out, newest, small, script: log ? Math.round(log.bottom - log.top) : 0, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth, tall: document.documentElement.scrollHeight - vh };
     }, vp.coarse);
+    // An upright phone keeps room for a reply: a name and two lines at the very least, with a
+    // step's key up. (Sideways it is a line, which the lock accepts.)
+    const upright = vp.width <= 480 && vp.height > vp.width;
+    const least = !upright || vp.width <= 320 ? 0 : vp.height < 600 ? 60 : vp.height < 700 ? 80 : 100;
     let m = await measure();
     if (vp.width > 320) check(m.out.length === 0, `${vp.tag} typed: the script, the field, SEND and END are on screen`, m.out.join(","));
     check(m.wide <= 0 && m.tall <= 0 && m.small.length === 0, `${vp.tag} typed: no overflow, no page scroll, 44px targets`, `wide ${m.wide} tall ${m.tall} ${m.small.join("; ")}`);
@@ -1133,10 +1152,12 @@ try {
     for (let i = 0; i < 3; i++) await typedTurn(page, net, `Question ${i + 1}: can you tell me a little more about the pain in your right eye?`);
     m = await measure();
     if (vp.width > 320) check(m.out.length === 0 && m.newest, `${vp.tag} typed: after a long exchange the newest line is in view`, `${m.out.join(",")} newest ${m.newest}`);
+    if (least) check(m.script >= least, `${vp.tag} typed: the script keeps ${least}px or more beside a strip`, `${m.script}px`);
     await waitFloor(page, "hands", 3000);
     m = await measure();
     const key = await page.locator(T("hand-s2")).boundingBox();
     if (vp.width > 320) check(m.out.length === 0 && m.wide <= 0 && !!key && key.y >= 0 && key.y + key.height <= vp.height + 1, `${vp.tag} typed: and with the hands key on show`, `${m.out.join(",")} key ${JSON.stringify(key)}`);
+    if (least) check(m.script >= least, `${vp.tag} typed: and ${least}px or more beside the hands key`, `${m.script}px`);
     check(m.small.length === 0 && errors.length === 0, `${vp.tag} typed: hands targets hold, and no page error`, `${m.small.join("; ")} ${errors.join(" | ")}`);
     await ctx.close();
   }

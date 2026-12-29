@@ -1376,6 +1376,17 @@ calls in both modes. What the build settled:
   keeps its room: the plate's head is one line, the field's "To" line is for a screen reader,
   and the hands strip is one row. At 667×375 and 740×360 with the skip strip up, that leaves
   about 34px of script, enough for the newest line to start in view; it scrolls.
+- **Refined for short upright phones (2026-12-29), criterion 7.** "On screen" now means above the
+  tab bar, not above the edge of the glass: with a step's key up, END sat under the tabs even at
+  390×844, and at 390×664 the script was 8px tall. An upright phone takes what the sideways phone
+  already had: the plate's head is one line, and a key sits beside its words when they fit. At
+  820px tall and under, the compose row is one row (TALK and SEND as icons, the field, END), the
+  strip's small print goes, and the stuck strip is one row. At 600px and under the patient's
+  picture steps out, and at 700px and under it does so while a key and the skip link are both up.
+  Beside one strip the script keeps 100px at 740px tall and over, 80px at 664, 60px at 553; with a
+  key and the skip link both up at 553 it is about 36px, and it scrolls. The hint in the field
+  is "Type what you say" (to Iris, "Tell Iris how"), so it fits. Checked at 390×664, 360×740 and
+  375×553 as well as the sizes above, typed and out loud.
 
 ## Patients, the waiting room (`/cases`), "The clinic waiting room" — LOCKED 2026-12-15
 Approved by me on 2026-12-15 from the mocks, with the eye drawn in code. Replaces the patient list on `competition`; when

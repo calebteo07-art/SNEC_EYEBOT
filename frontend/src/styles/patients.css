@@ -1231,6 +1231,62 @@
   .pt[data-mode="type"][data-floor="hands"] { grid-template-rows: auto minmax(112px, 0.45fr) auto minmax(220px, 1fr) auto; }
   .pt[data-mode="type"][data-floor="hands"] .pt-hands__say small { display: none; }
 }
+/* A phone upright: the script comes first. The plate's head is one line and a step's key sits
+   beside its words, so the rows never add up to more than the glass above the tab bar. */
+@media (max-width: 480px) {
+  .pt[data-mode="type"]:has(> .pt-hands),
+  .pt[data-mode="type"][data-floor="hands"] { grid-template-rows: auto minmax(84px, 0.4fr) auto minmax(0, 1fr) auto; }
+  .pt[data-mode="type"] .pt-plate__head { flex-wrap: nowrap; align-items: flex-start; }
+  .pt[data-mode="type"] .pt-plate__floor { flex: 1 1 0; margin-top: 17px; }
+  .pt[data-mode="type"] .pt-plate__floor > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  /* The key drops under its words only when the two do not fit side by side. */
+  .pt-hands:has(.gm-key) .pt-hands__say { flex: 1 1 104px; }
+  .pt[data-floor="hands"] .pt-hands:has(.gm-key) .pt-hands__say { flex-basis: 62px; }
+  .pt[data-mode="type"] .pt-hands:not(:has(.pt-skip)) .pt-hands__say small { display: none; }
+}
+/* A short phone, or a browser with its bars up: one compose row, as on a phone on its side, and
+   out loud a shorter caption plate, so the patient keeps a place on the glass. */
+@media (max-width: 480px) and (max-height: 820px) {
+  .pt { gap: var(--ct-space-2); }
+  .pt-hands__say small { display: none; }
+  .pt-hands:not(:has(.gm-key)) { flex-wrap: nowrap; }
+  .pt-hands:not(:has(.gm-key)) .pt-hands__say { flex: 1 1 0; }
+  .pt-hands:not(:has(.gm-key)) .pt-hands__keys { flex: 1.3 1 0; }
+  .pt-skip { line-height: 1.15; text-align: start; }
+  /* Stuck on a step that has a key: the two answers are the strip. */
+  .pt-hands:has(.gm-key):has(.pt-skip) .pt-hands__say { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+  .pt[data-mode="type"],
+  .pt[data-mode="type"]:has(> .pt-hands),
+  .pt[data-mode="type"][data-floor="hands"] { --pt-iris: 58px; grid-template-rows: auto minmax(84px, 0.4fr) auto minmax(0, 1fr) auto; }
+  .pt[data-mode="type"] .pt-log { padding-bottom: var(--ct-space-2); }
+  .pt-compose { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "note note note note" "talk field send end"; gap: var(--ct-space-2); }
+  .pt-compose .gm-key__face { min-height: 46px; padding: 0 var(--ct-space-3); }
+  .pt-compose__rest, .pt-typebox__to { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* A hint one line long, so an empty field never grows to fit it. */
+  .pt-typebox textarea::placeholder { font-size: var(--ct-size-14); white-space: nowrap; }
+}
+@media (max-width: 480px) and (max-height: 700px) {
+  .pt { --pt-iris: 58px; }
+  .pt[data-mode="talk"] .pt-plate { min-height: 104px; }
+  .pt[data-mode="talk"] .pt-plate__head { flex-wrap: nowrap; align-items: flex-start; }
+  .pt[data-mode="talk"] .pt-plate__floor { flex: 1 1 0; margin-top: 17px; }
+  .pt[data-mode="talk"] .pt-plate__prev { -webkit-line-clamp: 1; }
+  /* A step's key and the skip link together take two rows: the picture gives up its own. */
+  .pt[data-mode="type"]:has(> .pt-hands .gm-key):has(> .pt-hands .pt-skip) { grid-template-rows: auto 0 auto minmax(0, 1fr) auto; }
+  .pt[data-mode="type"]:has(> .pt-hands .gm-key):has(> .pt-hands .pt-skip) :is(.pt-stage, .pt-iris) { display: none; }
+}
+/* Shorter still: the patient's picture gives its room to the patient's words. */
+@media (max-width: 480px) and (max-height: 600px) {
+  .pt { grid-template-rows: auto 0 auto minmax(0, 1fr) auto auto; row-gap: 6px; }
+  .pt[data-mode="type"],
+  .pt[data-mode="type"]:has(> .pt-hands),
+  .pt[data-mode="type"][data-floor="hands"] { grid-template-rows: auto 0 auto minmax(0, 1fr) auto; }
+  .pt :is(.pt-stage, .pt-iris) { display: none; }
+}
+/* No room for a hint at all: the floor line above already says whose turn it is. */
+@media (max-width: 340px) and (max-height: 820px) {
+  .pt-typebox textarea::placeholder { color: transparent; }
+}
 @media (max-width: 480px) {
   .pt-badge { display: none; }
 }

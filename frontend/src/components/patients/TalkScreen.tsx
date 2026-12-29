@@ -289,7 +289,7 @@ export function TalkScreen() {
         }}
         typing={typing}
         typeOnly={!c.canListen || faulted}
-        typeHint={typed ? (toIris ? "Tell Iris how you do it" : "Type what you would say") : toIris ? "Type how you do it" : c.dualHint || `Type to ${name}`}
+        typeHint={typed ? (toIris ? "Tell Iris how" : "Type what you say") : toIris ? "Type how you do it" : c.dualHint || `Type to ${name}`}
         sendable={c.phase === "yours" && !(c.handsOnly && !toIris)}
         sendPrimary={!c.canListen || faulted}
         note={note}
