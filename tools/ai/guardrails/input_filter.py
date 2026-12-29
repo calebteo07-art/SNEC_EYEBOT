@@ -85,6 +85,11 @@ _PII_RE = re.compile("|".join(_PII_PATTERNS), re.IGNORECASE)
 # A real NRIC/FIN. Nobody needs one to get an answer, and it must not be sent to the model.
 _ID_NUMBER_RE = re.compile(r"\b[STFGM]\d{7}[A-Z]\b", re.IGNORECASE)
 
+
+def mask_identity_numbers(text: str) -> str:
+    return _ID_NUMBER_RE.sub("[number removed]", text)
+
+
 _OPHTHO_KEYWORDS = {
     "eye", "vision", "visual", "retina", "retinal", "glaucoma", "cataract", "cornea",
     "corneal", "iop", "intraocular", "fundus", "lens", "optic", "tonometry", "tonometer",

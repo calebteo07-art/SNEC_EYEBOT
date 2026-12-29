@@ -81,6 +81,16 @@ def test_one_over_long_message_is_cut_not_a_dead_end(ask):
     assert len(given[1]["content"]) == 8000
 
 
+def test_a_refused_nric_does_not_reach_the_model_on_the_next_question(ask):
+    """The refused message stays in the thread, and the whole thread is sent every time."""
+    status, given = ask([{"role": "user", "content": "Patient NRIC S1234567D, can I dilate?"},
+                         {"role": "assistant", "content": "Please leave out NRIC numbers."},
+                         {"role": "user", "content": "can I dilate this patient?"}])
+    assert status == 200
+    assert "S1234567D" not in str(given)
+    assert "can I dilate?" in given[0]["content"]
+
+
 @pytest.mark.parametrize("exchanges", [51, 400])
 def test_a_long_session_is_still_saved(exchanges):
     with patch("tools.shared.db.insert_session", new=AsyncMock()) as row, \

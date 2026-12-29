@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from starlette.background import BackgroundTask
 
-from tools.ai.guardrails.input_filter import filter_input
+from tools.ai.guardrails.input_filter import filter_input, mask_identity_numbers
 from tools.ai.guardrails.output_validator import validate_output
 from tools.api.routers.cases import _bounded
 from tools.api.shared import limiter, tutor_system, _client_ip
@@ -161,6 +161,10 @@ async def chat(request: Request, body: ChatRequest, current_user: CurrentUser = 
     from tools.api.shared import _student_context_block
     student_id = current_user["sub"]
     messages = [{"role": m.role, "content": m.content} for m in _bounded(body.messages)]
+
+    # A message refused for the NRIC in it stays in the thread the client sends next time.
+    for earlier in messages[:-1]:
+        earlier["content"] = mask_identity_numbers(earlier["content"])
 
     # Attachments ride the FINAL user turn only, and this is where that is enforced —
     # not the client. An image asks about the message it arrived with; carrying one
