@@ -396,6 +396,7 @@ await navCtx.route("**/api/flashcards/check", (r) => r.fulfill(JSON_OK({ score: 
 // topics: the REAL OA/PSA syllabus at production scale — 12 Foundations + 14 Clinical = 26
 // one-per-topic decks (difficulty collapsed; set_key == topic_key), + the review mix = 27
 // posters. Mocking the true size (not a toy 8) is deliberate: the wall has to hold it.
+await navCtx.route("**/api/flashcards/due", (r) => r.fulfill(JSON_OK({ due: 0 })));
 await navCtx.route("**/api/flashcards/topics", (r) => r.fulfill(JSON_OK({ sets: [
   ["anatomy_physiology", "Ocular Anatomy & Physiology"], ["microbiology_infection", "Microbiology & Infection Control"],
   ["pharmacology", "Ocular Pharmacology"], ["ocular_emergencies", "Ocular Emergencies"],

@@ -249,6 +249,7 @@ export async function mockApis(ctx, user) {
   await ctx.route("**/api/flashcards/check", (r) => r.fulfill(J({ score: 88, feedback: "Good reasoning — immediate irrigation limits damage.", mock_mode: true })));
   await ctx.route("**/api/flashcards/complete", (r) => r.fulfill(J({ xp: 140, level: 1 })));
   await ctx.route("**/api/flashcards/forfeit", (r) => r.fulfill(J({ xp: 120, level: 1 })));
+  await ctx.route("**/api/flashcards/due", (r) => r.fulfill(J({ due: 0 })));
   await ctx.route("**/api/flashcards/topics", (r) => r.fulfill(J({ sets: [
     { set_key: "triage", topic_key: "triage", label: "Triage", difficulty: "mixed", total: 50, decks_completed: 2, deck_count: 5 },
     { set_key: "glaucoma", topic_key: "glaucoma", label: "Glaucoma", difficulty: "mixed", total: 50, decks_completed: 0, deck_count: 5 },
