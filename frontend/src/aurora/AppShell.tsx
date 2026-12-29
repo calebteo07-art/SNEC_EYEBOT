@@ -41,12 +41,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     syncStreakFromBackend(progress.streak);
   }, [progress]);
 
-  /* Global ⌘K / Ctrl+K toggles the palette. */
+  /* Global ⌘K / Ctrl+K toggles the palette. Never over another dialog: a sheet, the tour or the
+     ceremony has the screen until it is closed. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setPaletteOpen((o) => !o);
+        setPaletteOpen((o) => !o && !document.querySelector("dialog[open]"));
       }
     };
     window.addEventListener("keydown", onKey);

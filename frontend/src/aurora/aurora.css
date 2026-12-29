@@ -4,11 +4,15 @@
 /* ─────────────────────── Command palette ─────────────────────── */
 .aurora-palette-backdrop {
   position: fixed; inset: 0; z-index: 200;
+  /* A modal <dialog> that fills the window and is its own backdrop. */
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  border: 0; color: inherit; overflow: hidden;
   display: flex; align-items: flex-start; justify-content: center;
   padding-top: 14vh;
   background: rgba(31, 31, 31, 0.28);
   backdrop-filter: blur(2px);
 }
+.aurora-palette-backdrop::backdrop { background: none; }
 .aurora-palette {
   width: min(560px, calc(100vw - 32px));
   background: var(--surface);
