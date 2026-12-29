@@ -189,6 +189,89 @@ Kept verbatim from the original app (explicit user preference). Do not restyle.
 mark** (refreshed with the rest of the app) — still mono ink on the light card, no colour
 or brand chrome added, so "verbatim/minimal" holds. The photoreal Living-Eye hero is unchanged.
 
+## First-login tour and password card, "Bring it into focus" — LOCKED 2026-12-29
+Approved by me on 2026-12-29 as drawn on one contact sheet ("Yes, build it"). It replaces the
+twelve-card first-run tour and gives the password card the app's own look. Sign-in itself is
+unchanged (**Login — LOCKED 2026-06-13**).
+
+**Job.** In about seven taps, a new student has used Patients, Flashcards and the Tutor once each
+and has something real to start. They learn by doing it, never by reading a card.
+
+**Why this shape (my answers).** The old tour was twelve cards to read before doing anything, and
+its only key was Next. It still had the old gradient key and emoji titles. I wanted at most four
+stops, each one something the student does, staged as boldly as Player Select and led by Iris.
+A second staging, Iris running a lift between floors, lost: nothing about it said eyes.
+
+**Direction: Iris's lens machine.** An optometrist's lens machine hangs in the Studio's painted
+bay. Iris's own eye fills the small window. Each stop appears in the big one. Four lenses on the
+wheel show where you are, and an earlier one takes you back. Toy material throughout: hard bands,
+an ink outline, a solid lip, no glow. All of it is drawn in code except `iris.png`, the bay, the
+three Home icons and the deck's own pinhole photo. Nothing was generated.
+
+**The four stops.** Every word is in `components/tour/lines.ts` and nowhere else.
+1. **Patients.** The eye chart is a blur. DROP IN THE PINHOLE makes it sharp. Teaches: here you
+   ask and test.
+2. **Flashcards.** One real card, word for word from the distance vision deck, about what just
+   happened. Teaches: a card gives its reason at once. A wrong answer is met kindly ("Not quite,
+   and that's fine"): it shows the student's answer, the right one and the same reason, and it
+   costs nothing. The right answer is never the first one, because the first one opens with the
+   focus ring on it. The photo loads with the tour, so the card never opens on an empty frame.
+3. **Tutor.** The student picks one of two questions and Iris asks one back. Teaches: the tutor
+   makes you work it out. Fixed text, never an AI call.
+4. **Your turn.** The gold key starts something real, the cream key is PLAY A DECK FIRST.
+   - Assistants and service associates call in Mdm Fatimah (`case_psa_007_snellen_va_pinhole`),
+     technicians Mr Koh (`case_ot_015_pinhole_test_interpretation`). Both are Foundational, which is never locked.
+   - Trainers and admins open the staff room.
+   - **Iris never names the method here.** Knowing when to reach for the pinhole is a marked point
+     in both cases, so she says "She's not seeing well. What can you find out?"
+
+**The order stays: password → tour → Studio → check-in.** So the pick at stop 4 is kept, and the
+screen says so ("She'll wait. First your look, then today's question."). It opens after check-in.
+
+**What must hold.**
+- **Shown once.** It is marked seen the moment it starts, so a reload never repeats it, and it
+  never starts behind the password card. Skip and Esc end it for good.
+- **The kept pick** opens once, for that student only, on the first Home after check-in. It
+  survives a reload. Signing out or switching account removes it. If the patient is locked, missing
+  or not in their list, it is dropped without a word and Home shows. If the list can't be read, Home
+  shows and the pick waits for the next load.
+- **It opens the briefing, never the consult**, by a full page load, because the microphone is
+  only allowed to a page that loaded as the consult. Nobody can be charged for leaving a briefing.
+- **Replay the tour** is in the account sheet. A replay never opens the Studio or check-in, its
+  last screen drops the "She'll wait" line, and the pick opens at once.
+- **Skip is on every screen**, and every key is on the screen, uncovered and at least 44 px.
+
+**Layouts.** One sheet of 1440 by 900 that scales to any laptop, down to 1280 by 593 (a 720p
+laptop's real window); a stack for upright phones, down to 320 wide; a phone on its side puts the
+window left and the keys right. Zoomed to 400% it becomes the phone stack and scrolls, with
+Iris's words and the first key on screen before any scrolling. Where the card has no room for its
+photo it is as tall as its words, so the round window never cuts its corners.
+
+**Motion.** Transform and opacity only. The blur is a still copy that cross-fades with the sharp
+one: it is never animated. The wheel turns a notch between stops. With reduced motion the
+screen simply changes.
+
+**Keyboard and screen reader.** A native modal dialog, so focus stays inside. Each stop is
+announced with its number, its name and Iris's line, and focus moves to the first key. Esc skips.
+The machine, the chart and the drawing are hidden from screen readers, and the words carry the
+meaning. The chalk drawing is described in one sentence.
+
+**The password card.** Same steps, same words, same rules. A cream plate with the title on a
+ribbon, 44 px show-password keys and one gold key, in front of the bay's round door. The forced card
+can't be closed by Esc, not even for a moment. The change from the account sheet can. On a phone on
+its side the new password and its repeat stand side by side, so the key is on screen.
+
+**Nothing useful is lost.** What the old cards explained is now one line where it is met: the
+chest when it opens (what the 2x boost or the streak freeze does), today's quests, and the badges.
+
+**Deleted.** The card overlay, the anchor engine, their styles and their three tests.
+
+**Tests.** `tour_logic.mjs` (stops per role, the start rule, the kept pick) and
+`tour_assert.mjs` (the real build: every stop, wrong answer, skip, Esc, replay, once only, the pick
+after check-in, dropped picks, roles, keyboard, every key at every size).
+
+**Out of scope.** Sign-in, the Studio, check-in, `main`.
+
 ## Eyecon Studio (`/studio`), "Player Select" — LOCKED 2026-12-17
 Proposed on 2026-12-16, revised on 2026-12-17, and approved by me for the build on 2026-12-17.
 
@@ -204,8 +287,8 @@ How it got here:
 
 This lock refines the Eyecon parts of **First-run Selena onboarding — LOCKED 2026-07-06** and
 its **REFINE 2026-07-14 "Eyecon Studio" arcade restyle** where named below, on the Phase 0
-foundation and **Full arcade (2026-12-14)**. The sign-in screen and the first-run tour are
-untouched.
+foundation and **Full arcade (2026-12-14)**. The sign-in screen is untouched. *(The first-run tour
+was too, until "Bring it into focus" replaced it on 2026-12-29.)*
 - Mock: `.tmp/door/mock/c-select2.html`, one `?view=` per state.
 - Concepts: `.tmp/door/shots/concepts-studio.png` and `concepts-studio-b2.png`.
 - Critique: `.tmp/door/research/critique-select.md`.
@@ -697,7 +780,8 @@ require; the account menu toggles it and the choice persists.
   during render, and stay silent when `doneToday` is unknown.
 - Post-session toast + confetti from the one-shot sessionStorage flag; the trainer/admin pool
   toggle; the account menu (Edit Eyecon, Change password, Log out); the greeting engine
-  (`pickGreeting`, day-of-year rotation); the first-run tour's Home stops (retargeted).
+  (`pickGreeting`, day-of-year rotation). *(The tour's Home stops went on 2026-12-29: see "Bring it
+  into focus". Replay the tour joined the account menu.)*
 - Every `/api/home` and `/api/progress` field and query key; the claim endpoints.
 
 **Changes.**
@@ -766,7 +850,7 @@ asserts its scope is non-empty first.
 
 **Out of scope.** A topic deep link into Flashcards (GO opens the deck picker; Phase 3); the
 combo counter (Flashcards and the OSCE station, Phases 3–4); the other screens' content and
-shell; the first-run tour's own look (Phase 7); the check-in guard and first-login order; any
+shell; the first-run tour's own look (built 2026-12-29); the check-in guard and first-login order; any
 backend change beyond the additive `metric` field.
 
 ## Tutor (`/chat`), "Iris's classroom" Phase 2 — LOCKED 2026-12-15
@@ -1024,7 +1108,7 @@ be its own listed, approved change); quest progress inside the Tutor (the "Ask t
 quest counts each answered question since 2026-12-29, so a tracker here could now be true, but
 it is its own change); the combo counter (Flashcards and the
 OSCE station, Phases 3–4); voice input; a history beyond the last three conversations; how a
-reply's text is formatted; the first-run tour's own look (Phase 7). How the tray sits above
+reply's text is formatted; the first-run tour's own look (built 2026-12-29). How the tray sits above
 a phone's on-screen keyboard cannot be shown by a harness; I check that by hand on a phone.
 
 ## Patients, the voice consult (`/cases/[caseId]/talk`), "The consult room" — LOCKED 2026-12-15
@@ -1555,7 +1639,8 @@ What the build settled:
 - **CALL IN** is the toy key's markup on a plain button, so a call plays the chime and not the
   tap. The patient called last stays picked when you come back from a consult
   (`eyebot_wr_called`).
-- **The first-run tour** points its Patients step at the eye chart.
+- **The first-login tour** no longer visits this room (2026-12-29): its last stop calls in one
+  patient, straight to their briefing.
 - `waiting_room_assert` holds criteria 1 to 6, with `caseFilter` and `queue.ts` imported as the
   oracle; the old list's checks in `aurora_assert` and `voice_consult_assert` moved there, and
   the rail checks that used `/cases` moved to `/leaderboard`.
@@ -3147,9 +3232,9 @@ Recommendation & escalation — OA/OT/PSA do not diagnose or prescribe).
   card never overlaps its own spotlight and never leaves the viewport (placement is
   below → above → **beside**, since full-height panes fit neither above nor below); the stage
   dim measures ≥0.75 alpha while the anchored scrim stays transparent — both are
-  load-order-fragile (`tour.css` ships after `aurora.css`, so station spotlight overrides
-  need doubled selectors); the anti-spoiler rule still holds — no help text or beat names a
-  clinical action. **Out of scope**: the grand tour (`tourSteps.ts`), the `/cases` surface's
+  load-order-fragile (the old tour's styles shipped after `aurora.css`, so station spotlight
+  overrides need doubled selectors); the anti-spoiler rule still holds — no help text or beat names a
+  clinical action. **Out of scope**: the first-login tour, the `/cases` surface's
   own walkthrough (it has none — `?` only), gating order, the two-scheme grade.
 - **Beat cadence (2026-07-30, user-directed: the walkthrough is "too short, flash by before i
   can read finish")** — criterion changed: *`BEAT_MS` 2600 → 5200.* Nothing else moves: still
@@ -3397,6 +3482,8 @@ surfaces.
   ring/blink life.
 
 ## First-run Selena onboarding — LOCKED 2026-07-06 (ricoe §7)
+**The tour in front of it is "Bring it into focus" (2026-12-29).** This lock keeps the Studio gate.
+
 **Direction**: a student who has **never customized** their Selena (`avatar_config` null →
 `GET /api/avatar` returns `customized: false`) is routed **once**, on their first authenticated
 visit (after check-in), into the existing gamified **Selena Studio** in a **`welcome` mode**
