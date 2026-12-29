@@ -234,6 +234,31 @@ async function picks() {
   await ctx.close();
 }
 
+/* 4b. The same promise kept by hand on a phone with its browser's bars showing: the real check-in
+ *     board, answered wrong, then her briefing, then the waiting room she came from. */
+async function arrival() {
+  const { ctx, server, p } = await open(PSA, { width: 390, height: 664 }, { extra: { hasTouch: true, isMobile: true } });
+  await ctx.route("**/api/checkin/answer", (r) => r.fulfill(J({ correct: false, correct_answer: "Epithelium", feedback: "The epithelium regenerates rapidly." })));
+  await shown(p, "tour"); await toLast(p); await press(p, "tour-go"); await arrive(p, "/studio");
+  server.customized = true;
+  await p.goto(`${base}/homepage`, { waitUntil: "domcontentloaded" });
+  check(await arrive(p, "/checkin"), "arrival: today's question comes before her", at(p));
+  await p.locator("button.ci-lane").nth(2).click();
+  const aboard = p.locator(".ci-foot .gm-key--gold");
+  await aboard.waitFor({ timeout: 8000 });
+  check(await aboard.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), "arrival: ALL ABOARD is on the screen with the verdict");
+  await aboard.click();
+  check(await arrive(p, HER) && await shown(p, "start-key"), "arrival: ALL ABOARD leads to her briefing", at(p));
+  check((await store(p)).pick === null && server.ai === 0, "arrival: the pick is used up and nothing has started");
+  await press(p, "before-back");
+  check(await arrive(p, "/cases") && await shown(p, "hall"), "arrival: back is the waiting room", at(p));
+  check(await p.locator(tid("counter-ticket")).innerText().then((t) => t.includes("Mdm Fatimah")), "arrival: she is still the one on the counter");
+  // Their face, 40px down the chair: the counter may cover the ticket on a screen this short.
+  const face = await p.locator(tid("seat")).first().evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 40)); });
+  check(face, "arrival: a patient's face is on the first screen, not under the eye chart");
+  await ctx.close();
+}
+
 /* 5. The picks that are dropped, without a word. */
 async function drops() {
   const home = async (p, tag) => {
@@ -460,7 +485,7 @@ async function sizes() {
   console.log(`(${keys} keys looked at)`);
 }
 
-for (const job of [walk, keyboard, once, picks, drops, replays, password, motion, sizes]) {
+for (const job of [walk, keyboard, once, picks, arrival, drops, replays, password, motion, sizes]) {
   if (process.env.ONLY && !job.name.includes(process.env.ONLY)) continue;
   try { await job(); } catch (e) { check(false, `${job.name}: ran to the end`, String(e).split("\n").slice(0, 3).join(" ")); }
 }
