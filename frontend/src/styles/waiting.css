@@ -988,6 +988,8 @@
 
 @media (max-width: 340px) {
   .wr-mode .gm-seg button { min-width: 70px; padding: 0 6px; gap: 4px; }
+  /* Room for the hint in letters a little wider than these. */
+  .wr-kiosk__field { padding: 0 5px; }
 }
 
 /* ── Phone on its side: slim rail; left column board, search and counter; right the hall. ── */
