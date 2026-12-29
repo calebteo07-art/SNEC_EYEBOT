@@ -82,6 +82,7 @@ class _Query:
     def order(self, *_a, **_k): return self
     def limit(self, n): self.most = n; return self
     def eq(self, column, value): self.tests.append((column, [str(value)])); return self
+    def is_(self, column, _null): self.tests.append((column, ["None"])); return self
     def in_(self, column, values): self.tests.append((column, [str(v) for v in values])); return self
 
     def upsert(self, rows, on_conflict=None, ignore_duplicates=False):

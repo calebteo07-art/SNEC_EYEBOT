@@ -150,9 +150,8 @@ async def change_profile(student_id: str, work: Callable[[dict, date], dict | No
             # boundary, not cleared, so this is the last moment last week's score exists
             # anywhere. No-ops (no I/O) except on the one earn that crosses a Monday.
             await seal_outgoing_week(profile, app_week_start())
-        seen = {"unless_changed_since": profile["updated_at"]} if profile.get("updated_at") else {}
         try:
-            await db.update_profile(student_id, **seen, **fields)
+            await db.update_profile(student_id, unless_changed_since=profile.get("updated_at"), **fields)
             return {**profile, **fields}
         except db.ProfileChanged:
             continue

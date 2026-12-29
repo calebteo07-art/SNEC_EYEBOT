@@ -105,6 +105,28 @@ async def test_a_row_that_keeps_changing_is_reported_not_overwritten(store, monk
     assert store.row(SID)["xp"] == 1000
 
 
+@pytest.mark.asyncio
+async def test_two_saves_at_once_on_a_row_with_no_stamp_both_count(store):
+    store.row(SID)["updated_at"] = None
+    await asyncio.gather(update_profile(SID, xp_delta=100), update_profile(SID, xp_delta=20))
+    assert store.row(SID)["xp"] == 1120
+    assert store.row(SID)["updated_at"]   # and guarded like any other from here on
+
+
+@pytest.mark.asyncio
+async def test_a_row_that_could_not_be_seen_is_not_replaced_by_a_blank(store, monkeypatch):
+    """A row that is not there is created and read again. If it still does not show, what comes
+    back is a blank profile, which has no stamp. Saving from that must not wipe the real one."""
+    real, reads = db.get_profile, []
+
+    async def late(student_id):
+        reads.append(student_id)
+        return None if len(reads) <= 2 else await real(student_id)
+    monkeypatch.setattr("tools.shared.db.get_profile", late)
+    await update_profile(SID, xp_delta=20)
+    assert store.row(SID)["xp"] == 1020
+
+
 # ── The one conditional write ─────────────────────────────────────────────────
 
 @pytest.mark.asyncio
@@ -114,6 +136,22 @@ async def test_a_write_from_an_old_read_is_refused(store):
     with pytest.raises(db.ProfileChanged):
         await db.update_profile(SID, unless_changed_since=seen, xp=2)
     assert store.row(SID)["xp"] == 1
+
+
+@pytest.mark.asyncio
+async def test_a_write_from_a_read_with_no_stamp_is_refused_once_there_is_one(store):
+    store.row(SID)["updated_at"] = None
+    await db.update_profile(SID, unless_changed_since=None, xp=1)
+    assert store.row(SID)["updated_at"]
+    with pytest.raises(db.ProfileChanged):
+        await db.update_profile(SID, unless_changed_since=None, xp=2)
+    assert store.row(SID)["xp"] == 1
+
+
+@pytest.mark.asyncio
+async def test_a_plain_setting_is_stored_whatever_the_stamp(store):
+    await db.update_profile(SID, display_name="Ann")
+    assert store.row(SID)["display_name"] == "Ann"
 
 
 @pytest.mark.asyncio
@@ -141,4 +179,5 @@ async def test_the_real_client_sends_the_stamp_whole(monkeypatch):
     async def connect(): return client
     monkeypatch.setattr("tools.shared.db._get_client", connect)
     await db.update_profile(SID, unless_changed_since="2026-12-29T03:12:44.123456+00:00", xp=1)
-    assert sent == ["eq.2026-12-29T03:12:44.123456+00:00"]
+    await db.update_profile(SID, unless_changed_since=None, xp=1)
+    assert sent == ["eq.2026-12-29T03:12:44.123456+00:00", "is.null"]

@@ -141,7 +141,7 @@ def test_each_answered_question_counts_towards_the_quest(ask):
         assert len(saved) == 1
         # Only these two: the points for the same question are being written at the same time,
         # and every value in that write is worked out from its own read.
-        assert set(saved[0]) == {"daily_state", "daily_state_date"}
+        assert set(saved[0]) == {"daily_state", "daily_state_date", "unless_changed_since"}
         assert saved[0]["daily_state"]["activity"]["tutor"] == asked
         assert saved[0]["daily_state_date"] == TODAY.isoformat()
 

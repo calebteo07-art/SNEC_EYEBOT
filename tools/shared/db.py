@@ -111,24 +111,30 @@ class ProfileChanged(Exception):
     """The row was written after the caller read it. Nothing was stored."""
 
 
-async def update_profile(student_id: str, *, unless_changed_since: str | None = None, **fields) -> None:
+_UNCHECKED = object()
+
+
+async def update_profile(student_id: str, *, unless_changed_since: str | None = _UNCHECKED, **fields) -> None:
     """Update specific fields on a profile row.
 
     `unless_changed_since` is the `updated_at` the caller read. Postgres checks it in the same
     statement that writes, so of two requests holding the same read one is stored and the other
-    raises ProfileChanged, whichever server process each is in. Anything worked out from the row
-    must pass it (tools/profile/update_profile.py::change_profile does); a plain setting that
-    nobody else writes, like a display name, need not."""
+    raises ProfileChanged, whichever server process each is in. None means the read had no stamp:
+    that is stored only while the row has none either, and gives it one. Anything worked out from
+    the row must pass it (tools/profile/update_profile.py::change_profile does); a plain setting
+    that nobody else writes, like a display name, need not."""
     client = await _get_client()
     query = client.table("student_profiles")
-    if unless_changed_since is None:
+    if unless_changed_since is _UNCHECKED:
         await query.update(fields).eq("student_id", student_id).execute()
         return
-    # Always later than the stamp it replaces, even if another server's clock runs ahead.
-    stamp = max(datetime.now(timezone.utc),
-                datetime.fromisoformat(unless_changed_since) + timedelta(microseconds=1))
-    result = await (query.update({**fields, "updated_at": stamp.isoformat()})
-                    .eq("student_id", student_id).eq("updated_at", unless_changed_since).execute())
+    stamp = datetime.now(timezone.utc)
+    if unless_changed_since:
+        # Always later than the stamp it replaces, even if another server's clock runs ahead.
+        stamp = max(stamp, datetime.fromisoformat(unless_changed_since) + timedelta(microseconds=1))
+    query = query.update({**fields, "updated_at": stamp.isoformat()}).eq("student_id", student_id)
+    query = query.eq("updated_at", unless_changed_since) if unless_changed_since else query.is_("updated_at", None)
+    result = await query.execute()
     if not result.data:
         raise ProfileChanged(student_id)
 
