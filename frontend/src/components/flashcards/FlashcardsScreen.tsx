@@ -26,6 +26,7 @@ import { Sheet } from "@/components/craft/Sheet.tsx";
 import { GameKey } from "@/components/game/GameKey.tsx";
 import { flyLumens } from "@/components/game/flight.ts";
 import { cue } from "@/lib/feedback.ts";
+import { oneTimeId, sendForfeit } from "@/lib/rewards";
 import {
   type Difficulty, type Flashcard, comboCallout, comboMultiplier, heatFor, hostLine, isRenderableCard,
   loadSessionCards, lumensPaid, roundPassed, sessionBonus, tonightsDeck, weakKeys,
@@ -81,6 +82,9 @@ export function FlashcardsScreen() {
   const router = useRouter();
   const qc = useQueryClient();
   const { user } = useAuth();
+  // A ref, so the exit below reads it without being set up again, which would fire it.
+  const student = useRef<string | undefined>(undefined);
+  student.current = user?.studentId;
   const { enqueue } = useReward();
   const { data: sets, isError: topicsFailed } = useFlashcardTopics();
   const { data: progress } = useProgress();
@@ -114,6 +118,7 @@ export function FlashcardsScreen() {
   const begin = (cards: Flashcard[], m: Meta) => {
     reasonScores.current = [];
     saved.current = false;
+    receipt.current = oneTimeId();
     setNotes({});
     setPayout({ state: "saving" });
     setMeta(m);
@@ -175,7 +180,7 @@ export function FlashcardsScreen() {
     return () => leaveGuard.disarm();
   }, [inPlay]);
   useEffect(() => {
-    const beacon = () => { if (guard.spend()) navigator.sendBeacon?.("/api/flashcards/forfeit"); };
+    const beacon = () => { if (guard.spend()) sendForfeit("/api/flashcards/forfeit", student.current); };
     window.addEventListener("pagehide", beacon);
     return () => { window.removeEventListener("pagehide", beacon); beacon(); };
   }, [guard]);
@@ -183,7 +188,7 @@ export function FlashcardsScreen() {
   const balance = useRef<number | null>(null);
   const chargeForfeit = () => {
     if (!guard.spend()) return;
-    navigator.sendBeacon?.("/api/flashcards/forfeit");
+    sendForfeit("/api/flashcards/forfeit", student.current);
     balance.current = null;
     qc.invalidateQueries({ queryKey: ["progress"] });
   };
@@ -206,13 +211,18 @@ export function FlashcardsScreen() {
   const passed = roundPassed(right, round.marks.length);
   const practice = !!meta.key && meta.count > 0 && meta.done >= meta.count;
   const saved = useRef(false);
+  // This round's one-time id. "Save again" sends the same one, so a save that landed without its
+  // answer coming back is not paid a second time.
+  const receipt = useRef("");
   const save = () => {
     if (saved.current) return;
     saved.current = true;
     setPayout({ state: "saving" });
     const sent = round.pot + bonus;
-    const before = balance.current ?? qc.getQueryData<ProgressData>(["progress"])?.xp ?? null;
+    // Kept for a second try: by then the balance on screen may already hold this round's pay.
+    const before = balance.current ??= qc.getQueryData<ProgressData>(["progress"])?.xp ?? null;
     complete({
+      receipt: receipt.current, student_id: student.current ?? "",
       results: round.results, xp_delta: sent,
       // The rung goes with a ladder deck only: the review deck spans topics and has none, and
       // a drill is not the deck.

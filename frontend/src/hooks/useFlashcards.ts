@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { OwnReward } from "@/lib/rewards";
 
 export interface FlashcardItem {
   card_id: string;
@@ -39,7 +40,7 @@ export interface CompleteCardResult {
    *  flashcard_attempts, migration 010. */
   score: number;
 }
-export interface CompletePayload {
+export interface CompletePayload extends OwnReward {
   results: CompleteCardResult[];
   xp_delta: number;
   /** The ladder rung just played. The server clears it at 6 out of 10. Without both the
