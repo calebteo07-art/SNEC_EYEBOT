@@ -338,7 +338,8 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
     await ctx.close();
   }
   {
-    // The League's lock keeps every surface on its screen past 270 degrees.
+    // The League's lock keeps every surface on its screen past 270 degrees. The card's lip is
+    // outline ink, the border's own colour painted at its foot: a line, not a surface.
     const { ctx, page } = await boot("laptop", { setup: (x) => x.route("**/api/leaderboard**", down()) });
     await go(page, "/leaderboard");
     await ready(page, T("league-failed"));
@@ -353,7 +354,8 @@ for (wide of process.platform === "linux" ? [false] : [false, true]) {
         return Math.hypot(a, bb) < 0.02 ? null : Math.round(((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360);
       };
       const card = document.querySelector(sel);
-      const stops = (getComputedStyle(card).backgroundImage.match(/(?:oklch|oklab|rgba?|color)\([^()]*\)/g) ?? []);
+      const ink = getComputedStyle(card).borderBottomColor;
+      const stops = (getComputedStyle(card).backgroundImage.match(/(?:oklch|oklab|rgba?|color)\([^()]*\)/g) ?? []).filter((c) => c !== ink);
       return { plate: stops.map(hue), wall: hue(getComputedStyle(card.querySelector(".lc-card__art")).backgroundColor) };
     }, T("league-failed"));
     check(hues.plate.length >= 2 && [...hues.plate, hues.wall].every((h) => h === null || h >= 270), "the League's card is its own violet, past 270 degrees", JSON.stringify(hues));
