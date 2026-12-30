@@ -1,5 +1,6 @@
 """Auth and onboarding endpoints."""
 import asyncio
+import os
 import secrets
 from datetime import datetime, timezone
 
@@ -70,7 +71,8 @@ class MeResponse(BaseModel):
 
 
 @router.post("/api/auth/login", response_model=LoginResponse)
-@limiter.limit("5/minute")
+# The open house raises this: its laptops all reach the server from one address.
+@limiter.limit(lambda: os.getenv("LOGIN_RATE_LIMIT", "5/minute"))
 async def auth_login(request: Request, body: LoginRequest, response: Response):
     email = body.email.strip().lower()
 

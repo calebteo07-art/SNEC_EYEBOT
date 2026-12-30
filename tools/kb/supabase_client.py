@@ -40,6 +40,9 @@ def get_client():
         )
 
     from supabase import create_client
+
+    from tools.shared.config import refuse_live_database
+    refuse_live_database(url)
     _client = create_client(url, key)
     return _client
 

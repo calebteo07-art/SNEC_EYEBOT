@@ -12,6 +12,7 @@ trivial to unit-test without monkeypatching global state.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 from collections.abc import Mapping
 from urllib.parse import urlsplit
@@ -82,6 +83,25 @@ def app_base_url(env: Mapping[str, str] | None = None) -> str:
     if not origins:
         return _LOCAL_APP_BASE
     return next((o for o in origins if not _is_loopback(o)), origins[0])
+
+
+# The live app's Supabase project, hashed because this repo is public.
+_LIVE_PROJECT_SHA256 = "26435dae6b7f3c7c969fec1824bdc221554e0f2e2e42902cfba3c6fa5c31a59e"
+
+
+def refuse_live_database(url: str) -> None:
+    """Raise if ``url`` is the live app's database.
+
+    The open house version is a copy of the live app with visitors at the keyboard, and the
+    live database holds real students. Both database clients call this before they connect.
+    """
+    url = url.strip().lower()
+    host = urlsplit(url if "//" in url else f"//{url}").hostname or ""
+    if any(hashlib.sha256(part.encode()).hexdigest() == _LIVE_PROJECT_SHA256 for part in host.split(".")):
+        raise RuntimeError(
+            "This is the open house version, and SUPABASE_URL is the live app's database. "
+            "Put the demo project's address in .env instead."
+        )
 
 
 def production_config_problems(env: Mapping[str, str] | None = None) -> list[str]:

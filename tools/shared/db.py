@@ -16,7 +16,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from supabase import AsyncClient, acreate_client
 
-from tools.shared.config import super_admin_email
+from tools.shared.config import refuse_live_database, super_admin_email
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
@@ -33,6 +33,7 @@ async def _get_client() -> AsyncClient:
             raise RuntimeError(
                 "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in .env"
             )
+        refuse_live_database(url)
         _client = await acreate_client(url, key)
     return _client
 
