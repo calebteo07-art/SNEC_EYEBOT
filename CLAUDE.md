@@ -107,44 +107,29 @@ POSIX snippets above also run via the Bash tool.
 
 ## Git
 
-**Worktree per session (user policy, 2026-08-05).** Several sessions edit this repo at
-once. **Before your first `Edit`/`Write`, call `EnterWorktree`** — it branches from
-`origin/main` (`worktree.baseRef: fresh`), so you never inherit another session's
-unpushed commits, WIP files, index or `.next`. The `SessionStart` hook
-(`session_worktree.py`) tells you which side you're on. Read-only work needs no worktree.
-A fresh worktree has no `node_modules`: junction it to the main repo for `typecheck`
-(`next build` through a junction needs `--webpack`; Turbopack rejects an out-of-root
-symlink), or `npm ci` in the worktree when a concurrent session is churning the shared
-dir. Drop the junction with the reparse-point delete, **never `Remove-Item -Recurse`**.
+**This is `i-and-i`, the open house version (my call, 2026-12-30).** It started as an exact
+copy of the live app at `fa2f988` and changes on its own from there. Four versions now:
+`main` (live, what SNEC students use), `competition` (the redesign), `solo` (Claude builds it
+alone) and `i-and-i` (this one). Work here **never ships to `main`**, and nothing from `main`
+arrives by itself. What makes this version different is listed in `docs/i-and-i.md`: add a
+line there with each change.
 
-**Redesign work never ships here (my call, 2026-12-16).** `main` is the app SNEC
-students use today. The competition redesign lives on the `competition` branch: base
-that work on it (`git switch -c <short-name> origin/competition` after `EnterWorktree`),
-follow that branch's CLAUDE.md and push `HEAD:competition`. The `SessionStart` hook
-says which branch a worktree ships to.
+It lives in its own clone, and that clone's `pre-push` hook refuses every branch except
+`i-and-i`. No worktree is needed while one session works here; a second session at the same
+time takes one, based on `origin/i-and-i`. A fresh checkout has no `node_modules`: `npm ci`
+in `frontend/`.
 
-After a completed live-app task, stage + commit + **push directly to `main`** — no
-feature branch, no asking first (user policy, 2026-06-29). `main` auto-deploys to Render prod,
-so **verify green first** (the relevant pytest / typecheck / build / assert harness
-must pass) — never ship red. Stage only the files for this task. Ship from the worktree:
+After a completed task, stage + commit + push to `i-and-i`. **Verify green first** (the
+relevant pytest / typecheck / build / assert harness must pass). Stage only the files for
+this task:
 
 ```bash
 git add <this task's files> && git commit
-git fetch origin main
-git rebase origin/main      # if this pulls anything in, RE-RUN the gates
-git push origin HEAD:main   # fast-forward; carries only your commits
+git fetch origin i-and-i
+git rebase origin/i-and-i      # if this pulls anything in, RE-RUN the gates
+git push origin HEAD:i-and-i
+gh run list --branch i-and-i   # a cancelled run is not a pass
 ```
-
-Re-`git fetch` immediately *before* the push — `origin/main` has moved twice inside one
-verify cycle. Then keep working in the same worktree (it's good for the whole session,
-and leaving drops the `node_modules` you set up); cleanup is the keep/remove prompt at
-session exit, so only call `ExitWorktree` when the user asks. **Never push the shared
-checkout's local
-`main`** — it carries other sessions' unpushed, unverified work.
-
-**Exception:** a change that breaks prod the moment it lands but *before* out-of-band
-setup (a new required env var/secret, a DB migration, a fail-closed guard) — still
-ship, but say so plainly and coordinate the setup so `main` never boots broken.
 
 **Voice (the repo is public and is Caleb's portfolio).** Commit messages, comments and
 docs are written as Caleb, in the first person: "my call, 2026-08-06", never "(user,

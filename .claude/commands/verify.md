@@ -12,7 +12,7 @@ checks from the diff, run them, and report each one. Everything runs keyless
 ## 1. What changed
 
 - Before a commit: `git diff --cached --name-only`
-- Before a push: `git diff --name-only origin/main...HEAD`
+- Before a push: `git diff --name-only origin/i-and-i...HEAD`
 
 ## 2. Before a commit: the fast checks
 
@@ -36,7 +36,7 @@ Everything in step 2 for the whole push, plus, for any `frontend/` change:
    A shared component, a style token or the shell: run them all with
    `bash scripts/start-harness.sh all` (`SKIP_BUILD=1` reuses the build).
 
-After `git rebase origin/main`, if it pulled anything in, run step 3 again.
+After `git rebase origin/i-and-i`, if it pulled anything in, run step 3 again.
 
 ## 4. State that must stick
 
