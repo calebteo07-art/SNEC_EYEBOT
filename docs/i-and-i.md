@@ -8,7 +8,7 @@ It was cut from `main` at `fa2f988` on 2026-12-30.
 - Changes ship to `i-and-i` only, never to `main`. Render deploys only `main`, so nothing
   here reaches SNEC's students.
 - It must never run on the live database. Both database clients refuse it
-  (`refuse_live_database` in `tools/shared/config.py`), so it needs its own Supabase project.
+  (`refuse_live_database` in `tools/shared/config.py`).
 - Fixes made on `main` don't arrive here by themselves.
 
 **What is different from the live app**
@@ -16,20 +16,26 @@ It was cut from `main` at `fa2f988` on 2026-12-30.
 - It runs on one laptop, from `Start EyeBot Open House.cmd`, and refuses the live database.
 - Everyone in it is made up. Each start puts them back to the beginning
   (`tools/demo/setup_i_and_i.py`).
+- The made-up students are held in the laptop's memory, by a small stand-in for Supabase that
+  answers only what the app asks (`tools/demo/database.py`). A request it can't answer is refused
+  and printed in the window, so look there if a change needs a new kind of query.
 - Sign-in allows 60 tries a minute instead of 5, because every laptop at the booth looks like
   the same one to the server. The start script sets it (`LOGIN_RATE_LIMIT`).
 
 **Setting it up, once**
 
-1. Make a new, free Supabase project for the demo.
-2. `python -m tools.demo.setup_i_and_i schema`, then paste `.tmp/demo/schema.sql` into the new
-   project's SQL editor and run it.
-   It ends by giving the secret key its permissions, which new Supabase projects no longer do
-   by themselves.
-3. `python -m tools.demo.setup_i_and_i content <data.sql>` takes the stations' checklists from a
+1. `python -m tools.demo.setup_i_and_i content <data.sql>` takes the stations' checklists from a
    database backup, and nothing else from it.
-4. Fill in `.env`: the new project's address and secret key, a Gemini key, and a password for the
-   demo accounts. Without a Gemini key the tutor and patients give canned replies.
+2. Fill in `.env`: a password for the demo accounts, and a Gemini key. Without a Gemini key the
+   tutor and patients give canned replies.
+
+**If it ever needs a real database** (to put it on the web, for example)
+
+1. Make a new Supabase project. The free plan allows two for each person.
+2. `python -m tools.demo.setup_i_and_i schema`, then paste `.tmp/demo/schema.sql` into the new
+   project's SQL editor and run it. It ends by giving the secret key its permissions, which new
+   Supabase projects no longer do by themselves.
+3. Put the project's address and secret key in `.env`. The laptop's own copy is then not used.
 
 **On the day**
 

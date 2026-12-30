@@ -2,7 +2,7 @@
 """Fill the open house version's own database: the stations' checklists and made-up students.
 
     python -m tools.demo.setup_i_and_i content <data.sql>   # once: take the checklists from a backup
-    python -m tools.demo.setup_i_and_i schema               # once: one file of SQL for the new project
+    python -m tools.demo.setup_i_and_i schema               # only for a Supabase project: its tables, as one file
     python -m tools.demo.setup_i_and_i                      # every start: put the demo back to its beginning
 
 Everybody here is invented and has an @example.com address. The last command clears only their

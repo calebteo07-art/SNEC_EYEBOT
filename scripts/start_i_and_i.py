@@ -7,8 +7,12 @@ any other copy of EyeBot.
 
 Other laptops on the same network open the address it prints, with nothing to install. Only the
 pages are open to them: the server behind the pages answers this laptop alone.
+
+The made-up students are held on this laptop too (`tools/demo/database.py`). To keep them in a
+Supabase project instead, put its address and secret key in `.env`.
 """
 import os
+import secrets
 import shutil
 import socket
 import subprocess
@@ -22,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "frontend"
 STANDALONE = WEB / ".next" / "standalone"
 STAMP = WEB / ".next" / "i-and-i-build"
-API_PORT, WEB_PORT = 8400, 3400
+API_PORT, DATA_PORT, WEB_PORT = 8400, 8401, 3400
 API = f"http://127.0.0.1:{API_PORT}"
 URL = f"http://127.0.0.1:{WEB_PORT}"
 
@@ -50,6 +54,11 @@ def network_address() -> str | None:
             return s.getsockname()[0]
         except OSError:
             return None
+
+
+def data_stays_here() -> bool:
+    """True unless .env names a database. Half an answer is a mistake, and gets reported."""
+    return not (os.getenv("SUPABASE_URL", "").strip() or os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip())
 
 
 def git(*args: str) -> str:
@@ -84,6 +93,10 @@ def main() -> int:
         print("EyeBot is already running. Opening it.")
         webbrowser.open(URL)
         return 0
+    here = data_stays_here()
+    if here:
+        os.environ.update(SUPABASE_URL=f"http://127.0.0.1:{DATA_PORT}",
+                          SUPABASE_SERVICE_ROLE_KEY=f"demo.{secrets.token_hex(24)}.key")
     missing = [f"  {name}: {what}" for name, what in NEEDED.items() if not os.getenv(name, "").strip()]
     if missing:
         print(f"Not ready yet. Fill these in, in {ROOT / '.env'}:", *missing, sep="\n")
@@ -91,9 +104,6 @@ def main() -> int:
     if not os.getenv("GEMINI_API_KEY", "").strip():
         print("There is no GEMINI_API_KEY in .env, so the tutor and patients give canned replies.")
 
-    if subprocess.run([sys.executable, "-m", "tools.demo.setup_i_and_i"], cwd=ROOT).returncode:
-        print("The demo database could not be set up, so EyeBot was not started.")
-        return 1
     build_if_changed()
 
     servers: list[subprocess.Popen] = []
@@ -109,10 +119,17 @@ def main() -> int:
         return True
 
     try:
+        if here and not start([sys.executable, "-m", "tools.demo.database", str(DATA_PORT)],
+                              f"http://127.0.0.1:{DATA_PORT}/", cwd=ROOT):
+            return 1
+        if subprocess.run([sys.executable, "-m", "tools.demo.setup_i_and_i"], cwd=ROOT).returncode:
+            print("The demo students could not be set up, so EyeBot was not started.")
+            return 1
         # The pages ask the server behind them, so that one comes first.
         if not start([sys.executable, "-m", "uvicorn", "tools.api.server:app", "--host", "127.0.0.1",
                       "--port", str(API_PORT), "--log-level", "warning"], f"{API}/health", cwd=ROOT,
-                     env={**os.environ, "LOGIN_RATE_LIMIT": "60/minute"}):
+                     # Warnings only, or the log pushes the address below out of the window.
+                     env={**os.environ, "LOGIN_RATE_LIMIT": "60/minute", "LOG_LEVEL": "WARNING"}):
             return 1
         if not start([shutil.which("node") or "node", "server.js"], f"{URL}/health", cwd=STANDALONE,
                      env={**os.environ, "PORT": str(WEB_PORT), "HOSTNAME": "0.0.0.0", "API_ORIGIN": API}):
