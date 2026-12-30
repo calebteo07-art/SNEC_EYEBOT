@@ -149,3 +149,15 @@ def test_every_laptop_can_sign_in_at_the_same_time(monkeypatch):
         codes = [TestClient(app).post("/api/auth/login", json={"email": "x@example.com", "password": "p"}).status_code
                  for _ in range(12)]
     assert codes == [403] * 12
+
+
+def test_the_schema_file_lets_the_app_in_and_nobody_else(tmp_path, monkeypatch):
+    """New Supabase projects stopped giving the secret key any table by default (2026-05-30)."""
+    monkeypatch.setattr(demo, "SCHEMA_FILE", tmp_path / "schema.sql")
+    demo.write_schema()
+    sql = re.sub(r"--[^\n]*", "", (tmp_path / "schema.sql").read_text(encoding="utf-8")).lower()
+    grants = re.findall(r"^grant [^;]+;", sql, re.M)
+    for what in ("all tables", "all sequences", "all functions"):
+        assert any(f"on {what} in schema public to service_role;" in g for g in grants), what
+    assert not [g for g in grants if "anon" in g or "authenticated" in g or "public;" in g]
+    assert sql.rindex("create table") < sql.index("on all tables in schema public to service_role")

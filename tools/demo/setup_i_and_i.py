@@ -187,10 +187,19 @@ def content_from_backup(path: Path) -> dict[str, list[dict]]:
     return out
 
 
+# Supabase projects made since 2026-05-30 give the secret key no table until it is granted one.
+# Only the server's role is let in: the browser never talks to the database.
+GRANTS = """-- Let the app's secret key in, and nobody else.
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO service_role;
+"""
+
+
 def write_schema() -> None:
     parts = sorted((ROOT / "tools/db/migrations").glob("0*.sql"))
     SCHEMA_FILE.parent.mkdir(parents=True, exist_ok=True)
-    SCHEMA_FILE.write_text("\n\n".join(p.read_text(encoding="utf-8") for p in parts), encoding="utf-8")
+    SCHEMA_FILE.write_text("\n\n".join([*(p.read_text(encoding="utf-8") for p in parts), GRANTS]), encoding="utf-8")
 
 
 def reset(client, today: date, password: str) -> dict[str, int]:
