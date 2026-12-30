@@ -1693,8 +1693,11 @@
   html:not([data-motion="reduce"]) .ps[data-saved] .ps-shutter b { animation: ps-shut 1000ms var(--ct-ease-in-out) 1100ms both; }
   html:not([data-motion="reduce"]) .ps[data-saved] .ps-shutter__spin { animation: ps-swirl 1000ms var(--ct-ease-in-out) 1100ms both; }
 }
+/* fx.css shortens every transition to 0.01 ms, and an element that names none has `all`: so each
+   style the script sets would run as a transition, and still measure as the old one when the script
+   reads it back. The tray refitted itself for ever, and long names came out tiny. */
 @media (prefers-reduced-motion: reduce) {
-  .ps-slot__face, .ps-tab__face { transition: none; }
+  .ps, .ps * { transition: none; }
 }
 html[data-motion="reduce"] :is(.ps-slot__face, .ps-tab__face) { transition: none; }
 @keyframes ps-turn { to { transform: rotate(360deg); } }

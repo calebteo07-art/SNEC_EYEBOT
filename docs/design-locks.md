@@ -679,7 +679,8 @@ Under reduced motion it is one static frame: LOCKED IN, the cheer, the door clos
    - After a tab switch on a throttled profile, no visible slot holds an undecoded image within
      1.5 s.
 10. **Reduced motion.** No animation runs, a roll lands at once, the save beat is one static frame,
-    and the hand-off still waits 1000 ms.
+    and the hand-off still waits 1000 ms. The tray holds still, and it and the name are the same
+    size as with motion on.
 11. **Performance.** At 4× CPU throttle:
     - a pick produces no long task over 50 ms;
     - the scan-in and the roll hold ≥ 24 fps;

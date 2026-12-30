@@ -18,11 +18,13 @@
      phones      a full row of slots above the bottom bar
      images      every <img> carries width and height (no layout shift)
      focus ring  a picked slot looks different when keyboard-focused
+     less motion the tray holds still, and it and the name settle at the same size as with motion on
    Names and Iris's lines come from the model (studioModel.ts, studioLines.ts), so a reworded line
    changes the screen and the expectation together. /api is mocked (_mocks.mjs); nothing leaves
    the machine. Serve the standalone build first (scripts/start-harness.sh serve), then:
      node frontend/tests/studio_assert.mjs http://127.0.0.1:3000
-   Reduced motion is on throughout, so a roll lands at once and the run is deterministic. */
+   Reduced motion is on, so a roll lands at once and the run is deterministic; only the last
+   check turns motion on, to compare the two. */
 import { register } from "node:module";
 import { chromium } from "playwright";
 import { J, student, avatarConfig, seededContext } from "./_mocks.mjs";
@@ -63,9 +65,9 @@ const slot = (p, ref) => p.locator(`.ps-slot[data-ref="${ref}"]`);
 
 /** A seeded student on the Studio. `edit` = a customized student wearing the lab coat; otherwise a
  *  first login. PUT /api/avatar succeeds unless `state.failPut` is set, and every body is recorded. */
-async function open({ edit = false, viewport = { width: 1440, height: 900 }, touch = false } = {}) {
+async function open({ edit = false, viewport = { width: 1440, height: 900 }, touch = false, motion = "reduce" } = {}) {
   const ctx = await seededContext(browser, BASE, { ...student }, viewport,
-    { reducedMotion: "reduce", ...(touch ? { hasTouch: true, isMobile: true } : {}) });
+    { reducedMotion: motion, ...(touch ? { hasTouch: true, isMobile: true } : {}) });
   const state = { failPut: false, puts: [] };
   await ctx.route("**/api/avatar", async (r) => {
     if (r.request().method() === "PUT") {
@@ -550,6 +552,52 @@ for (const edit of [false, true]) {
     (!picked.equals(focused) ? true : "the screenshots are byte-identical"));
 
   await ctx.close();
+}
+
+// ── Less motion: the same screen, holding still ───────────────────────────────────────────
+/* The script measures the tray and the name right after it changes them. Under reduced motion the
+   app gives every element a 0.01 ms transition, and a style mid-transition still measures as the old
+   one: the tray was refitted to a stale size, over and over, and long names came out at 14px. */
+const FITTED = [[844, 390], [740, 360], [667, 375], [568, 320], [1280, 593], [1440, 900]];
+const LONG = [["faces", "lashes/butterfly"], ["outfits", "outfit/hawaiian"]];
+for (const [w, h] of FITTED) {
+  const viewport = { width: w, height: h }, touch = PHONE_TOUCH(w, h);
+  const settled = {};
+  for (const motion of ["reduce", "no-preference"]) {
+    const { ctx, page } = await open({ edit: true, viewport, touch, motion });
+    await page.waitForTimeout(600);
+    const at = (settled[motion] = {}), moved = [];
+    for (const { key } of M.GROUPS) {
+      await openTab(page, key);
+      await page.waitForTimeout(300);
+      const seen = await page.evaluate((ms) => new Promise((done) => {
+        const tray = document.querySelector(".ps-tray"), heights = [], from = performance.now();
+        (function look() {
+          const now = Math.round(tray.getBoundingClientRect().height);
+          if (now !== heights.at(-1)) heights.push(now);
+          if (performance.now() - from < ms) requestAnimationFrame(look); else done(heights);
+        })();
+      }), motion === "reduce" ? 1000 : 100);
+      if (seen.length > 1) moved.push(`${key} ${seen.length - 1} times: ${seen.slice(0, 5).join(", ")}…`);
+      at[key] = await page.evaluate(() => {
+        const slot = document.querySelector(".ps-panel:not([hidden]) .ps-slot[data-ref] .ps-slot__screen");
+        return `tray ${Math.round(document.querySelector(".ps-tray").offsetHeight)}, slot ${slot.offsetHeight}`;
+      });
+    }
+    for (const [key, ref] of LONG) {
+      await openTab(page, key);
+      await slot(page, ref).evaluate((e) => e.click()); // a tray that won't hold still can't be tapped
+      await page.waitForTimeout(150);
+      at[pretty(ref)] = await page.locator(".ps-banner__text").evaluate((e) => getComputedStyle(e).fontSize);
+    }
+    await ctx.close();
+    if (motion === "reduce") await check(`less motion ${w}x${h} — the tray holds still for a second on every tab`, async () => (moved.length ? moved.join("; ") : true));
+  }
+  await check(`less motion ${w}x${h} — the tray and long names settle at the size they have with motion on`, async () => {
+    const a = settled.reduce, b = settled["no-preference"];
+    const off = Object.keys(b).filter((k) => a[k] !== b[k]).map((k) => `${k} is ${a[k]}, not ${b[k]}`);
+    return off.length ? off.join("; ") : true;
+  });
 }
 
 await browser.close();
