@@ -81,7 +81,8 @@ const layout = (p) => p.evaluate(() => {
     if ([e, f].some((x) => x.matches(".visit-end__foot")) && innerHeight < 480) continue; // it is stuck there on purpose
     if (Math.min(r.right, s.right) - Math.max(r.left, s.left) > 3 && Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 3) out.push(`${name(e)} is under ${name(f)}`);
   }
-  const small = [...document.querySelectorAll(".visit button, .visit-say input")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.width < 24 || r.height < 24); });
+  const least = matchMedia("(pointer: coarse)").matches ? 44 : 24;
+  const small = [...document.querySelectorAll(".visit button, .visit-say input")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.width < least || r.height < least); });
   return [...out, ...small.map((e) => `too small to tap: ${name(e)}`)];
 });
 const clean = async (p, where) => { const bad = await layout(p); must(!bad.length, `${where}: ${bad.join("; ")}`); };
