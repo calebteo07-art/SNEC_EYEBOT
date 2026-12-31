@@ -103,7 +103,7 @@ function Monitor() {
   );
 }
 
-export function ClinicScene({ name, face, messages, thinking, streaming, typing, doing }: {
+export function ClinicScene({ name, face, messages, thinking, streaming, typing, doing, glasses, up }: {
   name: string;
   face?: string;
   messages: Line[];
@@ -112,6 +112,9 @@ export function ClinicScene({ name, face, messages, thinking, streaming, typing,
   typing: boolean;
   /** The panel chip being performed, or the last one while its moment plays. */
   doing: string | null;
+  /** The guest visit only: their glasses, on or put away, and whether they are looking up. */
+  glasses?: boolean;
+  up?: boolean;
 }) {
   const state = useActing(messages, thinking, streaming, typing);
   const look = useMemo(() => lookOf(face, name), [face, name]);
@@ -124,7 +127,7 @@ export function ClinicScene({ name, face, messages, thinking, streaming, typing,
         <Monitor />
         <Lamp />
       </div>
-      <Patient look={look} state={state} name={name} decorative />
+      <Patient look={look} state={state} name={name} decorative glasses={glasses} up={up} />
       <div className="pt-cone" />
       <Props act={act} />
     </div>

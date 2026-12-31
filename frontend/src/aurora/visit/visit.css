@@ -1,0 +1,349 @@
+/* The 3-minute guest visit (Visit.tsx), in the daylight clinic (clinic.css): the same wall,
+ * desk, chair and patient, with the things a guest picks up lying on the desk.
+ *
+ * Drawn at 1440 x 860 and measured in `--px`, one pixel of that drawing, so a booth screen of
+ * any size shows the same picture; text has a floor. Colours are --ct- tokens or mixes of them. */
+.visit {
+  --px: clamp(0.6px, min(100vw / 1440, 100dvh / 860), 1.7px);
+  --cl-desk: calc(232 * var(--px));
+  --top: calc(80 * var(--px));
+  --line: max(2px, 3 * var(--px)) solid var(--gm-ink);
+  --lip: 0 max(3px, 6 * var(--px)) 0 var(--gm-ink);
+  /* The patient's box is 400 x 480 and stands on the desk. */
+  --sit: calc((100dvh - var(--top) - var(--cl-desk)) * 0.8333);
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  /* clip, not hidden: focusing a box near the edge can't scroll the room sideways. */
+  overflow: clip;
+  font-family: var(--font-sans);
+  color: var(--ct-ink-950);
+}
+.visit[data-stage="start"] { --cl-desk: 44%; }
+.visit-room { position: absolute; inset: 0; z-index: -1; }
+.visit :where(h1, p, ul) { margin: 0; padding: 0; list-style: none; }
+.visit :is(button, a):focus-visible, .visit input:focus-visible { outline: 3px solid var(--ct-focus); outline-offset: 3px; }
+.visit button { color: inherit; touch-action: manipulation; }
+
+/* Paper: anything with words on it. */
+.visit-pill {
+  position: absolute;
+  z-index: var(--ct-z-raised);
+  display: inline-flex;
+  align-items: center;
+  height: max(38px, 56 * var(--px));
+  padding: 0 max(12px, 22 * var(--px));
+  border: var(--line);
+  border-radius: var(--ct-radius-full);
+  background: var(--ct-paper);
+  font-size: max(14px, 21 * var(--px));
+  white-space: nowrap;
+}
+.visit-brand { top: calc(20 * var(--px)); left: calc(28 * var(--px)); }
+.visit-over { top: calc(20 * var(--px)); left: calc(28 * var(--px) + 232px); font-size: max(14px, 18 * var(--px)); font-weight: 600; }
+.visit-over:hover { background: var(--ct-brand-100); }
+.visit-who { top: calc(20 * var(--px)); left: 50%; gap: 0.5em; translate: -50% 0; }
+
+.visit-go {
+  flex: none;
+  padding: calc(16 * var(--px)) calc(38 * var(--px));
+  min-height: 44px;
+  border: var(--line);
+  border-radius: max(12px, 18 * var(--px));
+  background: var(--ct-brand-600);
+  box-shadow: var(--lip);
+  font-size: max(17px, 26 * var(--px));
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform var(--ct-dur-tap) var(--ct-ease-out);
+}
+.visit button.visit-go { color: var(--ct-white); }
+.visit-go:active { transform: translateY(3px); }
+.visit-go:disabled { background: var(--ct-ink-600); cursor: default; }
+
+/* A green tick on a done thing. */
+.visit-tick {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 1.35em;
+  height: 1.35em;
+  border: max(2px, 0.1em) solid var(--gm-ink);
+  border-radius: 32%;
+  background: var(--ct-success-600);
+}
+.visit-tick::after {
+  content: "";
+  position: absolute;
+  inset: 12% 34% 26%;
+  border: solid var(--ct-white);
+  border-width: 0 0.17em 0.17em 0;
+  transform: rotate(42deg);
+}
+
+/* ── Start: three files on the desk. ── */
+.visit-start {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(84 * var(--px)) 16px calc(20 * var(--px));
+  text-align: center;
+}
+.visit-start h1 { font-size: calc(62 * var(--px)); font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; }
+.visit-start h1 + p { margin-top: calc(8 * var(--px)); font-size: max(16px, 24 * var(--px)); font-weight: 500; }
+.visit-files { display: grid; grid-template-columns: repeat(3, calc(364 * var(--px))); gap: calc(44 * var(--px)); margin: calc(74 * var(--px)) 0 calc(34 * var(--px)); }
+.visit-file {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(26 * var(--px));
+  border: var(--line);
+  border-radius: 8px calc(26 * var(--px)) calc(26 * var(--px));
+  background: var(--ct-warning-100);
+  box-shadow: var(--lip);
+  transition: transform var(--ct-dur-move) var(--ct-ease-out);
+}
+.visit-file:nth-child(2), .visit-file[data-n="1"] { background: var(--ct-brand-100); }
+.visit-file:nth-child(3), .visit-file[data-n="2"] { background: var(--ct-success-100); }
+.visit-files .visit-file:nth-child(1) { rotate: -3deg; translate: 0 calc(16 * var(--px)); }
+.visit-files .visit-file:nth-child(3) { rotate: 3deg; translate: 0 calc(16 * var(--px)); }
+.visit-files .visit-file:is(:hover, :focus-visible) { transform: translateY(calc(-14 * var(--px))); }
+.visit-files .visit-file:active { transform: translateY(0); }
+.visit-file__tab {
+  position: absolute;
+  bottom: calc(100% - 1px);
+  left: calc(-1 * max(2px, 3 * var(--px)));
+  padding: calc(8 * var(--px)) calc(22 * var(--px)) calc(5 * var(--px));
+  border: var(--line);
+  border-bottom: 0;
+  border-radius: calc(16 * var(--px)) calc(16 * var(--px)) 0 0;
+  background: inherit;
+  font-size: max(14px, 21 * var(--px));
+  font-weight: 700;
+  white-space: nowrap;
+}
+.visit-file__photo {
+  position: relative;
+  display: block;
+  container-type: size;
+  width: 100%;
+  height: calc(276 * var(--px));
+  border: var(--line);
+  border-radius: calc(14 * var(--px));
+  background: var(--ct-white);
+  overflow: hidden;
+}
+.visit-file__who { display: block; margin-top: calc(18 * var(--px)); }
+.visit-file__who b { display: block; font-size: max(19px, 31 * var(--px)); font-weight: 700; line-height: 1.2; }
+.visit-file__who small { display: block; margin-top: calc(4 * var(--px)); font-size: max(14px, 20 * var(--px)); line-height: 1.3; }
+.visit-staff { text-wrap: balance; padding: 7px 16px; border-radius: var(--ct-radius-full); background: var(--ct-paper); font-size: max(13px, 15 * var(--px)); }
+.visit-staff a { color: var(--ct-accent-text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── The visit. ── */
+.visit-stage { position: absolute; top: var(--top); bottom: var(--cl-desk); left: 50%; width: min(100vw - 32px, 940 * var(--px)); translate: -50% 0; }
+.visit .cl { position: absolute; inset: 0; }
+.visit .pt-chart { height: min(56%, 300 * var(--px)); }
+.visit .cl-monitor { width: min(24cqw, 34cqh, 190 * var(--px)); }
+
+.visit-ring {
+  position: absolute;
+  z-index: var(--ct-z-raised);
+  top: calc(12 * var(--px));
+  right: calc(28 * var(--px));
+  display: grid;
+  place-items: center;
+  width: max(54px, 78 * var(--px));
+  aspect-ratio: 1;
+  border: var(--line);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--ct-paper) 0 57%, color-mix(in oklab, var(--ct-paper) 0%, transparent) 59%),
+    conic-gradient(var(--ct-brand-500) calc(var(--left) * 360deg), var(--ct-ink-200) 0);
+  font-size: max(15px, 21 * var(--px));
+  font-variant-numeric: tabular-nums;
+}
+
+.visit-bubble {
+  position: absolute;
+  z-index: var(--ct-z-raised);
+  top: calc(var(--top) + (100dvh - var(--top) - var(--cl-desk)) * 0.56);
+  left: calc(50% + var(--sit) * 0.47);
+  max-width: min(490 * var(--px), 50% - var(--sit) * 0.47 - 16px);
+  padding: calc(20 * var(--px)) calc(28 * var(--px));
+  border: var(--line);
+  border-radius: calc(26 * var(--px));
+  background: var(--ct-paper);
+  font-size: max(17px, 29 * var(--px));
+  font-weight: 600;
+  line-height: 1.28;
+  text-wrap: pretty;
+  translate: 0 -50%;
+}
+.visit-bubble[data-long] { font-size: max(15px, 22 * var(--px)); }
+.visit-bubble[data-empty] { visibility: hidden; }
+.visit-bubble::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 12 * var(--px));
+  left: calc(-13 * var(--px) - max(1px, 1.5 * var(--px)));
+  width: calc(24 * var(--px));
+  height: calc(24 * var(--px));
+  border: var(--line);
+  border-width: 0 0 max(2px, 3 * var(--px)) max(2px, 3 * var(--px));
+  background: inherit;
+  transform: rotate(45deg);
+}
+.visit-dots { display: inline-flex; gap: 0.35em; padding: 0.3em 0; }
+.visit-dots i { width: 0.42em; height: 0.42em; border-radius: 50%; background: var(--ct-ink-700); }
+
+.visit-cue {
+  position: absolute;
+  z-index: var(--ct-z-raised);
+  bottom: calc(var(--cl-desk) + 26 * var(--px));
+  left: max(16px, 50% - var(--sit) * 0.4 - 30px - 400 * var(--px));
+  width: min(400 * var(--px), 50% - var(--sit) * 0.4 - 30px);
+  padding: calc(20 * var(--px)) calc(26 * var(--px)) calc(22 * var(--px));
+  border: var(--line);
+  border-radius: calc(24 * var(--px));
+  background: var(--ct-paper);
+  box-shadow: var(--lip);
+  line-height: 1.22;
+}
+.visit-cue:focus { outline: none; }
+.visit-cue:focus-visible { outline: 3px solid var(--ct-focus); outline-offset: 3px; }
+.visit-cue small { display: flex; align-items: center; gap: 0.5em; font-size: max(14px, 20 * var(--px)); font-weight: 600; color: var(--ct-brand-700); }
+.visit-cue strong { display: block; margin-top: calc(8 * var(--px)); font-size: max(19px, 31 * var(--px)); font-weight: 700; text-wrap: balance; }
+.visit-cue em { display: block; margin-top: calc(10 * var(--px)); font-size: max(15px, 20 * var(--px)); font-style: normal; font-weight: 600; color: var(--ct-danger-700); }
+.visit-cue[data-done] { background: var(--ct-success-100); }
+.visit-cue[data-done] small { font-size: max(16px, 24 * var(--px)); font-weight: 700; color: inherit; }
+
+/* The desk. */
+.visit-desk { position: absolute; inset: auto calc(70 * var(--px)) 0; height: var(--cl-desk); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: calc(14 * var(--px)) 0 calc(20 * var(--px)); }
+.visit-tool { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: calc(12 * var(--px)); }
+.visit-tool__art { display: block; height: calc(126 * var(--px)); transition: transform var(--ct-dur-move) var(--ct-ease-out); }
+.visit-tool__art svg { display: block; height: 100%; width: auto; overflow: visible; filter: drop-shadow(0 calc(7 * var(--px)) 0 color-mix(in oklab, var(--gm-ink) 45%, transparent)); }
+.visit-ink { fill: none; stroke: var(--ct-brand-700); stroke-width: 5; stroke-linecap: round; }
+.visit-ink--lit { stroke: var(--ct-brand-300); }
+.visit-tool b { padding: calc(5 * var(--px)) calc(17 * var(--px)); border: var(--line); border-radius: var(--ct-radius-full); background: var(--ct-paper); font-size: max(14px, 22 * var(--px)); font-weight: 700; white-space: nowrap; }
+.visit-tool:is(:hover, :focus-visible) .visit-tool__art { transform: translateY(calc(-10 * var(--px))); }
+.visit-tool:active .visit-tool__art { transform: translateY(0) scale(0.96); }
+.visit-tool[data-hot] .visit-tool__art { transform: translateY(calc(-14 * var(--px))) scale(1.12); }
+.visit-tool[data-hot] b { background: var(--ct-brand-600); color: var(--ct-white); }
+.visit-tool > .visit-tick { position: absolute; top: 0; left: calc(50% + 26 * var(--px)); z-index: var(--ct-z-raised); border-radius: 50%; font-size: max(17px, 26 * var(--px)); }
+
+/* Talking: the box lies on the desk, over the things. */
+.visit-say { position: absolute; z-index: var(--ct-z-raised); bottom: calc(26 * var(--px)); left: 50%; width: min(1000 * var(--px), 100% - 32px); min-width: min(560px, 100% - 32px); translate: -50% 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(16 * var(--px)); padding: calc(22 * var(--px)) calc(26 * var(--px)); border: var(--line); border-radius: calc(26 * var(--px)); background: var(--ct-paper); box-shadow: var(--lip); }
+.visit-say__row { display: flex; align-items: center; justify-content: space-between; gap: calc(16 * var(--px)); }
+.visit-say p { font-size: max(15px, 20 * var(--px)); }
+.visit-say input { flex: 1; min-width: 0; min-height: 48px; padding: calc(15 * var(--px)) calc(22 * var(--px)); border: var(--line); border-radius: max(12px, 18 * var(--px)); background: var(--ct-white); color: inherit; font-size: max(17px, 25 * var(--px)); }
+.visit-say input::placeholder { color: var(--ct-ink-600); opacity: 1; }
+.visit-borrow { min-height: 44px; padding: calc(8 * var(--px)) calc(20 * var(--px)); border: 2px solid var(--ct-brand-600); border-radius: 14px; background: var(--ct-brand-50); font-size: max(15px, 21 * var(--px)); font-weight: 600; text-align: left; }
+.visit-borrow span { font-weight: 400; }
+.visit-borrow:hover { background: var(--ct-brand-100); }
+.visit button.visit-borrow[data-hot] { background: var(--ct-brand-600); color: var(--ct-white); }
+.visit-back { flex: none; min-height: 44px; padding: 0 8px; font-size: max(14px, 18 * var(--px)); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+.visit-away { position: absolute; inset: 0; z-index: var(--ct-z-modal); display: grid; place-content: center; justify-items: center; gap: calc(26 * var(--px)); background: color-mix(in oklab, var(--ct-brand-100) 88%, transparent); }
+.visit-away strong { font-size: calc(58 * var(--px)); font-weight: 800; letter-spacing: -0.03em; }
+
+/* ── The end: their file, ticked and stamped. ── */
+.visit-stage--end { left: calc(50% - 330 * var(--px)); width: calc(740 * var(--px)); }
+.visit-end { position: absolute; z-index: var(--ct-z-raised); inset: calc(120 * var(--px)) calc(70 * var(--px)) calc(26 * var(--px)) auto; width: calc(600 * var(--px)); display: flex; flex-direction: column; justify-content: space-between; gap: calc(24 * var(--px)); }
+.visit-file--done { align-items: flex-start; padding: calc(28 * var(--px)) calc(36 * var(--px)) calc(26 * var(--px)); rotate: -1.5deg; }
+.visit-file--done h1 { font-size: max(24px, 42 * var(--px)); font-weight: 800; letter-spacing: -0.02em; }
+.visit-file--done ul { display: grid; gap: calc(13 * var(--px)); margin: calc(18 * var(--px)) 0 calc(20 * var(--px)); font-size: max(16px, 25 * var(--px)); line-height: 1.25; }
+.visit-file--done li { display: flex; align-items: flex-start; gap: 0.6em; }
+.visit-file--done li small { display: block; margin-top: 2px; font-size: max(14px, 0.78em); font-weight: 600; }
+.visit-file--done .visit-tick { width: 1.2em; height: 1.2em; }
+.visit-file--done p { max-width: 62%; font-size: max(14px, 19 * var(--px)); line-height: 1.35; }
+.visit-stamp { position: absolute; right: calc(28 * var(--px)); bottom: calc(26 * var(--px)); rotate: -12deg; padding: calc(8 * var(--px)) calc(20 * var(--px)); border: max(3px, 5 * var(--px)) solid var(--ct-danger-700); border-radius: calc(16 * var(--px)); color: var(--ct-danger-700); font-size: max(16px, 26 * var(--px)); font-weight: 800; line-height: 1.1; text-align: center; }
+.visit-stamp b { display: block; font-size: 1.25em; font-variant-numeric: tabular-nums; }
+.visit-end__foot { display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--px)); padding: calc(18 * var(--px)) calc(22 * var(--px)); border: var(--line); border-radius: calc(24 * var(--px)); background: var(--ct-paper); }
+.visit-end__foot p { font-size: max(15px, 19 * var(--px)); line-height: 1.35; }
+.visit-end__foot b { display: block; }
+
+/* ── Taller than wide: words over the patient, the desk in two rows. ── */
+@media (max-aspect-ratio: 1/1) {
+  .visit { --px: clamp(0.62px, 100vw / 560, 1.1px); --top: 176px; --cl-desk: max(236px, 330 * var(--px)); --sit: min(100vw - 32px, (100dvh - var(--top) - var(--cl-desk) - 96px) * 0.8333); }
+  .visit-pill { height: 40px; padding: 0 12px; }
+  .visit-brand { top: 10px; left: 12px; }
+  .visit-over { top: 10px; left: auto; right: 78px; }
+  .visit-ring { top: 8px; right: 12px; width: 54px; font-size: 15px; }
+  .visit-who { top: 70px; left: 12px; right: 12px; justify-content: center; translate: none; }
+  .visit .pt-chart, .visit .cl-monitor { display: none; }
+  .visit-stage { width: 100%; bottom: calc(var(--cl-desk) + 60px); }
+  .visit-bubble { top: 122px; left: 16px; right: 16px; max-width: none; padding: 12px 16px; text-align: center; translate: none; }
+  .visit-bubble::after { top: auto; bottom: calc(-12 * var(--px) - 2px); left: calc(50% - 12 * var(--px)); border-width: 0 2px 2px 0; }
+  .visit-cue { left: 16px; right: 16px; bottom: calc(var(--cl-desk) + 12px); width: auto; padding: 12px 16px; }
+  .visit-desk { inset: auto 8px 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 0; padding: 14px 0 12px; }
+  .visit-tool__art { height: max(62px, 82 * var(--px)); }
+  .visit-tool { gap: 6px; }
+  .visit-tool > .visit-tick { left: calc(50% + 18px); }
+  .visit-say { bottom: 12px; padding: 14px; }
+  .visit-say__row:last-child { flex-direction: column; align-items: stretch; }
+  .visit-start { justify-content: flex-start; padding-top: 72px; overflow-y: auto; }
+  .visit-start h1 { font-size: 30px; }
+  .visit-files { grid-template-columns: 1fr; width: 100%; gap: 46px; margin: 52px 0 24px; }
+  .visit-file { flex-direction: row; gap: 16px; padding: 12px; text-align: left; }
+  .visit-files .visit-file:nth-child(1n) { translate: none; rotate: 0deg; }
+  .visit-file__photo { flex: none; width: 104px; height: 112px; }
+  .visit-file__who { margin: 0; }
+  .visit-stage--end { display: none; }
+  .visit-end { inset: 96px 16px 16px; width: auto; justify-content: flex-start; overflow-y: auto; padding: 36px 6px 8px; }
+  .visit-file--done { flex-direction: column; gap: 0; padding: 20px 20px 24px; }
+  .visit-end__foot { flex-direction: column; align-items: stretch; padding: 16px; text-align: center; }
+}
+/* No room for both words up there: the arrow says it, and a screen reader still hears it. */
+@media (max-width: 379px) {
+  .visit-over { font-size: 0; }
+  .visit-over::before { content: "\21BA"; font-size: 22px; line-height: 1; }
+}
+/* A phone on its side: the same picture, with the words given more of it. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .visit { --cl-desk: 112px; --top: 48px; }
+  .visit-pill { height: 34px; padding: 0 10px; }
+  .visit-brand { left: 8px; }
+  .visit-over { left: 206px; }
+  .visit-who { left: 53%; }
+  .visit-ring { top: 4px; width: 48px; font-size: 13px; }
+  .visit-desk { inset: auto 8px 0; padding: 8px 0 8px; }
+  .visit-tool { gap: 4px; }
+  .visit-tool__art { height: 54px; }
+  .visit-cue { bottom: calc(var(--cl-desk) + 20px); padding: 8px 14px; }
+  .visit-say { bottom: 8px; gap: 5px; padding: 8px 12px; }
+  .visit-end { inset: 66px 12px 8px auto; width: min(58%, 520px); justify-content: flex-start; overflow-y: auto; padding: 34px 6px 0; }
+  /* The button is always in reach; the card scrolls under it. */
+  .visit-end__foot { position: sticky; bottom: 0; padding: 8px 14px; }
+  .visit-stage--end { left: 21%; width: 42%; }
+  .visit-stage--end :is(.pt-chart, .cl-monitor) { display: none; }
+  .visit-start { justify-content: flex-start; overflow-y: auto; padding-top: 46px; }
+  .visit-start h1 { font-size: 24px; }
+  .visit-start h1 + p { display: none; }
+  .visit-files { grid-template-columns: repeat(3, minmax(0, 236px)); gap: 20px; margin: 48px 0 14px; }
+  .visit-file__photo { height: 116px; }
+}
+
+/* The way in, on the Virtual Patients page. */
+.visit-door { display: flex; align-items: center; gap: 12px; }
+.visit-door a { padding: 10px 18px; border-radius: 12px; background: var(--ct-brand-600); color: var(--ct-white); font-size: 15px; font-weight: 700; white-space: nowrap; }
+.visit-door a:hover { background: var(--ct-brand-700); }
+
+/* ── Motion: compositor only, once each, and none of it when motion is unwelcome. ── */
+@keyframes visit-in { from { transform: translateY(12px); opacity: 0; } }
+@keyframes visit-stamp { 0% { transform: scale(1.9); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes visit-no { 25% { transform: translateX(-7px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
+@keyframes visit-dot { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-0.3em); } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .visit-cue > * { animation: visit-in var(--ct-dur-move) var(--ct-ease-out) both; }
+  html:not([data-motion="reduce"]) .visit-say { animation: visit-in var(--ct-dur-quick) var(--ct-ease-out) both; }
+  html:not([data-motion="reduce"]) .visit-stamp { animation: visit-stamp var(--ct-dur-ceremony) var(--ct-ease-out) 500ms both; }
+  html:not([data-motion="reduce"]) .visit-tool[data-miss] { animation: visit-no var(--ct-dur-move) var(--ct-ease-in-out); }
+  html:not([data-motion="reduce"]) .visit-dots i { animation: visit-dot 1.1s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .visit-dots i:nth-child(2) { animation-delay: 120ms; }
+  html:not([data-motion="reduce"]) .visit-dots i:nth-child(3) { animation-delay: 240ms; }
+}
+html[data-motion="reduce"] .visit * { transition: none; }

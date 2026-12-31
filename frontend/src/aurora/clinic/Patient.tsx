@@ -55,9 +55,10 @@ function Hair({ look, layer }: { look: Look; layer: "back" | "front" }) {
 }
 
 /* `chair={false}` leaves the exam chair out (the waiting room seats them on its own benches);
-   `decorative` drops the image role and name for a patient whose words are said beside it. */
-export function Patient({ look, state, name, chair = true, decorative = false }: {
-  look: Look; state: AvatarState; name: string; chair?: boolean; decorative?: boolean;
+   `decorative` drops the image role and name for a patient whose words are said beside it.
+   `glasses` gives them a pair, on (true) or put away (false); left out, they own none. */
+export function Patient({ look, state, name, chair = true, decorative = false, glasses, up = false }: {
+  look: Look; state: AvatarState; name: string; chair?: boolean; decorative?: boolean; glasses?: boolean; up?: boolean;
 }) {
   const old = look.band === "senior" || look.band === "elderly";
   // Hair that hangs falls behind the shoulders, so it is drawn before the body: over it, long
@@ -73,6 +74,7 @@ export function Patient({ look, state, name, chair = true, decorative = false }:
       data-emotion={state.emotion}
       data-mouth={state.mouth}
       data-nod={state.nod || undefined}
+      data-up={up || undefined}
       data-skin={look.skin}
       data-hair={look.hair}
       data-top={look.top}
@@ -139,6 +141,13 @@ export function Patient({ look, state, name, chair = true, decorative = false }:
               <i className="pt-pt__lid pt-pt__lid--low" />
             </span>
           ))}
+          {glasses === undefined ? null : (
+            <svg className="pt-pt__layer pt-glasses" data-on={glasses} viewBox={BOX} aria-hidden="true">
+              <path className="pt-glasses__arm" d="M129 214l-15-5M271 214l15-5M189 218c6-7 16-7 22 0" />
+              <rect className="pt-glasses__lens" x="129" y="198" width="60" height="50" rx="21" />
+              <rect className="pt-glasses__lens" x="211" y="198" width="60" height="50" rx="21" />
+            </svg>
+          )}
 
           <span className="pt-pt__mouth" aria-hidden="true">
             <svg viewBox="0 0 60 36">

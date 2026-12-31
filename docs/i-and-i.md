@@ -23,6 +23,12 @@ It was cut from `main` at `fa2f988` on 2026-12-30.
   with a moving mouth and a feeling, and the room does what the student's hands do. No sound.
   It is in `frontend/src/aurora/clinic/`; the rules are in `docs/design-locks.md`, "The daylight
   clinic".
+- There is a 3-minute guest game at `/visit`: pick a patient, five steps, Next guest. It saves
+  nothing and needs no sign-in; signed in, with a Gemini key, the patient answers for real. It is
+  in `frontend/src/aurora/visit/`; the rules are in `docs/design-locks.md`, "Hands on". The
+  Virtual Patients page links to it.
+- No station is locked. The start script sets `OPEN_ALL_STATIONS`; without it the usual unlocking
+  applies.
 - Sign-in allows 60 tries a minute instead of 5, because every laptop at the booth looks like
   the same one to the server. The start script sets it (`LOGIN_RATE_LIMIT`).
 
@@ -48,6 +54,8 @@ It was cut from `main` at `fa2f988` on 2026-12-30.
 - The other laptops need nothing installed. They open the address the window shows, on the same
   Wi-Fi or phone hotspot. School Wi-Fi often stops laptops from seeing each other; a hotspot
   usually doesn't.
+- For visitors with a few minutes, open the same address with `/visit` on the end. It goes back to
+  the start by itself when somebody walks away.
 - Sign in as `guest1@example.com` to `guest8@example.com`, one for each laptop, so two visitors
   never share a student. `student@example.com` has the fullest history and
   `staff@example.com` opens the staff console. They all use the password in `.env`.

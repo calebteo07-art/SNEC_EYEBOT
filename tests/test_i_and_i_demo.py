@@ -151,6 +151,33 @@ def test_every_laptop_can_sign_in_at_the_same_time(monkeypatch):
     assert codes == [403] * 12
 
 
+def test_every_station_is_open_at_the_booth_and_locked_everywhere_else(monkeypatch):
+    """A guest can't earn their way to a station in one visit, so none is locked for them."""
+    from tools.api.routers import cases
+    from tools.cases.load_case import list_available_cases, load_case
+
+    every = [load_case(cid) for cid in list_available_cases()]
+    hard = next(c for c in every if c["difficulty"] == "advanced" and c.get("role") in (None, "any", "OA"))
+    guest = {"sub": "I-G1", "email": "guest1@example.com", "role": "student", "student_role": "OA"}
+
+    def locked() -> list[bool]:
+        with patch.object(cases, "get_case_progress", new=AsyncMock(return_value={})), \
+             patch.object(cases, "get_profile", new=AsyncMock(return_value={"role": "OA"})):
+            listed = asyncio.run(cases.get_cases(topic_set=None, current_user=guest)).cases
+            try:
+                asyncio.run(cases._check_case_access("I-G1", hard, "OA"))
+                refused = False
+            except cases.HTTPException as exc:
+                refused = exc.status_code == 403
+        assert len(listed) > 50
+        return [any(c.locked for c in listed), refused]
+
+    monkeypatch.delenv("OPEN_ALL_STATIONS", raising=False)
+    assert locked() == [True, True]
+    monkeypatch.setenv("OPEN_ALL_STATIONS", "1")  # what scripts/start_i_and_i.py sets
+    assert locked() == [False, False]
+
+
 def test_the_schema_file_lets_the_app_in_and_nobody_else(tmp_path, monkeypatch):
     """New Supabase projects stopped giving the secret key any table by default (2026-05-30)."""
     monkeypatch.setattr(demo, "SCHEMA_FILE", tmp_path / "schema.sql")

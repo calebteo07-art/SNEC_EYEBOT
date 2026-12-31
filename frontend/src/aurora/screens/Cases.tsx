@@ -7,6 +7,7 @@
    the sessionStorage handoff into a case session, and the .aurora-atlas-plate / .aurora-pin
    / case-list hooks the smoke test relies on. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AtlasMap, caseInRegion, REGIONS } from "@/aurora/components/AtlasMap";
 import { HelpButton } from "@/aurora/components/HelpButton";
@@ -106,7 +107,10 @@ export function Cases() {
           <p className="aurora-eyebrow">Virtual patients · the living eye</p>
           <h1 className="aurora-h1">Explore the eye, <em>meet your patient</em></h1>
         </div>
-        <HelpButton surface="cases" />
+        <div className="visit-door">
+          <Link href="/visit">3-minute guest game</Link>
+          <HelpButton surface="cases" />
+        </div>
       </header>
 
       <div className="aurora-cases-body">

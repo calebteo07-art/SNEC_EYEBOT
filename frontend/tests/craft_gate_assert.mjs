@@ -25,7 +25,7 @@ const CANARY = process.env.CRAFT_GATE_CANARY === "1";
 const CRAFT_ROUTES = ["/craft"];
 const METADATA_ROUTES = [
   "/", "/checkin", "/homepage", "/chat", "/cases", "/cases/C001", "/flashcards",
-  "/leaderboard", "/studio", "/admin", "/admin/students", "/admin/accounts", "/admin/audit", "/craft",
+  "/leaderboard", "/studio", "/admin", "/admin/students", "/admin/accounts", "/admin/audit", "/craft", "/visit",
 ];
 const VIEWPORTS = [
   { tag: "phone", width: 390, height: 844, coarse: true },

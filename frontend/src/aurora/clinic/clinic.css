@@ -5,7 +5,8 @@
  * reduced-motion signals. The patient is a paper doll of HTML layers (Patient.tsx), measured
  * in `--u`: one unit of its 400 x 480 drawing, so the whole figure scales with its box. */
 
-.aurora-station {
+.aurora-station,
+.visit {
   --gm-ink: color-mix(in oklab, var(--ct-brand-1000) 88%, var(--ct-brand-800));
   --pt-wall: color-mix(in oklab, var(--ct-brand-100) 82%, var(--ct-brand-200));
   --pt-wall-hi: color-mix(in oklab, var(--ct-brand-50) 80%, var(--ct-white));
@@ -21,7 +22,8 @@
 }
 
 /* ── The room: the whole station stands in one lit clinic, wall above and desk below. ── */
-.aurora-station-mesh {
+.aurora-station-mesh,
+.visit-room {
   background:
     repeating-linear-gradient(90deg,
       color-mix(in oklab, var(--ct-brand-300) 0%, transparent) 0 126px,
@@ -29,7 +31,8 @@
     linear-gradient(in oklab to bottom, var(--pt-wall-hi), var(--pt-wall) 52%, var(--pt-wall-lo));
   animation: none;
 }
-.aurora-station-mesh::after {
+.aurora-station-mesh::after,
+.visit-room::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
@@ -155,8 +158,8 @@
 .cl .pt-chart { transition: filter var(--ct-dur-move) var(--ct-ease-out); }
 .cl[data-act="chart"] .pt-chart { filter: brightness(1.12) drop-shadow(0 0 22px color-mix(in oklab, var(--ct-brand-200) 80%, transparent)); }
 
-.cl[data-act="drops"] .pt-pt__iris { translate: 0 -26%; }
-.cl[data-act="drops"] .pt-pt__lid--up { translate: 0 2%; }
+:is(.cl[data-act="drops"] .pt-pt, .pt-pt[data-up]) .pt-pt__iris { translate: 0 -26%; }
+:is(.cl[data-act="drops"] .pt-pt, .pt-pt[data-up]) .pt-pt__lid--up { translate: 0 2%; }
 .cl[data-act="drops"] .pt-pt__head { transform: translateY(-0.6%); }
 
 /* ── What the student's hands bring in. Same 400 x 480 box as the patient, so every prop
@@ -404,6 +407,12 @@
   transition: opacity var(--ct-dur-tap) var(--ct-ease-out);
 }
 .pt-pt[data-mouth="talk"] .pt-pt__open { opacity: 1; }
+
+/* Their own glasses: they settle on the nose, or are lifted away. */
+.pt-glasses { transition: opacity var(--ct-dur-quick) var(--ct-ease-out), transform var(--ct-dur-ceremony) var(--ct-ease-out); }
+.pt-glasses[data-on="false"] { opacity: 0; transform: translateY(-14%); }
+.pt-glasses__lens { fill: color-mix(in oklab, var(--ct-white) 9%, transparent); stroke: var(--gm-ink); stroke-width: 6; }
+.pt-glasses__arm { fill: none; stroke: var(--gm-ink); stroke-width: 6; stroke-linecap: round; }
 
 /* What they feel, in the brows, the lids and the mouth. */
 .pt-pt[data-emotion="worried"] .pt-pt__brow--l { rotate: -15deg; translate: 0 -30%; }

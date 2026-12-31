@@ -1601,6 +1601,25 @@ Recommendation & escalation — OA/OT/PSA do not diagnose or prescribe).
   asserts all of it as outcomes. **Out of scope**: speech in or out, the checklist, gating and
   scoring, the warm and cool split (the patient's half of the spotlight now sits on the card that
   holds their words, so the person being examined never turns grey), new clinical content.
+- **Hands on, the 3-minute guest game (2026-12-31, my pick of three, for the open house; `i-and-i`
+  only)** — `/visit`, `src/aurora/visit/`. A visitor calls one of three patients in, does five
+  steps by picking up what lies on the desk, and gets the patient's file back, ticked and stamped
+  with the time. Next guest clears it. A multiple-choice version and a typing-only version were
+  the two I turned down. The room and the patient are the daylight clinic's; the visit adds the
+  desk, a pair of glasses and a look upwards. `visits.ts` holds the three visits and the rules.
+  **Acceptance when refining**: each visit is five steps of a real Foundational station, in that
+  station's checklist order, and `visit_logic.mjs` holds names, ages, birthdays and readings to the
+  case files; nothing on screen says what a result means, because the doctor does; the same six
+  things lie on the desk for every patient; a wrong pick gets one kind line and no penalty, two of
+  them or twelve quiet seconds lift the right thing off the desk; talking is never wrong, typing is
+  never required (one ready line can be tapped), and whether a step is right is decided on the page;
+  a live reply is used when it comes within six seconds and is a reply, otherwise the written answer
+  is, so it plays through with no sign-in, no key and no network; the clock running out costs
+  nothing; a minute untouched asks, fifteen seconds more goes back to the start; nothing is saved or
+  sent except what is said to a live patient; the title is the only words on bare wall; laptop,
+  monitor, tablet and phone both ways show all of it; keyboard alone works; both reduced-motion
+  signals hold it still. `visit_assert.mjs` plays all of that. **Out of scope**: speech, points, a
+  scoreboard, new clinical content.
 
 ## Branding / Selena surfacing — LOCKED 2026-07-06 (ricoe §6.6)
 **Amended 2026-07-11 (Mono-logo lock)**: the EyeBot **mark** in this lockup (and in

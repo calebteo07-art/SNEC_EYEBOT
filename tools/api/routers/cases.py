@@ -450,7 +450,7 @@ async def get_cases(topic_set: str | None = None, current_user: CurrentUser = De
     cases = []
     for c, sk in tagged:
         diff = c.get("difficulty", "beginner")
-        locked, hint = evaluate(diff, sk, census)
+        locked, hint = _tier_lock(diff, sk, census)
         cases.append(CaseInfo(
             case_id=c["case_id"],
             title=c["title"],
@@ -523,6 +523,14 @@ async def get_case_topics(current_user: CurrentUser = Depends(get_current_user))
     return CaseTopicsResponse(topics=topics)
 
 
+def _tier_lock(difficulty: str, set_key: str, census) -> tuple[bool, str]:
+    """The tier gate, except at the open house: a visitor has no time to unlock anything, so its
+    start script opens every station (scripts/start_i_and_i.py sets OPEN_ALL_STATIONS)."""
+    if os.getenv("OPEN_ALL_STATIONS") == "1":
+        return False, ""
+    return evaluate(difficulty, set_key, census)
+
+
 async def _check_case_access(
     student_id: str, case: dict, role: str = "OA", account_role: str = "student",
     *, tier: bool = True,
@@ -580,7 +588,7 @@ async def _check_case_access(
 
     census = build_census(items)
     target_set = case.get("topic_set") or resolve_set(role, case.get("topic", ""))
-    locked, hint = evaluate(difficulty, target_set, census)
+    locked, hint = _tier_lock(difficulty, target_set, census)
     if locked:
         raise HTTPException(status_code=403, detail=hint)
 

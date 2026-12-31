@@ -129,7 +129,7 @@ def main() -> int:
         if not start([sys.executable, "-m", "uvicorn", "tools.api.server:app", "--host", "127.0.0.1",
                       "--port", str(API_PORT), "--log-level", "warning"], f"{API}/health", cwd=ROOT,
                      # Warnings only, or the log pushes the address below out of the window.
-                     env={**os.environ, "LOGIN_RATE_LIMIT": "60/minute", "LOG_LEVEL": "WARNING"}):
+                     env={**os.environ, "LOGIN_RATE_LIMIT": "60/minute", "OPEN_ALL_STATIONS": "1", "LOG_LEVEL": "WARNING"}):
             return 1
         if not start([shutil.which("node") or "node", "server.js"], f"{URL}/health", cwd=STANDALONE,
                      env={**os.environ, "PORT": str(WEB_PORT), "HOSTNAME": "0.0.0.0", "API_ORIGIN": API}):
@@ -139,6 +139,7 @@ def main() -> int:
         print(f"\nEyeBot is running.\n  On this laptop:       {URL}")
         if address:
             print(f"  On the other laptops: http://{address}:{WEB_PORT}  (same Wi-Fi or hotspot)")
+        print(f"  The 3-minute guest game is at the same address with /visit on the end:\n                        {URL}/visit")
         print("Leave this window open. Close it to stop.")
         webbrowser.open(URL)
         while all(s.poll() is None for s in servers):
