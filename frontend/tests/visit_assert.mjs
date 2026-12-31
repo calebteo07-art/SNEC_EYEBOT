@@ -44,6 +44,8 @@ const call = async (p, name) => { await p.locator(".visit-file", { hasText: name
 const tool = (p, id) => p.locator(`.visit-tool[data-tool="${id}"]`);
 const cue = (p, text, why) => p.locator(".visit-cue", { hasText: text }).waitFor({ timeout: 8000 }).catch(() => { throw new Error(why ?? `the card never said "${text}"`); });
 const says = (p, text, why) => p.locator(".visit-bubble", { hasText: text }).waitFor({ timeout: 9000 }).catch(() => { throw new Error(why ?? `the patient never said "${text}"`); });
+/** For what follows a moment after the screen changes, like where the keyboard is. */
+const soon = (p, css, why) => p.locator(css).first().waitFor({ timeout: 4000 }).catch(() => { throw new Error(why); });
 const say = async (p, words) => {
   await tool(p, "talk").click();
   if (words) { await p.locator(".visit-say input").fill(words); await p.keyboard.press("Enter"); } else await p.locator(".visit-borrow").click();
@@ -188,7 +190,7 @@ const CHECKS = {
     await call(p, "Mdm Chua");
     must(!await p.locator("[data-hot]").count(), "it helps before anybody is stuck");
     await p.clock.runFor(14_000);
-    must(await tool(p, "record").getAttribute("data-hot") === "true", "12 quiet seconds and no hint");
+    await soon(p, '[data-tool="record"][data-hot="true"]', "12 quiet seconds and no hint");
     await p.clock.runFor(48_000);
     await p.locator(".visit-away").waitFor({ timeout: 4000 }).catch(() => { throw new Error("a minute of nothing and it never asks"); });
     await p.locator(".visit-away .visit-go").click();
@@ -224,9 +226,9 @@ const CHECKS = {
     await says(p, "12 June 1960");
     await go('[data-tool="talk"]');
     await p.locator(".visit-say input").waitFor();
-    must(await p.evaluate(() => document.activeElement?.matches(".visit-say input")), "opening Talk does not put you in the box");
+    await soon(p, ".visit-say input:focus", "opening Talk does not put you in the box");
     await p.keyboard.press("Escape");
-    must(await p.evaluate(() => document.activeElement?.matches('[data-tool="talk"]')), "closing Talk loses your place");
+    await soon(p, '[data-tool="talk"]:focus', "closing Talk loses your place");
     await p.keyboard.press("Enter");
     await p.keyboard.type("any allergies?");
     await p.keyboard.press("Enter");
@@ -237,7 +239,7 @@ const CHECKS = {
     await says(p, "looking up");
     await go('[data-tool="drops"]');
     await p.locator(".visit-stamp").waitFor({ timeout: 9000 });
-    must(await p.evaluate(() => document.activeElement?.textContent === "Next guest"), "Next guest is not what Enter does");
+    await soon(p, ".visit-end .visit-go:focus", "Next guest is not what Enter does");
     await ctx.close();
   },
 

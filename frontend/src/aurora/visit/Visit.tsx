@@ -110,7 +110,8 @@ function Play({ visit, live, onDone, onLeave }: { visit: VisitOf; live: boolean;
   const seconds = ((ended ?? now) - began) / 1000;
   const quiet = (now - Math.max(touched.current, stepAt)) / 1000;
   const [hinted, setHinted] = useState(-1);
-  const hint = hinted === at;
+  // Worked out here, not in an effect, so the help arrives with the second kind word and not after it.
+  const hint = hinted === at || slips.filter((s) => s === at).length >= 2;
   const away = !!step && (now - touched.current) / 1000 >= ASK_AFTER;
 
   const answer = useCallback((content: string) => setLines((all) => [...all, { role: "assistant", content }]), []);
@@ -123,8 +124,8 @@ function Play({ visit, live, onDone, onLeave }: { visit: VisitOf; live: boolean;
   }, [visit]);
 
   useEffect(() => {
-    if (step && (quiet >= HINT_AFTER || slips.filter((s) => s === at).length >= 2)) setHinted(at);
-  }, [quiet, slips, at, step]);
+    if (step && quiet >= HINT_AFTER) setHinted(at);
+  }, [quiet, at, step]);
   useEffect(() => {
     if (step && (now - touched.current) / 1000 >= LEAVE_AFTER) onLeave();
   }, [now, step, touched, onLeave]);
