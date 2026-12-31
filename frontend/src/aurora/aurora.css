@@ -1347,7 +1347,10 @@ html[data-motion="reduce"] .aurora-caret { animation: none; }
   --st-r-card: 18px; --st-r: 12px; --st-r-sm: 9px;
   --st-ease: cubic-bezier(.22, .61, .36, 1);
   --st-hair: rgba(60, 48, 110, .12);
-  position: relative; max-width: none; margin: 0 auto; padding: clamp(10px, 1.6vw, 20px); display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; overflow: hidden; }
+  position: relative; max-width: none; margin: 0 auto; padding: clamp(10px, 1.6vw, 20px); display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0;
+  /* clip, not hidden: the thread follows the newest line with scrollIntoView, which also
+     scrolls every hidden box above it. A clipped box can't be scrolled at all. */
+  overflow: clip; }
 /* OSCE activity reads bigger + denser (type-scale/density refine 2026-07-13). */
 .aurora-station .aurora-eyebrow { font-size: 13.4px; margin-bottom: 3px; }
 /* RouteReveal wraps every page in .aurora-page-enter, which is height:auto by
@@ -1426,7 +1429,7 @@ html[data-motion="reduce"] .rotate-gate-mesh { animation: none; }
 .aurora-station-hud-sep { color: var(--ink-3); }
 .aurora-station-tier { font-family: var(--font-mono); font-size: 12.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
 
-.aurora-station-grid { display: grid; grid-template-columns: 360px minmax(0,1fr); gap: 12px; align-items: stretch; flex: 1; min-height: 0; overflow: hidden; }
+.aurora-station-grid { display: grid; grid-template-columns: 360px minmax(0,1fr); gap: 12px; align-items: stretch; flex: 1; min-height: 0; overflow: clip; overflow-clip-margin: 24px; }
 .aurora-station-grid[data-eyebot="true"] { grid-template-columns: 320px minmax(0,1fr) minmax(0,1fr); }
 
 /* One glass material for all three cards: a lit vertical glass gradient, a layered
@@ -3601,7 +3604,9 @@ html[data-motion="reduce"] .flash-spinner { animation-duration: 1.8s; }
    needs no measurement and works unchanged in the stacked (<=880px) and landscape-phone
    tiers. The drama is loaded onto the ACTIVE pane (a pulsing halo costs no legibility
    anywhere) rather than onto crushing the inactive one — that one is dimmed and drained of
-   colour, but never blurred or hidden: its scrollback must stay readable at a glance. */
+   colour, but never blurred or hidden: its scrollback must stay readable at a glance.
+   The patient's pane is the clinic itself since 2026-12-30 (clinic.css), so its half of the
+   spotlight sits on the card that holds their words, not on the room or the person in it. */
 /* RECEDE WITHOUT GOING UNREADABLE. This used to be `opacity:.5; filter:saturate(.15)` on
    the pane — and opacity is inherited, so it multiplied every descendant: measured with the
    saturate applied first, student bubbles fell to ~1.9:1 and patient bubbles to ~3.2:1 at
@@ -3613,7 +3618,7 @@ html[data-motion="reduce"] .flash-spinner { animation-duration: 1.8s; }
    Recession now comes from surface, chrome and colour drain, none of which touch the
    text/background ratio; the drama was always meant to sit on the ACTIVE pane anyway. */
 .aurora-station-grid[data-turn="patient"] .aurora-eyebot,
-.aurora-station-grid[data-turn="eyebot"] .aurora-patient {
+.aurora-station-grid[data-turn="eyebot"] .aurora-patient .aurora-station-thread {
   filter: saturate(.2);
   background: var(--surface-2, rgba(246, 246, 249, .82));
   box-shadow: none;
@@ -3625,13 +3630,13 @@ html[data-motion="reduce"] .flash-spinner { animation-duration: 1.8s; }
 .aurora-station-grid[data-turn="eyebot"] .aurora-patient .aurora-pane-dot {
   box-shadow: none; filter: grayscale(.7);
 }
-.aurora-station-grid[data-turn] .aurora-patient,
+.aurora-station-grid[data-turn] .aurora-patient .aurora-station-thread,
 .aurora-station-grid[data-turn] .aurora-eyebot {
   transition: opacity .3s var(--st-ease, ease), filter .3s var(--st-ease, ease),
               box-shadow .3s var(--st-ease, ease);
 }
 /* Live pane: a thick accent ring plus a wide coloured halo that breathes. */
-.aurora-station-grid[data-turn="patient"] .aurora-patient {
+.aurora-station-grid[data-turn="patient"] .aurora-patient .aurora-station-thread {
   --turn-accent: 217, 101, 112;
   animation: station-turnglow 2.4s var(--st-ease, ease) infinite;
 }
@@ -3664,7 +3669,7 @@ html[data-motion="reduce"] .flash-spinner { animation-duration: 1.8s; }
    them was the reported inaccuracy — the pane holding the chip the student still owed was
    the one being told to recede. Once either half lands the turn becomes "patient" or
    "eyebot" and the ordinary single-pane spotlight takes over, which is what makes it move. */
-.aurora-station-grid[data-turn="both"] .aurora-patient {
+.aurora-station-grid[data-turn="both"] .aurora-patient .aurora-station-thread {
   --turn-accent: 217, 101, 112;
   animation: station-turnglow 2.4s var(--st-ease, ease) infinite;
 }
@@ -3717,11 +3722,13 @@ html[data-motion="reduce"] .flash-spinner { animation-duration: 1.8s; }
   .aurora-pane-turn { margin-left: 0; width: 100%; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .aurora-station-grid[data-turn] .aurora-patient,
+  .aurora-station-grid[data-turn] .aurora-patient .aurora-station-thread,
   .aurora-station-grid[data-turn] .aurora-eyebot { transition: none; }
   /* Keep the ring and the dim — drop only the breathing. */
-  .aurora-station-grid[data-turn="patient"] .aurora-patient,
+  .aurora-station-grid[data-turn="patient"] .aurora-patient .aurora-station-thread,
   .aurora-station-grid[data-turn="eyebot"] .aurora-eyebot,
+  .aurora-station-grid[data-turn="both"] .aurora-patient .aurora-station-thread,
+  .aurora-station-grid[data-turn="both"] .aurora-eyebot,
   .aurora-station-grid[data-turn="handover"] .aurora-station-submit-toggle {
     animation: none;
     box-shadow: 0 1px 1px rgba(45,35,85,.05), 0 22px 44px -22px rgba(45,35,85,.34),
@@ -3733,8 +3740,10 @@ html[data-motion="reduce"] .flash-spinner { animation-duration: 1.8s; }
 }
 /* Same, for the in-app motion toggle (html[data-motion="reduce"]) the rest of the station
    already honours — the OS preference is not the only way a student turns motion off. */
-html[data-motion="reduce"] .aurora-station-grid[data-turn="patient"] .aurora-patient,
+html[data-motion="reduce"] .aurora-station-grid[data-turn="patient"] .aurora-patient .aurora-station-thread,
 html[data-motion="reduce"] .aurora-station-grid[data-turn="eyebot"] .aurora-eyebot,
+html[data-motion="reduce"] .aurora-station-grid[data-turn="both"] .aurora-patient .aurora-station-thread,
+html[data-motion="reduce"] .aurora-station-grid[data-turn="both"] .aurora-eyebot,
 html[data-motion="reduce"] .aurora-station-grid[data-turn="handover"] .aurora-station-submit-toggle {
   animation: none !important;
   box-shadow: 0 1px 1px rgba(45,35,85,.05), 0 22px 44px -22px rgba(45,35,85,.34),

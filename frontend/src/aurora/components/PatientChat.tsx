@@ -3,7 +3,7 @@
    only patient-channel messages as a consult thread + a free-typed composer. Pure
    conversation: vocal/history steps are typed here and the examiner (/observe)
    auto-ticks them. Presentational — all state lives in CaseSession. */
-import { type KeyboardEvent, type RefObject } from "react";
+import { type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { SkipStepButton } from "@/aurora/components/SkipStepButton";
 import { autogrow } from "@/aurora/lib/autogrow";
 
@@ -12,6 +12,7 @@ interface PatientMessage { role: "user" | "assistant"; content: string }
 export function PatientChat({
   patientName,
   patientFace,
+  scene,
   messages,
   input,
   sending,
@@ -30,6 +31,8 @@ export function PatientChat({
 }: {
   patientName: string;
   patientFace?: string;
+  /** The clinic behind the consult (ClinicScene). */
+  scene?: ReactNode;
   messages: PatientMessage[];
   input: string;
   sending: boolean;
@@ -73,6 +76,8 @@ export function PatientChat({
           <span className="aurora-pane-turn" data-testid="turn-badge">{turnBadge}</span>
         )}
       </div>
+
+      {scene}
 
       {/* role="log" + aria-live so a screen reader hears the patient answer, and tabIndex/
           role="region" so a keyboard user can reach and scroll the scrollback at all. The

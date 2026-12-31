@@ -1,0 +1,483 @@
+/* The clinic: the exam chair, the patient in it and the room round them, on the live station.
+ *
+ * Every colour is a --ct- token or a mix of tokens, nothing here is a generated image, motion
+ * animates transform and opacity only, and every loop is declared once at the end behind both
+ * reduced-motion signals. The patient is a paper doll of HTML layers (Patient.tsx), measured
+ * in `--u`: one unit of its 400 x 480 drawing, so the whole figure scales with its box. */
+
+.aurora-station {
+  --gm-ink: color-mix(in oklab, var(--ct-brand-1000) 88%, var(--ct-brand-800));
+  --pt-wall: color-mix(in oklab, var(--ct-brand-100) 82%, var(--ct-brand-200));
+  --pt-wall-hi: color-mix(in oklab, var(--ct-brand-50) 80%, var(--ct-white));
+  --pt-wall-lo: color-mix(in oklab, var(--ct-brand-200) 86%, var(--ct-brand-300));
+  --pt-warm: color-mix(in oklab, var(--ct-lumen-100) 76%, var(--ct-warning-500));
+  --pt-wood: color-mix(in oklab, var(--ct-warning-100) 58%, var(--ct-warning-700));
+  --pt-wood-hi: color-mix(in oklab, var(--ct-warning-50) 72%, var(--ct-warning-500));
+  --pt-wood-lo: color-mix(in oklab, var(--ct-warning-100) 38%, var(--ct-warning-700));
+  --pt-metal: color-mix(in oklab, var(--ct-ink-400) 70%, var(--ct-brand-300));
+  --pt-metal-lo: color-mix(in oklab, var(--ct-ink-600) 70%, var(--ct-brand-800));
+  /* How tall the desk along the bottom of the room is. */
+  --cl-desk: clamp(130px, 25vh, 240px);
+}
+
+/* ── The room: the whole station stands in one lit clinic, wall above and desk below. ── */
+.aurora-station-mesh {
+  background:
+    repeating-linear-gradient(90deg,
+      color-mix(in oklab, var(--ct-brand-300) 0%, transparent) 0 126px,
+      color-mix(in oklab, var(--ct-brand-300) 55%, transparent) 126px 128px),
+    linear-gradient(in oklab to bottom, var(--pt-wall-hi), var(--pt-wall) 52%, var(--pt-wall-lo));
+  animation: none;
+}
+.aurora-station-mesh::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--cl-desk);
+  border-top: 3px solid var(--gm-ink);
+  background: linear-gradient(in oklab to bottom, var(--pt-wood-hi) 0 7px, var(--pt-wood) 7px, var(--pt-wood-lo));
+}
+/* Anything with words on it is paper, never bare wall or wood. */
+.aurora-station :is(.aurora-station-back, .aurora-station-clockpill[data-tone="calm"], .aurora-help-btn) { background: var(--ct-paper); }
+.aurora-station :is(.aurora-station-aside, .aurora-eyebot) { background: var(--ct-paper); backdrop-filter: none; }
+.aurora-station .aurora-station-overtime { background: var(--ct-paper); }
+
+@media (min-width: 881px) {
+  .aurora-station-grid { gap: 18px; }
+  .aurora-station-grid[data-eyebot="true"] { grid-template-columns: clamp(240px, 22vw, 300px) minmax(0, 1fr) clamp(260px, 26vw, 352px); }
+  .aurora-station-grid[data-eyebot="false"] { grid-template-columns: clamp(260px, 24vw, 340px) minmax(0, 1fr); }
+}
+
+/* ── The patient's pane is the room itself: no card, only the words are on paper. ── */
+.aurora-station .aurora-patient {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  overflow: visible;
+}
+.aurora-station .aurora-patient::before { display: none; }
+/* Their face and name are on the checklist card and in the thread; here they sit in the chair. */
+.aurora-patient .aurora-pane-head > :not(.aurora-pane-turn) { display: none; }
+/* So all the head has left is "your turn", worn by the words card like a tab: it says where to
+   act, right where to act, and covers a shirt instead of the lamp or a face. */
+.aurora-patient .cl { order: -1; }
+.aurora-patient .aurora-pane-head { position: relative; z-index: var(--ct-z-raised); flex: none; height: 0; min-height: 0; margin: 0; padding: 0; border: 0; justify-content: center; }
+.aurora-patient .aurora-pane-turn { align-self: flex-end; margin: 0 0 15px; }
+/* The panel is a third of the room, not half: its badge takes its own line, and when it runs
+   out of height the chips scroll, never the box the student types in. */
+.aurora-eyebot .aurora-pane-head { flex: none; flex-wrap: wrap; }
+.aurora-eyebot .aurora-pane-turn { width: 100%; margin: 0; justify-content: center; white-space: normal; text-align: center; }
+.aurora-eyebot .aurora-protray { display: flex; flex-direction: column; min-height: 88px; }
+.aurora-eyebot .aurora-protray-chips { min-height: 0; }
+.aurora-eyebot :is(.aurora-station-proc, .aurora-station-dual) { flex: none; }
+
+.cl {
+  position: relative;
+  flex: 1 1 62%;
+  min-height: 0;
+  container-type: size;
+  overflow: visible clip;
+  isolation: isolate;
+  pointer-events: none;
+}
+
+.aurora-patient .aurora-station-thread {
+  position: relative;
+  z-index: var(--ct-z-raised);
+  flex: 0 1 clamp(118px, 24vh, 220px);
+  min-height: 96px;
+  margin-top: -10px;
+  padding: 12px 12px 10px;
+  border: 3px solid var(--gm-ink);
+  border-radius: 18px;
+  background: var(--ct-paper);
+  box-shadow: 0 5px 0 var(--gm-ink);
+}
+.aurora-patient .aurora-station-composer { position: relative; z-index: var(--ct-z-raised); margin-top: 12px; }
+.aurora-patient .aurora-station-composer-input { background: var(--ct-white); }
+.aurora-patient .aurora-station-locknote { position: relative; z-index: var(--ct-z-raised); margin: 12px 0 0; background: var(--ct-paper); color: var(--ct-ink-950); }
+.aurora-patient .aurora-station-skip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--ct-paper);
+}
+.aurora-patient .aurora-station-skip-btn { flex: none; margin: 0; color: var(--ct-ink-800); }
+.aurora-patient .aurora-station-skip-note { max-width: none; margin: 0; text-align: left; color: var(--ct-ink-600); opacity: 1; }
+
+/* One column (a narrow window): the page scrolls, so the scene takes a height of its own. */
+@media (max-width: 880px) and (min-height: 481px) {
+  .aurora-station-grid, .aurora-station-grid[data-eyebot="true"] { grid-template-columns: minmax(0, 1fr); }
+  .aurora-station .cl { flex: none; height: clamp(240px, 42vh, 420px); }
+  .aurora-patient .aurora-station-thread { flex: none; min-height: 160px; }
+}
+
+/* A phone on its side, as the rotate gate asks: too short to stack anything, so the patient
+   sits beside the words and the panel drops the lines the briefing already says. */
+@media (max-height: 480px) and (pointer: coarse) {
+  .aurora-station { --cl-desk: 26vh; }
+  .aurora-station-grid { gap: 10px; }
+  .aurora-station-grid[data-eyebot="true"] { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.7fr) minmax(0, 1fr); }
+  .aurora-station-grid[data-eyebot="false"] { grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr); }
+  .aurora-station .aurora-patient { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 0.7fr) minmax(0, 1fr); grid-auto-rows: auto; column-gap: 8px; }
+  .aurora-patient > * { grid-column: 2; }
+  .aurora-patient .cl { grid-area: 1 / 1 / span 5 / 1; }
+  .aurora-patient .aurora-pane-head { height: auto; }
+  .aurora-patient .aurora-pane-turn { margin: 0 0 5px; white-space: normal; text-align: center; }
+  .aurora-patient .aurora-station-thread { margin: 0 3px; min-height: 0; padding: 8px; }
+  .aurora-patient :is(.aurora-station-composer, .aurora-station-locknote, .aurora-station-skip) { margin-top: 8px; }
+  .aurora-patient .aurora-station-skip-note, .aurora-eyebot :is(.aurora-pane-mt, .aurora-protray-cap) { display: none; }
+  /* The checklist card has no height left for a scrolling list inside it: it scrolls whole. */
+  .aurora-station .aurora-station-aside { overflow-y: auto; }
+  .aurora-station-aside::before { display: none; }
+  .aurora-station-aside > * { flex: none; }
+  .aurora-station-aside .aurora-station-clscroll { overflow: visible; }
+  .aurora-eyebot .aurora-pane-head { min-height: 0; margin-bottom: 6px; padding-bottom: 6px; }
+  .aurora-eyebot .aurora-pane-dot { width: 28px; height: 28px; }
+}
+
+/* ── The record on the wall: it lights when the student reads or writes it. ── */
+.cl-monitor { position: absolute; top: 5%; right: 3%; width: min(27cqw, 34cqh, 190px); }
+.cl-monitor svg { display: block; width: 100%; overflow: visible; }
+.cl-dark { fill: var(--ct-ink-900); stroke: var(--gm-ink); stroke-width: 3; }
+.cl-screen { fill: color-mix(in oklab, var(--ct-brand-800) 70%, var(--ct-brand-1000)); transition: fill var(--ct-dur-move) var(--ct-ease-out); }
+.cl-line-fill { fill: var(--ct-brand-300); opacity: 0.5; }
+.cl-rows { fill: none; stroke: var(--ct-brand-300); stroke-width: 5; stroke-linecap: round; opacity: 0.5; }
+.cl-tick { fill: none; stroke: var(--ct-success-500); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity var(--ct-dur-move) var(--ct-ease-out) 400ms; }
+.cl-steel { fill: var(--pt-metal); stroke: var(--gm-ink); stroke-width: 3; stroke-linejoin: round; }
+.cl[data-act="record"] .cl-screen { fill: var(--ct-brand-100); }
+.cl[data-act="record"] .cl-rows { stroke: var(--ct-brand-700); opacity: 1; }
+.cl[data-act="record"] .cl-tick { opacity: 1; }
+.cl .pt-chart { transition: filter var(--ct-dur-move) var(--ct-ease-out); }
+.cl[data-act="chart"] .pt-chart { filter: brightness(1.12) drop-shadow(0 0 22px color-mix(in oklab, var(--ct-brand-200) 80%, transparent)); }
+
+.cl[data-act="drops"] .pt-pt__iris { translate: 0 -26%; }
+.cl[data-act="drops"] .pt-pt__lid--up { translate: 0 2%; }
+.cl[data-act="drops"] .pt-pt__head { transform: translateY(-0.6%); }
+
+/* ── What the student's hands bring in. Same 400 x 480 box as the patient, so every prop
+   lands on the face at any size. ── */
+.cl-props { position: absolute; bottom: 0; left: 50%; width: min(83.333cqh, 100cqw); height: min(100cqh, 120cqw); translate: -50% 0; }
+.cl-prop { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; transition: opacity var(--ct-dur-quick) var(--ct-ease-out), transform var(--ct-dur-ceremony) var(--ct-ease-out); }
+.cl-white { fill: var(--ct-white); stroke: var(--gm-ink); stroke-width: 4; }
+.cl-label { fill: var(--ct-brand-400); }
+.cl-pad { fill: var(--ct-ink-800); stroke: var(--gm-ink); stroke-width: 4; }
+.cl-machine { transform: translateY(100%); }
+.cl-machine .cl-steel { stroke-width: 4; }
+.cl-beam { fill: color-mix(in oklab, var(--ct-brand-200) 62%, transparent); opacity: 0.75; }
+.cl-beam-src { fill: var(--ct-brand-200); }
+.cl-drops { transform: translateY(-60%); }
+.cl-drop { fill: var(--ct-brand-300); stroke: var(--gm-ink); stroke-width: 3; }
+.cl-wash { transform: translateX(-30%); }
+.cl-bubble { fill: color-mix(in oklab, var(--ct-brand-200) 55%, transparent); stroke: var(--ct-white); stroke-width: 2.5; }
+.cl-plate, .cl-grid { transform: translateY(60%) rotate(-8deg); }
+.cl-lines { fill: none; stroke: var(--ct-ink-950); stroke-width: 1.6; }
+.cl-d0 { fill: var(--ct-warning-500); } .cl-d1 { fill: var(--ct-success-500); } .cl-d2 { fill: var(--ct-danger-500); }
+.cl-props[data-act="machine"] .cl-machine,
+.cl-props[data-act="drops"] .cl-drops,
+.cl-props:is([data-act="wash"], [data-act="tidy"]) .cl-wash,
+.cl-props[data-act="colour"] .cl-plate,
+.cl-props[data-act="grid"] .cl-grid { opacity: 1; transform: none; }
+
+.pt-room { position: absolute; inset: 0; pointer-events: none; }
+
+/* The chart box: a lit tumbling-E chart. The letters are drawn to the real proportions in
+   Room.tsx; this is only the box, its glow and where it hangs. */
+.pt-chart {
+  position: absolute;
+  top: 2%;
+  left: 2%;
+  height: min(70%, 300px);
+  aspect-ratio: 100 / 172;
+}
+.pt-chart::before {
+  content: "";
+  position: absolute;
+  inset: -18%;
+  border-radius: 28%;
+  background: radial-gradient(in oklab closest-side, color-mix(in oklab, var(--ct-brand-200) 30%, transparent), color-mix(in oklab, var(--ct-brand-200) 0%, transparent));
+}
+.pt-chart svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+.pt-chart__box { fill: var(--pt-metal-lo); stroke: var(--gm-ink); stroke-width: 3; stroke-linejoin: round; }
+.pt-chart__lit { fill: var(--ct-ink-0); stroke: var(--gm-ink); stroke-width: 2; }
+.pt-chart__e { fill: var(--ct-ink-950); }
+
+/* The lamp: an arm from the ceiling, a shade, and the light it throws. */
+.pt-lamp {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(38cqh, 56cqw);
+  aspect-ratio: 200 / 120;
+  translate: -71% 0;
+}
+.pt-lamp svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pt-lamp__arm { fill: none; stroke: var(--gm-ink); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.pt-lamp__arm--in { stroke: var(--pt-metal); stroke-width: 5; }
+.pt-lamp__joint { fill: var(--pt-metal); stroke: var(--gm-ink); stroke-width: 3; }
+.pt-lamp__shade { fill: var(--ct-danger-500); stroke: var(--gm-ink); stroke-width: 3; stroke-linejoin: round; }
+.pt-lamp__bulb { fill: var(--pt-warm); stroke: var(--gm-ink); stroke-width: 3; }
+/* The pool of light on the wall behind the chair, and the cone that falls on the patient. */
+.pt-pool,
+.pt-cone {
+  position: absolute;
+  left: 50%;
+  pointer-events: none;
+  transition: opacity var(--ct-dur-ceremony) var(--ct-ease-out);
+}
+.pt-pool {
+  opacity: 0.25;
+  bottom: -6%;
+  width: min(118cqh, 150cqw);
+  height: 104%;
+  translate: -50% 0;
+  background: radial-gradient(in oklab ellipse 50% 56% at 50% 54%, color-mix(in oklab, var(--pt-warm) 46%, transparent), color-mix(in oklab, var(--pt-warm) 12%, transparent) 58%, color-mix(in oklab, var(--pt-warm) 0%, transparent) 100%);
+}
+/* A cone from the bulb with soft sides (a conic sweep), fading as it falls. */
+.pt-cone {
+  opacity: 0.1;
+  top: min(11cqh, 16.5cqw);
+  bottom: 0;
+  width: min(150cqh, 200cqw);
+  translate: -50% 0;
+  background: conic-gradient(in oklab from 146deg at 50% 0,
+      color-mix(in oklab, var(--pt-warm) 0%, transparent) 0deg,
+      color-mix(in oklab, var(--pt-warm) 30%, transparent) 16deg,
+      color-mix(in oklab, var(--pt-warm) 30%, transparent) 52deg,
+      color-mix(in oklab, var(--pt-warm) 0%, transparent) 68deg);
+}
+/* The lamp comes up when they speak. */
+.cl[data-pose="speaking"] .pt-pool { opacity: 1; }
+.cl[data-pose="speaking"] .pt-cone { opacity: 0.22; }
+
+/* ── The patient (Patient.tsx). ── */
+.pt-pt {
+  --u: 0.25cqw;
+  --pt-skin: color-mix(in oklab, var(--ct-warning-100) 82%, color-mix(in oklab, var(--ct-warning-700) 46%, var(--ct-danger-500)));
+  --pt-skin-lo: color-mix(in oklab, var(--pt-skin) 78%, var(--ct-warning-900));
+  --pt-feature: color-mix(in oklab, var(--ct-warning-900) 72%, var(--ct-ink-950));
+  --pt-hair: color-mix(in oklab, var(--ct-ink-950) 84%, var(--ct-warning-900));
+  --pt-brow: var(--pt-hair);
+  --pt-eye: color-mix(in oklab, var(--ct-warning-900) 78%, var(--ct-ink-950));
+  --pt-sclera: color-mix(in oklab, var(--ct-ink-0) 92%, var(--ct-warning-100));
+  --pt-cloth: var(--ct-brand-400);
+  --pt-cloth-lo: var(--ct-brand-600);
+  --pt-scarf: var(--ct-brand-200);
+  --pt-chair: var(--ct-brand-600);
+  --pt-chair-hi: var(--ct-brand-400);
+  --pt-mouth: color-mix(in oklab, var(--ct-danger-900) 78%, var(--ct-ink-950));
+  --pt-tongue: color-mix(in oklab, var(--ct-danger-500) 78%, var(--ct-warning-100));
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: min(83.333cqh, 100cqw);
+  height: min(100cqh, 120cqw);
+  translate: -50% 0;
+  container-type: size;
+}
+.pt-pt[data-skin="tan"] {
+  --pt-skin: color-mix(in oklab, var(--ct-warning-100) 62%, color-mix(in oklab, var(--ct-warning-700) 62%, var(--ct-danger-500)));
+}
+.pt-pt[data-skin="brown"] {
+  --pt-skin: color-mix(in oklab, color-mix(in oklab, var(--ct-warning-100) 40%, color-mix(in oklab, var(--ct-warning-700) 70%, var(--ct-danger-500))) 84%, var(--ct-warning-900));
+  --pt-feature: color-mix(in oklab, var(--ct-warning-900) 40%, var(--ct-ink-950));
+}
+.pt-pt[data-hair="grey"] { --pt-hair: var(--ct-ink-400); --pt-brow: var(--ct-ink-600); }
+.pt-pt[data-hair="white"] { --pt-hair: var(--ct-ink-100); --pt-brow: var(--ct-ink-500); }
+.pt-pt[data-top="1"] { --pt-cloth: color-mix(in oklab, var(--ct-success-500) 70%, var(--ct-success-100)); --pt-cloth-lo: var(--ct-success-700); --pt-scarf: var(--ct-success-100); }
+.pt-pt[data-top="2"] { --pt-cloth: color-mix(in oklab, var(--ct-danger-500) 62%, var(--ct-danger-100)); --pt-cloth-lo: var(--ct-danger-700); --pt-scarf: var(--ct-danger-100); }
+.pt-pt[data-top="3"] { --pt-cloth: var(--ct-ink-100); --pt-cloth-lo: var(--ct-ink-400); --pt-scarf: color-mix(in oklab, var(--ct-brand-300) 60%, var(--ct-danger-100)); }
+
+.pt-pt__layer { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.pt-pt__body,
+.pt-pt__head,
+.pt-pt__bob { position: absolute; inset: 0; }
+.pt-pt__body { transform-origin: 50% 100%; }
+/* A child: narrower shoulders and bigger eyes. The head stays put, so every prop still lands. */
+.pt-pt[data-band="child"] .pt-pt__body { scale: 0.82 1; }
+.pt-pt[data-band="child"] .pt-pt__eye { scale: 1.14; }
+.pt-pt__head {
+  transform-origin: 50% 64%;
+  transition: transform var(--ct-dur-ceremony) var(--ct-ease-out);
+}
+.pt-pt__bob { transform-origin: 50% 64%; }
+
+.pt-skin { fill: var(--pt-skin); stroke: var(--gm-ink); stroke-width: 5; stroke-linejoin: round; }
+.pt-shade { fill: var(--pt-skin-lo); }
+.pt-shade--face { opacity: 0.5; }
+.pt-blush { fill: color-mix(in oklab, var(--ct-danger-500) 46%, var(--pt-skin)); opacity: 0.55; }
+.pt-shine { fill: none; stroke: color-mix(in oklab, var(--ct-white) 34%, transparent); stroke-width: 6; stroke-linecap: round; }
+.pt-top-lo { fill: var(--pt-cloth-lo); opacity: 0.55; }
+.pt-top { fill: var(--pt-cloth); stroke: var(--gm-ink); stroke-width: 5; stroke-linejoin: round; }
+.pt-hair { fill: var(--pt-hair); stroke: var(--gm-ink); stroke-width: 5; stroke-linejoin: round; }
+.pt-scarf { fill: var(--pt-scarf); stroke: var(--gm-ink); stroke-width: 5; stroke-linejoin: round; }
+.pt-line { fill: none; stroke: var(--pt-feature); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.pt-crease { fill: none; stroke: var(--pt-skin-lo); stroke-width: 3.5; stroke-linecap: round; }
+.pt-chair { fill: var(--pt-chair); stroke: var(--gm-ink); stroke-width: 5; stroke-linejoin: round; }
+.pt-chair-pad { fill: var(--pt-chair-hi); }
+
+/* An eye, front view: sclera, a brown iris with its pupil and one catchlight (the same side
+   in both eyes, because one lamp lights both), and two lids. At rest the upper lid covers
+   the top of the iris and the lower lid meets its bottom edge, as an open eye does. */
+.pt-pt__eye {
+  position: absolute;
+  top: calc(208 / 480 * 100%);
+  width: calc(46 / 400 * 100%);
+  height: calc(28 / 480 * 100%);
+  border: calc(var(--u) * 2.5) solid var(--pt-feature);
+  border-top: calc(var(--u) * 4.5) solid var(--gm-ink);
+  border-radius: 50%;
+  background: var(--pt-sclera);
+  overflow: hidden;
+}
+.pt-pt__eye--l { left: calc(137 / 400 * 100%); }
+.pt-pt__eye--r { left: calc(217 / 400 * 100%); }
+.pt-pt__iris {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--u) * 22);
+  height: calc(var(--u) * 22);
+  margin: calc(var(--u) * -11) 0 0 calc(var(--u) * -11);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 30%, var(--ct-white) 0 10%, color-mix(in oklab, var(--ct-white) 0%, transparent) 12%),
+    radial-gradient(circle, var(--gm-ink) 0 36%, color-mix(in oklab, var(--gm-ink) 0%, transparent) 39%),
+    var(--pt-eye);
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.4) color-mix(in oklab, var(--pt-eye) 60%, var(--gm-ink));
+  transition: translate var(--ct-dur-move) var(--ct-ease-out);
+}
+.pt-pt__lid {
+  position: absolute;
+  left: -10%;
+  width: 120%;
+  height: 110%;
+  background: var(--pt-skin);
+  transition: translate var(--ct-dur-quick) var(--ct-ease-out);
+}
+/* The lash line and the lower lid's crease, drawn along the lid's own edge. */
+.pt-pt__lid--up { bottom: 100%; box-shadow: inset 0 calc(var(--u) * -2.5) 0 var(--gm-ink); translate: 0 16%; }
+.pt-pt__lid--low { top: 100%; box-shadow: inset 0 calc(var(--u) * 1.5) 0 var(--pt-feature); translate: 0 -3%; }
+
+.pt-pt__brow {
+  position: absolute;
+  top: calc(187 / 480 * 100%);
+  width: calc(40 / 400 * 100%);
+  height: calc(var(--u) * 8);
+  border-radius: 60% 60% 50% 50% / 100% 100% 40% 40%;
+  background: var(--pt-brow);
+  transition: rotate var(--ct-dur-move) var(--ct-ease-out), translate var(--ct-dur-move) var(--ct-ease-out);
+}
+.pt-pt__brow--l { left: calc(139 / 400 * 100%); rotate: -3deg; }
+.pt-pt__brow--r { left: calc(221 / 400 * 100%); rotate: 3deg; }
+
+.pt-pt__mouth {
+  position: absolute;
+  top: calc(256 / 480 * 100%);
+  left: calc(170 / 400 * 100%);
+  width: calc(60 / 400 * 100%);
+  height: calc(36 / 480 * 100%);
+}
+.pt-pt__mouth svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.pt-m { opacity: 0; transition: opacity var(--ct-dur-quick) var(--ct-ease-out); }
+.pt-pt[data-mouth="rest"][data-emotion="calm"] .pt-m--calm,
+.pt-pt[data-mouth="rest"][data-emotion="relieved"] .pt-m--relieved,
+.pt-pt[data-mouth="rest"][data-emotion="worried"] .pt-m--worried,
+.pt-pt[data-mouth="rest"][data-emotion="pained"] .pt-m--pained,
+.pt-pt[data-mouth="rest"][data-emotion="unsure"] .pt-m--unsure { opacity: 1; }
+.pt-pt__open {
+  position: absolute;
+  top: 16%;
+  left: 24%;
+  width: 52%;
+  height: 72%;
+  border: calc(var(--u) * 3) solid var(--gm-ink);
+  border-radius: 42% 42% 50% 50% / 34% 34% 66% 66%;
+  background: linear-gradient(in oklab to bottom, var(--pt-mouth) 0 58%, var(--pt-tongue) 58%);
+  opacity: 0;
+  transform-origin: 50% 18%;
+  transform: scaleY(0.4);
+  transition: opacity var(--ct-dur-tap) var(--ct-ease-out);
+}
+.pt-pt[data-mouth="talk"] .pt-pt__open { opacity: 1; }
+
+/* What they feel, in the brows, the lids and the mouth. */
+.pt-pt[data-emotion="worried"] .pt-pt__brow--l { rotate: -15deg; translate: 0 -30%; }
+.pt-pt[data-emotion="worried"] .pt-pt__brow--r { rotate: 15deg; translate: 0 -30%; }
+.pt-pt[data-emotion="pained"] .pt-pt__brow--l { rotate: -9deg; translate: 9% 30%; }
+.pt-pt[data-emotion="pained"] .pt-pt__brow--r { rotate: 9deg; translate: -9% 30%; }
+.pt-pt[data-emotion="pained"] .pt-pt__lid--up { translate: 0 26%; }
+.pt-pt[data-emotion="pained"] .pt-pt__lid--low { translate: 0 -20%; }
+.pt-pt[data-emotion="unsure"] .pt-pt__brow--l { rotate: -11deg; translate: 0 -55%; }
+.pt-pt[data-emotion="unsure"] .pt-pt__brow--r { rotate: -2deg; translate: 0 20%; }
+.pt-pt[data-emotion="relieved"] .pt-pt__brow--l { rotate: -6deg; translate: 0 -40%; }
+.pt-pt[data-emotion="relieved"] .pt-pt__brow--r { rotate: 6deg; translate: 0 -40%; }
+.pt-pt[data-emotion="relieved"] .pt-pt__lid--low { translate: 0 -22%; }
+
+/* What they are doing: watching you, thinking, speaking. Both irises move together. */
+.pt-pt[data-pose="listening"] .pt-pt__head { transform: rotate(-2.5deg) translateY(0.8%) scale(1.03); }
+.pt-pt[data-pose="thinking"] .pt-pt__head { transform: rotate(3.5deg); }
+.pt-pt[data-pose="thinking"] .pt-pt__iris { translate: -22% -14%; }
+.pt-pt[data-pose="thinking"] .pt-pt__lid--up { translate: 0 8%; }
+
+/* ── Loops: one place, compositor only, and only when motion is welcome. ── */
+@keyframes pt-breathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.014); }
+}
+@keyframes pt-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-0.55%); }
+}
+@keyframes pt-lid {
+  0%, 30%, 33%, 78%, 81%, 83.5%, 100% { transform: translateY(0); }
+  31.4% { transform: translateY(84%); }
+  79.4% { transform: translateY(84%); }
+  82.2% { transform: translateY(84%); }
+}
+@keyframes pt-talk {
+  0%, 100% { transform: scaleY(0.3); }
+  7% { transform: scaleY(1); }
+  15% { transform: scaleY(0.45); }
+  24% { transform: scaleY(0.9); }
+  33% { transform: scaleY(0.25); }
+  43% { transform: scaleY(0.8); }
+  52% { transform: scaleY(0.5); }
+  61% { transform: scaleY(1); }
+  72% { transform: scaleY(0.3); }
+  83% { transform: scaleY(0.75); }
+  92% { transform: scaleY(0.4); }
+}
+@keyframes pt-speak-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  22% { transform: translateY(0.5%) rotate(-1.2deg); }
+  48% { transform: translateY(-0.3%) rotate(0.8deg); }
+  74% { transform: translateY(0.4%) rotate(-0.6deg); }
+}
+@keyframes pt-nod {
+  0%, 46%, 100% { transform: translateY(0) rotate(0deg); }
+  12% { transform: translateY(1.1%) rotate(1.6deg); }
+  24% { transform: translateY(0) rotate(0deg); }
+  36% { transform: translateY(0.9%) rotate(1.2deg); }
+}
+@keyframes cl-drip { 0%, 30% { transform: translateY(0); opacity: 1; } 78% { transform: translateY(34px); opacity: 1; } 80%, 100% { transform: translateY(34px); opacity: 0; } }
+@keyframes cl-rise { 0% { transform: translateY(18px) scale(0.5); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-34px) scale(1.1); opacity: 0; } }
+@keyframes cl-press { 0%, 40%, 100% { transform: translateY(0); } 20% { transform: translateY(5px); } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="reduce"]) .pt-pt__body { animation: pt-breathe 5.2s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .pt-pt__bob { animation: pt-bob 5.2s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .pt-pt[data-pose="speaking"] .pt-pt__bob { animation: pt-speak-bob 4.4s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .pt-pt[data-nod="true"] .pt-pt__bob { animation: pt-nod 3.2s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .pt-pt__lid--up { animation: pt-lid 11s linear infinite; }
+  html:not([data-motion="reduce"]) .pt-pt[data-mouth="talk"] .pt-pt__open { animation: pt-talk 3.4s linear infinite; }
+  html:not([data-motion="reduce"]) .cl-props[data-act="drops"] .cl-drop { animation: cl-drip 1.5s var(--ct-ease-in-out) infinite; }
+  html:not([data-motion="reduce"]) .cl-props:is([data-act="wash"], [data-act="tidy"]) .cl-bubble { animation: cl-rise 1.5s var(--ct-ease-out) calc(var(--i) * 130ms) infinite both; }
+  html:not([data-motion="reduce"]) .cl-props[data-act="wash"] .cl-pump { animation: cl-press 1.5s var(--ct-ease-in-out) infinite; }
+}
+/* The device's own reduced-motion setting already stops every transition in the app (fx.css);
+   this is the app's own switch. */
+html[data-motion="reduce"] .cl * { transition: none; }

@@ -521,11 +521,14 @@ if (/\d/.test(badge)) die(`turn badge must not leak a step number: "${badge}"`);
 // it measured ~1.9:1 on student bubbles, and on a dual-source step that pane's composer is
 // deliberately still live. Two assertions, because satisfying either one alone is a bug.
 //
+// The patient's pane is the clinic itself since 2026-12-30, so what recedes is the card that
+// holds their words; the person being examined keeps their colour.
+//
 // waitForFunction, not a bare read: data-turn has just flipped, so the treatment is
 // mid-TRANSITION and getComputedStyle returns the interpolating value.
 await p.waitForFunction(
   () => {
-    const f = getComputedStyle(document.querySelector(".aurora-patient")).filter;
+    const f = getComputedStyle(document.querySelector(".aurora-patient .aurora-station-thread")).filter;
     const m = /saturate\(([\d.]+)\)/.exec(f);
     return m ? Number(m[1]) <= 0.3 : false;
   },
@@ -537,7 +540,7 @@ await p.waitForFunction(
 // be made accessible by tuning a colour token.
 const paneAlpha = await p.evaluate(() => {
   let a = 1;
-  for (let n = document.querySelector(".aurora-patient"); n && n !== document.documentElement; n = n.parentElement) {
+  for (let n = document.querySelector(".aurora-patient .aurora-station-thread"); n && n !== document.documentElement; n = n.parentElement) {
     a *= Number(getComputedStyle(n).opacity);
   }
   return Math.round(a * 100) / 100;

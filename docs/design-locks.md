@@ -1577,6 +1577,30 @@ Recommendation & escalation — OA/OT/PSA do not diagnose or prescribe).
   never completed; no patient is lost by the regrouping (`caseFilter_logic.mjs` asserts the
   set is preserved); the state is carried in WORDS as well as colour.
   **Out of scope**: the reward curve itself, the forfeit penalty, the tier unlock gate.
+- **The daylight clinic (2026-12-30, my pick of three, for the open house; `i-and-i` only)** —
+  criteria changed: *(1) the patient's pane is a place, not a card: the consult happens in a lit
+  exam room with the patient drawn in the chair; (2) the drawn patient acts; (3) the column
+  widths.* The room is competition's clinic with the lights up, in this app's own palette:
+  `src/aurora/clinic/` holds the rules (`acting.ts`), the patient, the fittings and one
+  stylesheet. A small window inside the chat card and a night-blue room were the two I turned
+  down. What the patient does comes only from the thread: they look up while the student types,
+  think while a reply is on its way, move their mouth for as long as the line takes to read, and
+  wear the feeling their own words carry. What the room does comes only from the EyeBot panel:
+  each hands-on chip moves one thing (hand rub, slit lamp, drops, colour plate, grid, wall chart,
+  record). It makes no sound and no request, and it owns no state: the thread beside it is still
+  the record, so the scene is hidden from assistive tech and takes no clicks.
+  **Acceptance when refining**: every label in `_MANUAL_LABELS` is mapped or named as moving
+  nothing (`clinic_acting_logic.mjs` reads the Python source); "will it hurt?" is a worry and "no
+  pain" is not pain; the app's own notices are never mouthed; a restored consult opens quiet; a
+  reply scrolls the words and never the page (the station clips, it does not hide, because
+  `scrollIntoView` scrolls a hidden box); no words sit on bare wall or wood, and each line there
+  measures 4.5:1; the patient, the words and the composer are on screen together at 1366 x 650
+  and on a phone held sideways; everything holds still under both reduced-motion signals; the
+  colour plate hides no numeral and the grid is only a picture, because a drawing must not
+  pretend to test anyone; no portrait still means somebody in the chair. `station_clinic_assert.mjs`
+  asserts all of it as outcomes. **Out of scope**: speech in or out, the checklist, gating and
+  scoring, the warm and cool split (the patient's half of the spotlight now sits on the card that
+  holds their words, so the person being examined never turns grey), new clinical content.
 
 ## Branding / Selena surfacing — LOCKED 2026-07-06 (ricoe §6.6)
 **Amended 2026-07-11 (Mono-logo lock)**: the EyeBot **mark** in this lockup (and in
@@ -1840,6 +1864,9 @@ is absent (nothing depends on the asset existing).
   > expression, soft even studio lighting, plain warm-neutral background, head-and-shoulders,
   > facing the camera, dignified and natural. Softly rendered photorealism — not hyperreal, not a
   > cartoon. No text, no border, no watermark."
+- **Amended 2026-12-30 (`i-and-i` only)**: the portrait shows on the station's patient card alone.
+  In the consult the same person is drawn in the exam chair, read from the same archetype
+  (`lookOf` in `src/aurora/clinic/acting.ts`), and that drawing moves. The portrait stays still.
 - **Rendering**: circular pfp, `object-fit: cover` + `object-position: center 30%` (biases the crop
   to the face for both landscape and portrait renders); **static** (OSCE lock — no motion); graceful
   SVG fallback.

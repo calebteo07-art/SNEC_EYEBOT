@@ -21,6 +21,7 @@ import { StationBriefing } from "@/aurora/components/StationBriefing";
 import { type ExamAction, type ActionGrade, EXAM_PREFIX, GRADE_PREFIX } from "@/aurora/components/ActionPalette";
 import { PatientChat } from "@/aurora/components/PatientChat";
 import { EyeBotPanel } from "@/aurora/components/EyeBotPanel";
+import { ClinicScene } from "@/aurora/clinic/ClinicScene";
 import { advance, gateIndex, currentStep, observeCanTick, performedOnly, skipOutcome } from "@/aurora/lib/stationGate";
 import { appendChunk, hasMessage, patchMessage } from "@/aurora/lib/streamMessages";
 import { stationTurn, canSkip } from "@/aurora/lib/stationTurn";
@@ -176,6 +177,14 @@ export function CaseSession() {
   const [input, setInput] = useState("");
   const [activeProcedure, setActiveProcedure] = useState<ExamAction | null>(null);
   const [procText, setProcText] = useState("");
+  // The chip whose moment is playing in the clinic: a one-click step has no panel to hold
+  // open, so its prop stays in the room for a few seconds after the press.
+  const [doing, setDoing] = useState<string | null>(null);
+  useEffect(() => {
+    if (!doing) return;
+    const t = setTimeout(() => setDoing(null), 3600);
+    return () => clearTimeout(t);
+  }, [doing]);
   const [sending, setSending] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   // Count of in-flight EyeBot coaching calls (a counter, not a flag, so overlapping
@@ -261,7 +270,9 @@ export function CaseSession() {
 
   // Auto-scroll the patient thread only when the patient conversation changes — EyeBot
   // appends must not yank the patient pane to the bottom.
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.filter((m) => m.channel === "patient").length, sending]);
+  // `station` too: when it lands the panel takes its column, the words wrap longer, and a
+  // restored consult would open part-way up its last reply.
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.filter((m) => m.channel === "patient").length, sending, station]);
 
   // Tick the case clock while the station is live; stop the moment it's graded.
   useEffect(() => {
@@ -580,6 +591,7 @@ export function CaseSession() {
   const performAction = (a: ExamAction) => {
     if (sending || isStreaming) return; // don't interleave with a live patient stream
     if (a.satisfies_steps.every((n) => tickedRef.current.has(n))) return;
+    setDoing(a.label);
     const out = chipOutcome(a.satisfies_steps, tickedRef.current, dualStepsRef.current,
                             chartDoneRef.current, askedDualRef.current);
     // A QUICK dual chip is the record half of its step ("…verify with the EMR AND ask the
@@ -897,6 +909,17 @@ export function CaseSession() {
         <PatientChat
           patientName={caseInfo?.patient.name ?? "Patient"}
           patientFace={caseInfo?.patient.face}
+          scene={caseInfo ? (
+            <ClinicScene
+              name={caseInfo.patient.name}
+              face={caseInfo.patient.face}
+              messages={patientMessages}
+              thinking={sending}
+              streaming={isStreaming}
+              typing={!!input.trim()}
+              doing={activeProcedure?.label ?? doing}
+            />
+          ) : null}
           messages={patientMessages}
           input={input}
           sending={sending}

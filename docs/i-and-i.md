@@ -19,6 +19,10 @@ It was cut from `main` at `fa2f988` on 2026-12-30.
 - The made-up students are held in the laptop's memory, by a small stand-in for Supabase that
   answers only what the app asks (`tools/demo/database.py`). A request it can't answer is refused
   and printed in the window, so look there if a change needs a new kind of query.
+- A virtual patient station happens in a lit clinic: the patient sits in the exam chair, answers
+  with a moving mouth and a feeling, and the room does what the student's hands do. No sound.
+  It is in `frontend/src/aurora/clinic/`; the rules are in `docs/design-locks.md`, "The daylight
+  clinic".
 - Sign-in allows 60 tries a minute instead of 5, because every laptop at the booth looks like
   the same one to the server. The start script sets it (`LOGIN_RATE_LIMIT`).
 
